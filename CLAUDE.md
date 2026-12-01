@@ -21,6 +21,7 @@ Forage is a cooking discovery web game where combined ingredients become painter
 
 ## Rules
 - Merges to `main` happen only when the user says so. Never merge on your own.
+- At the end of each working session, add one row to the Notion Process log (what we tried, what the user said in their own words, where we ended, branch, link) and update the related Tasks and Milestones. Hub: https://app.notion.com/p/429a02c66ad581d58c77fa2684b978e4 (Process log data source: `collection://429a02c6-6ad5-815c-8e2d-000b75e424be`). Use the Notion connector; if it is not connected, say so instead of skipping silently.
 - UI copy uses sentence case and never uses em dashes.
 
 ## More detail
