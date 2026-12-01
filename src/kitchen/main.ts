@@ -1290,7 +1290,9 @@ function update(): void {
   }
 
   // A dish in a tall bowl or glass takes a higher light, so its shadow starts under its foot.
-  const lift = mode !== 'table' && dishItem ? dishItem.subject.entry.lightLift ?? 0 : 0;
+  // (Only while the dish is on the card: the table comes back under its own light as it is swapped
+  // in, under the strokes, so its shadows never jump when the return transition ends.)
+  const lift = dishItem && items.includes(dishItem) ? dishItem.subject.entry.lightLift ?? 0 : 0;
   const pad = settings.light.direction;
   context.lightDirection.copy(stage.updateLight(lift ? { x: pad.x * (1 - lift * 0.6), y: pad.y + lift * 1.4 } : pad));
   context.cameraPosition.copy(stage.camera.position);
