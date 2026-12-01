@@ -395,6 +395,37 @@ function slit(geometry: BufferGeometry, axis: [number, number], r: number, rimY:
   return out;
 }
 
+/**
+ * A piece tucked under another's bulging side (a cheese crumble under a hasselback potato) is slid
+ * out from under it, away from that piece's middle. False when it is not under a side (it is sunk
+ * into a top, and is lifted instead).
+ */
+function slideOut(food: FormPiece[][], i: number, depth: number, anySide = false): boolean {
+  const mine = boundsOf(food[i]);
+  const [mx, mz] = [(mine.min.x + mine.max.x) / 2, (mine.min.z + mine.max.z) / 2];
+  // The piece it is in: the one it overlaps most, seen from above.
+  let host: Box3 | null = null;
+  let most = 0;
+  food.forEach((pieces, k) => {
+    if (k === i) return;
+    const b = boundsOf(pieces);
+    const ox = Math.min(mine.max.x, b.max.x) - Math.max(mine.min.x, b.min.x);
+    const oz = Math.min(mine.max.z, b.max.z) - Math.max(mine.min.z, b.min.z);
+    if (ox <= 0 || oz <= 0 || ox * oz <= most) return;
+    (host = b), (most = ox * oz);
+  });
+  const h = host as Box3 | null;
+  if (!h) return false;
+  // (Sunk into the other's top, it is lifted instead, unless the caller slides it whatever its side.)
+  if (!anySide && (mine.min.y >= (h.min.y + h.max.y) / 2 || mine.max.y >= h.max.y)) return false;
+  const [hx, hz] = [(h.min.x + h.max.x) / 2, (h.min.z + h.max.z) / 2];
+  const d = Math.hypot(mx - hx, mz - hz) || 1;
+  // (Whatever its side: in small steps, so it stops as soon as it is clear and still touches.)
+  const step = anySide ? 0.25 : depth + 0.2;
+  for (const piece of food[i]) piece.geometry.translate(((mx - hx) / d) * step, 0, ((mz - hz) / d) * step);
+  return true;
+}
+
 /** The longest side of pieces seen from above (cm). */
 function footprintOf(pieces: FormPiece[]): number {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -1170,6 +1201,58 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const i = order[0];
         for (const piece of food[i]) piece.geometry.translate(0, -(gaps[i] - 0.03), 0);
       }
+      // (R10 Group 3: a piece still more than a centimetre into another, a cheese crumble on a
+      // hasselback potato's shoulder, is slid clear of it in small steps and set down again.)
+      if (!idea.layout && !idea.base.startsWith('soup:'))
+        {
+          // (Each slide is undone if it leaves the piece standing apart from the food: an overlap a
+          // little over the limit reads better than a crumb alone on the board.)
+          const moved = new Map<number, Vector3>();
+          const done = new Set<number>();
+          const shift = (i: number, by: Vector3) => {
+            for (const piece of food[i]) piece.geometry.translate(by.x, by.y, by.z);
+            moved.set(i, (moved.get(i) ?? new Vector3()).add(by));
+          };
+          for (let round = 0; round < 24; round++) {
+            yield;
+            const { depths } = yield* supportSteps(food, groundOnly);
+            const i = depths.findIndex((d, k) => d > 1 && !done.has(k));
+            if (i < 0) break;
+            const before = boundsOf(food[i]).getCenter(new Vector3());
+            if (!slideOut(food, i, depths[i], true)) break;
+            const after = boundsOf(food[i]).getCenter(new Vector3());
+            moved.set(i, (moved.get(i) ?? new Vector3()).add(after.clone().sub(before)));
+            // Then set down where it now is (off a shoulder it rests on the plate or the sauce).
+            for (let k = 0; k < 4; k++) {
+              const { gaps } = yield* supportSteps(food, groundOnly);
+              if (!(gaps[i] > 0.15 && gaps[i] < 8)) break;
+              shift(i, new Vector3(0, -(gaps[i] - 0.03), 0));
+            }
+            // (Apart, or fallen off what it lay on, a toast or a potato, down to the board: undone.)
+            const near = nearestPair(food[i], food.filter((_, k) => k !== i));
+            if (!near || near.gap > 0.45 || moved.get(i)!.y < -1) {
+              shift(i, moved.get(i)!.clone().negate());
+              done.add(i);
+            }
+          }
+          // A piece left standing apart (more than about half a centimetre from all the food) moves
+          // toward its nearest neighbour, as the placement's spacing rule does, while it still rests
+          // on the ground it lay on and sinks no more than a centimetre into anything.
+          for (let i = 0; i < food.length; i++) {
+            const others = food.filter((_, k) => k !== i);
+            const near = nearestPair(food[i], others);
+            if (!near || near.gap <= 0.45) continue;
+            const k = (near.gap - 0.3) / near.gap;
+            for (const share of [1, 0.75, 0.5]) {
+              const by = new Vector3(near.dx * k * share, 0, near.dz * k * share);
+              for (const piece of food[i]) piece.geometry.translate(by.x, 0, by.z);
+              yield;
+              const { depths, gaps } = yield* supportSteps(food, groundOnly);
+              if (depths[i] <= 1 && gaps[i] <= 0.2) break;
+              for (const piece of food[i]) piece.geometry.translate(-by.x, 0, -by.z);
+            }
+          }
+        }
       const height = food.reduce((most, pieces) => {
         const b = boundsOf(pieces);
         return Math.max(most, b.max.y - w.floor((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
