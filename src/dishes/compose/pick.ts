@@ -1085,7 +1085,7 @@ export function titleDish(slots: Slots, cooked: boolean, components: DishCompone
 
 /** The table and the choices as one plated dish idea. Never throws, never the stand-in salmon. */
 /** Plan the dish as it will be built (composeLayoutPlan) and keep each group to the pieces it laid. */
-function fitToPlan(slots: Slots, components: DishComponent[], seed: number): void {
+function fitToPlan(slots: Slots, components: DishComponent[], seed: number): Slots {
   const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
   const pieces = components.filter((c) => c.part).map((c) => c.part!);
   const draft = {
@@ -1096,13 +1096,13 @@ function fitToPlan(slots: Slots, components: DishComponent[], seed: number): voi
   try {
     plan = composeLayoutPlan(draft, slots.layout, seed);
   } catch {
-    return;
+    return slots;
   }
-  for (const p of [...slots.support, ...slots.accent]) {
+  const fit = (p: Piece): Piece => {
     const laid = plan.placed.filter((q) => q.size !== 'big' && q.part.ingredient === p.id && q.part.form === p.form).length;
-    // (Pepper stays two strips at least, the P2 fix list: its caption is the same for two or more.)
-    if (laid > 0 && laid < p.count) p.count = p.id === 'pepper' ? Math.max(laid, Math.min(2, p.count)) : laid;
-  }
+    return laid > 0 && laid < p.count ? { ...p, count: laid } : p;
+  };
+  return { ...slots, support: slots.support.map(fit), accent: slots.accent.map(fit) };
 }
 
 /** Number words for captions (R10 Group 3, item m: the caption counts what is on the plate). */
@@ -1319,9 +1319,9 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
   // R10 Group 3 (item m): the caption counts what is plated. The plate is planned here, and a group
   // the plan could only fit in part is cut to what it laid, before a word is written.
-  fitToPlan(slots, components, seed);
+  // (The build plans from the same counts, so it lays the same pieces: only the words use the fit.)
   const raw = ['tartare-crudo', 'leaf-salad', 'glass-drink'].includes(layout.id) || slots.course === 'dessert';
-  const made = titleDish(slots, !raw, components, seededRandom(seed ^ 0x7e57));
+  const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57));
   // A world dish keeps its real name; its caption still says what is on the plate, and where from.
   const title = world ? world.name : made.title;
   const description = world ? `${made.description.replace(/\.$/, '')}, the ${world.cuisine} way.` : made.description;
