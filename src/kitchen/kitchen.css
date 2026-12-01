@@ -668,7 +668,7 @@
  *   ~1.1 s    as the dish starts to be painted in: the title dissolves from "Forage" into the
  *             dish's name (out 260 ms, in 500 ms, main.ts) and, 120 ms behind it, the
  *             description rises in under the card
- *   2.4 s     the painting is done: Save recipe and the back button fade up
+ *   2.4 s     the painting is done: Cook again and the save button fade up
  *
  * Back is pressed: the buttons and the description go at once (exits are quick and together);
  * as the table is painted back in, the title changes back, the column glides home and the tray

@@ -32,9 +32,11 @@
           <p class="empty-hint" id="empty-hint" data-show="true">Drag an ingredient onto the table</p>
           <!-- The result screen's buttons (shown once a dish is on the card). -->
           <div class="result-bar" id="result-bar">
-            <button type="button" class="result-save" id="btn-save">Save recipe</button>
-            <button type="button" class="result-back" id="btn-back" aria-label="Back to the table" title="Back to the table">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+            <!-- R10 Group 3: the pill cooks again (back to the table with main's painted transition);
+                 the round icon saves the recipe. -->
+            <button type="button" class="result-save" id="btn-again">Cook again</button>
+            <button type="button" class="result-back" id="btn-save" aria-label="Save recipe" title="Save recipe">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>
             </button>
           </div>
           <!-- Cook and the brush with its painters (ui/styleBar.tsx). -->

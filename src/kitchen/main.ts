@@ -854,8 +854,9 @@ let dishItem: Item | null = null;
 
 const pageTitle = document.getElementById('page-title') as HTMLElement;
 const dishText = document.getElementById('dish-text') as HTMLElement;
+// R10 Group 3: the pill is Cook again (what the round back icon did), the round icon saves the recipe.
 const saveButton = document.getElementById('btn-save') as HTMLButtonElement;
-const backButton = document.getElementById('btn-back') as HTMLButtonElement;
+const againButton = document.getElementById('btn-again') as HTMLButtonElement;
 
 function setMode(next: Mode): void {
   mode = next;
@@ -965,7 +966,11 @@ function playSwap(next: Item[] | (() => Item[] | null), atSwap: () => void, done
     // the card, and carry on exactly as before once it is ready.
     // (Held, nothing is painted: the last frame of strokes stays on the card, and the page has the
     // time to finish the dish.)
-    if (!swapped && transition.progress >= REVEAL_STARTS && !swap()) return;
+    // (R10 Group 3, the user's request: while it holds, the strokes keep arriving, the same brush.)
+    if (!swapped && transition.progress >= REVEAL_STARTS && !swap()) {
+      transition.hold(stage.renderer, delta);
+      return;
+    }
     if (transition.progress >= NEARLY_PAINTED) tell();
     // Each still is painted once, and again only if the view turned (R7: strokes repainted every
     // frame of the transition were the slow part of a cook).
@@ -1216,7 +1221,7 @@ function backToTable(): void {
     },
   );
 }
-backButton.addEventListener('click', backToTable);
+againButton.addEventListener('click', backToTable);
 // Saving a recipe card is the next step: the button is here to try the layout.
 saveButton.addEventListener('click', () => undefined);
 
