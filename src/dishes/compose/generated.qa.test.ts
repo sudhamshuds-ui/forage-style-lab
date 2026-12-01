@@ -52,7 +52,7 @@ describe('generated dish QA', () => {
     await loadPhysics();
   });
 
-  it('every generated dish passes the tighter cohesion and physics contract', async () => {
+  it('every generated dish passes the tighter cohesion and layout contract', async () => {
     const rows: string[] = [];
     const failing: string[] = [];
     for (const [ids, choices] of FIXTURE) {
@@ -60,12 +60,15 @@ describe('generated dish QA', () => {
       (composedDish(idea).entry.form as FormBuilder)({ state: 'whole', seed: 3 });
       const qa = LAST_QA.get(idea.id)!;
       const garnish = qa.garnishOnFood ?? 1;
+      const missing = ids.filter((id) => !qa.served?.includes(id) && !idea.blended?.includes(id));
       const problems = [
+        missing.length ? `missing ${missing.join(', ')}` : '',
         qa.apart ? `${qa.apart} apart` : '',
         qa.widestGap > 0.5 ? `gap ${qa.widestGap.toFixed(1)} cm` : '',
         qa.floating ? `${qa.floating} floating` : '',
+        qa.loose ? `${qa.loose} loose on the table` : '',
         qa.deepest > 1 ? `overlap ${qa.deepest.toFixed(1)} cm` : '',
-        qa.restless ? `${qa.restless} moving` : '',
+        qa.outside ? `${qa.outside} outside the ware` : '',
         qa.lost ? `${qa.lost} lost` : '',
         qa.offCentre ? `${qa.offCentre} off centre` : '',
         qa.towering ? `${qa.towering} towering` : '',
@@ -73,7 +76,7 @@ describe('generated dish QA', () => {
       ].filter(Boolean);
       const name = `${ids.join(' + ')} (${choices.course}, ${choices.taste}, wild ${choices.wild})`;
       if (problems.length) failing.push(`${name}: ${problems.join(', ')}`);
-      rows.push(`| ${name} | ${idea.layout} | ${idea.title} | ${qa.widestGap.toFixed(2)} | ${qa.floating} | ${qa.deepest.toFixed(2)} | ${qa.restless} | ${qa.offCentre ?? 0} | ${qa.towering ?? 0} | ${Math.round(garnish * 100)}% | ${problems.length ? problems.join(', ') : 'pass'} |`);
+      rows.push(`| ${name} | ${idea.layout} | ${idea.title} | ${qa.widestGap.toFixed(2)} | ${qa.floating} | ${qa.deepest.toFixed(2)} | ${qa.outside} | ${qa.offCentre ?? 0} | ${qa.towering ?? 0} | ${Math.round(garnish * 100)}% | ${problems.length ? problems.join(', ') : 'pass'} |`);
     }
     if (process.env.WRITE_QA) {
       const fs = (await import(/* @vite-ignore */ nodeFs)) as { writeFileSync: (path: string, data: string) => void };
@@ -82,7 +85,7 @@ describe('generated dish QA', () => {
         [
           '# Generated dish QA (the Kitchen\'s Cook)',
           '',
-          'Written by `npm run qa:generated`. Each row is a table of ingredients and cooking choices, cooked by `pickDish` and built with physics. The contract (the composable dishes spec): widest gap at most 0.5 cm, nothing floating, overlap at most 1 cm, nothing moving or lost, nothing towering or on its edge, every piece near the hero (off centre 0), at least 70% of the garnish over food or its pool.',
+          'Written by `npm run qa:generated`. Each row is a table of ingredients and cooking choices, cooked by `pickDish` and laid out by the composer\'s rules. The contract (the composable dishes spec): widest gap at most 0.5 cm, nothing floating, overlap at most 1 cm, nothing outside its ware or lost, nothing towering or on its edge, every piece near the hero (off centre 0), at least 70% of the garnish over food or its pool.',
           '',
           `${FIXTURE.length - failing.length} of ${FIXTURE.length} pass.`,
           '',

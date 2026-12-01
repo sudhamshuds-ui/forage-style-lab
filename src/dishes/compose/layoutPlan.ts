@@ -3,6 +3,7 @@ import type { DishIdea } from '../catalog';
 import type { PlanShape } from '../kit/plan';
 import { PHI, WARE_PLAN, arrange, elementInfo, fitWare, footprint, readPart, shapeOf, tierScale, type ComposedPlan, type ElementInfo, type Part, type Placed } from './layout';
 import { layoutById, type LayoutSpec } from './layouts';
+import { glassFor, glassRadius } from '../kit/glass';
 
 /**
  * The plan for a generated dish (the Kitchen's Cook), from its layout (the composable dishes spec,
@@ -36,7 +37,7 @@ function packR(info: ElementInfo, scale: number): number {
 /** Flat pieces (slices, wheels, leaves, chips, crumbs) may shingle; chunks only just touch. */
 function isFlat(part: Part): boolean {
   // Fries count here too: they pile into a planned two-layer bunch (allowed up to 2.6 cm high).
-  return ['slice', 'wheel', 'leaf', 'chip', 'crumble', 'strip', 'fries'].includes(part.form);
+  return ['slice', 'wheel', 'leaf', 'chip', 'crumble', 'strip', 'fries', 'halfmoon', 'shaving', 'ring'].includes(part.form);
 }
 
 interface Disc {
@@ -86,10 +87,42 @@ function discsAt(shape: Shape, c: [number, number], angle: number, flat = false)
  * it can be. Long pieces try lying along the bunch and pointing out from it. `limit` keeps a piece
  * inside the ware; `sep` is how close two coins may come (1: just touching, below 1: a light shingle).
  */
-function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], limit: (c: [number, number], r: number) => boolean, flat: boolean, random: () => number): { at: [number, number]; angle: number }[] {
+function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], limit: (c: [number, number], r: number) => boolean, flat: boolean, random: () => number, byCoins = false, fan = false): { at: [number, number]; angle: number }[] {
   const out: { at: [number, number]; angle: number }[] = [];
   const extent = shape.r + shape.half;
+  // (R10 Group 3: a fan of slices is laid as one, each slice shingled half over the last, turning a
+  // little, so a fan of five is five slices on the plate, never one with the rest left off.)
+  const others = mass.slice();
   for (let k = 0; k < n; k++) {
+    if (fan && k > 0) {
+      // The next slice half over the last one: across its width first, then any way round it that
+      // stays inside the ware and clear of the other food.
+      const prev = out[k - 1];
+      const turn = (7 + random() * 4) * (k % 2 ? 1 : -1) * 0.5;
+      let pick: { at: [number, number]; angle: number } | null = null;
+      let bestScore = Infinity;
+      for (let s = 0; s < 12; s++) {
+        const a = ((prev.angle + 90) * Math.PI) / 180 + (s * Math.PI) / 6;
+        const c: [number, number] = [prev.at[0] + Math.cos(a) * shape.r * 0.6, prev.at[1] + Math.sin(a) * shape.r * 0.6];
+        const angle = prev.angle + turn;
+        const coins = discsAt(shape, c, angle, flat);
+        // (The ware is fitted to the food once it is laid, R4: a fan past the planned rim only costs a
+        // little; inside it is still preferred.)
+        const outside = coins.every((q) => limit(q.c, q.r)) ? 0 : 1 + Math.max(...coins.map((q) => Math.hypot(q.c[0], q.c[1]) + q.r));
+        if (!coins.every((q) => others.every((e) => Math.hypot(q.c[0] - e.c[0], q.c[1] - e.c[1]) >= (e.r + q.r) * 0.98))) continue;
+        // (Overlapping only the slice before it, never two back: a fan, not a pile.)
+        if (k > 1 && out.slice(0, k - 1).some((o) => Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) < shape.r * 0.75)) continue;
+        // (Carrying on the way the fan runs, gently curving, before any other way.)
+        const run = k > 1 ? Math.atan2(prev.at[1] - out[k - 2].at[1], prev.at[0] - out[k - 2].at[0]) : a;
+        const score = Math.abs(Math.atan2(Math.sin(a - run), Math.cos(a - run))) + (s % 6 === 0 ? 0 : 0.2) + outside;
+        if (score < bestScore) (bestScore = score), (pick = { at: c, angle });
+      }
+      if (pick) {
+        out.push(pick);
+        mass.push(...discsAt(shape, pick.at, pick.angle, flat));
+        continue;
+      }
+    }
     let best: { at: [number, number]; angle: number } | null = null;
     let bestScore = Infinity;
     let fallback: { at: [number, number]; angle: number } = { at: anchor, angle: random() * 360 };
@@ -99,7 +132,9 @@ function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], l
         const a = (s / 16) * Math.PI * 2 + random() * 0.2;
         const dir: [number, number] = [Math.cos(a), Math.sin(a)];
         // Flat on flat shingles a little (0.86); against anything with height, just touching (1.02).
-        const touch = (d.r + shape.r) * (flat && d.flat ? 0.86 : 1.02);
+        // Just touching, flat pieces too: a shingle stacks one on another, which the QA counts as piled
+        // (at true size the overlap is a whole wheel's thickness, R4).
+        const touch = (d.r + shape.r) * 1.02;
         // Plan turns whose long side lies along the bunch (tangent) or points out from it (radial).
         const radialTurn = (Math.atan2(-dir[0], dir[1]) * 180) / Math.PI;
         const tries: { dist: number; angle: number }[] = shape.half > 0
@@ -108,9 +143,11 @@ function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], l
         for (const t of tries) {
           const c: [number, number] = [d.c[0] + dir[0] * t.dist, d.c[1] + dir[1] * t.dist];
           const score = Math.hypot(c[0] - anchor[0], c[1] - anchor[1]) + random() * 0.35;
-          if (!limit(c, extent)) continue;
+          // (R8: in a rice bowl a long piece is held to the ware by its own coins, not by a circle
+          // its length wide; that circle never fit beside the fillet, and the avocado was lost.)
           const coins = discsAt(shape, c, t.angle, flat);
-          const clear = coins.every((q) => mass.every((e) => Math.hypot(q.c[0] - e.c[0], q.c[1] - e.c[1]) >= (e.r + q.r) * (flat && e.flat ? 0.8 : 0.98)));
+          if (byCoins && shape.half > 0 ? !coins.every((q) => limit(q.c, q.r)) : !limit(c, extent)) continue;
+          const clear = coins.every((q) => mass.every((e) => Math.hypot(q.c[0] - e.c[0], q.c[1] - e.c[1]) >= (e.r + q.r) * 0.98));
           if (clear && score < bestScore) (best = { at: c, angle: t.angle }), (bestScore = score);
           if (score < fallbackScore) (fallback = { at: c, angle: t.angle }), (fallbackScore = score);
         }
@@ -129,7 +166,9 @@ function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], l
 export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutById(idea.layout)!, seed = idea.seed ?? 1): ComposedPlan {
   const random = seededRandom((seed ^ 0x51ab) >>> 0);
   const ware = WARE_PLAN[idea.ware];
-  const R = ware.reach;
+  // (R8: the rice bowl is a donburi's 18 cm since R7, 1.36 times the plan's old bowl; planned at
+  // the old size, a 12 cm fillet left no room for the avocado beside it.)
+  const R = ware.reach * (idea.ware === 'deep' ? 1.36 : 1);
   const placed: Placed[] = [];
   const wareLimit = (c: [number, number], r: number) =>
     idea.ware === 'board' ? Math.abs(c[0]) + r <= 13.5 && Math.abs(c[1]) + r <= 9.5 : idea.ware === 'glass' ? Math.hypot(c[0], c[1]) + r <= R : Math.hypot(c[0], c[1]) + r <= R;
@@ -143,9 +182,11 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
   const golden = R / (PHI * PHI);
   const glassAt: [number, number] = [-1.5, -1];
   const heroAt: [number, number] =
-    idea.ware === 'glass' ? glassAt : idea.ware === 'deep' ? [-0.9, 0.2] : [-golden * 0.32, golden * 0.12];
+    idea.ware === 'glass' ? glassAt : idea.ware === 'deep' ? [-1.5, 0.2] : [-golden * 0.32, golden * 0.12];
 
   const heroDiscs: Disc[] = [];
+  /** Each hero piece's own coins (each slice of toast), to spread toppings across them. */
+  const heroPieces: Disc[][] = [];
   const side = random() < 0.5 ? 1 : -1;
   if (layout.packing === 'beside-glass') {
     // The glass is the centre; the hero fruit leans against it, front right.
@@ -153,8 +194,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     const scale = fitWare(heroScale, heroInfo, 3.2);
     for (let k = 0; k < hero.count; k++) {
       const a = -0.5 + k * 0.75 + signed(random) * 0.15;
-      const d = 3.6 + r + 0.1;
-      const at: [number, number] = [glassAt[0] + Math.cos(a) * d, glassAt[1] + Math.sin(a) * d + 1];
+      // Clear of the glass's own bowl (a wide coupe caught fruit planned for a tumbler).
+      const d = glassRadius(glassFor(idea.base, idea.glass)) + r + 0.3;
+      const at: [number, number] = [glassAt[0] + Math.cos(a) * d, glassAt[1] + Math.sin(a) * d];
       placed.push({ part: hero, size: 'big', scale, at, angle: random() * 360, index: k, layer: 0 });
       heroDiscs.push({ c: at, r });
     }
@@ -180,17 +222,29 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       const along: [number, number] = [Math.sin((angle * Math.PI) / 180), Math.cos((angle * Math.PI) / 180)];
       for (let s = -2; s <= 2; s++) heroDiscs.push({ c: [at[0] + (along[0] * s * len) / 5, at[1] + (along[1] * s * len) / 5], r: 1.7 * heroScale });
     }
+  } else if (hero.form === 'pancake') {
+    // A stack (item 5): every pancake over the same spot, each a touch off centre and its own size.
+    for (let k = 0; k < hero.count; k++) {
+      const at: [number, number] = [heroAt[0] + signed(random) * 0.35, heroAt[1] + signed(random) * 0.35];
+      placed.push({ part: hero, size: 'big', scale: heroScale * (1 - k * 0.03), at, angle: random() * 360, index: k, layer: 0 });
+    }
+    heroDiscs.push({ c: heroAt, r: packR(heroInfo, heroScale) * 0.97 });
   } else {
     const group = arrange(heroInfo.group, hero.count, heroInfo, heroScale, random);
     let reach = 0;
     group.forEach((p) => (reach = Math.max(reach, Math.hypot(p.at[0], p.at[1]) + footprint(heroInfo, heroScale))));
     // A hero group too big for the layout is cut down to fit, never below 0.6.
-    const k = reach > R * layout.heroShare ? Math.max(0.5, (R * layout.heroShare) / reach) : 1;
+    // True size (R4: pieces never render bigger or smaller than they are): the plate is fitted to
+    // the food instead (build.ts), so the hero group is never shrunk.
+    const k = 1;
+    void reach;
     heroScale *= k;
     group.forEach((p, index) => {
       const at: [number, number] = [heroAt[0] + p.at[0] * k, heroAt[1] + p.at[1] * k];
       placed.push({ part: hero, size: 'big', scale: heroScale, at, angle: p.angle, index, layer: 0 });
-      heroDiscs.push(...discsAt(shapeFor(heroInfo, heroScale), at, p.angle));
+      const discs = discsAt(shapeFor(heroInfo, heroScale), at, p.angle);
+      heroDiscs.push(...discs);
+      heroPieces.push(discs);
     });
   }
   const heroCentre: [number, number] = [
@@ -201,6 +255,8 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
 
   // Support then accents, each kind as one bunch touching the food already down.
   const mass: Disc[] = [...heroDiscs];
+  // Beside a glass, the glass itself is in the way: nothing is planned inside its bowl.
+  if (layout.packing === 'beside-glass') mass.push({ c: glassAt, r: glassRadius(glassFor(idea.base, idea.glass)) + 0.2 });
   // Toppings on a platform touch each other, side by side across it (never stacked), and only as
   // many as fit inside its edge.
   const top: Disc[] = [];
@@ -211,6 +267,15 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     ...idea.medium.map((text) => ({ text, size: 'medium' as const, layer: 1 })),
     ...idea.small.filter((text) => readPart(text).form !== 'herb').map((text) => ({ text, size: 'small' as const, layer: 2 })),
   ];
+  // (R8: on toast, the longest pieces are laid first, while each slice still has room for them;
+  // ribbons laid first left no slice a 9 cm avocado slice could lie on.)
+  if (platform && hero.form === 'toast') {
+    const longest = (text: string) => {
+      const info = elementInfo(readPart(text).ingredient, readPart(text).form);
+      return info.shape === 'rect' ? Math.max(info.w!, info.h!) : 2 * (info.r ?? 1);
+    };
+    groups.sort((a, b) => a.layer - b.layer || longest(b.text) - longest(a.text));
+  }
   groups.forEach((g, gi) => {
     const part = readPart(g.text);
     const info = elementInfo(part.ingredient, part.form);
@@ -224,19 +289,54 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       const each = Math.sqrt((Math.PI * (heroR * 0.82) ** 2 * (g.size === 'medium' ? 0.6 : 0.25)) / Math.max(1, part.count)) * 1.15;
       return Math.min(tier, (tier * Math.min(cap, each)) / Math.max(0.1, footprint(info, tier)));
     };
-    const scale = onTop ? fitTop() : fitWare(tier, info, cap);
+    // True size everywhere but by a glass (its garnish is cut small); a platform holds what fits.
+    const scale = idea.ware === 'glass' ? fitWare(tier, info, cap) : 1;
+    void fitTop;
     const shape = shapeFor(info, scale);
     const r = shape.r + shape.half;
     let spots: { at: [number, number]; angle: number }[];
     // A quenelle, a smear, a tuile or a puree goes beside a platform on the plate, never on it
     // (a tart's ice cream sits next to the slice).
-    const besidePlatform = ['quenelle', 'smear', 'tuile', 'puree'].includes(part.ingredient);
+    // (R8: a sliced steak is fanned over the sauce beside the mash, never perched on top of it.)
+    const besidePlatform = ['quenelle', 'smear', 'tuile', 'puree'].includes(part.ingredient) || part.form === 'steak';
     if (platform && idea.ware !== 'glass' && !besidePlatform) {
       // Toppings on the platform: support spread over it, accents round its edge, all on top.
       const edge = heroR * 0.86;
-      const inside = (c: [number, number], rr: number) => Math.hypot(c[0] - heroCentre[0], c[1] - heroCentre[1]) + rr * 0.4 <= edge && wareLimit(c, rr);
-      if (!top.length) {
-        const first = { at: [heroCentre[0] + signed(random) * 0.4, heroCentre[1] + signed(random) * 0.4] as [number, number], angle: random() * 360 };
+      // On the platform itself, never in a gap between two slices of toast or over the board
+      // (item 6): inside one of the hero's own coins (a toast is a row of them).
+      const inside = (c: [number, number], rr: number) => heroDiscs.some((d) => Math.hypot(c[0] - d.c[0], c[1] - d.c[1]) + rr * 0.55 <= d.r * 0.92) && wareLimit(c, rr);
+      if (hero.form === 'toast' && heroPieces.length > 1) {
+        // Two slices of toast: toppings dealt across both in turn (R4: spread across both slices),
+        // each kept inside its own slice.
+        spots = [];
+        for (let k = 0; k < part.count; k++) {
+          // (R8: every slice in turn, a third toast included, before a piece is left off.)
+          const order = heroPieces.map((_, j) => (k + j) % heroPieces.length);
+          for (const t of order) {
+            const own = heroPieces[t];
+            const insideOwn = (c: [number, number], rr: number) => own.some((d) => Math.hypot(c[0] - d.c[0], c[1] - d.c[1]) + rr * 0.55 <= d.r * 0.92) && wareLimit(c, rr);
+            const centre: [number, number] = [own.reduce((a, d) => a + d.c[0], 0) / own.length, own.reduce((a, d) => a + d.c[1], 0) / own.length];
+            // The first piece on an empty slice goes near its middle; the rest grow from what is there
+            // (grow adds them to `top` itself).
+            const empty = !top.some((d) => own.some((o) => Math.hypot(d.c[0] - o.c[0], d.c[1] - o.c[1]) < o.r));
+            if (empty) {
+              const first = { at: [centre[0] + signed(random) * 0.5, centre[1] + signed(random) * 0.5] as [number, number], angle: random() * 360 };
+              top.push(...discsAt(shape, first.at, first.angle, isFlat(part)));
+              spots.push(first);
+              break;
+            }
+            const here = grow(top, 1, shape, centre, insideOwn, isFlat(part), random);
+            if (here.length && insideOwn(here[0].at, shape.r * 0.5)) {
+              spots.push(here[0]);
+              break;
+            }
+          }
+        }
+      } else if (!top.length) {
+        // Starting on the platform itself (the middle of two toasts is the gap between them).
+        const seat = heroDiscs.reduce((best, d) => (Math.hypot(d.c[0] - heroCentre[0], d.c[1] - heroCentre[1]) - d.r < Math.hypot(best.c[0] - heroCentre[0], best.c[1] - heroCentre[1]) - best.r ? d : best), heroDiscs[0]);
+        const onSeat = inside(heroCentre, shape.r + shape.half) ? heroCentre : seat.c;
+        const first = { at: [onSeat[0] + signed(random) * 0.4, onSeat[1] + signed(random) * 0.4] as [number, number], angle: random() * 360 };
         top.push(...discsAt(shape, first.at, first.angle, isFlat(part)));
         spots = [first, ...grow(top, part.count - 1, shape, heroCentre, inside, isFlat(part), random)];
       } else {
@@ -253,7 +353,7 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       const a = away + turn;
       const d = heroR + r * 1.5;
       const anchor: [number, number] = [heroCentre[0] + Math.cos(a) * d, heroCentre[1] + Math.sin(a) * d];
-      spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random);
+      spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random, idea.ware === 'deep', info.group === 'fan' && isFlat(part));
     }
     spots.forEach(({ at, angle }, k) => {
       placed.push({ part, size: g.size, scale, at, angle, index: gi * 20 + k, layer: g.layer });
@@ -272,7 +372,7 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
   if (baseKind === 'soup') (baseAt = [0, 0]), (baseR = R * 0.98);
   if (baseKind === 'leaves') baseR = Math.min(R * 0.85, Math.max(5, extent + 1.5));
   if (idea.ware === 'glass') (baseAt = glassAt), (baseR = 3.6);
-  if (idea.ware === 'deep') (baseAt = [0, 0]), (baseR = 4.6);
+  if (idea.ware === 'deep') (baseAt = [0, 0]), (baseR = 4.6 * 1.36);
 
   // Herbs from the idea (the builder adds its own garnish layer over and round the food too).
   const herbs: [number, number][] = [];

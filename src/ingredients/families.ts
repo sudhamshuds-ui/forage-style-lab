@@ -1,4 +1,5 @@
 import type { Palette } from '../shading/stylizedMaterial';
+import { ROAST, roastHex } from '../shading/roastRamp';
 
 /**
  * Colour families (board 04, "Warm subject, cool room").
@@ -81,7 +82,11 @@ export type FamilyId =
   | 'brown-butter'
   | 'peach-flesh'
   | 'rare'
+  | 'steak-cut'
   | 'sear'
+  | 'roast-potato'
+  | 'roast-mushroom'
+  | 'oven-baked'
   | 'grape-flesh'
   | 'tomato-flesh'
   | 'garlic-roast'
@@ -126,6 +131,16 @@ export type FamilyId =
   | 'shaving-white'
   | 'porcelain'
   | 'caramel'
+  | 'green-gravy'
+  | 'rice-red'
+  | 'rice-gold'
+  | 'custard'
+  | 'roast-chicken'
+  | 'ice'
+  | 'glass-rim'
+  | 'glass-glint'
+  | 'cream-sauce'
+  | 'maple'
   | 'drink-gold'
   | 'pastry'
   | 'ice-cream';
@@ -218,9 +233,27 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   },
   // Not a board 04 family: only for parts (a bottle's thick glass base, later jars). Pale and
   // cool, a hint of lilac, the shadow a soft mauve, never grey.
+  // Glassware's painted details (item 12): ice, a thin rim line in a cool sea-glass tint (never a
+  // white band), and the highlight streaks, warm white.
+  ice: {
+    name: 'Ice',
+    colours: { lit: '#ffffff', base: '#e4f0fa', shadow: '#9fb0d6', glow: '#f2f8ff', highlight: '#ffffff' },
+    rooms: [],
+  },
+  'glass-rim': {
+    name: 'Glass rim',
+    colours: { lit: '#d8ece8', base: '#9fc2c0', shadow: '#5e7a92', glow: '#cfe6e2', highlight: '#ffffff' },
+    rooms: [],
+  },
+  'glass-glint': {
+    name: 'Glass glint',
+    colours: { lit: '#fffdf6', base: '#fff8ea', shadow: '#e8e0f0', glow: '#fffaf0', highlight: '#ffffff' },
+    rooms: [],
+  },
   glass: {
     name: 'Glass',
-    colours: { lit: '#f4eff3', base: '#ddd3de', shadow: '#97849a', glow: '#f1e6ee', highlight: '#ffffff' },
+    // Clear and neutral, a breath of cool (a lilac glass turned every drink purple, R4).
+    colours: { lit: '#f8fbfc', base: '#e6edf0', shadow: '#a9b6c0', glow: '#f2f7f8', highlight: '#ffffff' },
     rooms: [],
   },
   // Not a board 04 family: only for parts (labels, wrappers). Warm cream paper, the shadow a
@@ -589,10 +622,36 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
     colours: { lit: '#ffa0aa', base: '#e64a6a', shadow: '#7a1e4a', glow: '#ff5c74', highlight: '#ffe8ec' },
     rooms: [],
   },
-  // A seared crust (salmon, steak): golden caramel where lit, a russet-plum shade.
+  // A carved steak (R10 Group 3): its pink centre and grey-brown band are painted by the steak skin;
+  // the shaded side goes to the roast ramp's red-brown, never the rare family's plum.
+  'steak-cut': {
+    name: 'Carved steak',
+    colours: { lit: '#f2a08e', base: '#c8645a', shadow: roastHex(ROAST.redBrown), glow: '#e8785a', highlight: '#ffe8dc' },
+    rooms: [],
+  },
+  // R10, the roast ramp (shading/roastRamp.ts): cooked twins of families the pantry shares with
+  // raw ingredients. The same colours, the shaded side going to the ramp's red-brown instead of
+  // a dusty rose or plum (the raw potato, mushroom and baguette on the table keep theirs).
+  'roast-potato': {
+    name: 'Roast potato',
+    colours: { lit: '#f3cf8e', base: '#cf9450', shadow: roastHex(ROAST.redBrown), glow: '#e09640', highlight: '#fff0d0' },
+    rooms: [],
+  },
+  // (A roast mushroom's cap: golden caramel along the ramp, not the raw chestnut.)
+  'roast-mushroom': {
+    name: 'Roast mushroom',
+    colours: { lit: roastHex(0.12), base: roastHex(0.45), shadow: roastHex(0.9), glow: roastHex(0.3), highlight: '#fbefdd' },
+    rooms: [],
+  },
+  'oven-baked': {
+    name: 'Oven baked',
+    colours: { lit: '#f8c98c', base: '#df8a47', shadow: roastHex(ROAST.redBrown), glow: '#ee7b34', highlight: '#fff0d8' },
+    rooms: [],
+  },
+  // A seared crust (salmon, steak): golden caramel where lit, a red-brown shade (R10: the roast ramp).
   sear: {
     name: 'Sear',
-    colours: { lit: '#f0b06a', base: '#b9652f', shadow: '#5c2a3c', glow: '#e88038', highlight: '#fff0d8' },
+    colours: { lit: '#f0b06a', base: '#b9652f', shadow: roastHex(ROAST.redBrown), glow: '#e88038', highlight: '#fff0d8' },
     rooms: [],
   },
   // A grape's cut flesh: pale green-gold, a lilac shade.
@@ -610,7 +669,7 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // Roast garlic's cut face: golden, toasted at the edges, a rosy-brown shade.
   'garlic-roast': {
     name: 'Roast garlic',
-    colours: { lit: '#fbe0a0', base: '#e2ad58', shadow: '#965848', glow: '#f2b448', highlight: '#fff8e6' },
+    colours: { lit: '#fbe0a0', base: '#e2ad58', shadow: roastHex(0.9), glow: '#f2b448', highlight: '#fff8e6' },
     rooms: [],
   },
   // A strawberry's cut flesh: pale rose at the heart to red at the edge, a crimson shade.
@@ -644,7 +703,7 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   },
   'cooked-salmon': {
     name: 'Cooked salmon',
-    colours: { lit: '#fff2ec', base: '#f5cdbf', shadow: '#ae7a8c', glow: '#ffb6a2', highlight: '#fffaf6' },
+    colours: { lit: '#fff2ec', base: '#f5cdbf', shadow: roastHex(0.75), glow: '#ffb6a2', highlight: '#fffaf6' },
     rooms: [],
   },
   // A clean white porcelain plate: white where lit, a cool lilac shade, never grey or cream.
@@ -658,6 +717,42 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   caramel: {
     name: 'Caramel',
     colours: { lit: '#ffc45e', base: '#d9822a', shadow: '#7a3a3c', glow: '#f08a2a', highlight: '#fff0cc' },
+    rooms: [],
+  },
+  // Cooked chicken (item C: the raw poultry pink read as ham, or as croutons when cubed): warm
+  // ivory meat, a golden-brown roast at its edges, a rose-plum shade.
+  'roast-chicken': {
+    name: 'Roast chicken',
+    colours: { lit: '#fff3de', base: '#f1d2a2', shadow: roastHex(0.8), glow: '#f2a454', highlight: '#fffaf0' },
+    rooms: [],
+  },
+  // Egg custard in a dessert (Group 1: never a fried egg): a warm vanilla yellow, a rose shade.
+  custard: {
+    name: 'Custard',
+    colours: { lit: '#fff4c4', base: '#f6d66e', shadow: '#b0806e', glow: '#ffc24a', highlight: '#fffbea' },
+    rooms: [],
+  },
+  // A smooth, fully green gravy (palak): deep spinach green, a cool blue-green shade, never yellow.
+  'green-gravy': {
+    name: 'Green gravy',
+    colours: { lit: '#9fcf6a', base: '#4f8f3a', shadow: '#24504a', glow: '#8fd060', highlight: '#e8f6d0' },
+    rooms: [],
+  },
+  // Rice cooked red with tomato and pepper (jollof), and golden with saffron or turmeric.
+  'rice-red': {
+    name: 'Red rice',
+    colours: { lit: '#ffb08a', base: '#e0603e', shadow: '#8a3448', glow: '#ff8a5a', highlight: '#fff0e4' },
+    rooms: [],
+  },
+  'rice-gold': {
+    name: 'Golden rice',
+    colours: { lit: '#fff0b0', base: '#f2c95a', shadow: '#a88066', glow: '#ffcf5a', highlight: '#fffbea' },
+    rooms: [],
+  },
+  // Maple syrup over pancakes: a deep amber, redder than caramel, a wine shade.
+  maple: {
+    name: 'Maple syrup',
+    colours: { lit: '#f0a548', base: '#b8561e', shadow: '#5e2434', glow: '#e0702a', highlight: '#ffe2b0' },
     rooms: [],
   },
   // Apple juice, cider, a golden consommé: clear gold, a rose-brown shade.
@@ -675,7 +770,7 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // A quenelle of vanilla ice cream or crème fraîche: warm ivory, a cool lilac shade.
   'ice-cream': {
     name: 'Ice cream',
-    colours: { lit: '#fffbec', base: '#f6ecd0', shadow: '#b4a8cc', glow: '#fbe2b0', highlight: '#ffffff' },
+    colours: { lit: '#fff8e2', base: '#f6dfa6', shadow: '#a998c8', glow: '#f7cf8a', highlight: '#ffffff' },
     rooms: [],
   },
   // Cooked rice in a dish: warmer than the pantry's raw white, ivory with a golden glow, a lilac
@@ -688,7 +783,7 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // A roasted bone: golden tan, browned, a rosy-brown shade (never a raw white).
   'bone-roast': {
     name: 'Roast bone',
-    colours: { lit: '#f2d4a2', base: '#cc9a62', shadow: '#6e4a48', glow: '#e4a25c', highlight: '#fff2dc' },
+    colours: { lit: '#f2d4a2', base: '#cc9a62', shadow: roastHex(ROAST.redBrown), glow: '#e4a25c', highlight: '#fff2dc' },
     rooms: [],
   },
   // Strawberry jam: a deep glossy red, ruby where lit, a dark wine-plum in shadow.
@@ -700,7 +795,7 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // A lime's cut flesh: pale yellow-green, a sage shade.
   'lime-flesh': {
     name: 'Lime flesh',
-    colours: { lit: '#f3f5b8', base: '#d6e17e', shadow: '#7d9a6c', glow: '#e4ee6c', highlight: '#ffffff' },
+    colours: { lit: '#e3f2b2', base: '#b3d465', shadow: '#6f9466', glow: '#c4e65a', highlight: '#ffffff' },
     rooms: [],
   },
   'berry-flesh': {
@@ -734,6 +829,13 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
     rooms: [],
   },
   // Cream or milk: warm white, a lilac shade.
+  // A cream sauce on a white plate (item G: plain cream vanished into the porcelain): buttery gold,
+  // a rose shade, so it reads as sauce, not plate.
+  'cream-sauce': {
+    name: 'Cream sauce',
+    colours: { lit: '#fff0c0', base: '#efcf86', shadow: '#a87e78', glow: '#f6b85a', highlight: '#fffaf0' },
+    rooms: [],
+  },
   'cream': {
     name: 'Cream',
     colours: { lit: '#fffcf2', base: '#f4ecd8', shadow: '#b2a8c8', glow: '#fbe6c4', highlight: '#ffffff' },
@@ -778,7 +880,8 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // A potato mash: warm cream-gold, a lilac shade.
   'mash': {
     name: 'Mash',
-    colours: { lit: '#fff4d2', base: '#f2dba0', shadow: '#ab9cba', glow: '#f8d68a', highlight: '#ffffff' },
+    // Vibrant yellow-white, buttery (item 9), a lilac shade.
+    colours: { lit: '#fff7d8', base: '#f8dc7e', shadow: '#b09ab8', glow: '#ffc552', highlight: '#ffffff' },
     rooms: [],
   },
   // A light wooden board: honey tan, a mauve shade.
@@ -868,7 +971,8 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // A tomato juice: scarlet, a wine shade.
   'drink-red': {
     name: 'Red drink',
-    colours: { lit: '#ff8a6a', base: '#d8442e', shadow: '#7a1e3e', glow: '#ff5a34', highlight: '#ffe8e0' },
+    // (A tomato red, its shade a deep brick, never plum: through the glass it read purple.)
+    colours: { lit: '#ff7a52', base: '#d83a22', shadow: '#8e2a1c', glow: '#ff5a2a', highlight: '#ffe4d6' },
     rooms: [],
   },
   // A green juice: leaf green, a blue-green shade.

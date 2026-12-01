@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Vector2, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, CylinderGeometry, Euler, Matrix4, Vector3 } from 'three';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import { leafPiece } from '../../ingredients/forms/kit/stemLeaf';
 import type { FormBuilder, FormPiece } from '../../ingredients/forms/kit/piece';
@@ -6,19 +6,23 @@ import type { FamilyId } from '../../ingredients/families';
 import { riceBowlParts } from '../../ingredients/forms/rice';
 import { SAUCE_SKIN, CERAMIC_SKIN } from '../../shading/effects/skinTexture';
 import { withFrame } from '../kit/cut';
-import { Table, plate, posed } from '../kit/place';
-import { PhysicsPlate, physicsReady, type PhysicsReport } from '../kit/physics';
+import { Table, clearance, plate, posed } from '../kit/place';
+import { drain, sliced } from '../../ingredients/forms/kit/slices';
+import { seedFromId } from '../../ingredients/forms/kit/random';
 import { pool, wobble } from '../kit/pool';
-import { DINNER_PLATE, PASTA_BOWL, ware } from '../kit/ware';
+import { glass, glassFor, glassRadius, takesIce, type Glass } from '../kit/glass';
+import { DINNER_PLATE, PASTA_BOWL, PUDDING_BOWL, SOUP_BOWL, innerRadiusAt, ware } from '../kit/ware';
 import type { DishIdea } from '../catalog';
 import type { Dish } from '../dishes';
-import { WARE_PLAN, readPart, type ComposedPlan, type Placed } from './layout';
+import { WARE_PLAN, elementInfo, footprint, readPart, type ComposedPlan, type Placed } from './layout';
 import { planFor, effectiveIdea, tracedParts, TRACES } from './traces';
 import { refFamilies, refRoom } from './refLook';
 import { layoutById } from './layouts';
 import { PLATFORM_FORMS } from './layoutPlan';
-import { GARNISH_KINDS, dot, garnishLook, isComponent, microherb } from './components';
+import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
+import { WORLD_DISHES } from './world';
 import { FAMILIES } from '../../ingredients/families';
+import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
@@ -51,10 +55,16 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     else for (const look of elementLooks(part, seared)) add(look);
   }
   const [kind] = idea.base.split(':');
-  if (kind === 'pool' || kind === 'soup' || kind === 'mash') add({ role: 'pool', family: BASE_FAMILY[idea.base] ?? 'cream', skin: SAUCE_SKIN, glossy: kind !== 'mash' });
+  // A world dish's looks note may colour its base (a green gravy, red rice, a yoghurt drink).
+  if (kind === 'pool' || kind === 'soup' || kind === 'mash') add({ role: 'pool', family: idea.baseFamily ?? BASE_FAMILY[idea.base] ?? 'cream', skin: SAUCE_SKIN, glossy: kind !== 'mash' });
   if (kind === 'leaves') add({ role: 'bed', family: BASE_FAMILY[idea.base] ?? 'leaf' });
   if (kind === 'drink') {
-    add({ role: 'drink', family: BASE_FAMILY[idea.base] ?? 'drink-pale', skin: { ...SAUCE_SKIN, amount: 0.5 }, glossy: true });
+    add({ role: 'drink', family: idea.baseFamily ?? BASE_FAMILY[idea.base] ?? 'drink-pale', skin: { ...SAUCE_SKIN, amount: 0.5 }, glossy: true });
+    add({ role: 'ice', family: 'ice', glossy: true });
+    add({ role: 'glassRim', family: 'glass-rim' });
+    add({ role: 'glassGlint', family: 'glass-glint' });
+    add({ role: 'glassBand', family: 'glass-glint' });
+    add({ role: 'glassFoot', family: 'glass', glossy: true });
     add({ role: 'glass', family: 'glass', glossy: true });
   }
   // Sauce on top (generated dishes whose layout asks for it): the pool's own sauce drizzled over the
@@ -67,6 +77,10 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     const supportRoles = new Set(idea.medium.flatMap((text) => elementLooks(readPart(text), seared).map((l) => l.role)));
     for (const look of looks) if (supportRoles.has(look.role) && look.skin) look.skin = { ...look.skin, drizzle: { colour, amount: 0.35 } };
   }
+  // R10 Group 3: the spread on each toast, and a glaze lacquered over the hero (a teriyaki salmon).
+  if (idea.spread) add({ role: 'spread', family: idea.spread, skin: { ...SAUCE_SKIN, amount: 0.5 } });
+  if (idea.glaze && looks[0]?.skin) looks[0].skin = { ...looks[0].skin, drizzle: { colour: idea.glaze, amount: 0.75 } };
+  if (idea.layout === 'pancake-stack' && idea.sauce) add({ role: 'syrup', family: BASE_FAMILY[idea.sauce] ?? 'maple', skin: SAUCE_SKIN, glossy: true });
   for (const c of idea.components ?? []) if (GARNISH_KINDS.includes(c.kind)) add(garnishLook(c));
   if (idea.ware !== 'glass') {
     // The garnish layer every dish ends with: shavings in three colours, then herbs.
@@ -76,7 +90,7 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     add({ role: 'herb', family: 'leaf' });
   }
   if (idea.ware === 'deep') {
-    add({ role: 'rice', family: 'cooked-rice', skin: { kind: 'rice', size_mm: 5.5, amount: 0.9 } });
+    add({ role: 'rice', family: idea.baseFamily && idea.baseFamily.includes('rice') ? idea.baseFamily : 'cooked-rice', skin: { kind: 'rice', size_mm: 5.5, amount: 0.9 } });
     if (idea.layout) {
       // Mixed rice: herbs, diced vegetables, corn.
       add({ role: 'riceFleckGreen', family: 'leaf' });
@@ -89,14 +103,95 @@ export function dishLooks(original: DishIdea): RoleLook[] {
 }
 
 /** Ware: its geometry and the height of its top surface. */
-function makeWare(idea: DishIdea, seed: number): { pieces: FormPiece[]; floor: (x: number, z: number) => number; rice?: ReturnType<typeof riceBowlParts> } {
+/** How high the soup stands in its bowl (cm). */
+const SOUP_LEVEL = 5;
+
+/** A dish's rice bowl against the Style Lab's (13.2 cm to about 18 cm across). */
+export const RICE_BOWL_SCALE = 1.36;
+
+function scaledRiceBowl(parts: ReturnType<typeof riceBowlParts>, k: number): ReturnType<typeof riceBowlParts> {
+  for (const g of [parts.rice, parts.bowl, ...(parts.flecks ? [parts.flecks.green, parts.flecks.orange, parts.flecks.yellow] : [])]) g.scale(k, k, k);
+  const surface = parts.surfaceAt;
+  return { ...parts, radius: parts.radius * k, surfaceAt: (x, z) => surface(x / k, z / k) * k };
+}
+
+/**
+ * The ware fitted to the food (item 10: plates were sparse, the food tiny in the middle): a plate a
+ * rim's width wider than the food and centred on it; a board a hand's width round it. Generated
+ * dishes only; the catalogue's traced dishes keep their full-size ware.
+ */
+export interface WareFit {
+  at: [number, number];
+  /** Plate radius, or the board's half width and half depth (cm). */
+  r: number;
+  hx: number;
+  hz: number;
+}
+
+function fitWare(idea: DishIdea, composed: ComposedPlan): WareFit | undefined {
+  if (!idea.layout || !['plate', 'slate', 'board', 'round'].includes(idea.ware)) return undefined;
+  const discs = composed.placed.map((p) => ({ c: p.at, r: p.target ? p.target / 2 : footprint(elementInfo(p.part.ingredient, p.part.form), p.scale) }));
+  // Each piece's box seen from above, at its turn: a slice of toast is its rectangle, not the circle
+  // round its diagonal (boards stood far wider than the bread, Group 2).
+  const boxes = composed.placed.map((p) => {
+    const info = elementInfo(p.part.ingredient, p.part.form);
+    if (info.shape !== 'rect' || p.target) {
+      const r = p.target ? p.target / 2 : footprint(info, p.scale);
+      return { c: p.at, hx: r, hz: r };
+    }
+    const long = (Math.max(info.w!, info.h!) * p.scale) / 2;
+    const short = (Math.min(info.w!, info.h!) * p.scale) / 2;
+    const a = (p.angle * Math.PI) / 180;
+    return { c: p.at, hx: Math.abs(long * Math.sin(a)) + Math.abs(short * Math.cos(a)), hz: Math.abs(long * Math.cos(a)) + Math.abs(short * Math.sin(a)) };
+  });
+  const { kind, at, r } = composed.base;
+  if (['pool', 'leaves', 'mash'].includes(kind)) discs.push({ c: at, r }), boxes.push({ c: at, hx: r, hz: r });
+  if (!discs.length) return undefined;
+  const minX = Math.min(...boxes.map((d) => d.c[0] - d.hx)), maxX = Math.max(...boxes.map((d) => d.c[0] + d.hx));
+  const minZ = Math.min(...boxes.map((d) => d.c[1] - d.hz)), maxZ = Math.max(...boxes.map((d) => d.c[1] + d.hz));
+  const c: [number, number] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  const reach = Math.max(...discs.map((d) => Math.hypot(d.c[0] - c[0], d.c[1] - c[1]) + d.r));
+  if (idea.ware === 'board') {
+    // Tight to the bread: a finger's width of board round it.
+    const hx = Math.min(16, Math.max(5.5, (maxX - minX) / 2 + 1.5));
+    const hz = Math.min(12, Math.max(4.5, (maxZ - minZ) / 2 + 1.5));
+    return { at: c, r: Math.max(hx, hz), hx, hz };
+  }
+  // A rim's width round the food, and a little room for a piece laid again beside the bunch.
+  // (Skewers need room to be laid again whole, if one rolls.)
+  // (A dinner plate is up to a 32 cm platter: true-size food needs the room.)
+  // (R8: a solo ingredient gets a small plate, a narrower rim's width round it, 15 cm at the least.)
+  const solo = (idea.table?.length ?? 0) === 1;
+  const R = solo ? Math.min(16, Math.max(7.5, reach * 1.08 + 2.4)) : Math.min(16, Math.max(9.5, reach * 1.12 + (idea.layout === 'skewer-platter' ? 5 : 3.6)));
+  return { at: c, r: R, hx: R, hz: R };
+}
+
+function makeWare(idea: DishIdea, seed: number, fit?: WareFit): { pieces: FormPiece[]; floor: (x: number, z: number) => number; rice?: ReturnType<typeof riceBowlParts>; soup?: { level: number; radius: number; under: (x: number, z: number) => number } } {
   switch (idea.ware) {
     case 'plate':
     case 'slate': {
+      if (fit) {
+        // Scaled down to the food: the well, rim and foot keep their shares of the plate.
+        const k = fit.r / DINNER_PLATE.radius;
+        const w = ware({ ...DINNER_PLATE, radius: fit.r, well: DINNER_PLATE.well * k, foot: DINNER_PLATE.foot * k, rim: DINNER_PLATE.rim * (0.75 + 0.25 * k) });
+        w.geometry.translate(fit.at[0], 0, fit.at[1]);
+        return { pieces: [{ role: 'plate', geometry: w.geometry }], floor: (x, z) => w.floor(x - fit.at[0], z - fit.at[1]) };
+      }
       const w = ware(DINNER_PLATE);
       return { pieces: [{ role: 'plate', geometry: w.geometry }], floor: w.floor };
     }
     case 'bowl': {
+      if (idea.base.startsWith('soup:')) {
+        // Soup: always a big deep bowl, the soup a level surface well up its side (the P0 and P1
+        // lists: a shallow pasta bowl read as a plate floating over an oversized shadow).
+        // (A set pudding fills a small dessert bowl nearly to its rim, R7.)
+        const pudding = idea.base === 'soup:pudding';
+        const shape = pudding ? PUDDING_BOWL : SOUP_BOWL;
+        const level = pudding ? 4.6 : SOUP_LEVEL;
+        const w = ware(shape);
+        const edge = innerRadiusAt(shape, level);
+        return { pieces: [{ role: 'plate', geometry: w.geometry }], floor: (x, z) => (Math.hypot(x, z) < edge ? level : w.floor(x, z)), soup: { level, radius: edge, under: w.floor } };
+      }
       const w = ware(PASTA_BOWL);
       return { pieces: [{ role: 'plate', geometry: w.geometry }], floor: w.floor };
     }
@@ -104,7 +199,11 @@ function makeWare(idea: DishIdea, seed: number): { pieces: FormPiece[]; floor: (
       // A generated rice bowl is mixed rice, nearly level, so its toppings sit in the bowl rather
       // than perched on a peak (the fix list, 2026-11-25).
       const mixed = !!idea.layout;
-      const rice = riceBowlParts(seed, mixed ? 0.18 : 0.45, mixed);
+      // At a donburi's true size (real-world-sizes.json: 16 to 18 cm; the Style Lab's bowl is a 13 cm
+      // chawan), so a loaded bowl's toppings have room (R7).
+      const rice = scaledRiceBowl(riceBowlParts(seed, mixed ? 0.18 : 0.45, mixed), RICE_BOWL_SCALE);
+      const wall = new Table(() => 0);
+      wall.add([{ role: 'bowl', geometry: rice.bowl }]);
       const flecks: FormPiece[] = rice.flecks
         ? [
             { role: 'riceFleckGreen', geometry: rice.flecks.green },
@@ -114,28 +213,29 @@ function makeWare(idea: DishIdea, seed: number): { pieces: FormPiece[]; floor: (
         : [];
       return {
         pieces: [
-          { role: 'rice', geometry: rice.rice },
+          { role: 'rice', geometry: rice.rice, noShadow: true },
           ...flecks,
           { role: 'bowl', geometry: rice.bowl },
         ],
-        // The rice inside, the bowl's wall and rim round it (so nothing rolls out through the wall).
-        floor: (x, z) => {
-          const r = Math.hypot(x, z);
-          return r < rice.radius ? rice.surfaceAt(x, z) : r < 7.2 ? 8 : 0;
-        },
+        // The rice inside, the bowl's real wall and rim round it. (A flat ring at 8 cm stood 1.6 cm over
+        // the real rim: pieces landing on it hovered beside the bowl, the P0 list.)
+        floor: (x, z) => (Math.hypot(x, z) < rice.radius ? rice.surfaceAt(x, z) : wall.height(x, z)),
         rice,
       };
     }
     case 'board': {
       // A light wooden board, rounded at its corners and edges, 1.6 cm thick.
-      const board = boardGeometry(30, 1.6, 22);
-      return { pieces: [{ role: 'board', geometry: board }], floor: (x, z) => (Math.abs(x) < 15 && Math.abs(z) < 11 ? 1.6 : 0) };
+      const [bx, bz, hx, hz] = fit ? [fit.at[0], fit.at[1], fit.hx, fit.hz] : [0, 0, 15, 11];
+      const board = boardGeometry(hx * 2, 1.6, hz * 2);
+      board.translate(bx, 0, bz);
+      return { pieces: [{ role: 'board', geometry: board }], floor: (x, z) => (Math.abs(x - bx) < hx && Math.abs(z - bz) < hz ? 1.6 : 0) };
     }
     case 'round': {
       // A round wooden board, 28 cm across, 1.6 cm thick, its edge softly rounded.
-      const board = new CylinderGeometry(14, 13.8, 1.6, 72, 1);
-      board.translate(0, 0.8, 0);
-      return { pieces: [{ role: 'board', geometry: withFrame(board, false) }], floor: (x, z) => (Math.hypot(x, z) < 14 ? 1.6 : 0) };
+      const [bx, bz, R] = fit ? [fit.at[0], fit.at[1], fit.r] : [0, 0, 14];
+      const board = new CylinderGeometry(R, R - 0.2, 1.6, 72, 1);
+      board.translate(bx, 0.8, bz);
+      return { pieces: [{ role: 'board', geometry: withFrame(board, false) }], floor: (x, z) => (Math.hypot(x - bx, z - bz) < R ? 1.6 : 0) };
     }
     case 'glass':
     default:
@@ -164,33 +264,6 @@ function boardGeometry(w: number, h: number, d: number): BufferGeometry {
   return withFrame(g, false);
 }
 
-/** A glass tumbler with a drink in it: the drink's column, a glass base and a lip above it. */
-function drinkPieces(at: [number, number], random: () => number): FormPiece[] {
-  const R = 3.6;
-  // Only a thin lip stands above the drink: the painting cannot see through glass, so a tall clear
-  // wall would read as an opaque white band.
-  const height = 8.4;
-  const fill = 7.8;
-  // The drink: a column, its top a soft dome (froth, a meniscus), its sides a touch tapered.
-  const drink = new LatheGeometry(
-    [new Vector2(0.001, 0.9), new Vector2(R * 0.9, 0.9), new Vector2(R * 0.97, fill * 0.6), new Vector2(R * 0.985, fill), new Vector2(R * 0.7, fill + 0.35), new Vector2(0.001, fill + 0.45)],
-    64,
-  );
-  // The glass: a thick clear base and the rim standing above the drink.
-  const glass = new LatheGeometry(
-    [new Vector2(0.001, 0), new Vector2(R * 0.92, 0), new Vector2(R * 0.95, 0.9), new Vector2(R * 0.9, 0.95), new Vector2(0.001, 0.95)],
-    64,
-  );
-  const rim = new LatheGeometry([new Vector2(R * 0.985, fill), new Vector2(R, height), new Vector2(R * 1.02, height + 0.08), new Vector2(R * 0.96, height), new Vector2(R * 0.95, fill + 0.1)], 64);
-  for (const g of [drink, glass, rim]) g.translate(at[0], 0, at[1]);
-  void random;
-  return [
-    { role: 'drink', geometry: withFrame(drink, false) },
-    { role: 'glass', geometry: withFrame(glass, false) },
-    { role: 'glass', geometry: withFrame(rim, false), doubleSided: true },
-  ];
-}
-
 /** True while pieces lie on the dish: within 17 cm of its middle and not below the table. */
 function onPlate(pieces: FormPiece[], floor?: (x: number, z: number) => number): boolean {
   for (const p of pieces) {
@@ -210,9 +283,11 @@ function onPlate(pieces: FormPiece[], floor?: (x: number, z: number) => number):
  * pieces resting on meshes): a piece floats when its lowest points stand more than 2 mm above
  * whatever lies under them; it overlaps when part of it sinks more than 3 mm into another piece.
  */
-function support(food: FormPiece[][], ground: Table): { floating: number; deepest: number } {
+/** (As steps, R10: a pause after each piece is measured.) */
+function* supportSteps(food: FormPiece[][], ground: Table): Generator<void, { floating: number; deepest: number; gaps: number[]; depths: number[] }> {
   const cell = 0.3;
-  const key = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  // (R10: a number for each cell, not a string: the same cells, many times sooner.)
+  const key = (x: number, z: number) => (Math.floor(x / cell) + 32768) * 65536 + (Math.floor(z / cell) + 32768);
   const samples = food.map((pieces) => {
     const pts: [number, number, number][] = [];
     for (const p of pieces) {
@@ -226,36 +301,129 @@ function support(food: FormPiece[][], ground: Table): { floating: number; deepes
   });
   // Each piece's top and bottom over each cell.
   const tops = samples.map((pts) => {
-    const m = new Map<string, number>();
+    const m = new Map<number, number>();
     for (const [x, y, z] of pts) m.set(key(x, z), Math.max(m.get(key(x, z)) ?? -Infinity, y));
     return m;
   });
   const bottoms = samples.map((pts) => {
-    const m = new Map<string, number>();
+    const m = new Map<number, number>();
     for (const [x, y, z] of pts) m.set(key(x, z), Math.min(m.get(key(x, z)) ?? Infinity, y));
     return m;
   });
   let floating = 0;
   let deepest = 0;
-  samples.forEach((pts, i) => {
+  const gaps: number[] = [];
+  const depths: number[] = food.map(() => 0);
+  yield;
+  for (const [i, pts] of samples.entries()) {
+    yield;
     let lowestGap = Infinity;
     for (const [x, y, z] of pts) {
       let under = ground.height(x, z);
+      const here = key(x, z);
       for (let j = 0; j < tops.length; j++) {
         if (j === i) continue;
-        const t = tops[j].get(key(x, z));
-        const bt = bottoms[j].get(key(x, z));
+        const t = tops[j].get(here);
+        const bt = bottoms[j].get(here);
         if (t === undefined || bt === undefined) continue;
         if (t <= y + 0.3) under = Math.max(under, t);
         // Inside another piece: between its bottom and its top, well below its top.
         if (y > bt + 0.1 && y < t) deepest = Math.max(deepest, Math.min(t - y, y - bt));
+        if (y > bt + 0.1 && y < t) depths[i] = Math.max(depths[i], Math.min(t - y, y - bt));
+        if ((globalThis as { DEBUG_FLOAT?: boolean }).DEBUG_FLOAT && y > bt + 0.1 && y < t && Math.min(t - y, y - bt) > 1) console.log('inside', food[i][0].role, 'in', food[j][0].role, Math.min(t - y, y - bt).toFixed(2), x.toFixed(1), z.toFixed(1));
       }
       lowestGap = Math.min(lowestGap, y - under);
     }
+    gaps[i] = lowestGap;
     if (lowestGap > 0.2) floating++;
     if (lowestGap > 0.2 && (globalThis as { DEBUG_FLOAT?: boolean }).DEBUG_FLOAT) console.log('floating', food[i].map((p) => p.role).join('+'), lowestGap.toFixed(2));
+  }
+  return { floating, deepest, gaps, depths };
+}
+
+/**
+ * A spread on a slice of toast (R10 Group 3): a thin layer (0.3 cm) laid over its top, a little in
+ * from the crust, its edge soft and uneven as a knife leaves it.
+ */
+function spreadOn(toastPieces: FormPiece[], random: () => number): FormPiece {
+  const b = boundsOf(toastPieces);
+  const hx = (b.max.x - b.min.x) / 2 - 0.55;
+  const hz = (b.max.z - b.min.z) / 2 - 0.55;
+  const ph = random() * 6;
+  const g = pool({
+    at: [0, 0],
+    depth: 0.3,
+    floor: () => 0,
+    edge: 0.4,
+    // A rounded rectangle, its edge wandering where the knife stopped.
+    outline: (a) => {
+      const c = Math.abs(Math.cos(a)) / hx;
+      const s2 = Math.abs(Math.sin(a)) / hz;
+      return (1 / Math.pow(c ** 4 + s2 ** 4, 0.25)) * (1 + 0.05 * Math.sin(a * 5 + ph) + 0.03 * Math.sin(a * 11 + ph));
+    },
+    bumps: (x, z) => 0.05 * Math.sin(x * 2.1 + ph) * Math.sin(z * 1.7 - ph),
+    rings: 14,
+    segments: 64,
   });
-  return { floating, deepest };
+  const geometry = withFrame(g, false);
+  // The toast's top, under the spread's middle (its crumb dips a little: it sits just into it).
+  geometry.translate((b.min.x + b.max.x) / 2, b.max.y - 0.12, (b.min.z + b.max.z) / 2);
+  return { role: 'spread', geometry };
+}
+
+/** A slit through a rim garnish: the triangles where the glass wall (below the rim) passes through it. */
+function slit(geometry: BufferGeometry, axis: [number, number], r: number, rimY: number): BufferGeometry {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  const pos = flat.getAttribute('position');
+  const keep: number[] = [];
+  for (let t = 0; t < pos.count; t += 3) {
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < 3; k++) (x += pos.getX(t + k) / 3), (y += pos.getY(t + k) / 3), (z += pos.getZ(t + k) / 3);
+    const inWall = y < rimY + 0.05 && Math.abs(Math.hypot(x - axis[0], z - axis[1]) - r) < 0.14;
+    if (!inWall) keep.push(t, t + 1, t + 2);
+  }
+  if (keep.length === pos.count) return geometry;
+  const out = new BufferGeometry();
+  for (const name of Object.keys(flat.attributes)) {
+    const a = flat.getAttribute(name);
+    const data = new Float32Array(keep.length * a.itemSize);
+    keep.forEach((i, j) => {
+      for (let c = 0; c < a.itemSize; c++) data[j * a.itemSize + c] = a.array[i * a.itemSize + c] as number;
+    });
+    out.setAttribute(name, new BufferAttribute(data, a.itemSize));
+  }
+  return out;
+}
+
+/**
+ * A piece tucked under another's bulging side (a cheese crumble under a hasselback potato) is slid
+ * out from under it, away from that piece's middle. False when it is not under a side (it is sunk
+ * into a top, and is lifted instead).
+ */
+function slideOut(food: FormPiece[][], i: number, depth: number, anySide = false): boolean {
+  const mine = boundsOf(food[i]);
+  const [mx, mz] = [(mine.min.x + mine.max.x) / 2, (mine.min.z + mine.max.z) / 2];
+  // The piece it is in: the one it overlaps most, seen from above.
+  let host: Box3 | null = null;
+  let most = 0;
+  food.forEach((pieces, k) => {
+    if (k === i) return;
+    const b = boundsOf(pieces);
+    const ox = Math.min(mine.max.x, b.max.x) - Math.max(mine.min.x, b.min.x);
+    const oz = Math.min(mine.max.z, b.max.z) - Math.max(mine.min.z, b.min.z);
+    if (ox <= 0 || oz <= 0 || ox * oz <= most) return;
+    (host = b), (most = ox * oz);
+  });
+  const h = host as Box3 | null;
+  if (!h) return false;
+  // (Sunk into the other's top, it is lifted instead, unless the caller slides it whatever its side.)
+  if (!anySide && (mine.min.y >= (h.min.y + h.max.y) / 2 || mine.max.y >= h.max.y)) return false;
+  const [hx, hz] = [(h.min.x + h.max.x) / 2, (h.min.z + h.max.z) / 2];
+  const d = Math.hypot(mx - hx, mz - hz) || 1;
+  // (Whatever its side: in small steps, so it stops as soon as it is clear and still touches.)
+  const step = anySide ? 0.25 : depth + 0.2;
+  for (const piece of food[i]) piece.geometry.translate(((mx - hx) / d) * step, 0, ((mz - hz) / d) * step);
+  return true;
 }
 
 /** The longest side of pieces seen from above (cm). */
@@ -271,8 +439,20 @@ function footprintOf(pieces: FormPiece[]): number {
   return Math.max(maxX - minX, maxZ - minZ);
 }
 
-/** The QA of the last build of each dish (by catalogue id): physics, and how close the food sits. */
-export const LAST_QA = new Map<string, PhysicsReport & Cohesion>();
+/** The QA of the last build of each dish (by catalogue id): the layout checks, and how close the food sits. */
+export const LAST_QA = new Map<string, LayoutReport & Cohesion>();
+
+/** The layout checks (R10): measured on the shapes as laid. */
+export interface LayoutReport {
+  /** Pieces whose lowest points stand clear of whatever lies under them. */
+  floating: number;
+  /** The deepest a piece sits inside another (cm). */
+  deepest: number;
+  /** Pieces outside their ware (over the rim, on the table). */
+  outside: number;
+  /** R10 Group 3: how many pieces of each part (`ingredient:form`) are on the plate, as built. */
+  counts?: Record<string, number>;
+}
 
 export interface Cohesion {
   /** The widest gap (cm, seen from above) between a piece and its nearest neighbour. */
@@ -290,13 +470,84 @@ export interface Cohesion {
   towering?: number;
   /** Generated dishes: the highest food point above the ware's floor or its base (cm; garnish left out). */
   maxFoodHeight?: number;
+  /** The ingredients of every food piece that ended on the dish (after physics and replating). */
+  served?: string[];
+  /** Pieces loose on the table outside the vessel, the planned side pieces aside (0 passes, R7). */
+  loose?: number;
 }
 
-/**
- * The cohesion QA (the user, 2026-11-22: "the elements are a lot of times too far apart"): for each
- * piece of food, seen from above, the gap to its nearest neighbour.
- */
-function cohesion(food: FormPiece[][]): Cohesion {
+
+/** The nearest pair of points between a piece and the food already laid, seen from above (gap, and the way to it). */
+function nearestPair(pieces: FormPiece[], food: FormPiece[][]): { gap: number; dx: number; dz: number } | null {
+  const sample = (list: FormPiece[], most: number) => {
+    const pts: [number, number][] = [];
+    for (const p of list) {
+      const pos = p.geometry.getAttribute('position');
+      const step = Math.max(1, Math.floor(pos.count / most));
+      for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getZ(i)]);
+    }
+    return pts;
+  };
+  const a = sample(pieces, 120);
+  let best: { gap: number; dx: number; dz: number } | null = null;
+  for (const other of food)
+    for (const [bx, bz] of sample(other, 120))
+      for (const [ax, az] of a) {
+        const d = Math.hypot(bx - ax, bz - az);
+        if (!best || d < best.gap) best = { gap: d, dx: bx - ax, dz: bz - az };
+      }
+  return best;
+}
+
+/** For each point of `a`, the distance to the nearest point of the `others` (Infinity if none). */
+function nearestEach(a: [number, number][], others: [number, number][][]): number[] {
+  const size = 0.5;
+  const grid = new Map<number, [number, number][]>();
+  const key = (x: number, z: number) => x * 73856093 + z * 19349663;
+  for (const pts of others)
+    for (const q of pts) {
+      const k = key(Math.floor(q[0] / size), Math.floor(q[1] / size));
+      const list = grid.get(k);
+      if (list) list.push(q);
+      else grid.set(k, [q]);
+    }
+  return a.map(([ax, az]) => {
+    if (!grid.size) return Infinity;
+    let best = Infinity;
+    const cx = Math.floor(ax / size);
+    const cz = Math.floor(az / size);
+    for (let r = 0; ; r++) {
+      // Every point in ring r is at least (r - 1) cells away.
+      if ((r - 1) * size >= best || r > 400) break;
+      for (let x = cx - r; x <= cx + r; x++)
+        for (let z = cz - r; z <= cz + r; z++) {
+          if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) !== r) continue;
+          const list = grid.get(key(x, z));
+          if (list) for (const [bx, bz] of list) best = Math.min(best, Math.hypot(bx - ax, bz - az));
+        }
+    }
+    return best;
+  });
+}
+
+/** An outline's box seen from above: [min x, min z, max x, max z]. */
+function outlineBox(pts: [number, number][]): number[] {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, z] of pts) (b[0] = Math.min(b[0], x)), (b[1] = Math.min(b[1], z)), (b[2] = Math.max(b[2], x)), (b[3] = Math.max(b[3], z));
+  return b;
+}
+
+function cohesion(food: FormPiece[][], anchors: FormPiece[][] = []): Cohesion {
+  // Anchors (a drink's glass) are neighbours the food may touch, but are not measured themselves.
+  const anchorOutlines = anchors.map((pieces) => {
+    const pts: [number, number][] = [];
+    for (const p of pieces) {
+      const pos = p.geometry.getAttribute('position');
+      const step = Math.max(1, Math.floor(pos.count / 400));
+      for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getZ(i)]);
+    }
+    return pts;
+  });
   const outlines = food.map((pieces) => {
     const pts: [number, number][] = [];
     for (const p of pieces) {
@@ -308,13 +559,20 @@ function cohesion(food: FormPiece[][]): Cohesion {
   });
   let widestGap = 0;
   let apart = 0;
-  if (outlines.length < 2) return { widestGap, apart };
+  if (outlines.length + anchorOutlines.length < 2) return { widestGap, apart };
+  // (R10: each outline's box first; a pair whose boxes are already farther apart than the nearest
+  // found so far cannot be nearer, so its points are not compared. The same answer, much sooner.)
+  const every = [...outlines, ...anchorOutlines];
+  const boxes = every.map(outlineBox);
+  const apartBoxes = (p: number[], q: number[]) => Math.hypot(Math.max(0, p[0] - q[2], q[0] - p[2]), Math.max(0, p[1] - q[3], q[1] - p[3]));
   outlines.forEach((a, i) => {
     let nearest = Infinity;
-    outlines.forEach((b, j) => {
-      if (i === j) return;
+    const order = every.map((_, j) => j).filter((j) => j !== i).sort((p, q) => apartBoxes(boxes[i], boxes[p]) - apartBoxes(boxes[i], boxes[q]));
+    for (const j of order) {
+      if (apartBoxes(boxes[i], boxes[j]) >= nearest) break;
+      const b = every[j];
       for (const [ax, az] of a) for (const [bx, bz] of b) nearest = Math.min(nearest, Math.hypot(ax - bx, az - bz));
-    });
+    }
     widestGap = Math.max(widestGap, nearest);
     if (nearest > 1) apart++;
   });
@@ -322,7 +580,7 @@ function cohesion(food: FormPiece[][]): Cohesion {
 }
 
 /** Forms that should lie flat (cut face or belly down): one tipped past 35 degrees is on its edge. */
-const LIES_FLAT = new Set(['wheel', 'slice', 'strip', 'fillet', 'half', 'wedge', 'leaf', 'chip', 'toast', 'mash', 'pancake', 'omelette', 'egg', 'steak', 'torn']);
+const LIES_FLAT = new Set(['wheel', 'slice', 'strip', 'fillet', 'half', 'wedge', 'leaf', 'chip', 'toast', 'mash', 'pancake', 'omelette', 'egg', 'steak', 'torn', 'halfmoon', 'shaving', 'ring', 'crumb', 'mince']);
 
 function boundsOf(pieces: FormPiece[]): Box3 {
   const box = new Box3();
@@ -333,16 +591,16 @@ function boundsOf(pieces: FormPiece[]): Box3 {
   return box;
 }
 
-function centreOf(pieces: FormPiece[]): [number, number] {
-  const b = boundsOf(pieces);
-  return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
-}
-
 /**
  * How high a piece's lowest point sits above what it should rest on (cm), measured where its
  * footprint is: near 0 when it lies on the plate or its base, a centimetre or more when it rests on
  * another loose piece.
  */
+function centreOf(pieces: FormPiece[]): [number, number] {
+  const b = boundsOf(pieces);
+  return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
+}
+
 function liftAbove(pieces: FormPiece[], base: Table): number {
   let low = Infinity;
   for (const p of pieces) {
@@ -378,23 +636,64 @@ function offCentre(food: FormPiece[][], heroCount: number): number {
 
 /** Build a composed dish from its plan. */
 export function composedBuilder(original: DishIdea): FormBuilder {
-  return ({ seed }) => {
+  const steps = composedSteps(original);
+  return (options) => drain(steps(options.seed, Infinity));
+}
+
+/**
+ * The composer as steps (R10, the Cook lag): a pause after every piece is built (and inside the
+ * slow ones, slices.ts) and after every step of the physics, so the kitchen can build a dish while
+ * the painted transition keeps playing. `budgetMs` is how long each slice may run (Infinity: in one go).
+ */
+export function composedSteps(original: DishIdea): (seed: number, budgetMs: number) => Generator<void, FormPiece[]> {
+  return function* (seed, budgetMs) {
+    const inSlices = <T>(build: (random: () => number) => T, random: () => number): Generator<void, T> =>
+      sliced(build, random, () => budgetMs);
     const idea = effectiveIdea(original);
     const random = seededRandom(seed ^ 0xc0de);
     const composed: ComposedPlan = planFor(original);
     const seared = isCooked(idea);
     void seared;
-    const w = makeWare(idea, seed);
+    const fit = fitWare(idea, composed);
+    const w = budgetMs === Infinity ? makeWare(idea, seed, fit) : yield* inSlices(() => makeWare(idea, seed, fit), Math.random);
+    yield;
+    // Plates and bowls cast from their foot only (R7: the whole ware's shadow fell offset and bigger
+    // than it under the high key light, a hard blue second plate).
+    w.pieces = w.pieces.map((piece) => {
+      if (!['plate', 'bowl'].includes(piece.role)) return piece;
+      piece.geometry.computeBoundingBox();
+      const b = piece.geometry.boundingBox!;
+      return { ...piece, shadowBelow: Math.min(1, 1.0 / Math.max(0.5, b.max.y - b.min.y)) };
+    });
+    /** True when a spot (with a half size) lies on the ware's top. */
+    const onTheWare = (c: [number, number], hx: number, hz: number, margin = 1.2): boolean => {
+      // Beside a glass: on the table, clear of the glass (a broccoli head was laid on its rim).
+      if (served) return Math.hypot(c[0] - baseAt[0], c[1] - baseAt[1]) - Math.max(hx, hz) > glassRadius(served.kind) + 0.2 && Math.hypot(c[0] - baseAt[0], c[1] - baseAt[1]) < 14;
+      if (fit && idea.ware === 'board') return Math.abs(c[0] - fit.at[0]) + hx < fit.hx - margin * 0.66 && Math.abs(c[1] - fit.at[1]) + hz < fit.hz - margin * 0.66;
+      if (fit) return Math.hypot(c[0] - fit.at[0], c[1] - fit.at[1]) + Math.max(hx, hz) < fit.r - margin;
+      // (R8: the rice bowl at its donburi size, as it is built.)
+      if (idea.ware === 'deep') return Math.hypot(c[0], c[1]) + Math.max(hx, hz) < WARE_PLAN.deep.reach * RICE_BOWL_SCALE + 0.5;
+      return idea.ware === 'board' ? Math.abs(c[0]) + hx < 13.5 && Math.abs(c[1]) + hz < 9.5 : Math.hypot(c[0], c[1]) + Math.max(hx, hz) < Math.max(WARE_PLAN[idea.ware].reach + 0.5, WARE_PLAN[idea.ware].plate - 1.5);
+    };
     const table = new Table(w.floor);
-    // Real physics where it is loaded (the dish pages, the tests); the height map otherwise.
-    const physics = physicsReady() ? new PhysicsPlate() : null;
+    // R10 (item c): a dish is laid out by rules, never by a physics settle. Each piece is set where
+    // the layout puts it and snapped down onto the surface under it (the height map: the ware, its
+    // rice, sauce or soup, or the layer beneath), sunk a little where that surface is soft.
 
     const parts: FormPiece[] = [];
+    /** The drink's glass, when the dish is a drink. */
+    let served: Glass | undefined;
     const late: FormPiece[] = [...w.pieces];
 
     // The base.
     const { kind, what, at: baseAt, r: baseR } = composed.base;
-    if (kind === 'pool' || kind === 'soup' || kind === 'mash') {
+    if (kind === 'soup' && w.soup) {
+      // The soup's surface: a level disc meeting the bowl's side, a soft meniscus at its edge.
+      const { level, radius } = w.soup;
+      const geometry = pool({ outline: () => radius + 0.05, at: [0, 0], depth: 0.35, edge: 0.12, floor: () => level - 0.35, rings: 36, segments: 110 });
+      // (Inside the bowl it casts nothing: its disc fell through to the table as a second bowl, R7.)
+      late.push({ role: 'pool', geometry, noShadow: true });
+    } else if (kind === 'pool' || kind === 'soup' || kind === 'mash') {
       const depth = kind === 'soup' ? 1.4 : kind === 'mash' ? 0.9 : 0.32;
       const geometry = pool({
         outline: wobble(baseR, [[3, 0.025, random() * 6], [5, 0.02, random() * 6], [7, 0.012, random() * 6]]),
@@ -409,29 +708,39 @@ export function composedBuilder(original: DishIdea): FormBuilder {
       table.add([{ role: 'pool', geometry }]);
       late.push({ role: 'pool', geometry });
     } else if (kind === 'leaves') {
-      // A bed of leaves fanned round the middle, tips out, each its own size and turn.
-      const n = 7;
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2 + signed(random) * 0.2;
-        const long = (what === 'romaine' ? 9 : what === 'cabbage' ? 7.5 : 6.5) * (0.85 + random() * 0.25);
-        const g = leafPiece({
-          base: new Vector3(baseAt[0] + Math.cos(a) * 1.2, 0, baseAt[1] + Math.sin(a) * 1.2),
-          turn: -a,
-          length: long,
-          width: long * (what === 'romaine' ? 0.42 : 0.62),
-          lift: (d) => 0.9 * (d / long) ** 2 + 0.15,
-          fold: 0.45,
-          twist: signed(random) * 0.25,
-          rows: 12,
-          cols: 6,
-        });
-        const leaf = table.rest([{ role: 'bed', geometry: g, doubleSided: true }], { tilt: 0.1 });
-        parts.push(...leaf);
+      // A tossed, mounded nest of leaves (item 8, never a flat star): three tiers, each set down on
+      // the ones below, the outer leaves lying low with their tips out, the inner ones shorter and
+      // cupped higher, every leaf its own size, turn, fold and twist.
+      const tiers = [
+        { n: 7, at: 1.5, size: 1, lift: 0.9, fold: 0.4 },
+        { n: 5, at: 0.8, size: 0.85, lift: 1.7, fold: 0.6 },
+        { n: 3, at: 0.25, size: 0.68, lift: 2.3, fold: 0.75 },
+      ];
+      for (const [t, tier] of tiers.entries()) {
+        for (let k = 0; k < tier.n; k++) {
+          const a = (k / tier.n) * Math.PI * 2 + t * 0.45 + signed(random) * 0.35;
+          const long = (what === 'romaine' ? 9 : what === 'cabbage' ? 7.5 : 6.5) * tier.size * (0.85 + random() * 0.3);
+          const g = leafPiece({
+            base: new Vector3(baseAt[0] + Math.cos(a) * tier.at, 0, baseAt[1] + Math.sin(a) * tier.at),
+            turn: -a + signed(random) * 0.3,
+            length: long,
+            width: long * (what === 'romaine' ? 0.42 : 0.62),
+            lift: (d) => tier.lift * (d / long) ** 1.6 + 0.15,
+            fold: tier.fold + signed(random) * 0.15,
+            twist: signed(random) * 0.45,
+            rows: 12,
+            cols: 6,
+          });
+          const leaf = table.rest([{ role: 'bed', geometry: g, doubleSided: true }], { tilt: 0.25 });
+          parts.push(...leaf);
+        }
       }
     } else if (kind === 'drink') {
-      const glassParts = drinkPieces(baseAt, random);
-      table.add(glassParts);
-      late.push(...glassParts);
+      // The glass for this drink (item 12): picked by the drink, the drink inside it, ice when cold.
+      const kindOfGlass = glassFor(idea.base, idea.glass);
+      served = glass(kindOfGlass, baseAt, random, takesIce(idea.base, kindOfGlass));
+      table.add(served.pieces.filter((piece) => !['glassGlint', 'ice'].includes(piece.role)));
+      late.push(...served.pieces);
     }
 
     // Plated tier by tier, like by hand: the hero, then the medium pieces, then the small ones.
@@ -449,8 +758,6 @@ export function composedBuilder(original: DishIdea): FormBuilder {
     // The ground alone (ware, sauce, leaves, glass), for the support check after plating.
     const groundOnly = new Table(w.floor);
     const groundList: FormPiece[] = [];
-    // The ground the food falls onto: the ware, its sauce, its leaves, the glass, as one height field.
-    physics?.addHeightfield((x, z) => table.height(x, z), 16, 0.2);
     // What the next layer lands on: the ground (sauce, leaves, glass) and every settled piece.
     const settled: FormPiece[] = [...parts, ...late.filter((p) => p.role !== 'plate' && p.role !== 'board')];
     groundOnly.add(settled);
@@ -464,53 +771,23 @@ export function composedBuilder(original: DishIdea): FormBuilder {
     };
     /** The planned stacks the layouts allow, with their most extra height (cm): fries in two layers. */
     // Crispy garlic and crumbs are garnish-sized: like the shavings, they may lie over the food.
-    const stackAllowance = (p: Placed) => (p.part.form === 'fries' ? 2.6 : ['chip', 'crumble'].includes(p.part.form) ? 6 : 0.4);
+    // A pancake stack is the one tall exception (item 5): three or four high.
+    // (R10: on a platform a topping may lie over one layer of flat slices: spread, slices, then herbs.)
+    const stackAllowance = (p: Placed) => (p.part.form === 'fries' ? 2.6 : platformDish && (p.layer ?? 0) > 0 && LIES_FLAT.has(p.part.form) ? 0.9 : p.part.form === 'pancake' ? 6 : ['chip', 'crumble'].includes(p.part.form) ? 6 : 0.4);
     /** A piece that stands on its edge (when it should lie flat) or is piled on another loose piece. */
     const towers = (pieces: FormPiece[]): boolean => {
       const p = placedOf.get(pieces);
-      if (!p || !physics) return false;
+      if (!p) return false;
       const dbg = (globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER;
-      // Face down is still lying flat (a chip or a slice that flipped): measure from whichever face is down.
-      const tilt = Math.min(physics.tiltOf(pieces), 180 - physics.tiltOf(pieces));
-      if (LIES_FLAT.has(p.part.form) && tilt > 35) {
-        if (dbg) console.log('edge', p.part.ingredient, p.part.form, tilt.toFixed(0));
-        return true;
-      }
       const lift = liftAbove(pieces, baseUnder(p));
       if (dbg && lift > stackAllowance(p)) console.log('piled', p.part.ingredient, p.part.form, lift.toFixed(2));
       return lift > stackAllowance(p);
     };
-    /** The nearest place touching the bunch where nothing loose lies under the piece's footprint. */
-    const freeSpot = (copy: FormPiece[], now: FormPiece[], here: Table, p: Placed): [number, number] | null => {
-      const base = baseUnder(p);
-      const box = boundsOf(copy);
-      const hx = (box.max.x - box.min.x) / 2;
-      const hz = (box.max.z - box.min.z) / 2;
-      const from = centreOf(now);
-      const planned: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
-      for (let r = 0; r <= 7; r += 0.35) {
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * Math.PI * 2;
-          const c: [number, number] = [from[0] + Math.cos(a) * r, from[1] + Math.sin(a) * r];
-          const probes: [number, number][] = [];
-          for (const u of [-0.85, 0, 0.85]) for (const v of [-0.85, 0, 0.85]) probes.push([c[0] + u * hx, c[1] + v * hz]);
-          const clear = probes.every(([x, z]) => here.height(x, z) - base.height(x, z) < 0.15);
-          // Touching the bunch: food just past its edge on at least one side (never a lonely island).
-          const reachOut = Math.max(hx, hz) + 0.6;
-          let touching = r === 0;
-          for (let j = 0; j < 12 && !touching; j++) {
-            const b = (j / 12) * Math.PI * 2;
-            const [x, z] = [c[0] + Math.cos(b) * reachOut, c[1] + Math.sin(b) * reachOut];
-            if (here.height(x, z) - base.height(x, z) > 0.2) touching = true;
-          }
-          const onWare = idea.ware === 'board' ? Math.abs(c[0]) + hx < 13.5 && Math.abs(c[1]) + hz < 9.5 : Math.hypot(c[0], c[1]) + Math.max(hx, hz) < Math.max(WARE_PLAN[idea.ware].reach + 0.5, WARE_PLAN[idea.ware].plate - 1.5);
-          // The shift from where the laid copy sits to the free spot.
-          if (clear && onWare && touching) return [c[0] - planned[0], c[1] - planned[1]];
-        }
-      }
-      return null;
-    };
     let heroFood = -1;
+    let syrupPoured = false;
+    /** Ingredients set straight onto a glass's rim (outside the physics). */
+    const rimServed: string[] = [];
+    const rimParts: string[] = [];
     // Which plan entry each drop came from, and the hero's pieces (the base a platform's toppings rest on).
     const placedOf = new Map<FormPiece[], Placed>();
     const heroPieces: FormPiece[] = [];
@@ -520,171 +797,512 @@ export function composedBuilder(original: DishIdea): FormBuilder {
       if (!group) continue;
       // Food before the second layer is the hero.
       if (heroFood < 0 && food.length) heroFood = food.length;
-      const dropped: FormPiece[][] = [];
-      const held: FormPiece[][] = [];
-      // Each drop as it started, for plating it again if it slips off the ware.
-      const copies = new Map<FormPiece[], FormPiece[]>();
-      // The spawn heights: everything already settled, plus this layer's drops as they are made.
-      const spawn = new Table(w.floor);
-      spawn.add(settled);
       for (const p of group) {
         const elementSeed = (seed + p.index * 7919 + p.part.ingredient.length * 104729) >>> 0;
-        const element = makeElement(p.part, random, elementSeed);
+        const element = budgetMs === Infinity ? makeElement(p.part, random, elementSeed) : yield* inSlices((replayed) => makeElement(p.part, replayed, elementSeed), random);
+        // R10 Group 3: a toast carries its spread first, as one piece with it (the layer under the slices).
+        if (p.part.form === 'toast' && idea.spread) element.push(spreadOn(element, random));
+        yield;
         // A traced piece is cut to its real size in the reference (its longest side, seen from above).
-        const scale = p.target ? p.target / Math.max(0.1, footprintOf(element)) : p.scale;
-        const turned = posed(element, { scale, turn: (-p.angle * Math.PI) / 180 });
-        const lifted = posed(turned, { at: [p.at[0], 20, p.at[1]] });
+        // (R8: a drumstick is 12 cm long whatever the ware, never stretched to fill a rice bowl.)
+        const scale = p.part.form === 'drumstick' ? 12 / Math.max(0.1, footprintOf(element)) : p.target ? p.target / Math.max(0.1, footprintOf(element)) : p.scale;
+        // (R8: a sliced steak's cut faces, pink inside the crust, look toward the camera at +z.)
+        const angle = p.part.form === 'steak' ? signed(random) * 18 : p.angle;
+        const turned = posed(element, { scale, turn: (-angle * Math.PI) / 180 });
+        // (R8: a piece by a glass stands in front of it, toward the camera at +z, never hidden behind it.)
+        const z = served && kind === 'drink' && p.at[1] < baseAt[1] ? 2 * baseAt[1] - p.at[1] : p.at[1];
+        const lifted = posed(turned, { at: [p.at[0], 20, z] });
         // On a drink, the hero garnish sits on the glass's rim.
         // (Only the first: an Unhinged heap of fruit sits on the table round the glass's foot.)
-        if (kind === 'drink' && p.size === 'big' && p.index === 0) {
-          const rim = posed(turned, { at: [baseAt[0] + 3.2, 9.4, baseAt[1] + 0.8], tip: 0 });
+        // (Only a cut of fruit or vegetable goes on the rim; a piece of meat or bread sits beside.)
+        const rimCut = ['wheel', 'slice', 'wedge', 'half', 'strip', 'berry', 'cube', 'leaf'].includes(p.part.form) && !['steak', 'salmon', 'chicken', 'eggs', 'baguette', 'potato', 'cheese', 'butter', 'garlic'].includes(p.part.ingredient);
+        // A citrus wheel or wedge beside the drink goes on the rim too (R4: one lay flat by the glass),
+        // a second garnish on the far side of the rim.
+        const citrusRim = ['lemon', 'lime', 'orange'].includes(p.part.ingredient) && ['wheel', 'wedge'].includes(p.part.form) && rimServed.length < 2 && !rimServed.includes(p.part.ingredient);
+        // (A cap of cream or foam always sits on the drink, never on the table beside it: R7, the
+        // Limonada's cream lay by the glass like a crumpled paper.)
+        if (kind === 'drink' && served && ((p.size === 'big' && p.index === 0 && (rimCut || isComponent(p.part.ingredient))) || (citrusRim && rimServed.length > 0) || isComponent(p.part.ingredient))) {
+          // Every garnish stands upright on the rim through a slit (Group 3): the rim runs two fifths
+          // of the way into it, half of it hangs outside the glass, and it leans about 12 degrees out.
+          // Only a leaf floats in the drink.
+          // (Whipped cream, a staple cap on a drink with nothing to cut, sits on the drink, not the rim.)
+          const onRim = p.part.form !== 'leaf' && !isComponent(p.part.ingredient);
+          // (R10 Group 3: on the side, its face to the camera, so it reads as slid onto the rim.)
+          const a = Math.PI * (rimServed.length ? 1.9 : 1.06);
+          const radial = new Vector3(Math.cos(a), 0, Math.sin(a));
+          const tangent = new Vector3(-Math.sin(a), 0, Math.cos(a));
+          // Flat cuts are stood up, their face to the side (turned a quarter round the radial line).
+          const standUp = ['wheel', 'slice', 'wedge', 'half', 'strip'].includes(p.part.form);
+          // At true size, never the ware's fit scale (R4: the strawberry on the rim read as a big
+          // wedge): a citrus wheel at most 5.5 cm, any other cut at most 3.2 cm (a small half berry).
+          const own = posed(element, { turn: (-p.angle * Math.PI) / 180 });
+          const most = Math.max(0.1, footprintOf(own), boundsOf(own).max.y - boundsOf(own).min.y);
+          const cap = ['lemon', 'lime', 'orange'].includes(p.part.ingredient) ? 5.5 : 3.2;
+          const sized = most > cap ? posed(own, { scale: cap / most }) : own;
+          const stood = onRim && standUp ? posed(sized, new Matrix4().makeRotationAxis(radial, Math.PI / 2)) : onRim ? sized : turned;
+          // Then tipped outward (a turn about the tangent moves the top out for a negative angle).
+          const upright = onRim ? posed(stood, new Matrix4().makeRotationAxis(tangent, (-12 * Math.PI) / 180)) : stood;
+          const box = boundsOf(upright);
+          const [cx, cz] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+          const height = box.max.y - box.min.y;
+          const spot: [number, number] = onRim
+            ? [baseAt[0] + radial.x * served.rim.r, baseAt[1] + radial.z * served.rim.r]
+            : [baseAt[0] + served.level.r * 0.25, baseAt[1] + served.level.r * 0.2];
+          // (R10 Group 3: the slit runs to its middle, so its middle sits on the rim and it hangs half below,
+          // touching the glass, never perched above it.)
+          const y = onRim ? served.rim.y - box.min.y - 0.55 * height : served.level.y - box.min.y - 0.45 * height;
+          // Its shadow under the high light fell at the glass's foot like a grey pebble: none.
+          let rim = posed(upright, { at: [spot[0] - cx, y, spot[1] - cz] }).map((piece) => ({ ...piece, noShadow: true }));
+          // (R10 Group 3: a rim garnish has its cut, a slit from its edge to its middle where the
+          // glass wall passes through it.)
+          if (onRim && standUp) rim = rim.map((piece) => ({ ...piece, geometry: slit(piece.geometry, baseAt, served.rim.r, served.rim.y) }));
           parts.push(...rim);
+          rimServed.push(p.part.ingredient);
+          rimParts.push(`${p.part.ingredient}:${p.part.form}`);
           continue;
         }
         const flat = ['wheel', 'slice', 'leaf', 'egg', 'toast', 'mash'].includes(p.part.form);
-        if (physics && p.part.form === 'leaf') {
-          // A leaf drapes over what is under it (the earlier leaves of its layer included) and is
-          // held there, like a leaf laid down by hand.
-          // It falls straight down without turning, so it lands touching what is under it (draped by
-          // height map it hovered up to a centimetre over cubes and mushrooms).
-          const start = spawn.rest(lifted, { tilt: 0.15, add: true });
-          physics.drop(start, { lift: 0.4, straightDown: true, noTurn: true });
-          dropped.push(start);
-          food.push(start);
-          parts.push(...start);
-        } else if (physics) {
-          // Set down above everything already there, this layer's earlier drops included, so no two
-          // pieces start inside each other (the engine would shove them apart and fling them).
-          const start = spawn.rest(lifted, { tilt: 0, add: true });
-          copies.set(start, start.map((piece) => ({ ...piece, geometry: piece.geometry.clone() })));
-          // Platforms (a rösti, a pancake, a cake, toast, an omelette, a fried egg) fall flat and never
-          // turn: they tipped onto their edges. On a platform layout their toppings keep the way they
-          // were laid too, and fall straight down onto it rather than tumbling off.
-          const flatPlatform = ['mash', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg'].includes(p.part.form) || p.part.ingredient === 'tart';
-          const onPlatform = platformDish && (p.layer ?? 0) > 0;
-          // Skewers are rigid and round: left free they rolled apart; they fall as the bundle was laid.
-          const skewer = p.part.form === 'skewer';
-          // A generated dish's flat pieces (slices, wheels, wedges, halves, fillets, chips) keep the way
-          // they were laid as they fall, so they land flat, never on an edge (the fix list, P0).
-          // Library components (a tart, a quenelle, cream, a tuile, a smear) are set down as made.
-          const keepsFlat = !!idea.layout && (LIES_FLAT.has(p.part.form) || isComponent(p.part.ingredient));
-          physics.drop(start, { lift: 1.0, noTurn: flatPlatform || onPlatform || skewer || keepsFlat, straightDown: skewer });
-          placedOf.set(start, p);
-          if (p.size === 'big') heroPieces.push(...start);
-          dropped.push(start);
-          food.push(start);
-          parts.push(...start);
-        } else {
-          const sink = kind === 'soup' ? 0.6 : kind === 'pool' || kind === 'mash' ? 0.12 : 0.04;
-          parts.push(...table.rest(lifted, { tilt: flat ? 0.15 : 0.3, sink }));
+        // Snapped down onto what is under it: a third of its height into rice or a soup, a little into
+        // a sauce or a mash, resting on toast, a plate or the layer beneath. A platform (toast, a
+        // pancake, a rösti) and a flat cut stay as they were laid; the rest may rock a little to rest.
+        const box0 = boundsOf(lifted);
+        const cx = (box0.min.x + box0.max.x) / 2;
+        const cz = (box0.min.z + box0.max.z) / 2;
+        const ownHeight = box0.max.y - box0.min.y;
+        const intoRice = !!w.rice && (p.layer ?? 0) === 0 && !platformDish;
+        // (A leaf is soft: it settles into what is under it, the way a laid leaf flattens a little.)
+        const sink = kind === 'soup' || intoRice ? ownHeight / 3 : p.part.form === 'leaf' ? 0.3 : p.part.form === 'crumble' ? 0.4 : kind === 'pool' || kind === 'mash' ? 0.12 : 0.03;
+        const level = ['mash', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg'].includes(p.part.form) || p.part.ingredient === 'tart' || p.part.form === 'skewer' || (!!idea.layout && (LIES_FLAT.has(p.part.form) || isComponent(p.part.ingredient)));
+        void cx;
+        void cz;
+        const restOpts = { tilt: level ? 0 : flat ? 0.15 : 0.3, sink, add: false };
+        // Where it may go: not piled on another loose piece (a platform, toast or omelette, not on
+        // another platform at all), and inside its ware.
+        const platformForm = ['toast', 'omelette', 'egg'].includes(p.part.form);
+        const loose = kind !== 'drink';
+        const base = platformForm ? groundOnly : baseUnder(p);
+        const allowance = platformForm ? 0.3 : stackAllowance(p);
+        const fits = (candidate: FormPiece[]) =>
+          (!loose || p.part.form === 'pancake' || liftAbove(candidate, base) <= allowance) && (idea.ware === 'glass' || onPlate(candidate, w.floor));
+        // (Spots are tried level, which is quick; the one chosen is then let rock to rest.)
+        // (It sinks only into the ground it lies on, rice, soup, sauce: on another piece it rests.)
+        const at = (dx: number, dz: number, rock = false) => {
+          const placed = table.rest(posed(lifted, { at: [dx, 0, dz] }), { ...restOpts, sink: 0, tilt: rock ? restOpts.tilt : 0 });
+          const down = liftAbove(placed, groundOnly) < 0.1 ? sink : Math.min(sink, 0.03);
+          return posed(placed, { at: [0, -down, 0] });
+        };
+        let offset: [number, number] = [0, 0];
+        let laid = at(0, 0, true);
+        // Laid over another piece: the nearest free spot round where it was planned.
+        if (!fits(laid)) {
+          found: for (let r = 0.4; r <= 10; r += 0.4)
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2;
+              const tried = at(Math.cos(a) * r, Math.sin(a) * r);
+              if (fits(tried)) {
+                offset = [Math.cos(a) * r, Math.sin(a) * r];
+                laid = tried;
+                break found;
+              }
+            }
         }
+        // Set spacing (the cohesion rule): a piece laid more than about half a centimetre from every
+        // other piece of food moves toward its nearest neighbour until it sits 3 mm from it (or as
+        // near as it can without piling on it). Never in a soup: there the pieces float apart.
+        if (food.length && loose && kind !== 'soup') {
+          const near = nearestPair(laid, food);
+          if (near && near.gap > 0.45) {
+            const k = (near.gap - 0.3) / near.gap;
+            for (const share of [1, 0.75, 0.5, 0.25]) {
+              const spot: [number, number] = [offset[0] + near.dx * k * share, offset[1] + near.dz * k * share];
+              const tried = at(spot[0], spot[1]);
+              if (fits(tried)) {
+                laid = tried;
+                break;
+              }
+            }
+          }
+        }
+        table.add(laid);
+        placedOf.set(laid, p);
+        if (p.size === 'big') heroPieces.push(...laid);
+        food.push(laid);
+        parts.push(...laid);
+        settled.push(...laid);
       }
-      for (const pieces of held) {
-        table.add(pieces);
-        settled.push(...pieces);
-      }
-      if (physics && dropped.length) {
-        physics.settle();
-        physics.bakeNew();
-        // A piece that slipped over the rim (traced near the edge) is plated again where the
-        // reference has it, this time set straight down, like a cook nudging it back. One flung
-        // away even then leaves the dish: counted by the QA as lost, never left on the table.
-        const rimFloor = idea.ware === 'glass' ? undefined : w.floor;
-        const again: FormPiece[][] = [];
-        for (let i = dropped.length - 1; i >= 0; i--) {
-          if (onPlate(dropped[i], rimFloor)) continue;
-          for (const piece of dropped[i]) parts.splice(parts.indexOf(piece), 1);
-          food.splice(food.indexOf(dropped[i]), 1);
-          const copy = copies.get(dropped[i]);
-          dropped.splice(i, 1);
-          if (!copy) {
-            lost++;
-            continue;
-          }
-          physics.drop(copy, { lift: 0.3, straightDown: true });
-          again.push(copy);
-        }
-        if (again.length) {
-          physics.settle();
-          physics.bakeNew();
-          for (const copy of again) {
-            if (!onPlate(copy, rimFloor)) {
-              lost++;
-              continue;
-            }
-            dropped.push(copy);
-            food.push(copy);
-            parts.push(...copy);
-          }
-        }
-        // Flat, beside, never piled (the fix list, P0): a piece that ended on its edge, or resting on
-        // another loose piece instead of the plate, its sauce or its base, is lifted out and laid flat
-        // at the nearest free spot touching the bunch, straight down. If it fails again it leaves the
-        // dish (counted lost), never left as a tower.
-        if (idea.layout) {
-          const kept = dropped.filter((d) => !towers(d));
-          const bad = dropped.filter(towers);
-          for (const pieces of bad) {
-            physics.remove(pieces);
-            for (const piece of pieces) parts.splice(parts.indexOf(piece), 1);
-            food.splice(food.indexOf(pieces), 1);
-          }
-          const laid: FormPiece[][] = [];
-          for (const pieces of bad) {
-            const p = placedOf.get(pieces)!;
-            const copy = copies.get(pieces);
-            const here = new Table(w.floor);
-            here.add(settled);
-            for (const k of [...kept, ...laid]) here.add(k);
-            const spot = copy && freeSpot(copy, pieces, here, p);
-            if (!copy || !spot) {
-              if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('no spot', p.part.ingredient, p.part.form);
-              lost++;
-              continue;
-            }
-            const moved = here.rest(posed(copy, { at: [spot[0], 0, spot[1]] }), { tilt: 0 });
-            physics.drop(moved, { lift: 0.25, straightDown: true, noTurn: true });
-            placedOf.set(moved, p);
-            physics.settle();
-            physics.bakeNew();
-            if (towers(moved) || !onPlate(moved, rimFloor)) {
-              if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('failed again', p.part.ingredient, p.part.form);
-              physics.remove(moved);
-              lost++;
-              continue;
-            }
-            laid.push(moved);
-            food.push(moved);
-            parts.push(...moved);
-          }
-          dropped.splice(0, dropped.length, ...kept, ...laid);
-        }
-        for (const pieces of dropped) {
-          table.add(pieces);
-          settled.push(...pieces);
-        }
+      // Pancakes: syrup poured over the stack once it is down (item 5), pooling on top and running
+      // over the edge in a few drips; the toppings then sit in it.
+      if (idea.layout === 'pancake-stack' && heroPieces.length && !syrupPoured) {
+        syrupPoured = true;
+        const box = boundsOf(heroPieces);
+        const c: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+        const r = (box.max.x - box.min.x + box.max.z - box.min.z) / 4;
+        const under = new Table(w.floor);
+        under.add(heroPieces);
+        const geometry = pool({
+          outline: wobble(r * 0.8, [[7, 0.2, random() * 6], [3, 0.07, random() * 6], [11, 0.05, random() * 6]]),
+          at: c,
+          depth: 0.22,
+          edge: 0.35,
+          floor: (x, z) => under.height(x, z),
+          rings: 30,
+          segments: 140,
+        });
+        const syrup = [{ role: 'syrup', geometry }];
+        parts.push(...syrup);
+        table.add(syrup);
       }
     }
-    if (physics) {
+    // The layout checks (R10, item c; they replace the plating-physics QA): nothing floating, nothing
+    // sunk into another piece beyond the tolerance, everything inside its ware, nothing lost.
+    {
+      // The finishing layout passes (geometry only, no physics): each piece set straight down onto
+      // what is under it, the gaps closed toward the nearest neighbour without piling or leaving the
+      // ware, a piece sunk into another lifted onto it, then all set down again.
+      eachPiece1: for (const [i, pieces] of food.entries()) {
+        yield;
+        const under = new Table(groundOnly.height.bind(groundOnly));
+        for (const [j, other] of food.entries()) {
+          if (j !== i) under.add(other);
+          yield;
+        }
+        const gap = clearance(pieces, (x, z) => under.height(x, z));
+        if (gap > 0.1 && gap < 3) for (const piece of pieces) piece.geometry.translate(0, -gap, 0);
+      }
+      // Close the gaps (Group 2: plated mains showed pieces standing apart). A piece more than 0.45 cm
+      // from every other slides toward its nearest neighbour until about 0.2 cm off, then is set down
+      // on what is under it. Kept only if it still lies flat on the plate, its sauce or its base (never
+      // piled, never off the ware); otherwise it goes back where it was.
+      // In a soup the pieces float on its surface: they slide on it, never onto each other.
+      const inSoup = idea.base.startsWith('soup:');
+      // (R8: a single piece by a glass slides up to the glass too; and the catalogue's traced dishes
+      // close their gaps the same way, now their pieces are at true size.)
+      if (food.length > 1 || (served && food.length > 0)) {
+        const outline = (pieces: FormPiece[]): [number, number][] => {
+          const pts: [number, number][] = [];
+          for (const piece of pieces) {
+            const pos = piece.geometry.getAttribute('position');
+            const step = Math.max(1, Math.floor(pos.count / 160));
+            for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getZ(i)]);
+          }
+          return pts;
+        };
+        const shift = (pieces: FormPiece[], x: number, y: number, z: number) => {
+          for (const piece of pieces) piece.geometry.translate(x, y, z);
+        };
+        // A drink's glass is a neighbour to slide toward (never into: see clearOfGlass).
+        const anchorOutlines = served ? [outline(served.pieces.filter((piece) => piece.role === 'glass'))] : [];
+        for (let pass = 0; pass < 6; pass++) {
+          const outlines = food.map(outline);
+          eachPiece2: for (const [i, pieces] of food.entries()) {
+            yield;
+            let best = Infinity;
+            let dx = 0;
+            let dz = 0;
+            // (R10: the nearest pair is found through a grid of the other outlines' points; then the
+            // first pair at that distance, in the order the full search went, so it is the same pair.)
+            const others = [...outlines, ...anchorOutlines];
+            const each = nearestEach(outlines[i], others.filter((_, j) => j !== i));
+            best = Math.min(Infinity, ...each);
+            const first = each.indexOf(best);
+            if (first >= 0) {
+              const [ax, az] = outlines[i][first];
+              found: for (let j = 0; j < others.length; j++) {
+                if (j === i) continue;
+                for (const [bx, bz] of others[j])
+                  if (Math.hypot(bx - ax, bz - az) === best) {
+                    (dx = bx - ax), (dz = bz - az);
+                    break found;
+                  }
+              }
+            }
+            if (best <= 0.42 || !Number.isFinite(best)) continue eachPiece2;
+            // Nearer on later rounds, in case a full slide was refused.
+            const k = (best - (pass < 3 ? 0.15 : 0.3)) / best;
+            shift(pieces, dx * k, 0, dz * k);
+            // Beside a glass, pieces slide on the table only, and never into the glass (they were
+            // set down on its top, Group 3).
+            // A smear of sauce slides along the plate and goes under whatever it meets (it is sauce).
+            const sauceLike = ['smear'].includes(placedOf.get(pieces)?.part.ingredient ?? '');
+            const under = served || inSoup ? new Table(w.floor) : new Table(groundOnly.height.bind(groundOnly));
+            if (!inSoup && !sauceLike) for (const [j, other] of food.entries()) {
+              if (j !== i) under.add(other);
+              yield;
+            }
+            const lift = clearance(pieces, (x, z) => under.height(x, z));
+            shift(pieces, 0, -lift, 0);
+            yield;
+            const clearOfGlass = (list: FormPiece[]) =>
+              !served || outline(list).every(([x, z]) => Math.hypot(x - baseAt[0], z - baseAt[1]) > glassRadius(served!.kind) + 0.15);
+            const p = placedOf.get(pieces);
+            const box = boundsOf(pieces);
+            const centre: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+            // In a soup, still apart from every other piece by a hair (they float side by side).
+            const apartInSoup = () => !inSoup || outlines.every((other, j) => j === i || outline(pieces).every(([x, z]) => other.every(([ox, oz]) => Math.hypot(x - ox, z - oz) > 0.08)));
+            const ok = clearOfGlass(pieces) && apartInSoup() && onPlate(pieces, idea.ware === 'glass' ? undefined : w.floor) && (idea.ware === 'glass' || idea.ware === 'deep' || onTheWare(centre, 0, 0)) && (!p || liftAbove(pieces, baseUnder(p)) <= stackAllowance(p));
+            yield;
+            // Nothing else may end up on it or hanging over it: every other piece still lies as before.
+            const box2 = boundsOf(pieces);
+            const near = food.filter((other, j) => {
+              if (j === i) return false;
+              const b = boundsOf(other);
+              return b.min.x < box2.max.x && b.max.x > box2.min.x && b.min.z < box2.max.z && b.max.z > box2.min.z;
+            });
+            const disturbs = near.some((other) => {
+              const q = placedOf.get(other);
+              return !!q && liftAbove(other, baseUnder(q)) > stackAllowance(q);
+            });
+            if (sauceLike && ok) {
+              outlines[i] = outline(pieces);
+              continue eachPiece2;
+            }
+            if ((globalThis as { DEBUG_TIGHT?: boolean }).DEBUG_TIGHT) console.log('tighten', placedOf.get(pieces)?.part.ingredient, placedOf.get(pieces)?.part.form, best.toFixed(2), 'ok', ok, 'disturbs', disturbs, 'glass', clearOfGlass(pieces), 'plate', onPlate(pieces, idea.ware === 'glass' ? undefined : w.floor), 'lift', p ? liftAbove(pieces, baseUnder(p)).toFixed(2) : '-');
+            if (!ok || disturbs) {
+              shift(pieces, -dx * k, lift, -dz * k);
+              // (R8: refused, a shorter slide is tried first: the full one rode up a slope or an edge.)
+              for (const frac of [0.6, 0.35]) {
+                yield;
+                shift(pieces, dx * k * frac, 0, dz * k * frac);
+                const lift3 = clearance(pieces, (x, z) => under.height(x, z));
+                shift(pieces, 0, -lift3, 0);
+                const b3 = boundsOf(pieces);
+                const c3: [number, number] = [(b3.min.x + b3.max.x) / 2, (b3.min.z + b3.max.z) / 2];
+                const fits = clearOfGlass(pieces) && apartInSoup() && onPlate(pieces, idea.ware === 'glass' ? undefined : w.floor) && (idea.ware === 'glass' || idea.ware === 'deep' || onTheWare(c3, 0, 0)) && (!p || liftAbove(pieces, baseUnder(p)) <= stackAllowance(p));
+                const crowds = food.some((other, j) => {
+                  if (j === i) return false;
+                  const b = boundsOf(other);
+                  const q = placedOf.get(other);
+                  return b.min.x < b3.max.x && b.max.x > b3.min.x && b.min.z < b3.max.z && b.max.z > b3.min.z && !!q && liftAbove(other, baseUnder(q)) > stackAllowance(q);
+                });
+                if (fits && !crowds) {
+                  outlines[i] = outline(pieces);
+                  continue eachPiece2;
+                }
+                shift(pieces, -dx * k * frac, lift3, -dz * k * frac);
+              }
+              // Refused: on the later rounds, try sliding toward the middle of the food instead.
+              if (pass < 3) continue eachPiece2;
+              const all = boundsOf(food.flat());
+              const mid: [number, number] = [(all.min.x + all.max.x) / 2, (all.min.z + all.max.z) / 2];
+              const [cx, cz] = centreOf(pieces);
+              const len = Math.hypot(mid[0] - cx, mid[1] - cz);
+              if (len < 0.05) continue eachPiece2;
+              const step = Math.min(len, best - 0.25);
+              const mx = ((mid[0] - cx) / len) * step;
+              const mz = ((mid[1] - cz) / len) * step;
+              shift(pieces, mx, 0, mz);
+              const under2 = served || inSoup ? new Table(w.floor) : new Table(groundOnly.height.bind(groundOnly));
+              if (!inSoup) for (const [j, other] of food.entries()) {
+                if (j !== i) under2.add(other);
+                yield;
+              }
+              const lift2 = clearance(pieces, (x, z) => under2.height(x, z));
+              shift(pieces, 0, -lift2, 0);
+              const fine = clearOfGlass(pieces) && apartInSoup() && onPlate(pieces, idea.ware === 'glass' ? undefined : w.floor) && (!p || liftAbove(pieces, baseUnder(p)) <= stackAllowance(p));
+              if (!fine) shift(pieces, -mx, lift2, -mz);
+              else outlines[i] = outline(pieces);
+            } else outlines[i] = outline(pieces);
+          }
+        }
+      }
+      // Once more, after the gaps are closed: anything left over air (what it leaned on moved) is set
+      // down on what is under it now.
+      eachPiece3: for (const [i, pieces] of food.entries()) {
+        yield;
+        const under = new Table(groundOnly.height.bind(groundOnly));
+        for (const [j, other] of food.entries()) {
+          if (j !== i) under.add(other);
+          yield;
+        }
+        const gap = clearance(pieces, (x, z) => under.height(x, z));
+        if (gap > 0.05 && gap < 3) for (const piece of pieces) piece.geometry.translate(0, -gap, 0);
+      }
+      // Into the soup or the rice (R4): each piece sinks about a third of its height, tilted its own
+      // way, so some break the surface and none sit on top like toys on a table.
+      if (idea.base.startsWith('soup:') || idea.ware === 'deep') {
+        for (const pieces of food) {
+          // (R8: onion rings float flat on the surface, never tipped in to show as arcs and rods.)
+          if (placedOf.get(pieces)?.part.ingredient === 'onion' && placedOf.get(pieces)?.part.form === 'wheel') {
+            const box = boundsOf(pieces);
+            for (const piece of pieces) piece.geometry.translate(0, -(box.max.y - box.min.y) * 0.35, 0);
+            continue;
+          }
+          const box = boundsOf(pieces);
+          const h = box.max.y - box.min.y;
+          const centre = new Vector3((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2);
+          // (R8: a drumstick sinks a third into the rice, never perched on it.)
+          const sink = placedOf.get(pieces)?.part.form === 'drumstick' ? 0.34 : 0.22 + random() * 0.2;
+          const tilt = new Matrix4()
+            .makeTranslation(centre.x, centre.y - h * sink, centre.z)
+            .multiply(new Matrix4().makeRotationFromEuler(new Euler(signed(random) * 0.24, random() * 0.6, signed(random) * 0.24)))
+            .multiply(new Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
+          for (const piece of pieces) piece.geometry.applyMatrix4(tilt);
+        }
+        // (R8: tipped as they sank, pieces in a soup drifted a little apart again: each slides
+        // level on the surface toward its nearest neighbour, never touching it.)
+        if (idea.base.startsWith('soup:') && food.length > 1) {
+          const rim = (pieces: FormPiece[]): [number, number][] => {
+            const pts: [number, number][] = [];
+            for (const piece of pieces) {
+              const pos = piece.geometry.getAttribute('position');
+              const step = Math.max(1, Math.floor(pos.count / 600));
+              for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getZ(i)]);
+            }
+            return pts;
+          };
+          for (let pass = 0; pass < 4; pass++) {
+            const rims = food.map(rim);
+            eachPiece4: for (const [i, pieces] of food.entries()) {
+              yield;
+              let best = Infinity;
+              let dir: [number, number] = [0, 0];
+              for (const [ax, az] of rims[i])
+                rims.forEach((other, j) => {
+                  if (j === i) return;
+                  for (const [bx, bz] of other) {
+                    const d = Math.hypot(bx - ax, bz - az);
+                    if (d < best) (best = d), (dir = [bx - ax, bz - az]);
+                  }
+                });
+              if (!Number.isFinite(best) || best <= 0.35) continue eachPiece4;
+              const k = (best - 0.2) / best;
+              for (const piece of pieces) piece.geometry.translate(dir[0] * k, 0, dir[1] * k);
+              rims[i] = rim(pieces);
+            }
+          }
+        }
+      }
+      // (R8: a leaf tucked under another at one end hung over air at the other, 0.3 cm up; the
+      // set-down above measured from the leaf over it. Measured as the QA measures, it is set down.)
+      // (The catalogue's traced dishes too, now at true size: their cabbage leaves hung over air.)
+      // And a piece sunk into another (an apple slice into its toast, one cube into the next) is
+      // lifted until it rests on it, the deeper of the two first; then set down again if that
+      // left it over air.
+      // (The catalogue's own dishes only: a generated dish lays a piece again rather than stack it.)
+      if (!idea.layout && !idea.base.startsWith('soup:')) {
+        for (let round = 0; round < 40; round++) {
+          yield;
+          const { depths } = yield* supportSteps(food, groundOnly);
+          // One at a time, the deepest, highest first: lifting both of a pair kept them inside each other.
+          let i = -1;
+          food.forEach((pieces, k) => {
+            if (depths[k] > 0.8 && (i < 0 || depths[k] > depths[i] + 0.05 || (Math.abs(depths[k] - depths[i]) <= 0.05 && boundsOf(pieces).max.y > boundsOf(food[i]).max.y))) i = k;
+          });
+          if (i < 0) break;
+          for (const piece of food[i]) piece.geometry.translate(0, depths[i] - 0.12, 0);
+        }
+      }
+      // Set down, lowest first, a few rounds (a leaf on a leaf moves when the one under it does).
+      for (let round = 0; round < 16; round++) {
+        yield;
+        const { gaps } = yield* supportSteps(food, groundOnly);
+        const order = food.map((_, i) => i).filter((i) => gaps[i] > 0.15 && gaps[i] < 8).sort((a, b) => boundsOf(food[a]).min.y - boundsOf(food[b]).min.y);
+        if (!order.length) break;
+        const i = order[0];
+        for (const piece of food[i]) piece.geometry.translate(0, -(gaps[i] - 0.03), 0);
+      }
+      // (R10 Group 3: a piece still more than a centimetre into another, a cheese crumble on a
+      // hasselback potato's shoulder, is slid clear of it in small steps and set down again.)
+      if (!idea.layout && !idea.base.startsWith('soup:'))
+        {
+          // (Each slide is undone if it leaves the piece standing apart from the food: an overlap a
+          // little over the limit reads better than a crumb alone on the board.)
+          const moved = new Map<number, Vector3>();
+          const done = new Set<number>();
+          const shift = (i: number, by: Vector3) => {
+            for (const piece of food[i]) piece.geometry.translate(by.x, by.y, by.z);
+            moved.set(i, (moved.get(i) ?? new Vector3()).add(by));
+          };
+          for (let round = 0; round < 24; round++) {
+            yield;
+            const { depths } = yield* supportSteps(food, groundOnly);
+            const i = depths.findIndex((d, k) => d > 1 && !done.has(k));
+            if (i < 0) break;
+            const before = boundsOf(food[i]).getCenter(new Vector3());
+            if (!slideOut(food, i, depths[i], true)) break;
+            const after = boundsOf(food[i]).getCenter(new Vector3());
+            moved.set(i, (moved.get(i) ?? new Vector3()).add(after.clone().sub(before)));
+            // Then set down where it now is (off a shoulder it rests on the plate or the sauce).
+            for (let k = 0; k < 4; k++) {
+              const { gaps } = yield* supportSteps(food, groundOnly);
+              if (!(gaps[i] > 0.15 && gaps[i] < 8)) break;
+              shift(i, new Vector3(0, -(gaps[i] - 0.03), 0));
+            }
+            // (Apart, or fallen off what it lay on, a toast or a potato, down to the board: undone.)
+            const near = nearestPair(food[i], food.filter((_, k) => k !== i));
+            if (!near || near.gap > 0.45 || moved.get(i)!.y < -1) {
+              shift(i, moved.get(i)!.clone().negate());
+              done.add(i);
+            }
+          }
+          // A piece left standing apart (more than about half a centimetre from all the food) moves
+          // toward its nearest neighbour, as the placement's spacing rule does, while it still rests
+          // on the ground it lay on and sinks no more than a centimetre into anything.
+          for (let i = 0; i < food.length; i++) {
+            const others = food.filter((_, k) => k !== i);
+            const near = nearestPair(food[i], others);
+            if (!near || near.gap <= 0.45) continue;
+            const k = (near.gap - 0.3) / near.gap;
+            for (const share of [1, 0.75, 0.5]) {
+              const by = new Vector3(near.dx * k * share, 0, near.dz * k * share);
+              for (const piece of food[i]) piece.geometry.translate(by.x, 0, by.z);
+              yield;
+              const { depths, gaps } = yield* supportSteps(food, groundOnly);
+              if (depths[i] <= 1 && gaps[i] <= 0.2) break;
+              for (const piece of food[i]) piece.geometry.translate(-by.x, 0, -by.z);
+            }
+          }
+        }
       const height = food.reduce((most, pieces) => {
         const b = boundsOf(pieces);
         return Math.max(most, b.max.y - w.floor((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
       }, 0);
+      const outside = idea.ware === 'glass' ? 0 : food.filter((f) => !onPlate(f, w.floor)).length;
       LAST_QA.set(idea.id, {
-        ...physics.check(),
-        ...cohesion(food),
-        ...support(food, groundOnly),
+        outside,
+        // Fruit by a glass touches the glass: the glass is its neighbour.
+        ...cohesion(food, served ? [served.pieces.filter((piece) => piece.role === 'glass')] : []),
+        ...(({ floating, deepest }) => ({ floating, deepest }))(yield* supportSteps(food, groundOnly)),
         lost,
+        // A piece loose on the table (R7): a component by a drink, off the glass (only the planned
+        // side pieces of table ingredients may stand beside it).
+        loose: served ? food.filter((f) => {
+          const part = placedOf.get(f)?.part;
+          // (R8: only produce or leaves may stand by a glass; a bread cube there is loose. Before, every table
+          // ingredient counted as a planned side piece, so the check never saw it.)
+          if (!part || (!isComponent(part.ingredient) && ['produce', 'leafy'].includes(TRAITS[part.ingredient]?.category ?? ''))) return false;
+          const b = boundsOf(f);
+          return Math.hypot((b.min.x + b.max.x) / 2 - baseAt[0], (b.min.z + b.max.z) / 2 - baseAt[1]) > served!.rim.r + 0.3;
+        }).length : 0,
         ...(idea.layout ? { offCentre: offCentre(food, heroFood), towering: food.filter(towers).length, maxFoodHeight: height } : {}),
+        served: [...new Set([...food.map((f) => placedOf.get(f)?.part.ingredient), ...rimServed])].filter((id): id is string => !!id),
+        counts: food.reduce<Record<string, number>>((all, f) => {
+          const part = placedOf.get(f)?.part;
+          if (part) all[`${part.ingredient}:${part.form}`] = (all[`${part.ingredient}:${part.form}`] ?? 0) + 1;
+          return all;
+        }, Object.fromEntries(rimParts.map((k) => [k, rimParts.filter((o) => o === k).length]))),
       });
-      physics.free();
     }
 
-    // Herbs last, over everything.
-    for (const [x, z] of composed.herbs) {
-      const h = herbLeaf(random);
-      parts.push(...posed([h], { at: [x, table.height(x, z) + 0.02, z] }));
-    }
+    // A fresh map of every surface, after the gaps were closed and pieces settled: garnish set on the
+    // old heights hovered where a piece had moved away (R4). Each bit rests on the lowest point under
+    // its footprint, so it touches, never floats.
+    const surface = table;
+    const restAt = (x: number, z: number, r = 0.3) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => surface.height(x + dx, z + dz))) - 0.03;
+    let garnishHover = 0;
+    const placeOn = (made: FormPiece[], x: number, z: number, options: { scale?: number; turn?: number } = {}) => {
+      const at = posed(made, { ...options, at: [x, 0, z] });
+      // Its lowest point onto the surface under it.
+      const bottom = boundsOf(at).min.y;
+      const y = restAt(x, z) - bottom;
+      const out = posed(at, { at: [0, y, 0] });
+      if (bottom + y > surface.height(x, z) + 0.1) garnishHover++;
+      if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER && bottom + y > surface.height(x, z) + 0.1) console.log('hover', made[0]?.role, x.toFixed(1), z.toFixed(1), (bottom + y - surface.height(x, z)).toFixed(2));
+      parts.push(...out);
+    };
+
+    // Herbs last, over everything (never round a glass: they lay on the table as stray dots).
+    for (const [x, z] of idea.ware === 'glass' ? [] : composed.herbs) placeOn([herbLeaf(random)], x, z);
 
     // The garnish layer, the last step of every dish (the user, 2026-11-25: "approach dishes in
     // terms of layers ... sprinkle some bits of yellow, golden and white shavings as garnish, then
@@ -697,12 +1315,12 @@ export function composedBuilder(original: DishIdea): FormBuilder {
         return p.geometry.boundingBox!.clone();
       });
       const inside = (x: number, z: number) =>
-        idea.ware === 'board' ? Math.abs(x) < 13.5 && Math.abs(z) < 9.5 : Math.hypot(x, z) < (idea.ware === 'deep' ? 4.8 : idea.ware === 'round' ? 12.5 : 10.5);
+        fit ? onTheWare([x, z], 0, 0) : idea.ware === 'board' ? Math.abs(x) < 13.5 && Math.abs(z) < 9.5 : Math.hypot(x, z) < (idea.ware === 'deep' ? 4.8 * RICE_BOWL_SCALE : idea.ware === 'round' ? 12.5 : 10.5);
       // Over food or its sauce: a bounding box round a thin skewer or a round pancake covers bare
       // plate too, so a spot is kept only where something lies under it (any spot, if none is found).
       const { kind: poolKind, at: poolCentre, r: poolRadius } = composed.base;
       const onSomething = (x: number, z: number) =>
-        idea.ware === 'deep' || table.height(x, z) > groundOnly.height(x, z) + 0.05 || (['pool', 'soup', 'leaves', 'mash'].includes(poolKind) && Math.hypot(x - poolCentre[0], z - poolCentre[1]) < poolRadius * 0.92);
+        idea.ware === 'deep' || surface.height(x, z) > groundOnly.height(x, z) + 0.05 || (['pool', 'soup', 'leaves', 'mash'].includes(poolKind) && Math.hypot(x - poolCentre[0], z - poolCentre[1]) < poolRadius * 0.92);
       const pick = (): [number, number] | null => {
         let fallback: [number, number] | null = null;
         for (let tries = 0; tries < 40 && boxes.length; tries++) {
@@ -717,7 +1335,8 @@ export function composedBuilder(original: DishIdea): FormBuilder {
       };
       // Puddings and sweet plates take a light dusting of buttery crumbs, not the savoury layer
       // (the layout's `savoryGarnish`).
-      const savoury = layoutById(idea.layout)?.savoryGarnish ?? true;
+      // A sweet dish never takes the savoury layer, nor herbs (Group 1).
+      const savoury = (layoutById(idea.layout)?.savoryGarnish ?? true) && !idea.sweet;
       const kinds = savoury ? ['shaving_gold', 'shaving_yellow', 'shaving_white'] : ['shaving_gold', 'shaving_white'];
       const count = savoury ? 40 + Math.floor(random() * 12) : 10 + Math.floor(random() * 4);
       // How much of the garnish lands over food or its pool (a check for generated dishes).
@@ -727,20 +1346,22 @@ export function composedBuilder(original: DishIdea): FormBuilder {
       const count1 = (x: number, z: number) => {
         dropped++;
         const overPool = ['pool', 'soup', 'leaves', 'mash'].includes(baseKind) && Math.hypot(x - poolAt[0], z - poolAt[1]) < poolR;
-        if (overPool || table.height(x, z) > groundOnly.height(x, z) + 0.05 || idea.ware === 'deep') onFood++;
+        if (overPool || surface.height(x, z) > groundOnly.height(x, z) + 0.05 || idea.ware === 'deep') onFood++;
       };
       for (let i = 0; i < count; i++) {
         const at = pick();
         if (!at) break;
         count1(at[0], at[1]);
-        parts.push(...posed([shaving(kinds[i % kinds.length], random)], { at: [at[0], table.height(at[0], at[1]), at[1]], turn: random() * Math.PI * 2 }));
+        placeOn([shaving(kinds[i % kinds.length], random)], at[0], at[1], { turn: random() * Math.PI * 2 });
       }
+      // (R8: a dish its looks note finishes with chives, a Vichyssoise, gets snipped chives instead.)
+      const chives = !!idea.world && /chive/.test(WORLD_DISHES.find((d) => d.id === idea.world!.id)?.looks?.finish ?? '');
       // Chopped herbs, big enough to read as herbs from the starting view (about 1 cm).
-      for (let i = 0; i < (savoury ? 18 : 5); i++) {
+      for (let i = 0; i < (savoury ? 18 : idea.sweet ? 0 : 5); i++) {
         const at = pick();
         if (!at) break;
         count1(at[0], at[1]);
-        parts.push(...posed([herbLeaf(random)], { scale: 1.9, turn: random() * Math.PI * 2, at: [at[0], table.height(at[0], at[1]) + 0.03, at[1]] }));
+        placeOn([chives ? chive(random) : herbLeaf(random)], at[0], at[1], chives ? { turn: random() * Math.PI * 2 } : { scale: 1.9, turn: random() * Math.PI * 2 });
       }
       // The library's garnish (the fix list, P1): oil dots and gel beads on the sauce and round the
       // food, microherbs over it.
@@ -750,22 +1371,49 @@ export function composedBuilder(original: DishIdea): FormBuilder {
           const at = pick();
           if (!at) break;
           count1(at[0], at[1]);
-          const y = table.height(at[0], at[1]);
-          const made = c.kind === 'microherb' ? microherb(c.role, random) : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)];
-          parts.push(...posed(made, { at: [at[0], y, at[1]], turn: random() * Math.PI * 2 }));
+          const made = c.kind === 'microherb' ? microherb(c.role, random) : c.kind === 'ring' ? [garnishRing(c.role, random)] : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)];
+          placeOn(made, at[0], at[1], { turn: random() * Math.PI * 2 });
         }
       }
       const qa = LAST_QA.get(idea.id);
       if (qa && idea.layout && dropped) qa.garnishOnFood = onFood / dropped;
+      // Garnish over air counts as floating (R4).
+      if (qa) qa.floating += garnishHover;
     }
 
     // The hero's role first in the finished list (it takes the entry's skin and main highlight).
     const looks = dishLooks(idea);
     const order = new Map(looks.map((l, i) => [l.role, i]));
-    const all = [...parts, ...late].filter((p) => order.has(p.role));
+    // Plates and bowls: a soft contact shadow tight under the ware (R7: no hard, offset disc). Only
+    // the ware's lowest centimetre casts; what sits in a bowl casts nothing through it onto the table.
+    const inBowl = idea.ware === 'bowl' || idea.ware === 'deep';
+    const finished = [...parts, ...late].map((p) => (inBowl && !['plate', 'bowl'].includes(p.role) ? { ...p, noShadow: true } : p));
+    const all = finished.filter((p) => order.has(p.role));
     all.sort((a, b) => (order.get(a.role) ?? 99) - (order.get(b.role) ?? 99));
+    // (R8, for the painter: how big a typical piece of food is against the whole dish, so its
+    // strokes can follow the food's size on screen.)
+    PIECE_SHARE.set(idea.id, pieceShare(all));
     return plate(all);
   };
+}
+
+/** A dish's typical food piece (its longest side, the median) against the dish's own width (R8). */
+export const PIECE_SHARE = new Map<string, number>();
+
+const NOT_FOOD = /^(plate|bowl|board|pool|rice|riceFleck|herb|shaving|comp_|glass|drink|ice|skewer)/;
+function pieceShare(parts: FormPiece[]): number {
+  const all = new Box3();
+  const sizes: number[] = [];
+  for (const p of parts) {
+    p.geometry.computeBoundingBox();
+    const b = p.geometry.boundingBox!;
+    all.union(b);
+    if (!NOT_FOOD.test(p.role)) sizes.push(Math.max(b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y));
+  }
+  if (!sizes.length || all.isEmpty()) return 0.3;
+  sizes.sort((a, b) => a - b);
+  const width = Math.max(all.max.x - all.min.x, all.max.z - all.min.z, 1e-3);
+  return Math.min(1, sizes[Math.floor(sizes.length / 2)] / width);
 }
 
 /** The room a dish opens in: chosen for its hero's colour, from the soft rooms. */
@@ -809,37 +1457,49 @@ export function composedDish(idea: DishIdea): Dish {
   const partSkins: Record<string, Look> = {};
   for (const l of rest) if (l.skin) partSkins[l.role] = painterly(l.skin);
   const heroIngredient = readPart(idea.big).ingredient;
-  return {
-    title: idea.title,
-    description: idea.description,
-    entry: {
-      spec: {
-        id: `dish-${idea.id}`,
-        name: idea.title,
-        archetype: 'contained',
-        family: hero.family as FamilyId,
-        layout: 'solo',
-        show: idea.description,
-        forms: ['whole'],
-        scale: 'M',
-        size_cm: [27, 8, 27],
-        parts: looks.map((l) => `${l.role}@${l.family}`),
-        light_case: 'pale',
-        notes: `Composed dish (batch 2, 2026-11-19) from the catalogue (src/dishes/catalog.ts): planned in 2D, built by the composer.`,
-      },
-      form: composedBuilder(idea),
-      turn: 0,
-      skin: painterly((hero.skin ?? { kind: 'none', size_mm: 1, amount: 0 }) as Look),
-      partSkins,
-      matte: true,
-      glossy: looks.filter((l) => l.glossy).map((l) => l.role),
-      rimGlints: false,
-      // Full coloured shadows, like the pantry's apple and orange (the user, 2026-11-22: vibrant watercolour).
-      shadowTint: 1,
-      contactsFromFeet: true,
-      room: refRoom(idea.id) ?? ROOM[heroIngredient] ?? 'lavender',
+  const steps = composedSteps(idea);
+  let built: { seed: number; pieces: FormPiece[] } | null = null;
+  const dishEntry: Dish['entry'] = {
+    spec: {
+      id: `dish-${idea.id}`,
+      name: idea.title,
+      archetype: 'contained',
+      family: hero.family as FamilyId,
+      layout: 'solo',
+      show: idea.description,
+      forms: ['whole'],
+      scale: 'M',
+      size_cm: [27, 8, 27],
+      parts: looks.map((l) => `${l.role}@${l.family}`),
+      light_case: 'pale',
+      notes: `Composed dish (batch 2, 2026-11-19) from the catalogue (src/dishes/catalog.ts): planned in 2D, built by the composer.`,
     },
+    form: (options) => {
+      // Built ahead (prebuild, below): handed over once, as it is.
+      const out = built && built.seed === options.seed ? built.pieces : drain(steps(options.seed, Infinity));
+      built = null;
+      dishEntry.pieceShare = PIECE_SHARE.get(idea.id);
+      return out;
+    },
+    turn: 0,
+    skin: painterly((hero.skin ?? { kind: 'none', size_mm: 1, amount: 0 }) as Look),
+    partSkins,
+    matte: true,
+    glossy: looks.filter((l) => l.glossy).map((l) => l.role),
+    rimGlints: false,
+    // Full coloured shadows, like the pantry's apple and orange (the user, 2026-11-22: vibrant watercolour).
+    shadowTint: 1,
+    contactsFromFeet: true,
+    // Bowls and glasses stand tall on a narrow foot: a higher light keeps their shadow under them.
+    lightLift: ['deep', 'bowl', 'glass'].includes(idea.ware) ? 0.75 : idea.ware === 'board' ? 0 : 0.3,
+    room: refRoom(idea.id) ?? ROOM[heroIngredient] ?? 'lavender',
   };
+  // The seed the subject builds its one member with (subject.ts: the entry's id).
+  const seed = seedFromId(dishEntry.spec.id) >>> 0;
+  function* prebuild(budgetMs: number): Generator<void, void> {
+    built = { seed, pieces: yield* steps(seed, budgetMs) };
+  }
+  return { title: idea.title, description: idea.description, entry: dishEntry, prebuild };
 }
 
 export { CERAMIC_SKIN };

@@ -2,8 +2,12 @@ import { seededRandom } from '../../ingredients/forms/kit/random';
 import { TRAITS, heroPriority } from '../../ingredients/traits';
 import type { FamilyId } from '../../ingredients/families';
 import type { DishIdea } from '../catalog';
-import { componentGarnish, componentPiece, type DishComponent } from './components';
+import { componentGarnish, componentPiece, isComponent, type DishComponent } from './components';
 import { SKEWERS } from './elements';
+import { BODY, elementInfo } from './layout';
+import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass';
+import { composeLayoutPlan } from './layoutPlan';
+import { WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
 import { layoutById, type LayoutId, type LayoutSpec } from './layouts';
 
 /**
@@ -54,6 +58,20 @@ export interface Slots {
   star: string;
   /** The dish's chosen sauce (the pool, or for a dry dish the smear and drizzle beside it). */
   sauce: string;
+  /** A sweet dish (Group 1): only sweet-compatible pieces, no herbs, no savoury garnish. */
+  sweet?: boolean;
+  /** Savoury table ingredients made sweet for a sweet dish (a curd, a jam, a brittle). */
+  made?: DishComponent[];
+  /** The one savoury piece kept on purpose in an Unhinged sweet dish (one egg with a tart). */
+  twist?: Piece;
+  /** A world dish's base in its own words ("smooth, fully green spinach gravy"), for the caption. */
+  texture?: string;
+  /** A drink's glass, from its world dish's looks note (R7). */
+  glass?: GlassKind;
+  /** R10 Group 3: the spread on each toast (its colour family and its name in the caption). */
+  spread?: { family: FamilyId; words: string };
+  /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
+  glaze?: string;
 }
 
 /** The longest a title may be: it must fit on one line on the result screen (the fix list). */
@@ -67,6 +85,56 @@ const CITRUS = ['lemon', 'lime', 'orange'];
 const TART_FILLING = ['apple', 'pear', 'peach', 'strawberry', 'blueberries', 'grapes', 'lemon', 'lime', 'orange', 'cheese', 'butter', 'milk', 'watermelon'];
 /** What is good cut small and raw: a crudo or a tartare. */
 const CRUDO = ['salmon', 'steak', 'watermelon', 'peach', 'tomato', 'avocado', 'pear', 'apple', 'strawberry'];
+
+/** True for ingredients that read sweet as they are (fruit, dairy). */
+const SWEET_OK_TASTE = (id: string) => TRAITS[id]?.taste === 'sweet' || TRAITS[id]?.taste === 'both';
+
+/** Layouts that are sweet dishes, whatever the taste chip says. */
+const SWEET_LAYOUTS: LayoutId[] = ['tart', 'plated-dessert', 'dessert-bowl', 'pancake-stack'];
+
+/** A sweet dish: a dessert, a sweet layout, or toast chosen sweet (strawberry toast). */
+export function isSweetDish(layout: LayoutId, course: string, taste: string, ids: string[] = []): boolean {
+  // Toast is sweet only when what goes on it is sweet (strawberry toast); salmon on toast stays
+  // savoury whatever the taste chip says (it got "green syrup" beside it, R4).
+  const sweetToast = taste === 'Sweet' && layout === 'toast-board' && ids.every((id) => SWEET_OK_TASTE(id) || ['baguette', 'butter', 'milk'].includes(id));
+  return course.toLowerCase() === 'dessert' || SWEET_LAYOUTS.includes(layout) || sweetToast;
+}
+
+/** A piece a sweet dish may carry as it is. Citrus wheels, herbs, a fried egg, croutons do not. */
+export function sweetPiece(id: string, form: string): boolean {
+  if (isComponent(id) || id === 'whip' || id === 'tart') return true;
+  if (id === 'baguette') return form === 'toast';
+  if (id === 'milk') return form === 'pancake' || form === 'mash';
+  if (id === 'lemon' || id === 'lime') return false;
+  return SWEET_OK_TASTE(id);
+}
+
+/**
+ * What a savoury table ingredient becomes in a sweet dish (Group 1): kept, but made sweet, never
+ * dropped: an egg is a custard, citrus a curd, a tomato a jam, meat a brittle shard of caramel.
+ */
+const SWEETENED: Record<string, { kind: 'smear' | 'gel' | 'tuile'; family: FamilyId; label: string }> = {
+  eggs: { kind: 'smear', family: 'custard', label: 'a vanilla egg custard' },
+  lemon: { kind: 'smear', family: 'lemon-flesh', label: 'a lemon curd' },
+  lime: { kind: 'smear', family: 'lime-flesh', label: 'a lime curd' },
+  tomato: { kind: 'gel', family: 'tomato-sauce', label: 'beads of tomato jam' },
+  pepper: { kind: 'gel', family: 'pepper-flesh', label: 'beads of sweet pepper jam' },
+  onion: { kind: 'smear', family: 'caramel', label: 'a sweet onion jam' },
+  garlic: { kind: 'gel', family: 'honey', label: 'beads of garlic honey' },
+  avocado: { kind: 'smear', family: 'avocado-flesh', label: 'an avocado mousse' },
+  spinach: { kind: 'gel', family: 'lime-flesh', label: 'beads of green spinach syrup' },
+  romaine: { kind: 'gel', family: 'lime-flesh', label: 'beads of green syrup' },
+  cabbage: { kind: 'gel', family: 'lime-flesh', label: 'beads of green syrup' },
+  broccoli: { kind: 'gel', family: 'lime-flesh', label: 'beads of green syrup' },
+  mushroom: { kind: 'gel', family: 'caramel', label: 'beads of mushroom caramel' },
+  potato: { kind: 'tuile', family: 'pastry', label: 'a candied potato crisp' },
+  rice: { kind: 'tuile', family: 'pastry', label: 'a puffed rice crisp' },
+  baguette: { kind: 'tuile', family: 'pastry', label: 'a toasted bread crisp' },
+  steak: { kind: 'tuile', family: 'caramel', label: 'a steak caramel brittle' },
+  chicken: { kind: 'tuile', family: 'caramel', label: 'a chicken skin brittle' },
+  salmon: { kind: 'tuile', family: 'caramel', label: 'a salmon praline' },
+  sauce: { kind: 'smear', family: 'caramel', label: 'a chili caramel' },
+};
 
 /** A number from a string (for seeds): the same text always gives the same number. */
 export function hashText(text: string): number {
@@ -106,10 +174,11 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
   const protein = ids.some((id) => PROTEINS.includes(id));
   if (course === 'drink') return ['glass-drink'];
   if (course === 'dessert') {
-    // Rice is a rice pudding; romaine a sweet leaf salad (fruit and honey over the leaves).
+    // Rice is a rice pudding. A table with nothing sweet becomes a vehicle dessert (a custard or
+    // cream tart, pancakes) carrying the rest made sweet (Group 1: never leaves or a fried egg).
     if (has('rice')) return ['dessert-bowl'];
-    if (has('romaine')) return ['leaf-salad'];
     const fruit = ids.some((id) => TART_FILLING.includes(id));
+    if (!ids.some((id) => SWEET_OK_TASTE(id))) return ['tart', 'pancake-stack'];
     if (has('milk') && !fruit) add('pancake-stack');
     if (fruit) add('tart');
     add('plated-dessert');
@@ -118,7 +187,8 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
     return out;
   }
   if (has('rice')) return ['rice-bowl'];
-  if (has('romaine')) return ['leaf-salad'];
+  // A main is always plated, never a salad or a soup (Group 1): its leaves are wilted beside the food.
+  if (has('romaine') && course !== 'main') return ['leaf-salad'];
   const threaded = ['chicken', 'steak', 'salmon'].find((p) => has(p) && SKEWERS[p].some((bead) => bead.ingredient !== p && has(bead.ingredient)));
   const skillet = (has('eggs') && ids.some((id) => ['tomato', 'pepper', 'mushroom', 'spinach'].includes(id))) || (has('broccoli') && has('cheese'));
   const soupy = ['potato', 'tomato', 'pepper'].some(has);
@@ -128,23 +198,31 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
     if (soupy && !protein) add('soup-bowl');
     add('composed-plate');
     if (ids.some((id) => CRUDO.includes(id))) add('tartare-crudo');
-    add('leaf-salad');
+    // A salad only when the table brings leaves (a "salad" of chicken and onion had none, item B).
+    if (ids.some((id) => LEAFY.includes(id))) add('leaf-salad');
     return out;
   }
   if (course === 'snack') {
     if (threaded) add('skewer-platter');
+    // A sweet snack of fruit or milk is pancakes first; anything else is toast.
+    const sweetSnack = taste !== 'Savoury' && ids.some((id) => TART_FILLING.includes(id));
+    // (R10 Group 3, item n: one fruit alone at Classic stays about that fruit, a few pieces on a
+    // small plate; pancakes or toast carrying it only as a step out.)
+    if (sweetSnack && ids.length === 1) add('plated-dessert');
+    if (sweetSnack && !ids.includes('baguette')) add('pancake-stack');
     add('toast-board');
-    if (has('milk') || taste === 'Sweet') add('pancake-stack');
+    if (sweetSnack) add('pancake-stack');
     return out;
   }
   // Main.
   if (skillet) add('skillet-bake');
   if (has('baguette') && !protein) add('toast-board');
   add('circular-plate');
-  if (ids.some((id) => LEAFY.includes(id)) && protein) add('leaf-salad');
-  add('mash-plate');
+  // Mash only when the table brings the potato (never a library mash: the P0 list).
+  if (has('potato')) add('mash-plate');
   if (threaded) add('skewer-platter');
-  if (soupy) add('soup-bowl');
+  // A main is always a plated dish, never a soup (item H); soup is a starter.
+  void soupy;
   return out;
 }
 
@@ -169,10 +247,12 @@ export const pickLayout = pickArchetype;
  * The sauce, chosen for the dish (the fix list: never the berry sauce on every fruit dish). The
  * table's own sauce first; then by archetype, taste and who the heroes are.
  */
-function chooseSauce(layout: LayoutSpec, ids: string[], lead: string, taste: string, wild: number): string {
+function chooseSauce(layout: LayoutSpec, ids: string[], lead: string, taste: string, wild: number, sweetDish = false): string {
   const has = (id: string) => ids.includes(id);
-  if (has('sauce')) return has('tomato') ? 'pool:tomato-sauce' : 'pool:chili';
-  const sweet = ['tart', 'plated-dessert', 'dessert-bowl', 'pancake-stack'].includes(layout.id);
+  const sweet = sweetDish || ['tart', 'plated-dessert', 'dessert-bowl', 'pancake-stack'].includes(layout.id);
+  if (has('sauce') && !sweet) return has('tomato') ? 'pool:tomato-sauce' : 'pool:chili';
+  // Pancakes take a syrup, never a fruit sauce (item 5): maple, honey or caramel.
+  if (layout.id === 'pancake-stack') return wild < 30 ? 'pool:maple' : wild < 70 ? (CITRUS.includes(lead) || lead === 'peach' ? 'pool:honey' : 'pool:maple') : 'pool:caramel';
   if (sweet) {
     if (BERRIES.includes(lead)) return 'pool:berry-sauce';
     if (['apple', 'pear', 'milk', 'butter', 'cheese', 'rice'].includes(lead)) return 'pool:caramel';
@@ -194,8 +274,8 @@ function chooseSauce(layout: LayoutSpec, ids: string[], lead: string, taste: str
 
 /** The family of a sauce (for smears, oil dots and gels that match it). */
 const SAUCE_FAMILY: Record<string, FamilyId> = {
-  'pool:caramel': 'caramel', 'pool:berry-sauce': 'berry-sauce', 'pool:honey': 'honey', 'pool:citrus-oil': 'citrus-oil', 'pool:chili': 'chili-oil',
-  'pool:herb-oil': 'herb-oil', 'pool:jus': 'jus', 'pool:cream': 'cream', 'pool:tomato-sauce': 'tomato-sauce', 'pool:cheese-sauce': 'cheese-sauce',
+  'pool:caramel': 'caramel', 'pool:maple': 'maple', 'pool:berry-sauce': 'berry-sauce', 'pool:honey': 'honey', 'pool:citrus-oil': 'citrus-oil', 'pool:chili': 'chili-oil',
+  'pool:herb-oil': 'herb-oil', 'pool:jus': 'jus', 'pool:cream': 'cream-sauce', 'pool:tomato-sauce': 'tomato-sauce', 'pool:cheese-sauce': 'cheese-sauce',
   'pool:brown-butter': 'brown-butter',
 };
 
@@ -210,31 +290,90 @@ const JUICE_ORDER = ['watermelon', 'strawberry', 'orange', 'apple', 'pear', 'pea
 /** The cut that rests against the glass. */
 const GLASS_CUT: Record<string, string> = {
   watermelon: 'cube', strawberry: 'half', orange: 'wheel', apple: 'slice', pear: 'slice', peach: 'slice', grapes: 'berry', blueberries: 'berry',
-  lime: 'wheel', lemon: 'wheel', tomato: 'wedge', pepper: 'strip', avocado: 'slice', spinach: 'leaf',
+  lime: 'wheel', lemon: 'wheel', tomato: 'wheel', pepper: 'strip', avocado: 'slice', spinach: 'leaf', onion: 'wheel',
 };
 
+/** What may stand by a glass as its garnish (R8): produce or leaves, never bread, meat, cheese or garlic. */
+export function byGlassOk(id: string): boolean {
+  return ['produce', 'leafy'].includes(TRAITS[id]?.category ?? '');
+}
+
 /** Unhinged's other cut by the glass. */
-const GLASS_CUT_WILD: Record<string, string> = { orange: 'wedge', apple: 'wedge', pear: 'half', peach: 'wedge', lime: 'wedge', lemon: 'wedge', strawberry: 'slice', avocado: 'half', pepper: 'slice' };
+const GLASS_CUT_WILD: Record<string, string> = { orange: 'wedge', apple: 'wedge', pear: 'half', peach: 'wedge', lime: 'wedge', lemon: 'wedge', strawberry: 'slice', pepper: 'slice' };
 
 /** The cut a fruit takes on a tart or pancakes. */
 const TOPPING_CUT: Record<string, string> = {
   apple: 'slice', pear: 'slice', peach: 'slice', strawberry: 'half', blueberries: 'berry', grapes: 'berry', lemon: 'wheel', lime: 'wheel', orange: 'wheel',
   cheese: 'crumble', watermelon: 'cube', tomato: 'wheel', avocado: 'slice', pepper: 'strip', mushroom: 'slice', onion: 'wheel', spinach: 'leaf', cabbage: 'leaf',
-  baguette: 'cube', potato: 'wheel', salmon: 'slice', eggs: 'egg', broccoli: 'whole', garlic: 'chip', chicken: 'slice', steak: 'steak',
+  baguette: 'cube', potato: 'wheel', salmon: 'ribbon', eggs: 'egg', broccoli: 'half', garlic: 'chip', chicken: 'slice', steak: 'steak',
 };
 /** How many of a topping, by its cut. */
 function toppingCount(form: string, random: () => number): number {
-  if (form === 'berry') return between(random, [11, 15]);
-  if (form === 'slice' || form === 'strip') return odd(between(random, [7, 9]));
-  if (form === 'crumble' || form === 'chip') return between(random, [7, 9]);
+  // (True-size pieces: fewer of them, so they fit their platform without piling.)
+  if (form === 'berry') return between(random, [7, 9]);
+  if (form === 'ribbon') return between(random, [4, 5]);
+  if (form === 'flake') return between(random, [7, 9]);
+  if (form === 'slice' || form === 'strip') return odd(between(random, [5, 7]));
+  if (form === 'crumble' || form === 'chip') return between(random, [5, 7]);
   if (form === 'whole' || form === 'egg') return 1;
   return odd(between(random, [5, 7]));
 }
 
+/** True when the slots serve this table ingredient: as a piece, the vehicle (toast, mash) or in the base. */
+export function servedBy(slots: Pick<Slots, 'hero' | 'support' | 'accent' | 'inBase' | 'layout'>, id: string): boolean {
+  if (slots.hero.id === id || slots.support.some((p) => p.id === id) || slots.accent.some((p) => p.id === id) || slots.inBase.includes(id)) return true;
+  return id === 'baguette' && slots.layout.id === 'toast-board';
+}
+
+/**
+ * Counts that fit at true size (R4: pieces are never shrunk to fit): a cut of a big fruit (an orange
+ * wheel is 7 cm) comes in threes at most, a middling one in fours; a rice bowl holds five of anything.
+ */
+function capForTrueSize(slots: Slots): void {
+  // A fried or poached egg is 9 cm of white: two at most (a Cilbir's pair), one on a toast board.
+  for (const p of [slots.hero, ...slots.support, ...slots.accent]) if (p.id === 'eggs' && p.form === 'egg') p.count = Math.min(p.count, slots.layout.id === 'toast-board' ? 1 : 2);
+  // A mound of leaves as a dish's lead (Goma-ae): five, so none is left draped over air.
+  if (slots.hero.form === 'leaf' && slots.layout.id !== 'leaf-salad') slots.hero.count = Math.min(slots.hero.count, 5);
+  // In a soup, a few pieces gathered in the middle, never a field of them drifting apart.
+  if (slots.layout.id === 'soup-bowl') for (const p of [slots.hero, ...slots.support, ...slots.accent]) if (['torn', 'cube', 'slice', 'strip'].includes(p.form)) p.count = Math.min(p.count, 4);
+  const many = ['wheel', 'half', 'wedge', 'slice', 'cube', 'berry', 'strip'];
+  for (const p of [slots.hero, ...slots.support, ...slots.accent]) {
+    if (!many.includes(p.form) || p.id === 'baguette') continue;
+    const r = BODY[p.id]?.r ?? 2;
+    // (A full 7 cm onion slice is a big flat piece: two at most.)
+    const cap = p.id === 'onion' && p.form === 'wheel' ? 2 : r >= 3.2 ? 3 : r >= 2.4 ? 4 : 99;
+    p.count = Math.min(p.count, cap, slots.layout.id === 'rice-bowl' ? 5 : 99);
+  }
+  // An area budget (cm², seen from above): what the vessel holds at true size without piling. The
+  // biggest group gives up a piece at a time, never below one, so every ingredient still shows.
+  const budget: Partial<Record<LayoutId, number>> = { 'rice-bowl': 110, 'soup-bowl': 110, 'skillet-bake': 170, 'dessert-bowl': 150 };
+  const limit = budget[slots.layout.id] ?? (['toast-board', 'tart', 'pancake-stack', 'glass-drink', 'mash-plate'].includes(slots.layout.id) ? Infinity : 240);
+  const area = (p: Piece) => {
+    if (isComponent(p.id)) return 0;
+    const info = elementInfo(p.id, p.form);
+    const one = info.shape === 'rect' ? info.w! * info.h! : info.shape === 'half' ? (Math.PI * info.r! ** 2) / 2 : Math.PI * info.r! ** 2;
+    // (R10 Group 3: a fan overlaps, each slice covering about a third of a new slice's area.)
+    return info.group === 'fan' ? one * (1 + 0.3 * (p.count - 1)) : one * p.count;
+  };
+  // (A fan of avocado on a bowl is three slices at least: one slice read as a stray, item i.)
+  for (const p of [...slots.support, ...slots.accent]) if (p.id === 'avocado' && p.form === 'slice' && slots.layout.id === 'rice-bowl') p.count = Math.max(p.count, 3);
+  const groups = [slots.hero, ...slots.support, ...slots.accent];
+  for (let guard = 0; guard < 40 && groups.reduce((sum, p) => sum + area(p), 0) > limit; guard++) {
+    const biggest = groups.filter((p) => p.count > 1).sort((a, b) => area(b) - area(a))[0];
+    if (!biggest) break;
+    biggest.count--;
+  }
+}
+
+/** Forms only an archetype may use: skewers, pancakes and mash. */
+const ARCHETYPE_FORMS = ['skewer', 'pancake', 'mash'];
+
 /** A table ingredient's cut for a role, from its traits (skewers only as a skewer hero). */
 function formFor(id: string, slot: 'hero' | 'support' | 'accent', wild: number, random: () => number, dessert = false): string | undefined {
   // A tall cheesecake only for dessert (the fix list: a savoury cheese is a wedge or a melt).
-  const forms = (TRAITS[id]?.forms[slot] ?? []).filter((f) => f !== 'skewer' && (dessert || !(id === 'cheese' && f === 'cake')));
+  // Platform forms belong to their own archetype (pancakes to the stack, mash to the mash plate):
+  // never picked as a plain cut, so a savoury starter never becomes pancakes (the P0 list).
+  const forms = (TRAITS[id]?.forms[slot] ?? []).filter((f) => !ARCHETYPE_FORMS.includes(f) && (dessert || !['cake', 'pastry'].includes(f)));
   if (!forms.length) return undefined;
   // Classic takes the first (the signature cut); higher Wild may take another.
   return wild >= 30 && forms.length > 1 && random() < (wild >= 70 ? 0.7 : 0.4) ? forms[1 + Math.floor(random() * (forms.length - 1))] : forms[0];
@@ -248,7 +387,8 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   const inBase: string[] = [];
   const take = (id: string) => left.delete(id);
   const sweetFirst = course === 'dessert' || choices.taste === 'Sweet';
-  const rank = (id: string) => heroPriority(id) - (sweetFirst && TRAITS[id]?.taste !== 'savoury' ? 2.5 : 0);
+  // A sweet dish is led by something sweet whenever the table has it (Group 1: never an egg first).
+  const rank = (id: string) => heroPriority(id) - (sweetFirst && TRAITS[id]?.taste !== 'savoury' ? (course === 'dessert' ? 10 : 2.5) : 0);
   const byRank = (list: string[]) => [...list].sort((a, b) => rank(a) - rank(b));
 
   let base = 'none';
@@ -269,7 +409,10 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   }
   if (layout.id === 'soup-bowl') {
     const soup = ['potato', 'tomato', 'pepper'].find((id) => left.has(id));
-    base = soup ? `soup:${soup}` : 'pool:cream';
+    // No soup ingredient on the table: a cream soup, still in the deep soup bowl.
+    base = soup ? `soup:${soup}` : 'soup:cream';
+    // The soup's own ingredient is the soup (not fries floating in it), when something else can go in.
+    if (soup && [...left].some((id) => id !== soup && id !== 'milk')) take(soup), inBase.push(soup);
     if (left.has('milk')) take('milk'), inBase.push('milk');
   }
   if (layout.id === 'dessert-bowl' && left.has('rice')) (base = 'mash:risotto'), take('rice'), inBase.push('rice');
@@ -288,12 +431,32 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     const cut = pour && GLASS_CUT[pour];
     const wildCut = pour && GLASS_CUT_WILD[pour] && Object.values(TRAITS[pour].forms).flat().includes(GLASS_CUT_WILD[pour]) ? GLASS_CUT_WILD[pour] : undefined;
     const heap = band(wild) === 2;
+    // Only what is on the table (Group 2: a lemon wheel appeared with no lemon). The rim garnish is
+    // the drink's own fruit, else another table ingredient with a cut; with nothing to cut, a cap of
+    // whipped cream (a staple), never an invented fruit.
+    // (By a glass, broccoli is a small halved floret, never a whole head.)
+    // Leaves beside a glass read as litter: cabbage and romaine are blended into the drink.
+    const GLASS_PIECE: Record<string, string> = { broccoli: 'half', cabbage: 'blend', romaine: 'blend' };
+    const garnishFrom = [...left].find((id) => GLASS_CUT[id]);
     if (cut) hero = { id: pour!, form: heap && wildCut ? wildCut : cut, count: heap ? 3 : 1 };
-    else hero = { id: heap ? 'lime' : 'lemon', form: 'wheel', count: heap ? 3 : 1 };
-    // What cannot go in or beside a drink (meat, bread, garlic) goes into the glass's flavour.
+    else if (garnishFrom) (hero = { id: garnishFrom, form: GLASS_CUT[garnishFrom], count: 1 }), take(garnishFrom);
+    else {
+      // Nothing to cut: the table's other ingredient is the garnish beside the glass (a savoury
+      // glass never gets a cap of cream); only a glass of nothing but its drink gets the cream.
+      const other = [...left].find((id) => byGlassOk(id) && GLASS_PIECE[id] !== 'blend' && (GLASS_PIECE[id] ?? formFor(id, 'support', 0, random) ?? formFor(id, 'accent', 0, random)));
+      if (other) (hero = { id: other, form: GLASS_PIECE[other] ?? formFor(other, 'support', 0, random) ?? formFor(other, 'accent', 0, random)!, count: 1 }), take(other);
+      else hero = heap ? { id: 'quenelle', form: 'ice-cream', count: 1 } : { id: 'whip', form: 'cream', count: 1 };
+    }
+    // Unhinged piles it on: three of the garnish (by the glass) instead of one.
+    if (heap && !isComponent(hero.id)) hero.count = 3;
+    // Every other table ingredient shows: a cut by the glass, or a small piece beside it (a crisp of
+    // bread, a slice of steak), never hidden in the glass where nobody sees it.
+    // (R8: only produce stands by a glass; bread, meat, cheese or garlic loose on the table beside a
+    // drink is litter, so it is blended in, as bread is in a salmorejo.)
     for (const id of [...left]) {
       const c = GLASS_CUT[id];
-      if (c) support.push({ id, form: c, count: c === 'berry' ? 3 : 1 });
+      const piece = c ?? GLASS_PIECE[id] ?? formFor(id, 'support', 0, random) ?? formFor(id, 'accent', 0, random) ?? formFor(id, 'hero', 0, random);
+      if (piece && byGlassOk(id) && !['mash', 'pancake', 'cake', 'pastry', 'blend'].includes(piece)) support.push({ id, form: piece, count: c === 'berry' || heap ? 3 : 1 });
       else inBase.push(id);
       take(id);
     }
@@ -301,8 +464,12 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   }
 
   // The table's sauce never becomes a piece: it is the pool (or the drizzle on a dry layout).
-  if (left.has('sauce')) {
+  if (left.has('sauce') && !isSweetDish(layout.id, course, choices.taste, ids)) {
     if (base === 'none') base = left.has('tomato') ? 'pool:tomato-sauce' : 'pool:chili';
+    take('sauce');
+    inBase.push('sauce');
+  } else if (left.has('sauce')) {
+    // In a sweet dish the hot sauce is a chili caramel (made sweet below), never a pool.
     take('sauce');
     inBase.push('sauce');
   }
@@ -314,8 +481,16 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     case 'pancake-stack': {
       // The vehicle is the platform; the table's best filling is the star on it.
       const filling = byRank([...left].filter((id) => TART_FILLING.includes(id) && id !== 'butter' && id !== 'milk'));
-      const vehicle = layout.id === 'tart' ? componentPiece('tart', left.has('milk') || left.has('cheese') || filling.length === 0 ? 'cream' : 'pastry', 1, 'under').part! : 'milk:pancake';
-      hero = { id: vehicle.split(':')[0], form: vehicle.split(':')[1], count: 1 };
+      // Eggs in a tart are its custard (Group 1: an egg in a dessert is never a fried egg); in pancakes,
+      // they are in the batter.
+      const custard = left.has('eggs');
+      // A citrus tart is a curd tart: the lemon or lime is its filling, not wheels on top.
+      const curd = filling.length === 0 ? (['lemon', 'lime'] as const).find((id) => left.has(id)) : undefined;
+      const vehicle = layout.id === 'tart' ? componentPiece('tart', curd ? (curd === 'lemon' ? 'lemon-flesh' : 'lime-flesh') : custard ? 'custard' : left.has('milk') || left.has('cheese') || filling.length === 0 ? 'cream' : 'pastry', 1, 'under').part! : 'milk:pancake';
+      if (curd && layout.id === 'tart') take(curd), inBase.push(curd), (star = curd);
+      if (custard) take('eggs'), inBase.push('eggs');
+      // Pancakes come as a stack of three or four (item 5).
+      hero = { id: vehicle.split(':')[0], form: vehicle.split(':')[1], count: layout.id === 'pancake-stack' ? between(random, [3, 4]) : 1 };
       if (layout.id === 'pancake-stack' && left.has('milk')) take('milk');
       if (left.has('butter')) take('butter'), inBase.push('butter');
       if (left.has('milk')) take('milk'), inBase.push('milk');
@@ -331,7 +506,8 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     case 'skewer-platter': {
       const p = ['chicken', 'steak', 'salmon'].find((id) => left.has(id) && SKEWERS[id].some((bd) => bd.ingredient !== id && left.has(bd.ingredient)));
       if (p) {
-        heroFrom(p, 'skewer', between(random, [2, 3]));
+        // Two skewers: a third crowded the plate and rolled off it.
+        heroFrom(p, 'skewer', 2);
         // Its partners are already threaded on the stick: they are in the dish, not a second heap.
         for (const bead of SKEWERS[p]) if (left.has(bead.ingredient)) take(bead.ingredient), inBase.push(bead.ingredient);
         star = p;
@@ -341,14 +517,13 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     case 'toast-board': {
       // Toast is the vehicle: the table's bread, or the library's.
       if (left.has('baguette')) take('baguette');
-      hero = { id: 'baguette', form: 'toast', count: left.size >= 2 ? 2 : between(random, [1, 2]) };
+      // Two slices (item 6); one crostini under a whole seared salmon fillet (item D).
+      hero = { id: 'baguette', form: 'toast', count: 2 };
       break;
     }
     case 'mash-plate': {
+      // Only cooked when the table has a potato (layoutCandidates).
       if (left.has('potato')) heroFrom('potato', 'mash', 1);
-      else if (left.has('milk')) heroFrom('milk', 'mash', 1);
-      // No potato or milk: a library mash carries the table's food.
-      else hero = { id: 'potato', form: 'mash', count: 1 };
       break;
     }
     case 'skillet-bake': {
@@ -358,7 +533,7 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       break;
     }
     case 'soup-bowl': {
-      const p = byRank([...left].filter((id) => id === 'eggs' || TRAITS[id]?.forms.stew?.length || TRAITS[id]?.forms.support?.includes('cube')));
+      const p = byRank([...left].filter((id) => id !== 'baguette' && (id === 'eggs' || TRAITS[id]?.forms.stew?.length || TRAITS[id]?.forms.support?.includes('cube'))));
       if (p[0] === 'eggs') heroFrom('eggs', 'egg', 2);
       else if (p[0]) heroFrom(p[0], TRAITS[p[0]].forms.stew?.[0] ?? 'cube', between(random, [5, 7]));
       break;
@@ -381,18 +556,20 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     }
     case 'tartare-crudo': {
       // Cut small or thin and packed as one mound (raw: a crudo is never seared).
-      const lead = byRank([...left].filter((id) => CRUDO.includes(id)))[0] ?? byRank([...left])[0];
+      // (Only an ingredient that can be cut into pieces leads; milk alone goes into the sauce.)
+      const cuttable = (id: string) => !!(formFor(id, 'support', 0, random) ?? formFor(id, 'hero', 0, random) ?? TRAITS[id]?.forms.accent?.[0]);
+      const lead = byRank([...left].filter((id) => CRUDO.includes(id)))[0] ?? byRank([...left].filter(cuttable))[0];
       if (lead) {
         const cut = lead === 'salmon' ? (b === 0 ? 'slice' : 'cube') : lead === 'avocado' ? 'slice' : lead === 'tomato' ? 'wedge' : 'cube';
         const allowed = Object.values(TRAITS[lead]?.forms ?? {}).flat();
-        heroFrom(lead, allowed.includes(cut) ? cut : formFor(lead, 'support', wild, random) ?? formFor(lead, 'hero', wild, random) ?? 'cube', cut === 'slice' ? 5 : odd(between(random, [7, 9])));
+        heroFrom(lead, allowed.includes(cut) ? cut : formFor(lead, 'support', wild, random) ?? formFor(lead, 'hero', wild, random) ?? TRAITS[lead]?.forms.accent?.[0] ?? 'cube', cut === 'slice' ? 5 : odd(between(random, [7, 9])));
       }
       break;
     }
     case 'composed-plate': {
       // The hero cut properly: citrus in thin wheels (a carpaccio), the rest in its signature cut.
       const lead = byRank([...left])[0];
-      if (lead && ['lemon', 'lime', 'orange'].includes(lead)) heroFrom(lead, 'wheel', 7);
+      if (lead && ['lemon', 'lime', 'orange'].includes(lead)) heroFrom(lead, 'wheel', 3);
       break;
     }
     default:
@@ -401,7 +578,9 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
 
   if (!hero) {
     // The highest-ranking ingredient that can lead, in its signature cut.
-    const lead = byRank([...left].filter((id) => TRAITS[id]?.forms.hero?.length))[0];
+    // In a salad or a soup the bread is croutons, never the hero (a toast slab on the leaves).
+    const crouton = ['leaf-salad', 'soup-bowl'].includes(layout.id);
+    const lead = byRank([...left].filter((id) => !(crouton && id === 'baguette') && formFor(id, 'hero', 0, random, course === 'dessert')))[0];
     if (lead) {
       const form = formFor(lead, 'hero', wild, random, course === 'dessert')!;
       // Big single pieces lead alone (a cheese wedge, a cabbage wedge, a sliced chicken breast);
@@ -410,7 +589,7 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       if (form === 'drumstick') count = 2;
       else if (form === 'egg') count = between(random, [1, 2]);
       else if (form === 'whole' && lead === 'broccoli') count = 2;
-      else if (lead === 'pepper') count = form === 'half' ? 2 : odd(between(random, [5, 7]));
+      else if (lead === 'pepper') count = form === 'half' ? 2 : 5;
       else if (form === 'torn') count = odd(between(random, [7, 9]));
       else if (['half', 'wedge', 'cube', 'whole'].includes(form) && !['cabbage', 'avocado', 'cheese'].includes(lead)) count = odd(between(random, [3, 5]));
       else if (form === 'slice' && !['chicken'].includes(lead)) count = odd(between(random, [5, 7]));
@@ -424,11 +603,12 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     const any = byRank([...left]).find((id) => TRAITS[id]?.forms.accent?.length || TRAITS[id]?.forms.support?.length);
     if (any) {
       const form = (TRAITS[any].forms.accent ?? TRAITS[any].forms.support!)[0];
-      heroFrom(any, form, any === 'garlic' ? 9 : form === 'wheel' ? 7 : 5);
+      heroFrom(any, form, any === 'garlic' ? 9 : 5);
     } else if (course === 'dessert') hero = { id: 'whip', form: 'cream', count: 3 };
-    else hero = { id: 'garlic', form: 'chip', count: 9 };
+    else hero = { id: 'whip', form: 'cream', count: 1 };
   }
-  hero ??= { id: 'garlic', form: 'chip', count: 9 };
+  // (Never invented garlic: the last resort is a staple, a little whipped cream.)
+  hero ??= { id: 'whip', form: 'cream', count: 1 };
   if (ids.includes(hero.id) && !['tart', 'pancake-stack', 'toast-board'].includes(layout.id)) star = hero.id;
 
   // ---- The support bunch, then accents: generous counts (volume, never one lonely piece) ----
@@ -443,15 +623,25 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       let form = formFor(id, 'support', wild, random)!;
       if (platform && form === 'fries') form = 'wedge';
       if (platform && TOPPING_CUT[id]) form = TOPPING_CUT[id];
+      // Bread beside a plated dish is croutons (a whole slice found no room on the plate, R4).
+      if (!platform && id === 'baguette' && form === 'toast') form = 'cube';
+      // Salmon on toast lies flat and cut to size (R4): smoked-style ribbons, or seared flakes on a
+      // step out; never a whole fillet block.
+      if (layout.id === 'toast-board' && id === 'salmon') form = band(wild) >= 1 && random() < 0.5 ? 'flake' : 'ribbon';
       // A carved breast or a steak is one piece (sliced), never four of them.
-      const single = ['steak', 'fillet', 'drumstick'].includes(form) || (id === 'chicken' && form === 'slice');
+      const single = ['steak', 'fillet', 'drumstick'].includes(form) || (id === 'chicken' && form === 'slice' && !platform);
       // Avocado slices fan in a short curve of five to seven (twelve read as a pile of cucumber).
-      const fan = id === 'avocado' && form === 'slice' ? odd(between(random, [5, 6])) : undefined;
+      const fan = id === 'avocado' && form === 'slice' ? odd(between(random, [5, 6])) : form === 'leaf' ? between(random, [4, 5]) : undefined;
       support.push({ id, form, count: single ? 1 : fan ?? Math.max(1, supportCount(form)) });
     } else if (traits.forms.accent?.length) {
       const form = formFor(id, 'accent', wild, random)!;
       // Never one lonely piece: strips and wheels come at least in threes.
-      accent.push({ id, form, count: id === 'garlic' ? 8 : Math.max(['strip', 'wheel', 'slice'].includes(form) ? 3 : 1, odd(between(random, layout.accent))) });
+      // Citrus as an accent is a couple of small wedges at true size (one in a bowl of rice): whole
+      // wheels at full size crowded the plate and fell off it (R4).
+      const citrus = ['lemon', 'lime', 'orange'].includes(id);
+      // In a soup it is one thin wheel at most, never wedges floating in it (R7: the gazpacho).
+      if (citrus) accent.push(layout.id === 'soup-bowl' ? { id, form: 'wheel', count: 1 } : { id, form: 'wedge', count: layout.id === 'rice-bowl' ? 1 : 2 });
+      else accent.push({ id, form, count: id === 'garlic' ? 5 : Math.max(['strip', 'wheel', 'slice'].includes(form) ? 3 : 1, odd(between(random, layout.accent))) });
     } else if (traits.forms.support?.length) {
       const form = formFor(id, 'support', wild, random)!;
       support.push({ id, form, count: supportCount(form) });
@@ -466,22 +656,71 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
 
   // ---- The sauce ----
   const wantsPool = layout.wantsUnderPool || layout.id === 'circular-plate';
-  if (wantsPool && (base === 'none' || base === 'pool:chili') && !inBase.includes('sauce')) base = chooseSauce(layout, ids, star, choices.taste, wild);
-  if (base === 'none' && wantsPool) base = chooseSauce(layout, ids, star, choices.taste, wild);
+  if (wantsPool && (base === 'none' || base === 'pool:chili') && !inBase.includes('sauce')) base = chooseSauce(layout, ids, star, choices.taste, wild, isSweetDish(layout.id, course, choices.taste, ids));
+  if (base === 'none' && wantsPool) base = chooseSauce(layout, ids, star, choices.taste, wild, isSweetDish(layout.id, course, choices.taste, ids));
   // Milk or butter that went into the sauce is the sauce (it must be on the plate, as the caption says).
-  const sauceable = base === 'none' || base.startsWith('pool:');
+  // A toast board has no pool (a cream pool spread over the board, item 6): milk and butter are in the toast.
+  const sauceable = (base === 'none' || base.startsWith('pool:')) && layout.id !== 'toast-board';
   if (inBase.includes('milk') && sauceable && !inBase.includes('sauce') && !['tart', 'pancake-stack'].includes(layout.id)) base = 'pool:cream';
   else if (inBase.includes('butter') && sauceable && !inBase.includes('sauce') && !['tart', 'pancake-stack'].includes(layout.id)) base = 'pool:brown-butter';
 
-  // A savoury seared main gets a small scatter of garlic chips (never a bulb), out of the classic;
-  // never on fruit (strawberries with crispy garlic, the first smoke test).
-  if (!ids.includes('garlic') && layout.id === 'circular-plate' && course === 'main' && b >= 1 && accent.length < 2 && TRAITS[hero.id]?.taste === 'savoury') accent.push({ id: 'garlic', form: 'chip', count: 7 });
+  // (No garlic chips unless the table brought garlic: never invent an ingredient, Group 2.)
 
   // The ware: Unhinged always takes the layout's alternative; a step out sometimes does.
   const ware = layout.wildWare && (b === 2 || (b === 1 && random() < 0.3)) ? layout.wildWare : layout.ware;
+  // A sweet dish carries only sweet-compatible pieces (Group 1). Classic and a step out: every
+  // savoury piece is made sweet (an egg a custard, a lime a curd, a tomato a jam). Unhinged keeps one
+  // savoury piece, a single one, on purpose (one fried egg by a tart), never a pile of leftovers.
+  const sweet = isSweetDish(layout.id, course, choices.taste, ids);
+  const made: DishComponent[] = [];
+  let twist: Piece | undefined;
+  if (sweet) {
+    const savoury = [...support, ...accent].filter((p) => !sweetPiece(p.id, p.form));
+    // The twist is something with a presence (an egg, a slice of meat, a pepper strip), never a lone leaf.
+    const candidates = savoury.filter((p) => p.form !== 'leaf' && p.id !== 'lemon' && p.id !== 'lime');
+    if (b === 2 && candidates.length) {
+      twist = candidates.find((p) => p.id === 'eggs') ?? candidates[0];
+      twist.count = 1;
+      if (twist.id === 'eggs') twist.form = 'egg';
+      if (twist.id === 'chicken') twist.form = 'slice';
+      savoury.splice(savoury.indexOf(twist), 1);
+    }
+    const sweeten = (id: string) => {
+      const m = SWEETENED[id];
+      if (!m || made.some((c) => c.from === id)) return;
+      const c = m.kind === 'gel' ? componentGarnish('gel', m.family, 7) : componentPiece(m.kind, m.family, 1, 'beside');
+      made.push({ ...c, label: m.label, from: id });
+    };
+    for (const p of savoury) {
+      for (const list of [support, accent]) if (list.includes(p)) list.splice(list.indexOf(p), 1);
+      inBase.push(p.id);
+      sweeten(p.id);
+    }
+    // A savoury lead in a sweet dish is a scoop of custard ice cream (an egg) or the ingredient made
+    // sweet beside a scoop of vanilla.
+    if (!sweetPiece(hero.id, hero.form)) {
+      inBase.push(hero.id);
+      if (hero.id !== 'eggs') sweeten(hero.id);
+      hero = { id: 'quenelle', form: hero.id === 'eggs' ? 'custard' : 'ice-cream', count: 1 };
+    }
+    // Savoury table ingredients already in the base (a lime in the sauce) are made sweet too.
+    const curdTart = hero.id === 'tart' && ['lemon-flesh', 'lime-flesh'].includes(hero.form);
+    for (const id of inBase) if (ids.includes(id) && !SWEET_OK_TASTE(id) && !['eggs', 'rice', 'baguette', 'milk', 'butter'].includes(id) && !(curdTart && ['lemon', 'lime'].includes(id))) sweeten(id);
+    if (ids.includes('eggs') && !made.some((c) => c.from === 'eggs') && !['tart', 'pancake-stack'].includes(layout.id) && hero.form !== 'custard' && twist?.id !== 'eggs') sweeten('eggs');
+  }
+
+  // Never drop an ingredient (the P0 list): one that found no part above joins as an accent in any
+  // cut it has, or goes into the sauce.
+  for (const id of ids) {
+    if (servedBy({ hero, support, accent, inBase, layout } as Slots, id)) continue;
+    const forms = TRAITS[id]?.forms;
+    const form = forms && [...(forms.accent ?? []), ...(forms.support ?? []), ...(forms.hero ?? [])].find((f) => !ARCHETYPE_FORMS.includes(f) && f !== 'cake' && f !== 'pastry');
+    if (form) accent.push({ id, form, count: Math.max(3, odd(between(random, layout.accent))) });
+    else inBase.push(id);
+  }
   const dishCourse: Course = course === 'drink' ? 'snack' : course;
-  const sauce = base.startsWith('pool:') ? base : chooseSauce(layout, ids, star, choices.taste, wild);
-  return { layout, hero, support, accent, base, inBase, ware, course: dishCourse, star, sauce };
+  const sauce = base.startsWith('pool:') ? base : chooseSauce(layout, ids, star, choices.taste, wild, isSweetDish(layout.id, course, choices.taste, ids));
+  return { layout, hero, support, accent, base, inBase, ware, course: dishCourse, star, sauce, sweet, made, twist };
 }
 
 /**
@@ -527,21 +766,29 @@ export function chooseComponents(slots: Slots, wild: number, random: () => numbe
       if (b === 2) out.push(componentGarnish('gel', savouryGel, 5));
       break;
     case 'composed-plate':
-      out.push(componentPiece('smear', slots.star === 'lemon' || slots.star === 'lime' ? 'cream' : sauce ?? 'cream', 1, 'beside'));
+      out.push(componentPiece('smear', slots.star === 'lemon' || slots.star === 'lime' ? 'cream-sauce' : sauce ?? 'cream-sauce', 1, 'beside'));
       out.push(componentGarnish('oil-dot', oil, 7), componentGarnish('microherb', 'leaf', 7));
       if (b >= 1) out.push(componentPiece('tuile', 'pastry', 1, 'beside'));
       if (b === 2) out.push(componentGarnish('gel', savouryGel, 5));
       break;
     case 'leaf-salad':
-      if (!hasTable('baguette')) out.push({ kind: 'crouton', family: 'crumb', role: 'baguetteCube', count: 5, place: 'on-base', part: 'baguette:cube*5' });
+      // Croutons only from the table's own bread (item A: never invented); the baguette is then a
+      // support piece, cut in cubes.
       out.push(componentGarnish('microherb', 'leaf', 7));
       if (b >= 1) out.push(componentGarnish('oil-dot', oil, 7));
       if (b === 2) out.push(componentPiece('tuile', 'pastry', 1, 'beside'));
       break;
     case 'soup-bowl':
-      out.push({ kind: 'crouton', family: 'crumb', role: 'baguetteCube', count: 3, place: 'on-base', part: 'baguette:cube*3' });
+      // Bread only when the table brings it (item A): then it is croutons in the soup.
       out.push(componentGarnish('oil-dot', oil, 9));
       if (b >= 1) out.push(componentGarnish('microherb', 'leaf', 7));
+      if (b === 2) out.push(componentGarnish('gel', savouryGel, 5));
+      break;
+    case 'rice-bowl':
+      // In the rice, never beside it: herbs and oil, gel beads for Unhinged (a puree or a tuile slid
+      // off the rice and was lost).
+      out.push(componentGarnish('microherb', 'leaf', 7));
+      if (b >= 1) out.push(componentGarnish('oil-dot', oil, 7));
       if (b === 2) out.push(componentGarnish('gel', savouryGel, 5));
       break;
     case 'glass-drink':
@@ -560,27 +807,41 @@ export function chooseComponents(slots: Slots, wild: number, random: () => numbe
     default:
       // Mains: a real accompaniment beside the hero (a puree when the table brings none), oil dots
       // and microherbs; Unhinged adds a crisp tuile and gel beads.
-      if (slots.support.length === 0 && slots.layout.id !== 'mash-plate') out.push(componentPiece('puree', PROTEINS.includes(slots.hero.id) ? 'mash' : 'cream', 1, 'beside'));
+      // Never a mash puree unless the table brought the potato (the P0 list: no invented mash).
+      if (slots.support.length === 0 && !['mash-plate', 'rice-bowl'].includes(slots.layout.id)) out.push(componentPiece('puree', hasTable('potato') ? 'mash' : 'cream-sauce', 1, 'beside'));
       out.push(componentGarnish('oil-dot', oil, 7));
       // A step out varies the finish from dish to dish (the fix list: not the same herb-and-shaving
       // stamp on every main): microherbs, a smear of the sauce, or a crisp tuile.
       if (b === 1) {
         const pickOne = Math.floor(random() * 3);
         if (pickOne === 0) out.push(componentGarnish('microherb', 'leaf', 7));
-        else if (pickOne === 1 && sauce) out.push(componentPiece('smear', sauce, 1, 'beside'));
+        // (A smear only where there is no pool already: the two together crowded the plate.)
+        else if (pickOne === 1 && sauce && !slots.base.startsWith('pool:')) out.push(componentPiece('smear', sauce, 1, 'beside'));
         else out.push(componentPiece('tuile', 'pastry', 1, 'beside'));
       }
       if (b === 2) out.push(componentGarnish('microherb', 'leaf', 7));
       if (b === 2) out.push(componentPiece('tuile', 'pastry', 1, 'beside'), componentGarnish('gel', savouryGel, 5));
   }
+  if (slots.sweet) {
+    // A sweet dish keeps only sweet finishes (Group 1): no herbs, croutons, savoury oils or gels.
+    const savouryFamilies: FamilyId[] = ['herb-oil', 'chili-oil', 'citrus-oil', 'tomato-sauce', 'jus', 'leaf', 'cream-sauce'];
+    for (let i = out.length - 1; i >= 0; i--) {
+      const c = out[i];
+      if (c.kind === 'microherb' || c.kind === 'crouton' || savouryFamilies.includes(c.family)) out.splice(i, 1);
+    }
+    // Sweet toast: whipped cream and honey over the fruit.
+    if (slots.layout.id === 'toast-board') out.push(componentPiece('whip', 'cream', 1, 'on-hero-allowed'), componentGarnish('gel', 'honey', 7));
+  }
+  // Savoury table ingredients made sweet (a curd, a jam, a brittle) come last, as they are.
+  out.push(...(slots.made ?? []));
   return out;
 }
 
-const NOUN: Record<string, string> = {
+export const NOUN: Record<string, string> = {
   steak: 'steak', salmon: 'salmon', chicken: 'chicken', eggs: 'egg', potato: 'potato', rice: 'rice', baguette: 'bread', broccoli: 'broccoli',
   apple: 'apple', pear: 'pear', peach: 'peach', orange: 'orange', lemon: 'lemon', lime: 'lime', strawberry: 'strawberry', watermelon: 'watermelon',
   tomato: 'tomato', onion: 'red onion', pepper: 'pepper', avocado: 'avocado', grapes: 'grape', blueberries: 'blueberry', mushroom: 'mushroom',
-  cabbage: 'cabbage', spinach: 'spinach', romaine: 'romaine', cheese: 'cheese', butter: 'butter', milk: 'milk', sauce: 'chili', garlic: 'garlic',
+  cabbage: 'cabbage', spinach: 'spinach', romaine: 'romaine', cheese: 'cheese', butter: 'butter', milk: 'milk', sauce: 'chili', garlic: 'garlic', cream: 'cream',
 };
 const PLURAL: Record<string, string> = {
   strawberry: 'strawberries', blueberries: 'blueberries', grapes: 'grapes', peach: 'peaches', tomato: 'tomatoes', potato: 'potatoes', mushroom: 'mushrooms',
@@ -613,14 +874,14 @@ const COOKED: Record<string, string> = { steak: 'Seared', salmon: 'Seared', chic
 const SAUCE_WORDS: Record<string, string> = {
   'pool:jus': 'jus', 'pool:cream': 'cream sauce', 'pool:herb-oil': 'herb oil', 'pool:berry-sauce': 'berry sauce', 'pool:brown-butter': 'brown butter',
   'pool:chili': 'chili oil', 'pool:tomato-sauce': 'tomato sauce', 'pool:cheese-sauce': 'cheese sauce', 'pool:honey': 'honey', 'pool:citrus-oil': 'citrus oil',
-  'pool:caramel': 'caramel',
+  'pool:caramel': 'caramel', 'pool:maple': 'maple syrup',
 };
 const DRINK_WORDS: Record<string, string> = {
-  'drink:apple': 'Apple cider cooler', 'drink:pear': 'Pear juice spritz', 'drink:peach': 'Peach iced tea', 'drink:lemon': 'Fresh lemonade', 'drink:lime': 'Lime cooler',
-  'drink:orange': 'Fresh orange juice', 'drink:strawberry': 'Strawberry cooler', 'drink:watermelon': 'Watermelon cooler', 'drink:grape': 'Grape spritz',
-  'drink:blueberry': 'Blueberry lemonade', 'drink:tomato': 'Tomato juice with celery', 'drink:pepper': 'Roast pepper cooler', 'drink:spinach': 'Green spinach juice',
-  'drink:avocado': 'Avocado lime smoothie', 'drink:green': 'Green garden juice', 'drink:milk': 'Vanilla milkshake', 'drink:horchata': 'Cinnamon rice horchata',
-  'drink:bloody': 'Spiced tomato chili sip', 'drink:consomme': 'Golden consommé',
+  'drink:apple': 'Apple cider cooler', 'drink:pear': 'Pear juice spritz', 'drink:peach': 'Fresh peach cooler', 'drink:lemon': 'Classic fresh lemonade', 'drink:lime': 'Fresh lime cooler',
+  'drink:orange': 'Fresh orange juice', 'drink:strawberry': 'Fresh strawberry cooler', 'drink:watermelon': 'Fresh watermelon cooler', 'drink:grape': 'Sparkling grape cooler',
+  'drink:blueberry': 'Blueberry cooler', 'drink:tomato': 'Chilled tomato juice', 'drink:pepper': 'Roast pepper cooler', 'drink:spinach': 'Green spinach juice',
+  'drink:avocado': 'Avocado smoothie', 'drink:green': 'Green garden juice', 'drink:milk': 'Thick milkshake', 'drink:horchata': 'Cinnamon rice milk',
+  'drink:bloody': 'Spiced tomato sip', 'drink:consomme': 'Clear golden consommé',
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -628,7 +889,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fits = (t: string) => {
   const words = t.toLowerCase().trim().split(/\s+/);
   const content = words.filter((w) => !['with', 'and', 'on', 'a'].includes(w));
-  return t.length <= TITLE_MAX && words.length >= 2 && new Set(content).size === content.length;
+  // 3 to 5 words, one line (the user's rule for titles).
+  return t.length <= TITLE_MAX && words.length >= 3 && words.length <= 5 && new Set(content).size === content.length;
 };
 
 /** The first candidate that fits on one line (at most 32 characters, at least two words). */
@@ -636,10 +898,123 @@ function firstFit(candidates: string[], fallback: string): string {
   return cap(candidates.find((c) => fits(cap(c))) ?? fallback);
 }
 
-/** A short dish name in sentence case and one sentence for the card (no em dashes). */
-export function titleDish(slots: Slots, cooked: boolean, components: DishComponent[] = []): { title: string; description: string } {
+/** How a piece reads in a sentence ("a fan of avocado slices", "crisp garlic chips"). */
+export function piecePhrase(p: Piece): string {
+  if (p.id === 'quenelle') return p.form === 'custard' ? 'a scoop of egg custard ice cream' : 'a scoop of vanilla ice cream';
+  if (p.id === 'puree') return ({ 'drink-pink': 'a thin glaze of rose syrup', caramel: 'a thin caramel glaze', honey: 'a thread of honey', custard: 'a spoonful of custard' } as Record<string, string>)[p.form] ?? 'a spoonful of cream';
+  if (p.id === 'whip') return 'a cap of whipped cream';
+  if (p.id === 'tart') return p.form === 'custard' ? 'a vanilla custard tart' : p.form === 'lemon-flesh' ? 'a lemon curd tart' : p.form === 'lime-flesh' ? 'a lime curd tart' : 'a crisp pastry tart';
+  const n = NOUN[p.id] ?? p.id;
+  const many = p.count > 1;
+  switch (p.form) {
+    case 'slice': return p.id === 'avocado' ? (p.count >= 3 ? 'a fan of avocado slices' : many ? `${numberWord(p.count)} slices of avocado` : 'a slice of avocado') : p.id === 'chicken' ? 'sliced roast chicken' : p.id === 'steak' ? 'sliced steak' : many ? `thin ${n} slices` : `a slice of ${n}`;
+    case 'steak': return p.id === 'chicken' ? 'a carved chicken breast' : 'a seared steak, sliced';
+    case 'fillet': return `a ${p.id === 'salmon' ? 'salmon' : n} fillet with a seared top`;
+    case 'wheel': return p.id === 'onion' ? 'rings of red onion' : many ? `${n} wheels` : `a ${n} wheel`;
+    case 'wedge': return many ? `${n} wedges` : p.id === 'cheese' ? 'a wedge of cheese with its rind' : `a ${n} wedge`;
+    case 'half': return many ? `${n} halves` : `half a ${n}`;
+    case 'cube': return p.id === 'baguette' ? 'golden croutons' : p.id === 'chicken' ? 'diced roast chicken' : `diced ${n}`;
+    case 'strip': return 'roast pepper strips';
+    case 'torn': return 'pulled chicken';
+    case 'chip': return 'crisp garlic chips';
+    case 'crumble': return `crumbled ${n}`;
+    case 'berry': return PLURAL[p.id] ?? n;
+    case 'leaf': return `${n} leaves`;
+    case 'fries': return 'golden fries';
+    case 'drumstick': return many ? 'roast drumsticks' : 'a roast drumstick';
+    case 'egg': return many ? 'fried eggs' : 'a fried egg';
+    case 'omelette': return 'a soft omelette';
+    case 'skewer': return `${n} skewers`;
+    case 'whole': return many ? PLURAL[p.id] ?? n : `a whole ${n}`;
+    case 'toast': return many ? `${numberWord(p.count)} slices of toast` : 'a slice of toast';
+    case 'mash': return p.id === 'milk' ? 'a dome of milk pudding' : 'a swoosh of buttery mash';
+    case 'halfmoon': return 'thin slices of tomato';
+    case 'crumb': return 'tiny broccoli florets';
+    case 'mince': return `minced ${n}`;
+    case 'shaving': return `shaved ${n}`;
+    case 'ring': return p.id === 'onion' ? (many ? 'thin rings of red onion' : 'a thin ring of red onion') : `${n} rings`;
+    case 'pancake': return 'a stack of pancakes';
+    default: return pieceWords(p);
+  }
+}
+
+/** A list in words: "a, b and c". */
+const listOf = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
+/**
+ * One sentence for the card, written from what is on the plate (item B: never leaves that are not
+ * there) and varied by the seed (item 11: not the same "over cream sauce, finished with drops of oil"
+ * every time).
+ */
+function describeDish(slots: Slots, components: DishComponent[], random: () => number): string {
   const { layout, hero, support, accent, base } = slots;
-  const star = NOUN[slots.star] ?? slots.star;
+  const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length) % list.length];
+  const sauceWords = SAUCE_WORDS[base] ?? (slots.sauce !== 'none' ? SAUCE_WORDS[slots.sauce] : undefined);
+  // On a platform (toast, mash, a tart) the topping leads and the vehicle is the "where".
+  const platform = ['toast-board', 'mash-plate', 'tart'].includes(layout.id) && support.length > 0;
+  const toppings = [...support, ...accent].filter((p) => !(p.id === hero.id && p.form === hero.form));
+  const lead = platform ? piecePhrase(toppings[0]) : piecePhrase(hero);
+  const sides = (platform ? toppings.slice(1) : toppings).map(piecePhrase);
+  if (layout.id === 'glass-drink') {
+    // (R8: what is blended in, apart from the juice and the dairy, is named, so nothing on the table goes unsaid.)
+    const blendedIn = slots.inBase.filter((id) => id !== slots.star && !['milk', 'cheese', 'butter'].includes(id) && !(DRINK_OF[id] && DRINK_OF[id] === base));
+    const glass = slots.texture ? cap(slots.texture) : DRINK_WORDS[base] ?? 'A cold drink';
+    const blendNote = blendedIn.length ? ` ${cap(blendedIn.map((id) => NOUN[id] ?? id).join(' and '))} ${blendedIn.length > 1 ? 'are' : 'is'} blended in.` : '';
+    // "Over ice" only when the glass has ice in it (Group 3).
+    const kind = glassFor(base, slots.glass);
+    return (takesIce(base, kind)
+      ? pick([`${glass} over ice, ${lead} on the rim.`, `${glass}, poured over ice and finished with ${lead}.`])
+      : pick([`${glass}, poured cold, ${lead} on the rim.`, `${glass}, served chilled with ${lead}.`])) + (sides.length ? ` ${cap(listOf(sides.slice(0, 2)))} beside the glass.` : '') + blendNote;
+  }
+  // Where it sits: only what is really under it.
+  let where = '';
+  if (slots.texture && base === 'soup:pudding') where = `on ${slots.texture.startsWith('a ') ? '' : 'a '}${slots.texture}`;
+  else if (slots.texture && (base.startsWith('soup:') || base.startsWith('pool:'))) where = `in ${slots.texture.startsWith('a ') ? '' : 'a '}${slots.texture}`;
+  else if (slots.texture && base === 'rice') where = `over ${slots.texture}`;
+  else if (base.startsWith('soup:')) where = pick([`in a velvety ${NOUN[base.split(':')[1]]} soup`, `floating in a creamy ${NOUN[base.split(':')[1]]} soup`]);
+  else if (base === 'rice') where = pick(['over warm mixed rice', 'on a bowl of herbed rice']);
+  else if (base.startsWith('leaves:')) where = pick([`tossed with crisp ${NOUN[base.split(':')[1]]} leaves`, `on a mound of ${NOUN[base.split(':')[1]]} leaves`]);
+  else if (base === 'mash:risotto') where = 'in a creamy rice pudding';
+  else if (layout.id === 'tart') where = 'in a crisp pastry shell';
+  else if (layout.id === 'pancake-stack') where = `, ${sauceWords ?? 'syrup'} poured over`;
+  else if (layout.id === 'toast-board') {
+    // (R10 Group 3: the toasts counted as they are, and the spread under the toppings named.)
+    const toasts = hero.count > 1 ? `${numberWord(hero.count)} slices of toast` : 'a slice of toast';
+    where = platform ? (slots.spread ? `on ${toasts} spread with ${slots.spread.words}` : pick([`laid on ${toasts}`, `on ${toasts}`])) : 'golden from the pan';
+  }
+  else if (layout.id === 'mash-plate') where = platform ? pick(['on a swoosh of buttery mash', 'over a swirl of potato mash']) : '';
+  else if (sauceWords) where = pick([`over ${sauceWords}`, `on a pool of ${sauceWords}`, `with ${sauceWords} spooned round`]);
+  const extras = components
+    .map((c) => c.label ?? ({ quenelle: 'a scoop of ice cream', 'whipped-cream': 'whipped cream', smear: 'a swipe of sauce', tuile: 'a crisp tuile', puree: 'a silky puree', gel: 'bright gel beads', 'oil-dot': pick(['a few drops of oil', 'a thread of oil']), microherb: pick(['microherbs', 'a scatter of fresh herbs']) } as Record<string, string>)[c.kind])
+    .filter(Boolean);
+  // A sweet dish names its made-sweet ingredients first (a lime curd), and its one Unhinged savoury
+  // piece as the deliberate contrast it is.
+  extras.sort((a, b) => Number(components.some((c) => c.label === b)) - Number(components.some((c) => c.label === a)));
+  const twistAt = slots.twist ? sides.indexOf(piecePhrase(slots.twist)) : -1;
+  if (twistAt >= 0) sides.splice(twistAt, 1);
+  // (No finish that repeats the lead or a side: "a scoop of custard ice cream ... a scoop of ice cream".)
+  const opening = (t: string) => t.toLowerCase().split(' ').slice(0, 3).join(' ');
+  const said = [lead, ...sides].map(opening);
+  for (let i = extras.length - 1; i >= 0; i--) if (said.includes(opening(extras[i]))) extras.splice(i, 1);
+  const withSides = sides.length ? ` with ${listOf(sides.slice(0, 2))}` : '';
+  const finish = extras.length ? pick([`, finished with ${extras[0]}`, `. ${cap(extras[0])} to finish`, base.startsWith('soup:') ? `, finished with ${extras[0]}` : `, ${extras[0]} on the side`]) : '';
+  const twist = slots.twist ? `, and ${piecePhrase(slots.twist).replace(/^an? /, 'a single ')} for contrast` : '';
+  // (Never say the same thing twice: "a crisp pastry tart in a crisp pastry shell".)
+  if (where && lead.toLowerCase().includes(where.replace(/^(in|on|over) (a |an )?/, '').split(' ').slice(0, 2).join(' '))) where = '';
+  // (R10 Group 3: a smooth soup says what is blended into it: a Vichyssoise's onion.)
+  const soupOwn = base.startsWith('soup:') ? base.split(':')[1] : '';
+  const blended = layout.id === 'soup-bowl' ? slots.inBase.filter((id) => id !== soupOwn && !['milk', 'butter', 'sauce'].includes(id) && TRAITS[id]) : [];
+  const blendNote = blended.length ? `, the ${listOf([...new Set(blended)].map((id) => NOUN[id] ?? id))} blended in` : '';
+  const sentence = `${cap(lead)}${withSides}${twist}${where ? ` ${where}` : ''}${finish}${blendNote}.`;
+  return sentence.replace(/\s+/g, ' ').replace(/ ,/g, ',');
+}
+
+/** A short dish name in sentence case and one sentence for the card (no em dashes). */
+export function titleDish(slots: Slots, cooked: boolean, components: DishComponent[] = [], random: () => number = () => 0): { title: string; description: string } {
+  const { layout, hero, support, accent, base } = slots;
+  // In a sweet dish a savoury star is named as what it became ("lime curd tart", Group 1).
+  const madeStar = slots.sweet ? slots.made?.find((c) => c.from === slots.star) : undefined;
+  const star = madeStar ? madeStar.label!.replace(/^(an? |beads of )/, '').replace(/^vanilla egg custard$/, 'egg custard') : NOUN[slots.star] ?? slots.star;
   const heroWords = pieceWords(hero);
   const sides = support.map(pieceWords).filter((w) => w !== heroWords);
   const bits = accent.map(pieceWords);
@@ -675,46 +1050,281 @@ export function titleDish(slots: Slots, cooked: boolean, components: DishCompone
         : [`${cooked && COOKED[hero.id] && !heroWords.startsWith(COOKED[hero.id].toLowerCase()) ? `${COOKED[hero.id]} ` : ''}${heroWords} with ${sauce ?? 'herbs'}`, `${heroWords} with ${side1 ?? 'herbs'}`, `${star} starter plate`];
       break;
     case 'glass-drink':
-      candidates = slots.inBase.includes('milk') && base !== 'drink:milk' ? [`${star} milkshake`, `${star} shake`] : [DRINK_WORDS[base] ?? `${star} cooler`, `${star} cooler`];
+      candidates = slots.inBase.includes('milk') && base !== 'drink:milk' ? [`thick ${star} milkshake`, `${star} milk shake`] : [DRINK_WORDS[base] ?? `fresh ${star} cooler`, `fresh ${star} cooler`];
       break;
     case 'rice-bowl': candidates = [`${star} rice bowl${side1 ? ` with ${side1}` : ''}`, `${star} rice bowl`, `mixed rice bowl with ${heroWords}`, 'Herbed mixed rice bowl']; break;
     case 'leaf-salad': {
       // Named after the leaves when the hero is only a scatter on them (romaine with crispy garlic).
       const leaves = base.startsWith('leaves:') ? NOUN[base.split(':')[1]] : '';
-      candidates = hero.form === 'chip' && leaves ? [`${leaves} salad with ${heroWords}`, `${leaves} salad`] : [`${heroWords} salad with ${side1 ?? 'croutons'}`, `${heroWords} salad`, `${star} green salad`];
+      candidates = hero.form === 'chip' && leaves ? [`${leaves} salad with ${heroWords}`, `${leaves} salad`] : [side1 ? `${heroWords} salad with ${side1}` : '', leaves ? `${heroWords} and ${leaves} salad` : '', `${heroWords} green salad`, `${star} green salad`];
       break;
     }
-    case 'toast-board': candidates = [`${side1 ?? heroWords} on toast`, `${star} on toast`, `${star} toast`, 'Toast with herbs']; break;
+    case 'toast-board': {
+      // Never a plain "X on toast" (item 11): the topping names the toast.
+      // The topping in the singular, as a name: "blueberry toast", "avocado toast".
+      const first = support[0] ? NOUN[support[0].id] ?? support[0].id : star;
+      const second = sides[1] ?? bits[0];
+      candidates = slots.sweet
+        ? [second ? `${first} toast with ${second}` : '', `${first} toast with cream`, `${first} and honey toast`, 'Sweet toast with cream']
+        : [second ? `${first} toast with ${second}` : '', `${first} toast with herbs`, `${first} crostini with herbs`, 'Toast with fresh herbs'];
+      break;
+    }
     case 'soup-bowl': candidates = base === `soup:${hero.id}` ? [`creamy ${NOUN[hero.id]} soup${side1 ? ` with ${side1}` : ''}`, `creamy ${NOUN[hero.id]} soup`] : [`${cap(base.startsWith('soup:') ? NOUN[base.split(':')[1]] : 'creamy')} soup with ${heroWords}`, `${base.startsWith('soup:') ? NOUN[base.split(':')[1]] : star} soup`, `${star} soup`]; break;
     case 'skewer-platter': candidates = [`${heroWords} with ${sauce ?? 'herbs'}`, `${heroWords}`, `grilled ${star} skewers`]; break;
     case 'skillet-bake': candidates = hero.id === 'eggs' ? [`baked ${heroWords} with ${side1 ?? 'herbs'}`, `baked ${heroWords} skillet`] : [`${heroWords} cheese bake`, `${star} skillet bake`]; break;
-    case 'mash-plate': candidates = [`${side1 ?? star} on ${heroWords}`, `${star} with mash`, `${star} on mash`, hero.id === 'milk' ? 'Vanilla milk pudding' : 'Buttery mash with herbs']; break;
+    case 'mash-plate': candidates = [side1 ? `${side1} with buttery mash` : '', side1 ? `${side1} and potato mash` : '', 'Buttery mash with herbs']; break;
     default: {
       const lead = `${cooked && COOKED[hero.id] && !heroWords.toLowerCase().startsWith(COOKED[hero.id].toLowerCase()) ? `${COOKED[hero.id]} ` : ''}${heroWords}`;
       candidates = [`${lead} with ${side1 ?? sauce ?? 'herbs'}`, `${lead} with ${sauce ?? 'herbs'}`, side1 ? `${heroWords} with ${side1}` : '', `${lead} plate`, `${star} plate`];
     }
   }
-  const title = firstFit(candidates.filter(Boolean), `${cap(star)} plate`);
-  const extras = components
-    .map((c) => ({ quenelle: 'a quenelle of ice cream', 'whipped-cream': 'whipped cream', smear: 'a smear of sauce', tuile: 'a crisp tuile', puree: 'a soft puree', crouton: 'croutons', gel: 'gel beads', 'oil-dot': 'drops of oil', microherb: 'microherbs' } as Record<string, string>)[c.kind])
-    .filter(Boolean);
-  const finish = extras.length ? `, finished with ${extras.slice(0, 2).join(' and ')}` : '';
-  const where = sauce ? `over ${sauce}` : base.startsWith('soup:') ? `in a velvety ${NOUN[base.split(':')[1]]} soup` : layout.id === 'rice-bowl' ? 'over warm mixed rice' : layout.id === 'leaf-salad' ? 'on a bed of crisp leaves' : layout.id === 'tart' ? 'in a crisp pastry shell' : 'plated together';
-  const description = layout.id === 'glass-drink' ? `${title}, poured cold with fresh fruit against the glass.` : `${title}, ${where}${finish}.`;
+  const title = firstFit(candidates.filter(Boolean), `${cap(star)} tasting plate`);
+  const description = describeDish(slots, components, random);
   return { title, description };
 }
 
 /** The table and the choices as one plated dish idea. Never throws, never the stand-in salmon. */
-export function pickDish(ids: string[], choices: CookChoices, seed: number): DishIdea {
+/** Plan the dish as it will be built (composeLayoutPlan) and keep each group to the pieces it laid. */
+function fitToPlan(slots: Slots, components: DishComponent[], seed: number): Slots {
+  const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
+  const pieces = components.filter((c) => c.part).map((c) => c.part!);
+  const draft = {
+    id: 'plan', title: '', heroes: ['', '', ''] as [string, string, string], course: slots.course, description: '', ware: slots.ware, base: slots.base,
+    big: part(slots.hero), medium: slots.support.map(part), small: [...slots.accent.map(part), ...pieces], layout: slots.layout.id, seed, glass: slots.glass, spread: slots.spread?.family,
+  };
+  let plan;
+  try {
+    plan = composeLayoutPlan(draft, slots.layout, seed);
+  } catch {
+    return slots;
+  }
+  const fit = (p: Piece): Piece => {
+    const laid = plan.placed.filter((q) => q.size !== 'big' && q.part.ingredient === p.id && q.part.form === p.form).length;
+    return laid > 0 && laid < p.count ? { ...p, count: laid } : p;
+  };
+  return { ...slots, support: slots.support.map(fit), accent: slots.accent.map(fit) };
+}
+
+/** Number words for captions (R10 Group 3, item m: the caption counts what is on the plate). */
+const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+export const numberWord = (n: number) => NUMBER[n] ?? String(n);
+
+/**
+ * R10 Group 3, the composer's form rules: one pass over every dish, after the slots are filled and
+ * the world dish's looks applied, so the rules hold for every dish, not dish by dish.
+ * - Toast is built in layers: a spread first, then flat overlapping slices, then herbs. Never a
+ *   raw chunk on toast.
+ * - Meat is the dish's cut: a whole drumstick, fillet or steak only when the piece is the dish;
+ *   sliced on rice bowls, shredded in wraps, cubes in a curry or a stew.
+ * - Bowls and rice get plated layers and colour (a drizzle, spring onion, chilli, peas, sesame).
+ * - A soup's onion is thin separate rings; a smooth soup's onion is blended in.
+ * - Cheese is a real form for its dish (shaved, crumbled, sliced or a board wedge with a rind).
+ */
+function finishForms(slots: Slots, table: string[], world: WorldDish | undefined, random: () => number): void {
+  const all = () => [slots.hero, ...slots.support, ...slots.accent];
+  const layout = slots.layout.id;
+  // ---- Toast: spread, flat slices, herbs ----
+  if (layout === 'toast-board' && slots.hero.form === 'toast') {
+    const tops = [...slots.support, ...slots.accent];
+    const on = (id: string) => tops.some((p) => p.id === id);
+    const flat: Record<string, string> = { tomato: 'halfmoon', broccoli: 'crumb', cheese: 'shaving', onion: 'ring', apple: 'slice', pear: 'slice', peach: 'slice', avocado: 'slice', salmon: 'ribbon', chicken: 'torn', mushroom: 'slice', potato: 'wheel', strawberry: 'half', pepper: 'strip' };
+    for (const p of tops) {
+      const form = flat[p.id];
+      if (!form || p.form === form) continue;
+      // Only raw chunks are recut (a wedge, a half, a whole piece, a full wheel of tomato or onion);
+      // what is already flat or fine stays (a salmon flake, a bruschetta's diced tomato, crumbled feta).
+      const chunk = ['wedge', 'half', 'whole', 'fillet'].includes(p.form) || (p.form === 'cube' && !['tomato', 'cheese'].includes(p.id)) || (p.form === 'wheel' && ['tomato', 'onion'].includes(p.id));
+      if (!chunk || (p.id === 'strawberry' && p.form === 'half')) continue;
+      p.form = form;
+      p.count = Math.max(p.count, form === 'crumb' ? 7 : form === 'halfmoon' ? 2 * slots.hero.count : 3);
+    }
+    // Avocado on toast is smashed with a few slices on top; broccoli is a green purée; otherwise a
+    // whipped cheese (or, on sweet toast, cream cheese).
+    const avocado = tops.find((p) => p.id === 'avocado');
+    if (avocado) avocado.count = Math.min(avocado.count, slots.hero.count + 1);
+    slots.spread = avocado
+      ? { family: 'avocado-flesh', words: 'smashed avocado' }
+      : on('broccoli')
+        ? { family: 'green-gravy', words: 'a broccoli purée' }
+        : on('cheese') || table.includes('cheese')
+          ? { family: 'cream', words: 'whipped cheese' }
+          : slots.sweet
+            ? { family: 'cream', words: 'cream cheese' }
+            : { family: 'cream', words: 'whipped ricotta' };
+  }
+  // ---- Pancakes carry their fruit where it shows: a fan of slices on top (item n) ----
+  if (layout === 'pancake-stack') for (const p of slots.support) if (p.form === 'slice' && p !== slots.twist && SWEET_OK_TASTE(p.id)) p.count = Math.max(p.count, 5);
+  // ---- Meat: the dish's cut, a composer rule ----
+  const bowl = layout === 'rice-bowl' || slots.base === 'rice' || slots.ware === 'deep';
+  const gravy = slots.base.startsWith('soup:') && layout !== 'soup-bowl';
+  for (const p of all()) {
+    if (p.id === 'chicken') {
+      if (p.form === 'drumstick' && (bowl || gravy || p !== slots.hero || ['leaf-salad', 'soup-bowl', 'toast-board', 'tartare-crudo'].includes(layout))) {
+        // Sliced on rice, cubes in a gravy or a soup, shredded in a salad.
+        Object.assign(p, bowl ? { form: 'slice', count: 1 } : gravy || layout === 'soup-bowl' ? { form: 'cube', count: odd(between(random, [5, 7])) } : { form: 'torn', count: odd(between(random, [7, 9])) });
+      }
+      if (gravy && p.form === 'slice') Object.assign(p, { form: 'cube', count: odd(between(random, [5, 7])) });
+    }
+    if (p.id === 'steak') {
+      if (gravy && p.form === 'steak') Object.assign(p, { form: 'cube', count: odd(between(random, [5, 7])) });
+    }
+  }
+  // ---- Bowls and rice: plated layers and colour ----
+  if (bowl && !slots.sweet) {
+    const finishText = (world?.looks?.finish ?? '') + ' ' + (world?.supportingComponents ?? []).join(' ') + ' ' + (world?.name ?? '');
+    if (/teriyaki|glaze|lacquer/i.test(finishText) && ['salmon', 'chicken', 'steak'].includes(slots.hero.id)) slots.glaze = '#7a3412';
+  }
+  // ---- Soups: onion rings, or the onion blended in ----
+  if (layout === 'soup-bowl') {
+    const smooth = !!world?.looks?.base && /smooth|velvety|puree|purée|cream/.test(world.looks.base.texture);
+    for (const list of [slots.support, slots.accent]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        if (p.id !== 'onion') continue;
+        if (smooth) {
+          list.splice(i, 1);
+          if (!slots.inBase.includes('onion')) slots.inBase.push('onion');
+        } else Object.assign(p, { form: 'ring', count: 2 + Math.floor(random() * 2) });
+      }
+    }
+    if (slots.hero.id === 'onion') {
+      if (smooth && !slots.inBase.includes('onion')) slots.inBase.push('onion');
+      Object.assign(slots.hero, smooth ? { id: 'puree', form: 'cream', count: 1 } : { form: 'ring', count: 3 });
+    }
+    // A smooth soup shows no chunks of what it is made of: its own ingredient is blended in, and a
+    // swirl of cream sits on it with the chives (a Vichyssoise).
+    const from = world?.looks?.base?.from;
+    if (smooth && from && slots.hero.id === from) {
+      if (!slots.inBase.includes(from)) slots.inBase.push(from);
+      slots.hero = slots.support.shift() ?? slots.accent.shift() ?? { id: 'puree', form: 'cream', count: 1 };
+    }
+  }
+  // ---- Cheese and fruit on a savoury plate: real forms, never a raw chunk ----
+  if (!slots.sweet && ['circular-plate', 'composed-plate', 'leaf-salad', 'mash-plate', 'skillet-bake'].includes(layout)) {
+    for (const p of all()) {
+      // (Beside a lead, never a raw chunk; an apple that leads stays a few tidy wedges.)
+      if (['apple', 'pear'].includes(p.id) && p.form === 'wedge' && p !== slots.hero) Object.assign(p, { form: 'slice', count: odd(between(random, [5, 7])) });
+      if (p.id === 'cheese' && p.form === 'wedge' && p !== slots.hero) Object.assign(p, { form: 'shaving', count: 7 });
+    }
+    // A cheese wedge as the hero is one board wedge (two read as a cartoon pair).
+    if (slots.hero.id === 'cheese' && slots.hero.form === 'wedge') slots.hero.count = 1;
+  }
+}
+
+export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number } = {}): DishIdea {
   const table = [...new Set(ids)].filter((id) => TRAITS[id]).slice(0, 3);
   if (!table.length) table.push('apple');
   const random = seededRandom(seed);
-  const layout = pickArchetype(table, choices, random);
-  const slots = assignSlots(table, choices, layout, random);
-  const components = chooseComponents(slots, choices.wild, random);
+  // A real world dish first (world-dishes-brief.md): it lends the name, the layout and its finishing
+  // touches; the table's ingredients still fill the plate. Otherwise the templates cook.
+  // (Tests may name the world dish, to check it renders as its looks note says.)
+  const attempt = options.attempt ?? 0;
+  const world = options.world ? WORLD_DISHES.find((d) => d.id === options.world) : pickWorldDish(table, choices, seed, attempt);
+  // Another press of Cook at Classic varies like a step out (other cuts, another layout), still
+  // within the sweet rules (they follow the Wild band, which this never raises to Unhinged).
+  const varied = attempt % 2 === 1 && choices.wild < 30 ? { ...choices, wild: 45 } : choices;
+  // A second press at Classic takes the next archetype in line when there is one.
+  const candidates = layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
+  const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random);
+  const layout = (world && layoutById(world.layout)) || archetype;
+  const slots = assignSlots(table, varied, layout, random);
+  // A world dish is rendered from its looks note: the shapes, the base and its colour.
+  const look = world ? applyLooks(slots, world, table) : {};
+  // The ware is the note's vessel (guacamole in a bowl, palak paneer deep), not the layout's default.
+  // ('deep' is the rice bowl; a soup or a gravy goes in the deep soup bowl, ware 'bowl' with a soup base.)
+  if (world?.looks) {
+    const v = world.looks.vessel;
+    const rice = layout.id === 'rice-bowl';
+    slots.ware = v === 'plate' ? (slots.ware === 'slate' ? 'slate' : 'plate') : v === 'bowl' || v === 'deep-bowl' ? (rice ? 'deep' : 'bowl') : v === 'board' ? 'board' : v === 'glass' ? 'glass' : slots.ware;
+  }
+  const GENERIC_TEXTURES = ['a glossy sauce pool', 'a smooth drink', 'a smooth soup', 'a sparkling drink', 'mixed rice with herb and vegetable flecks', 'a clear broth'];
+  if (look.texture && !GENERIC_TEXTURES.includes(look.texture)) slots.texture = look.texture;
+  // No scoop of ice cream where the note serves none (R7: a Muhallabieh of "custard ice cream").
+  if (world?.looks && !world.looks.scoop && slots.hero.id === 'quenelle') slots.hero = { id: 'puree', form: slots.hero.form === 'custard' ? 'custard' : 'cream', count: 1 };
+  if (world?.looks && slots.layout.id === 'glass-drink') {
+    const l = world.looks;
+    slots.glass = glassFromNote([world.name, l.base?.texture ?? '', l.finish, ...(l.claim ?? [])].join(' '));
+  }
+  capForTrueSize(slots);
+  let components = chooseComponents(slots, varied.wild, random);
+  if (world)
+    for (const c of worldComponents(world, table, !!slots.sweet)) {
+      const same = components.find((o) => o.kind === c.kind && o.family === c.family);
+      // (The note's own words win: a Vichyssoise's oil dots come with its snipped chives, R8.)
+      if (same) same.label = c.label ?? same.label;
+      else components.push(c);
+    }
+  if (world?.looks && !world.looks.scoop) components = components.filter((c) => c.kind !== 'quenelle');
+  // (R10 Group 3, item l: leaves alone on a plate carry no stray puree; the herb oil is their dressing.)
+  if (slots.hero.form === 'leaf' && !slots.support.length) components = components.filter((c) => c.kind !== 'puree');
+  // A swipe of sauce belongs on a flat plate; in a bowl it slid away from everything (R7 QA).
+  if (['dessert-bowl', 'soup-bowl', 'rice-bowl'].includes(slots.layout.id) || slots.ware === 'bowl' || slots.ware === 'deep') components = components.filter((c) => c.kind !== 'smear');
+  if (world?.looks && !world.looks.whip) {
+    components = components.filter((c) => c.kind !== 'whipped-cream');
+    if (slots.hero.id === 'whip') slots.hero = { id: 'puree', form: 'cream', count: 1 };
+    slots.support = slots.support.filter((p) => p.id !== 'whip');
+  }
+  // A citrus fruit in a soup is one thin wheel, never wedges floating in it (R7: the gazpacho).
+  // (And a pepper in a soup is a few thin strips, never one half floating.)
+  if (slots.layout.id === 'soup-bowl')
+    for (const p of [slots.hero, ...slots.support, ...slots.accent]) {
+      if (['lemon', 'lime', 'orange'].includes(p.id)) Object.assign(p, { form: 'wheel', count: 1 });
+      if (p.id === 'pepper' && p.form === 'half') Object.assign(p, { form: 'strip', count: 3 });
+      // (R8: an onion in a soup is one slice fallen into its rings.)
+      if (p.id === 'onion' && p.form === 'wheel') p.count = 1;
+    }
+  finishForms(slots, table, world, random);
+  // R10 Group 3 (item i): a rice bowl gets plated layers and colour, never one microherb: spring
+  // onion and chilli over it, and from the dish's looks note sesame, peas and carrot (a jollof).
+  if ((slots.layout.id === 'rice-bowl' || slots.ware === 'deep') && !slots.sweet) {
+    const note = `${world?.name ?? ''} ${world?.looks?.finish ?? ''} ${(world?.supportingComponents ?? []).join(' ')} ${(world?.looks?.claim ?? []).join(' ')}`.toLowerCase();
+    components = components.filter((c) => c.kind !== 'microherb');
+    const add = (c: DishComponent) => {
+      if (!components.some((o) => o.kind === c.kind && o.family === c.family)) components.push(c);
+    };
+    add({ ...componentGarnish('ring', 'leaf', 11), label: 'spring onion' });
+    add({ ...componentGarnish('ring', 'chili-oil', 5), label: 'sliced chilli' });
+    if (/jollof|pepper rice|tomato rice|plantain/.test(note) || look.family === 'rice-red') {
+      add({ ...componentGarnish('gel', 'leaf', 9), label: 'green peas' });
+      add({ ...componentGarnish('gel', 'pepper-flesh', 7), label: 'diced carrot' });
+    }
+    if (/teriyaki|sesame|japanese|korean|poke|don\b/.test(note) && !components.some((c) => /seed|sesame/.test(c.label ?? ''))) add({ ...componentGarnish('gel', 'pastry', 13), label: 'toasted sesame' });
+  }
+  // Toppings that fit their toasts (R8: salmon, avocado and pepper on two true-size toasts piled
+  // up and three were lost): a third toast when they need it, then the biggest group one fewer
+  // until what lies on the toasts covers at most about half of them (they lie side by side, never piled).
+  if (layout.id === 'toast-board' && slots.hero.form === 'toast') {
+    const area = (p: Piece) => {
+      const info = elementInfo(p.id, p.form);
+      return (info.shape === 'rect' ? info.w! * info.h! : Math.PI * (info.r ?? 2) ** 2) * p.count;
+    };
+    const tops = [...slots.support, ...slots.accent].filter((p) => !isComponent(p.id));
+    const room = (n: number) => n * 8 * 11 * 0.5;
+    const need = () => tops.reduce((sum, p) => sum + area(p), 0);
+    if (need() > room(slots.hero.count) && slots.hero.count < 3) slots.hero.count = Math.min(3, Math.max(slots.hero.count, Math.ceil(need() / room(1))));
+    for (let guard = 0; guard < 12 && need() > room(slots.hero.count); guard++) {
+      // (Pepper stays two strips at least: one strip reads as a stray, the P2 fix list.)
+      const most = tops.filter((p) => p.count > (p.id === 'pepper' ? 2 : 1)).sort((a, b) => area(b) - area(a))[0];
+      if (!most) break;
+      most.count--;
+    }
+  }
+  // A solo ingredient (R8: one toast slice sat lonely on a big plate): where it is natural, two or
+  // three pieces of it, and the ware is sized to the food (fitWare).
+  if (table.length === 1 && slots.hero.count === 1 && slots.ware !== 'glass' && !slots.support.length) {
+    const natural: Record<string, number> = { toast: 2, wedge: 3, half: 2, slice: 3, wheel: 3, egg: 2, fillet: 1, steak: 1 };
+    const n = natural[slots.hero.form];
+    if (n && n > 1 && !['bowl', 'deep'].includes(slots.ware)) slots.hero.count = n;
+  }
   const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
+  // R10 Group 3 (item m): the caption counts what is plated. The plate is planned here, and a group
+  // the plan could only fit in part is cut to what it laid, before a word is written.
+  // (The build plans from the same counts, so it lays the same pieces: only the words use the fit.)
   const raw = ['tartare-crudo', 'leaf-salad', 'glass-drink'].includes(layout.id) || slots.course === 'dessert';
-  const { title, description } = titleDish(slots, !raw, components);
+  const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57));
+  // A world dish keeps its real name; its caption still says what is on the plate, and where from.
+  const title = world ? world.name : made.title;
+  const description = world ? `${made.description.replace(/\.$/, '')}, the ${world.cuisine} way.` : made.description;
   const heroes = [...table, ...table, ...table].slice(0, 3) as [string, string, string];
   const pieces = components.filter((c) => c.part).map((c) => c.part!);
   // On a platform, library cream sits with the toppings (on it); everything else beside.
@@ -728,10 +1338,20 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number): Dis
     base: slots.base,
     big: part(slots.hero),
     medium: slots.support.map(part),
-    small: [...slots.accent.map(part), ...pieces, `herb*${slots.layout.savoryGarnish ? 8 : 3}`],
+    // Herbs only on a savoury dish (Group 1: never savoury herbs on pancakes, tarts or sweet toast).
+    small: [...slots.accent.map(part), ...pieces, ...(slots.sweet ? [] : [`herb*${slots.layout.savoryGarnish ? 8 : 3}`])],
     layout: slots.layout.id,
     seed,
     archetype: slots.layout.id,
     components,
+    table,
+    blended: [...new Set(slots.inBase)],
+    sauce: slots.sauce,
+    sweet: slots.sweet,
+    baseFamily: look.family,
+    glass: slots.glass,
+    spread: slots.spread?.family,
+    glaze: slots.glaze,
+    world: world ? { id: world.id, cuisine: world.cuisine, region: world.region } : undefined,
   };
 }

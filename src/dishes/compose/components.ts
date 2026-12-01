@@ -1,4 +1,4 @@
-import { CylinderGeometry, SphereGeometry, type BufferGeometry } from 'three';
+import { CylinderGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { signed } from '../../ingredients/forms/kit/random';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { FamilyId } from '../../ingredients/families';
@@ -44,7 +44,8 @@ export type ComponentKind =
   | 'chip'
   | 'shaving'
   | 'pool'
-  | 'drizzle';
+  | 'drizzle'
+  | 'ring';
 
 export interface DishComponent {
   kind: ComponentKind;
@@ -57,6 +58,10 @@ export interface DishComponent {
   place: 'under' | 'beside' | 'on-hero-allowed' | 'on-base' | 'dots-around';
   /** For pieces: the part written into the idea (`quenelle:ice-cream*1`). Garnish has none. */
   part?: string;
+  /** What the caption calls it, when it is a table ingredient made sweet ("a lime curd"). */
+  label?: string;
+  /** The table ingredient it was made from (a sweet dish's curd, jam or brittle). */
+  from?: string;
 }
 
 /** The part names of the piece components (the `ingredient` half of `kind:family`). */
@@ -70,7 +75,7 @@ export const COMPONENT_PIECES: Record<string, ComponentKind> = {
 };
 
 /** Garnish components: built by the builder's garnish layer, never planned as pieces. */
-export const GARNISH_KINDS: ComponentKind[] = ['oil-dot', 'gel', 'microherb'];
+export const GARNISH_KINDS: ComponentKind[] = ['oil-dot', 'gel', 'microherb', 'ring'];
 
 export function isComponent(ingredient: string): boolean {
   return ingredient in COMPONENT_PIECES;
@@ -82,7 +87,7 @@ export function componentPiece(ingredient: keyof typeof COMPONENT_PIECES, family
 }
 
 /** A garnish component (oil dots, gel beads, microherbs). */
-export function componentGarnish(kind: 'oil-dot' | 'gel' | 'microherb', family: FamilyId, count: number): DishComponent {
+export function componentGarnish(kind: 'oil-dot' | 'gel' | 'microherb' | 'ring', family: FamilyId, count: number): DishComponent {
   return { kind, family, role: `comp_${kind}_${family}`, count, place: 'dots-around' };
 }
 
@@ -96,7 +101,7 @@ export function componentInfo(ingredient: string): ElementInfo {
     case 'tart':
       return { shape: 'circle', r: 5.6, group: 'pair', shrinks: false };
     case 'quenelle':
-      return { shape: 'rect', w: 2.6, h: 4.8, group: 'pair', shrinks: false };
+      return { shape: 'circle', r: 2, group: 'pair', shrinks: false };
     case 'whip':
       return { shape: 'circle', r: 1.3, group: 'heap', shrinks: false };
     case 'tuile':
@@ -135,7 +140,7 @@ export function componentLooks(ingredient: string, family: FamilyId): RoleLook[]
 
 /** The look of a garnish component. */
 export function garnishLook(c: DishComponent): RoleLook {
-  if (c.kind === 'microherb') return { role: c.role, family: c.family };
+  if (c.kind === 'microherb' || c.kind === 'ring') return { role: c.role, family: c.family };
   return { role: c.role, family: c.family, skin: SAUCE_SKIN, glossy: true };
 }
 
@@ -185,16 +190,21 @@ function tartShell(role: string, random: () => number): FormPiece[] {
   ];
 }
 
-/** A quenelle: a smooth three-sided oval of ice cream, shaped between two spoons, its foot flat. */
+/**
+ * A scoop of ice cream (item G: the old quenelle read as a white blob): a round ball on a flattened
+ * foot, with the ruffled lip a scoop leaves where it was pressed off.
+ */
 function quenelle(random: () => number): BufferGeometry {
-  const L = 2.2 + random() * 0.3;
+  const R = 1.7 + random() * 0.2;
+  const turn = random() * 6;
   const field: Field = (x, y, z) => {
-    const a = Math.atan2(y, x);
-    const ridge = 1 + 0.07 * Math.abs(Math.sin(a * 1.5));
-    const q = Math.hypot(x / (1.2 * ridge), y / (0.95 * ridge), z / L);
-    return Math.max((q - 1) * 1.1, -y - 0.55);
+    const ball = Math.hypot(x, y - R * 0.82, z) - R;
+    const t = (y - 0.35) / 0.5;
+    const a = Math.atan2(z, x);
+    const lip = Math.abs(t) < 1 ? Math.hypot(x, z) - (R * 1.04 + 0.16 * Math.sin(a * 9 + turn) * (1 - t * t)) : Infinity;
+    return Math.max(Math.min(ball, lip), -y);
   };
-  return cutBody(field, [], { reach: L + 0.3, depth: 1, rounding: 0 });
+  return cutBody(field, [], { reach: R * 1.95, depth: R * 1.9, rounding: 0 });
 }
 
 /** Whipped cream: a soft piped rosette, star ridges spiralling up to a curled tip. */
@@ -246,17 +256,20 @@ function smear(random: () => number): BufferGeometry {
   return withFrame(g, false);
 }
 
-/** A puree: a small soft mound spooned on the plate, its top swirled by the spoon. */
+/**
+ * A puree: small with character (R10 Group 3), a low spooned round with a spiral swirl rising to
+ * its rim and a shallow well pressed in its middle for the sauce, never a dome.
+ */
 function puree(random: () => number): BufferGeometry {
   const R = 1.9 + random() * 0.3;
   const ph = random() * 6;
   const g = pool({
     at: [0, 0],
-    depth: 0.9,
+    depth: 0.7,
     floor: () => 0,
     edge: 0.6,
     outline: (a) => R * (1 + 0.06 * Math.cos(3 * a + ph)),
-    bumps: (x, z) => 0.12 * Math.sin(Math.atan2(z, x) * 2 + Math.hypot(x, z) * 2.4 + ph),
+    bumps: (x, z, rn) => 0.16 * Math.sin(Math.atan2(z, x) + Math.hypot(x, z) * 3.2 + ph) * rn - 0.35 * Math.exp(-((Math.hypot(x, z) / (R * 0.4)) ** 2)),
     rings: 20,
     segments: 64,
   });
@@ -287,4 +300,29 @@ export function microherb(role: string, random: () => number): FormPiece[] {
     { role, geometry: leaf(1) },
     { role, geometry: leaf(-1) },
   ];
+}
+
+/**
+ * Snipped chives (R8: a Vichyssoise is finished with chives): a thin green rod about 1 cm long and
+ * 0.2 cm across, lying flat.
+ */
+export function chive(random: () => number): FormPiece {
+  const g = new CylinderGeometry(0.022, 0.022, 0.2 + random() * 0.12, 6);
+  g.rotateZ(Math.PI / 2);
+  g.rotateY(random() * Math.PI);
+  g.translate(0, 0.022, 0);
+  return { role: 'herb', geometry: withFrame(g, false) };
+}
+
+/**
+ * A sliced ring of spring onion or chilli (R10 Group 3): a tiny hollow ring about 0.6 cm across,
+ * lying flat, scattered over a bowl.
+ */
+export function garnishRing(role: string, random: () => number): FormPiece {
+  const r = 0.24 + random() * 0.08;
+  const g = new TorusGeometry(r, r * 0.38, 6, 14);
+  g.rotateX(Math.PI / 2);
+  g.scale(1, 0.55, 0.85 + random() * 0.2);
+  g.translate(0, r * 0.38 * 0.55, 0);
+  return { role, geometry: withFrame(g, false) };
 }

@@ -8,7 +8,9 @@
 .kitchen {
   /* A little smaller than the Style Lab's card, so the tray fits under it on a laptop. */
   --card-w: min(calc(100vw - 32px), calc((100svh - 300px) * 5 / 6), 540px);
-  --tile-w: calc((var(--card-w) * 0.86 - 4 * 6px) / 5);
+  /* The tray row is as wide as the card: undo (32) and shuffle (32), two 8px gaps, five tiles with
+     four 6px gaps between them. */
+  --tile-w: calc((var(--card-w) - 2 * 32px - 2 * 8px - 4 * 6px) / 5);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* Moving across the page (the card's morph, both ways): eases in and out. */
   --ease-move: cubic-bezier(0.45, 0, 0.25, 1);
@@ -197,6 +199,7 @@
 .tray {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   margin-top: 4px;
 }
@@ -301,7 +304,12 @@
 .is-tray-dragging * {
   cursor: grabbing !important;
 }
-.tray-shuffle {
+.tray {
+  position: relative;
+}
+.tray-undo,
+.tray-shuffle,
+.tray-more {
   display: grid;
   place-items: center;
   flex: none;
@@ -315,16 +323,115 @@
   cursor: pointer;
   transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
-.tray-shuffle:active {
+.tray-undo:not(:disabled):active,
+.tray-shuffle:active,
+.tray-more:active {
   transform: scale(0.94);
 }
-.tray-shuffle:focus-visible {
+.tray-undo:disabled {
+  cursor: default;
+  color: rgba(31, 30, 28, 0.3);
+}
+.tray-more[aria-expanded='true'] {
+  background: #e2ded6;
+}
+.tray-undo:focus-visible,
+.tray-shuffle:focus-visible,
+.tray-more:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .tray-shuffle:hover {
+  .tray-undo:not(:disabled):hover,
+  .tray-shuffle:hover,
+  .tray-more:hover {
     background: #e7e4de;
+  }
+}
+/* Every pantry ingredient (R7): a search box and a grid that opens above the tray. */
+.tray-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(420px, 60vh);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.12), 0 12px 32px rgba(40, 32, 20, 0.18);
+}
+.tray-panel[hidden] {
+  display: none;
+}
+.tray-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid rgba(31, 30, 28, 0.14);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: #faf9f6;
+}
+.tray-checks {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid rgba(31, 30, 28, 0.14);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: #faf9f6;
+}
+.tray-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.tray-grid li[hidden] {
+  display: none;
+}
+.tray-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px 4px 4px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.tray-pick img {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: none;
+}
+.tray-pick[data-used] {
+  opacity: 0.4;
+}
+.tray-pick:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tray-pick:not(:disabled):hover {
+    background: #f1efea;
   }
 }
 .kitchen .hint {
@@ -561,7 +668,7 @@
  *   ~1.1 s    as the dish starts to be painted in: the title dissolves from "Forage" into the
  *             dish's name (out 260 ms, in 500 ms, main.ts) and, 120 ms behind it, the
  *             description rises in under the card
- *   2.4 s     the painting is done: Save recipe and the back button fade up
+ *   2.4 s     the painting is done: Cook again and the save button fade up
  *
  * Back is pressed: the buttons and the description go at once (exits are quick and together);
  * as the table is painted back in, the title changes back, the column glides home and the tray
@@ -804,9 +911,9 @@ body[data-mode='returning'] .bar-root {
   transition: opacity 150ms var(--ease-out);
 }
 
-/* While a dish is being plated (a few seconds of physics), Cook waits: no spinner, the button says so. */
+/* While a dish is being plated, Cook waits: no spinner and no busy pointer (R10: the pointer stays
+   as on main), the button only dims and says so. */
 .cook-go[data-busy='true'] {
-  cursor: progress;
   opacity: 0.8;
 }
 
@@ -820,4 +927,47 @@ body[data-mode='returning'] .bar-root {
 .cook-error:empty,
 .cook-error[hidden] {
   display: none;
+}
+
+/* ---------- Shot mode (R8, ?shot=1): the dish fills the frame, its words as plain text ---------- */
+
+.shot-words {
+  display: none;
+}
+body.shot {
+  --card-w: min(calc(100vw - 32px), calc((100svh - 150px) * 5 / 6));
+  --to-middle: 0px;
+}
+body.shot .kitchen-page {
+  padding: 16px;
+}
+body.shot .cook-side,
+body.shot .below-card,
+body.shot .lab-title,
+body.shot .bar-root,
+body.shot .result-bar,
+body.shot .empty-hint,
+body.shot .remove-item {
+  display: none !important;
+}
+body.shot .kitchen-main,
+body.shot .kitchen-main .card,
+body.shot .kitchen-main .below-card {
+  translate: none !important;
+  scale: none !important;
+  transition: none;
+}
+body.shot .shot-words {
+  display: block;
+  align-self: stretch;
+  color: #1f1e1c;
+  font: 400 14px / 1.45 'Geist', system-ui, sans-serif;
+}
+body.shot .shot-title {
+  margin: 0 0 2px;
+  font-weight: 600;
+  font-size: 16px;
+}
+body.shot .shot-caption {
+  margin: 0;
 }

@@ -31,6 +31,23 @@ export interface DishIdea {
    * components that complete it (src/dishes/compose/components.ts). Never heroes. */
   archetype?: string;
   components?: import('./compose/components').DishComponent[];
+  /** Generated dishes: the table's ingredients, and those cooked into the base (rice, soup, sauce, drink). */
+  table?: string[];
+  blended?: string[];
+  /** Generated dishes: the chosen sauce (a pool key), also when it is not a pool (pancake syrup). */
+  sauce?: string;
+  /** Generated dishes: a sweet dish (no herbs, no savoury garnish layer). */
+  sweet?: boolean;
+  /** Generated dishes: the real world dish it is cooked as (world-dishes-brief.md), if one matched. */
+  world?: { id: string; cuisine: string; region: string };
+  /** Generated dishes: the base's colour family from a world dish's looks note (a green gravy, red rice). */
+  baseFamily?: import('../ingredients/families').FamilyId;
+  /** Generated drinks: the glass a world dish's looks note asks for (else the drink's fruit decides). */
+  glass?: import('./kit/glass').GlassKind;
+  /** R10 Group 3: the spread laid on each toast first (its colour family). */
+  spread?: import('../ingredients/families').FamilyId;
+  /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
+  glaze?: string;
 }
 
 const d = (id: string, title: string, heroes: [string, string, string], course: DishIdea['course'], ware: DishIdea['ware'], base: string, big: string, medium: string[], small: string[], description: string): DishIdea => ({ id, title, heroes, course, ware, base, big, medium, small, description });
