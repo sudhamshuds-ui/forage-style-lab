@@ -1,5 +1,4 @@
 import { EASE, gsap, prefersReducedMotion } from '../motion';
-import { loadPhysics } from '../dishes/kit/physics';
 import '../style.css';
 import '../ui/styleBar.css';
 import './kitchen.css';
@@ -54,8 +53,6 @@ const GAP_CM = 1.4;
 const settings = defaultSettings();
 const card = document.getElementById('card') as HTMLElement;
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
-// Cooked dishes are plated with real physics: the engine loads once, before anything is built.
-await loadPhysics();
 
 const stage = new Stage(canvas, card);
 // The table turns freely all round and tilts, as on main (R8). The R4 bug, a dish painted from

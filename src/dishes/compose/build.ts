@@ -7,7 +7,6 @@ import { riceBowlParts } from '../../ingredients/forms/rice';
 import { SAUCE_SKIN, CERAMIC_SKIN } from '../../shading/effects/skinTexture';
 import { withFrame } from '../kit/cut';
 import { Table, clearance, plate, posed } from '../kit/place';
-import { PhysicsPlate, physicsReady, type PhysicsReport } from '../kit/physics';
 import { drain, sliced } from '../../ingredients/forms/kit/slices';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import { pool, wobble } from '../kit/pool';
@@ -352,8 +351,18 @@ function footprintOf(pieces: FormPiece[]): number {
   return Math.max(maxX - minX, maxZ - minZ);
 }
 
-/** The QA of the last build of each dish (by catalogue id): physics, and how close the food sits. */
-export const LAST_QA = new Map<string, PhysicsReport & Cohesion>();
+/** The QA of the last build of each dish (by catalogue id): the layout checks, and how close the food sits. */
+export const LAST_QA = new Map<string, LayoutReport & Cohesion>();
+
+/** The layout checks (R10): measured on the shapes as laid. */
+export interface LayoutReport {
+  /** Pieces whose lowest points stand clear of whatever lies under them. */
+  floating: number;
+  /** The deepest a piece sits inside another (cm). */
+  deepest: number;
+  /** Pieces outside their ware (over the rim, on the table). */
+  outside: number;
+}
 
 export interface Cohesion {
   /** The widest gap (cm, seen from above) between a piece and its nearest neighbour. */
@@ -377,10 +386,29 @@ export interface Cohesion {
   loose?: number;
 }
 
-/**
- * The cohesion QA (the user, 2026-11-22: "the elements are a lot of times too far apart"): for each
- * piece of food, seen from above, the gap to its nearest neighbour.
- */
+
+/** The nearest pair of points between a piece and the food already laid, seen from above (gap, and the way to it). */
+function nearestPair(pieces: FormPiece[], food: FormPiece[][]): { gap: number; dx: number; dz: number } | null {
+  const sample = (list: FormPiece[], most: number) => {
+    const pts: [number, number][] = [];
+    for (const p of list) {
+      const pos = p.geometry.getAttribute('position');
+      const step = Math.max(1, Math.floor(pos.count / most));
+      for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getZ(i)]);
+    }
+    return pts;
+  };
+  const a = sample(pieces, 120);
+  let best: { gap: number; dx: number; dz: number } | null = null;
+  for (const other of food)
+    for (const [bx, bz] of sample(other, 120))
+      for (const [ax, az] of a) {
+        const d = Math.hypot(bx - ax, bz - az);
+        if (!best || d < best.gap) best = { gap: d, dx: bx - ax, dz: bz - az };
+      }
+  return best;
+}
+
 /** For each point of `a`, the distance to the nearest point of the `others` (Infinity if none). */
 function nearestEach(a: [number, number][], others: [number, number][][]): number[] {
   const size = 0.5;
@@ -473,16 +501,16 @@ function boundsOf(pieces: FormPiece[]): Box3 {
   return box;
 }
 
-function centreOf(pieces: FormPiece[]): [number, number] {
-  const b = boundsOf(pieces);
-  return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
-}
-
 /**
  * How high a piece's lowest point sits above what it should rest on (cm), measured where its
  * footprint is: near 0 when it lies on the plate or its base, a centimetre or more when it rests on
  * another loose piece.
  */
+function centreOf(pieces: FormPiece[]): [number, number] {
+  const b = boundsOf(pieces);
+  return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
+}
+
 function liftAbove(pieces: FormPiece[], base: Table): number {
   let low = Infinity;
   for (const p of pieces) {
@@ -558,8 +586,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       return idea.ware === 'board' ? Math.abs(c[0]) + hx < 13.5 && Math.abs(c[1]) + hz < 9.5 : Math.hypot(c[0], c[1]) + Math.max(hx, hz) < Math.max(WARE_PLAN[idea.ware].reach + 0.5, WARE_PLAN[idea.ware].plate - 1.5);
     };
     const table = new Table(w.floor);
-    // Real physics where it is loaded (the dish pages, the tests); the height map otherwise.
-    const physics = physicsReady() ? new PhysicsPlate() : null;
+    // R10 (item c): a dish is laid out by rules, never by a physics settle. Each piece is set where
+    // the layout puts it and snapped down onto the surface under it (the height map: the ware, its
+    // rice, sauce or soup, or the layer beneath), sunk a little where that surface is soft.
 
     const parts: FormPiece[] = [];
     /** The drink's glass, when the dish is a drink. */
@@ -639,8 +668,6 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     // The ground alone (ware, sauce, leaves, glass), for the support check after plating.
     const groundOnly = new Table(w.floor);
     const groundList: FormPiece[] = [];
-    // The ground the food falls onto: the ware, its sauce, its leaves, the glass, as one height field.
-    physics?.addHeightfield((x, z) => table.height(x, z), 16, 0.2);
     // What the next layer lands on: the ground (sauce, leaves, glass) and every settled piece.
     const settled: FormPiece[] = [...parts, ...late.filter((p) => p.role !== 'plate' && p.role !== 'board')];
     groundOnly.add(settled);
@@ -655,62 +682,16 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     /** The planned stacks the layouts allow, with their most extra height (cm): fries in two layers. */
     // Crispy garlic and crumbs are garnish-sized: like the shavings, they may lie over the food.
     // A pancake stack is the one tall exception (item 5): three or four high.
-    const stackAllowance = (p: Placed) => (p.part.form === 'fries' ? 2.6 : p.part.form === 'pancake' ? 6 : ['chip', 'crumble'].includes(p.part.form) ? 6 : 0.4);
+    // (R10: on a platform a topping may lie over one layer of flat slices: spread, slices, then herbs.)
+    const stackAllowance = (p: Placed) => (p.part.form === 'fries' ? 2.6 : platformDish && (p.layer ?? 0) > 0 && LIES_FLAT.has(p.part.form) ? 0.9 : p.part.form === 'pancake' ? 6 : ['chip', 'crumble'].includes(p.part.form) ? 6 : 0.4);
     /** A piece that stands on its edge (when it should lie flat) or is piled on another loose piece. */
     const towers = (pieces: FormPiece[]): boolean => {
       const p = placedOf.get(pieces);
-      if (!p || !physics) return false;
+      if (!p) return false;
       const dbg = (globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER;
-      // Face down is still lying flat (a chip or a slice that flipped): measure from whichever face is down.
-      const tilt = Math.min(physics.tiltOf(pieces), 180 - physics.tiltOf(pieces));
-      if (LIES_FLAT.has(p.part.form) && tilt > 35) {
-        if (dbg) console.log('edge', p.part.ingredient, p.part.form, tilt.toFixed(0));
-        return true;
-      }
       const lift = liftAbove(pieces, baseUnder(p));
       if (dbg && lift > stackAllowance(p)) console.log('piled', p.part.ingredient, p.part.form, lift.toFixed(2));
       return lift > stackAllowance(p);
-    };
-    /** The nearest place touching the bunch where nothing loose lies under the piece's footprint. */
-    const freeSpot = (copy: FormPiece[], now: FormPiece[], here: Table, p: Placed, margin = 1.2): [number, number] | null => {
-      const base = baseUnder(p);
-      const box = boundsOf(copy);
-      const hx = (box.max.x - box.min.x) / 2;
-      const hz = (box.max.z - box.min.z) / 2;
-      const from = centreOf(now);
-      const planned: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
-      const dbgCount = [0, 0, 0, 0, 0, 0, 0, 0];
-      for (let r = 0; r <= 10; r += 0.35) {
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * Math.PI * 2;
-          const c: [number, number] = [from[0] + Math.cos(a) * r, from[1] + Math.sin(a) * r];
-          const probes: [number, number][] = [];
-          for (const u of [-0.85, 0, 0.85]) for (const v of [-0.85, 0, 0.85]) probes.push([c[0] + u * hx, c[1] + v * hz]);
-          const clear = probes.every(([x, z]) => here.height(x, z) - base.height(x, z) < 0.15);
-          // Touching the bunch: food just past its edge on at least one side (never a lonely island).
-          const reachOut = Math.max(hx, hz) + 0.6;
-          // (Beside a glass, leaning by the glass counts as touching: it is part of the dish.)
-          let touching = r === 0 || (!!served && Math.hypot(c[0] - baseAt[0], c[1] - baseAt[1]) - Math.max(hx, hz) < glassRadius(served.kind) + 0.6);
-          for (let j = 0; j < 12 && !touching; j++) {
-            const b = (j / 12) * Math.PI * 2;
-            const [x, z] = [c[0] + Math.cos(b) * reachOut, c[1] + Math.sin(b) * reachOut];
-            if (here.height(x, z) - base.height(x, z) > 0.2) touching = true;
-          }
-          const onWare = onTheWare(c, hx, hz, margin);
-          // The shift from where the laid copy sits to the free spot.
-          if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) dbgCount[(clear ? 1 : 0) + (onWare ? 2 : 0) + (touching ? 4 : 0)]++;
-          if (clear && onWare && touching) return [c[0] - planned[0], c[1] - planned[1]];
-        }
-      }
-      if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('freeSpot', JSON.stringify(dbgCount), hx.toFixed(1), hz.toFixed(1));
-      return null;
-    };
-    /** True when a piece rests over the glass's footprint (on its rim or in it). */
-    const p_overGlass = (pieces: FormPiece[]): boolean => {
-      if (!served) return false;
-      const box = boundsOf(pieces);
-      const c: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
-      return Math.hypot(c[0] - baseAt[0], c[1] - baseAt[1]) < glassRadius(served.kind) + 0.3 || box.min.y > 1.5;
     };
     let heroFood = -1;
     let syrupPoured = false;
@@ -725,13 +706,6 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       if (!group) continue;
       // Food before the second layer is the hero.
       if (heroFood < 0 && food.length) heroFood = food.length;
-      const dropped: FormPiece[][] = [];
-      const held: FormPiece[][] = [];
-      // Each drop as it started, for plating it again if it slips off the ware.
-      const copies = new Map<FormPiece[], FormPiece[]>();
-      // The spawn heights: everything already settled, plus this layer's drops as they are made.
-      const spawn = new Table(w.floor);
-      spawn.add(settled);
       for (const p of group) {
         const elementSeed = (seed + p.index * 7919 + p.part.ingredient.length * 104729) >>> 0;
         const element = budgetMs === Infinity ? makeElement(p.part, random, elementSeed) : yield* inSlices((replayed) => makeElement(p.part, replayed, elementSeed), random);
@@ -788,200 +762,73 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           continue;
         }
         const flat = ['wheel', 'slice', 'leaf', 'egg', 'toast', 'mash'].includes(p.part.form);
-        if (physics && p.part.form === 'leaf') {
-          // A leaf drapes over what is under it (the earlier leaves of its layer included) and is
-          // held there, like a leaf laid down by hand.
-          // It falls straight down without turning, so it lands touching what is under it (draped by
-          // height map it hovered up to a centimetre over cubes and mushrooms).
-          const start = spawn.rest(lifted, { tilt: 0.15, add: true });
-          // Kept like any piece, so a leaf that slides off the plate is laid again (spinach was lost).
-          copies.set(start, start.map((piece) => ({ ...piece, geometry: piece.geometry.clone() })));
-          placedOf.set(start, p);
-          physics.drop(start, { lift: 0.4, straightDown: true, noTurn: true });
-          dropped.push(start);
-          food.push(start);
-          parts.push(...start);
-        } else if (physics) {
-          // Set down above everything already there, this layer's earlier drops included, so no two
-          // pieces start inside each other (the engine would shove them apart and fling them).
-          const start = spawn.rest(lifted, { tilt: 0, add: true });
-          copies.set(start, start.map((piece) => ({ ...piece, geometry: piece.geometry.clone() })));
-          // Platforms (a rösti, a pancake, a cake, toast, an omelette, a fried egg) fall flat and never
-          // turn: they tipped onto their edges. On a platform layout their toppings keep the way they
-          // were laid too, and fall straight down onto it rather than tumbling off.
-          const flatPlatform = ['mash', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg'].includes(p.part.form) || p.part.ingredient === 'tart';
-          const onPlatform = platformDish && (p.layer ?? 0) > 0;
-          // Skewers are rigid and round: left free they rolled apart; they fall as the bundle was laid.
-          const skewer = p.part.form === 'skewer';
-          // A generated dish's flat pieces (slices, wheels, wedges, halves, fillets, chips) keep the way
-          // they were laid as they fall, so they land flat, never on an edge (the fix list, P0).
-          // Library components (a tart, a quenelle, cream, a tuile, a smear) are set down as made.
-          const keepsFlat = !!idea.layout && (LIES_FLAT.has(p.part.form) || isComponent(p.part.ingredient));
-          physics.drop(start, { lift: 1.0, noTurn: flatPlatform || onPlatform || skewer || keepsFlat, straightDown: skewer });
-          placedOf.set(start, p);
-          if (p.size === 'big') heroPieces.push(...start);
-          dropped.push(start);
-          food.push(start);
-          parts.push(...start);
-        } else {
-          const sink = kind === 'soup' ? 0.6 : kind === 'pool' || kind === 'mash' ? 0.12 : 0.04;
-          parts.push(...table.rest(lifted, { tilt: flat ? 0.15 : 0.3, sink }));
-        }
-      }
-      for (const pieces of held) {
-        table.add(pieces);
-        settled.push(...pieces);
-      }
-      if (physics && dropped.length) {
-        if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('settle-layer');
-        yield* physics.settleSteps();
-        // (R8: a piece still sliding when the layer has settled, off a cake's slope or wedged against
-        // a neighbour, is lifted out and laid again where it was planned, straight down and flat,
-        // like a cook re-placing it; the moving check still counts it if it will not rest.)
-        const sliding = physics.unsettled();
-        const stillSliding: FormPiece[][] = [];
-        if (sliding.length) {
-          for (const pieces of sliding) {
-            const copy = copies.get(pieces);
-            const plan = placedOf.get(pieces);
-            if (!copy || !plan) continue;
-            physics.retract(pieces);
-            for (const piece of pieces) if (parts.includes(piece)) parts.splice(parts.indexOf(piece), 1);
-            if (food.includes(pieces)) food.splice(food.indexOf(pieces), 1);
-            if (dropped.includes(pieces)) dropped.splice(dropped.indexOf(pieces), 1);
-            for (const piece of pieces) if (heroPieces.includes(piece)) heroPieces.splice(heroPieces.indexOf(piece), 1);
-            const again = copy.map((piece) => ({ ...piece, geometry: piece.geometry.clone() }));
-            copies.set(again, copy);
-            placedOf.set(again, plan);
-            physics.drop(again, { lift: 0.2, straightDown: true, noTurn: true });
-            if (plan.size === 'big') heroPieces.push(...again);
-            dropped.push(again);
-            food.push(again);
-            parts.push(...again);
-          }
-          yield* physics.settleSteps();
-          // Sliding again from the same place: it is laid by hand at a free spot, below.
-          for (const pieces of physics.unsettled()) {
-            if (!copies.has(pieces) || !placedOf.has(pieces)) continue;
-            physics.retract(pieces);
-            for (const piece of pieces) if (parts.includes(piece)) parts.splice(parts.indexOf(piece), 1);
-            if (food.includes(pieces)) food.splice(food.indexOf(pieces), 1);
-            if (dropped.includes(pieces)) dropped.splice(dropped.indexOf(pieces), 1);
-            for (const piece of pieces) if (heroPieces.includes(piece)) heroPieces.splice(heroPieces.indexOf(piece), 1);
-            stillSliding.push(pieces);
-          }
-        }
-        physics.bakeNew();
-        // A piece that slipped over the rim (traced near the edge) is plated again where the
-        // reference has it, this time set straight down, like a cook nudging it back. One flung
-        // away even then leaves the dish: counted by the QA as lost, never left on the table.
-        const rimFloor = idea.ware === 'glass' ? undefined : w.floor;
-        const again: FormPiece[][] = [];
-        // (By a glass, a piece that came to rest on the glass is off the table too: it is laid again.)
-        const offGlass = (pieces: FormPiece[]) => !served || !p_overGlass(pieces);
-        for (let i = dropped.length - 1; i >= 0; i--) {
-          if (onPlate(dropped[i], rimFloor) && offGlass(dropped[i])) continue;
-          for (const piece of dropped[i]) parts.splice(parts.indexOf(piece), 1);
-          food.splice(food.indexOf(dropped[i]), 1);
-          const copy = copies.get(dropped[i]);
-          const plan = placedOf.get(dropped[i]);
-          if (copy && plan) placedOf.set(copy, plan);
-          // Keep a clean copy of it too, in case it then lands on its edge and is laid again.
-          if (copy) copies.set(copy, copy.map((piece) => ({ ...piece, geometry: piece.geometry.clone() })));
-          dropped.splice(i, 1);
-          if (!copy) {
-            lost++;
-            continue;
-          }
-          physics.drop(copy, { lift: 0.3, straightDown: true });
-          again.push(copy);
-        }
-        const offPlate: FormPiece[][] = [...stillSliding];
-        if (again.length) {
-          if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('settle-again');
-          yield* physics.settleSteps();
-          physics.bakeNew();
-          for (const copy of again) {
-            if (!onPlate(copy, rimFloor) || !offGlass(copy)) {
-              // Off the ware twice: laid again by hand below (R8: the catalogue's dishes too).
-              offPlate.push(copy);
-              continue;
-            }
-            dropped.push(copy);
-            food.push(copy);
-            parts.push(...copy);
-          }
-        }
-        // Flat, beside, never piled (the fix list, P0): a piece that ended on its edge, or resting on
-        // another loose piece instead of the plate, its sauce or its base, is lifted out and laid flat
-        // at the nearest free spot touching the bunch, straight down. If it fails again it leaves the
-        // dish (counted lost), never left as a tower.
-        if (idea.layout || offPlate.length) {
-          const kept = idea.layout ? dropped.filter((d) => !towers(d)) : dropped.slice();
-          const bad = [...(idea.layout ? dropped.filter(towers) : []), ...offPlate];
-          for (const pieces of bad) {
-            physics.remove(pieces);
-            for (const piece of pieces) if (parts.includes(piece)) parts.splice(parts.indexOf(piece), 1);
-            if (food.includes(pieces)) food.splice(food.indexOf(pieces), 1);
-          }
-          const laid: FormPiece[][] = [];
-          for (const pieces of bad) {
-            const p = placedOf.get(pieces)!;
-            const copy = copies.get(pieces);
-            const here = new Table(w.floor);
-            here.add(settled);
-            for (const k of [...kept, ...laid]) here.add(k);
-            // Up to three spots: a spot where it still lands badly is marked taken and the next tried.
-            let moved: FormPiece[] | null = null;
-            for (let attempt = 0; attempt < 3 && copy && !moved; attempt++) {
-              const spot = freeSpot(copy, pieces, here, p);
-              if (!spot) break;
-              const tried = here.rest(posed(copy, { at: [spot[0], 0, spot[1]] }), { tilt: 0, add: false });
-              // (Kept flat, free to slide a hair: locked straight down as well, the engine crashed.)
-              physics.drop(tried, { lift: 0.25, noTurn: true });
-              placedOf.set(tried, p);
-              if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('settle-attempt');
-              yield* physics.settleSteps();
-              physics.bakeNew();
-              if (towers(tried) || !onPlate(tried, rimFloor)) {
-                if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('failed again', p.part.ingredient, p.part.form);
-                physics.remove(tried);
-                here.add(tried);
-                continue;
+        // Snapped down onto what is under it: a third of its height into rice or a soup, a little into
+        // a sauce or a mash, resting on toast, a plate or the layer beneath. A platform (toast, a
+        // pancake, a rösti) and a flat cut stay as they were laid; the rest may rock a little to rest.
+        const box0 = boundsOf(lifted);
+        const cx = (box0.min.x + box0.max.x) / 2;
+        const cz = (box0.min.z + box0.max.z) / 2;
+        const ownHeight = box0.max.y - box0.min.y;
+        const intoRice = !!w.rice && (p.layer ?? 0) === 0 && !platformDish;
+        // (A leaf is soft: it settles into what is under it, the way a laid leaf flattens a little.)
+        const sink = kind === 'soup' || intoRice ? ownHeight / 3 : p.part.form === 'leaf' ? 0.3 : p.part.form === 'crumble' ? 0.4 : kind === 'pool' || kind === 'mash' ? 0.12 : 0.03;
+        const level = ['mash', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg'].includes(p.part.form) || p.part.ingredient === 'tart' || p.part.form === 'skewer' || (!!idea.layout && (LIES_FLAT.has(p.part.form) || isComponent(p.part.ingredient)));
+        void cx;
+        void cz;
+        const restOpts = { tilt: level ? 0 : flat ? 0.15 : 0.3, sink, add: false };
+        // Where it may go: not piled on another loose piece (a platform, toast or omelette, not on
+        // another platform at all), and inside its ware.
+        const platformForm = ['toast', 'omelette', 'egg'].includes(p.part.form);
+        const loose = kind !== 'drink';
+        const base = platformForm ? groundOnly : baseUnder(p);
+        const allowance = platformForm ? 0.3 : stackAllowance(p);
+        const fits = (candidate: FormPiece[]) =>
+          (!loose || p.part.form === 'pancake' || liftAbove(candidate, base) <= allowance) && (idea.ware === 'glass' || onPlate(candidate, w.floor));
+        // (Spots are tried level, which is quick; the one chosen is then let rock to rest.)
+        // (It sinks only into the ground it lies on, rice, soup, sauce: on another piece it rests.)
+        const at = (dx: number, dz: number, rock = false) => {
+          const placed = table.rest(posed(lifted, { at: [dx, 0, dz] }), { ...restOpts, sink: 0, tilt: rock ? restOpts.tilt : 0 });
+          const down = liftAbove(placed, groundOnly) < 0.1 ? sink : Math.min(sink, 0.03);
+          return posed(placed, { at: [0, -down, 0] });
+        };
+        let offset: [number, number] = [0, 0];
+        let laid = at(0, 0, true);
+        // Laid over another piece: the nearest free spot round where it was planned.
+        if (!fits(laid)) {
+          found: for (let r = 0.4; r <= 10; r += 0.4)
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2;
+              const tried = at(Math.cos(a) * r, Math.sin(a) * r);
+              if (fits(tried)) {
+                offset = [Math.cos(a) * r, Math.sin(a) * r];
+                laid = tried;
+                break found;
               }
-              moved = tried;
             }
-            // Still nowhere it settles by itself: laid by hand at the next free spot touching the bunch,
-            // flat, exactly on what is under it, and held there (lost 0, Group 5's QA contract).
-            for (let attempt = 0; attempt < 4 && !moved && copy; attempt++) {
-              // Out to the plate's well edge, if that is where the room is.
-              const spot = freeSpot(copy, pieces, here, p, 0.4);
-              if (!spot) break;
-              const byHand = here.rest(posed(copy, { at: [spot[0], 0, spot[1]] }), { tilt: 0, add: false });
-              // Flat on the plate or its base, not across a raised edge (a smear over a pool's rim).
-              if (liftAbove(byHand, baseUnder(p)) > stackAllowance(p)) {
-                here.add(byHand);
-                continue;
+        }
+        // Set spacing (the cohesion rule): a piece laid more than about half a centimetre from every
+        // other piece of food moves toward its nearest neighbour until it sits 3 mm from it (or as
+        // near as it can without piling on it). Never in a soup: there the pieces float apart.
+        if (food.length && loose && kind !== 'soup') {
+          const near = nearestPair(laid, food);
+          if (near && near.gap > 0.45) {
+            const k = (near.gap - 0.3) / near.gap;
+            for (const share of [1, 0.75, 0.5, 0.25]) {
+              const spot: [number, number] = [offset[0] + near.dx * k * share, offset[1] + near.dz * k * share];
+              const tried = at(spot[0], spot[1]);
+              if (fits(tried)) {
+                laid = tried;
+                break;
               }
-              moved = byHand;
-              physics.hold(moved);
-              placedOf.set(moved, p);
             }
-            if (!moved) {
-              if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER) console.log('no spot', p.part.ingredient, p.part.form);
-              lost++;
-              continue;
-            }
-            laid.push(moved);
-            food.push(moved);
-            parts.push(...moved);
           }
-          dropped.splice(0, dropped.length, ...kept, ...laid);
         }
-        for (const pieces of dropped) {
-          table.add(pieces);
-          settled.push(...pieces);
-        }
+        table.add(laid);
+        placedOf.set(laid, p);
+        if (p.size === 'big') heroPieces.push(...laid);
+        food.push(laid);
+        parts.push(...laid);
+        settled.push(...laid);
       }
       // Pancakes: syrup poured over the stack once it is down (item 5), pooling on top and running
       // over the edge in a few drips; the toppings then sit in it.
@@ -1006,10 +853,12 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         table.add(syrup);
       }
     }
-    if (physics) {
-      // A piece frozen while still sliding (the engine stops after a few seconds) can be held a few
-      // millimetres in the air: each is set straight down onto what is under it, bottom layer first
-      // (the P0 list: nothing floating).
+    // The layout checks (R10, item c; they replace the plating-physics QA): nothing floating, nothing
+    // sunk into another piece beyond the tolerance, everything inside its ware, nothing lost.
+    {
+      // The finishing layout passes (geometry only, no physics): each piece set straight down onto
+      // what is under it, the gaps closed toward the nearest neighbour without piling or leaving the
+      // ware, a piece sunk into another lifted onto it, then all set down again.
       eachPiece1: for (const [i, pieces] of food.entries()) {
         yield;
         const under = new Table(groundOnly.height.bind(groundOnly));
@@ -1256,8 +1105,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const b = boundsOf(pieces);
         return Math.max(most, b.max.y - w.floor((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
       }, 0);
+      const outside = idea.ware === 'glass' ? 0 : food.filter((f) => !onPlate(f, w.floor)).length;
       LAST_QA.set(idea.id, {
-        ...physics.check(),
+        outside,
         // Fruit by a glass touches the glass: the glass is its neighbour.
         ...cohesion(food, served ? [served.pieces.filter((piece) => piece.role === 'glass')] : []),
         ...(({ floating, deepest }) => ({ floating, deepest }))(yield* supportSteps(food, groundOnly)),
@@ -1275,17 +1125,12 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         ...(idea.layout ? { offCentre: offCentre(food, heroFood), towering: food.filter(towers).length, maxFoodHeight: height } : {}),
         served: [...new Set([...food.map((f) => placedOf.get(f)?.part.ingredient), ...rimServed])].filter((id): id is string => !!id),
       });
-      physics.free();
     }
 
     // A fresh map of every surface, after the gaps were closed and pieces settled: garnish set on the
     // old heights hovered where a piece had moved away (R4). Each bit rests on the lowest point under
     // its footprint, so it touches, never floats.
-    const surface = physics ? new Table(w.floor) : table;
-    if (physics) {
-      surface.add(groundList);
-      surface.add(food.flat());
-    }
+    const surface = table;
     const restAt = (x: number, z: number, r = 0.3) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => surface.height(x + dx, z + dz))) - 0.03;
     let garnishHover = 0;
     const placeOn = (made: FormPiece[], x: number, z: number, options: { scale?: number; turn?: number } = {}) => {

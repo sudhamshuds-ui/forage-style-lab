@@ -19,7 +19,7 @@ describe('dish QA', () => {
     await loadPhysics();
   });
 
-  it('every composed dish passes cohesion and physics', async () => {
+  it('every composed dish passes cohesion and the layout checks', async () => {
     const rows: string[] = [];
     const failing: string[] = [];
     for (const idea of CATALOG) {
@@ -30,11 +30,11 @@ describe('dish QA', () => {
         qa.floating ? `${qa.floating} floating` : '',
         qa.loose ? `${qa.loose} loose on the table` : '',
         qa.deepest > 1 ? `overlap ${qa.deepest.toFixed(1)} cm` : '',
-        qa.restless ? `${qa.restless} moving` : '',
+        qa.outside ? `${qa.outside} outside the ware` : '',
         qa.lost ? `${qa.lost} lost` : '',
       ].filter(Boolean);
       if (problems.length) failing.push(`${idea.id}: ${problems.join(', ')}`);
-      rows.push(`| ${idea.id} | ${qa.widestGap.toFixed(1)} | ${qa.apart} | ${qa.floating} | ${qa.deepest.toFixed(2)} | ${qa.restless} | ${problems.length ? problems.join(', ') : 'pass'} |`);
+      rows.push(`| ${idea.id} | ${qa.widestGap.toFixed(1)} | ${qa.apart} | ${qa.floating} | ${qa.deepest.toFixed(2)} | ${qa.outside} | ${problems.length ? problems.join(', ') : 'pass'} |`);
     }
     if (process.env.WRITE_QA) {
       const fs = (await import(/* @vite-ignore */ nodeFs)) as { writeFileSync: (path: string, data: string) => void };
