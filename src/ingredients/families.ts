@@ -82,6 +82,7 @@ export type FamilyId =
   | 'brown-butter'
   | 'peach-flesh'
   | 'rare'
+  | 'steak-cut'
   | 'sear'
   | 'roast-potato'
   | 'roast-mushroom'
@@ -621,6 +622,13 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
     colours: { lit: '#ffa0aa', base: '#e64a6a', shadow: '#7a1e4a', glow: '#ff5c74', highlight: '#ffe8ec' },
     rooms: [],
   },
+  // A carved steak (R10 Group 3): its pink centre and grey-brown band are painted by the steak skin;
+  // the shaded side goes to the roast ramp's red-brown, never the rare family's plum.
+  'steak-cut': {
+    name: 'Carved steak',
+    colours: { lit: '#f2a08e', base: '#c8645a', shadow: roastHex(ROAST.redBrown), glow: '#e8785a', highlight: '#ffe8dc' },
+    rooms: [],
+  },
   // R10, the roast ramp (shading/roastRamp.ts): cooked twins of families the pantry shares with
   // raw ingredients. The same colours, the shaded side going to the ramp's red-brown instead of
   // a dusty rose or plum (the raw potato, mushroom and baguette on the table keep theirs).
@@ -632,7 +640,7 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   // (A roast mushroom's cap: golden caramel along the ramp, not the raw chestnut.)
   'roast-mushroom': {
     name: 'Roast mushroom',
-    colours: { lit: roastHex(0.3), base: roastHex(0.75), shadow: roastHex(ROAST.redBrown), glow: roastHex(0.45), highlight: '#fbefdd' },
+    colours: { lit: roastHex(0.12), base: roastHex(0.45), shadow: roastHex(0.9), glow: roastHex(0.3), highlight: '#fbefdd' },
     rooms: [],
   },
   'oven-baked': {

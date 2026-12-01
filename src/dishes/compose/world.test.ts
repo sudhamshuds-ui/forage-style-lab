@@ -155,7 +155,11 @@ describe('world dish library', () => {
       const shown = pieces(idea);
       for (const want of looks.pieces) {
         if (!table.includes(want.ingredient) || idea.blended?.includes(want.ingredient)) continue;
-        if (!shown.some((p) => p.ingredient === want.ingredient && p.form === want.shape)) problems.push(`${want.ingredient} ${want.shape} but ${shown.filter((p) => p.ingredient === want.ingredient).map((p) => p.form).join('/') || 'none'}`);
+        // (R10 Group 3, the composer's meat rule: a whole drumstick only when it is the dish; on rice or
+        // in a gravy the note's drumstick is sliced or cubed. A layer cut stands for the note's shape.)
+        const cut: Record<string, string[]> = { 'chicken:drumstick': ['slice', 'cube', 'torn'], 'steak:steak': ['cube'], 'tomato:wedge': ['halfmoon'], 'tomato:wheel': ['halfmoon'], 'broccoli:half': ['crumb'], 'onion:wheel': ['ring'], 'cheese:wedge': ['shaving'], 'apple:wedge': ['slice'], 'pear:wedge': ['slice'] };
+        const ok = [want.shape, ...(cut[`${want.ingredient}:${want.shape}`] ?? [])];
+        if (!shown.some((p) => p.ingredient === want.ingredient && ok.includes(p.form))) problems.push(`${want.ingredient} ${want.shape} but ${shown.filter((p) => p.ingredient === want.ingredient).map((p) => p.form).join('/') || 'none'}`);
       }
       for (const word of looks.never) if (shown.some((p) => p.ingredient === word)) problems.push(`shows ${word}`);
       if (problems.length) failing.push(`${dish.id}: ${problems.join('; ')}`);

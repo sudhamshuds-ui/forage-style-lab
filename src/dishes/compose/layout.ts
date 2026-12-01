@@ -120,7 +120,7 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       if (['pear', 'avocado', 'pepper'].includes(ingredient)) return { shape: 'rect', w: body.r * 2, h: Math.max(body.h, body.long ?? 0) * 2, group: 'pair', shrinks: true };
       return { shape: 'circle', r: body.r, group: 'heap', shrinks: true };
     case 'wedge':
-      if (ingredient === 'cheese') return { shape: 'half', r: 5, group: 'pair', shrinks: false };
+      if (ingredient === 'cheese') return { shape: 'half', r: 4.5, group: 'pair', shrinks: false };
       if (ingredient === 'cabbage') return { shape: 'half', r: 7, group: 'pair', shrinks: false };
       if (ingredient === 'potato') return { shape: 'rect', w: 3, h: 6.4, group: 'heap', shrinks: false };
       return { shape: 'half', r: body.r, group: 'heap', shrinks: true };
@@ -146,7 +146,18 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
     case 'fillet':
       return { shape: 'rect', w: 5, h: 12, group: 'pair', shrinks: false };
     case 'steak':
-      return { shape: 'rect', w: 8, h: 14, group: 'pair', shrinks: false };
+      return { shape: 'rect', w: 8, h: 15, group: 'pair', shrinks: false };
+    // R10 Group 3: the layer pieces.
+    case 'halfmoon':
+      return { shape: 'half', r: 3, group: 'fan', shrinks: false };
+    case 'crumb':
+      return { shape: 'circle', r: 1.3, group: 'scatter', shrinks: false };
+    case 'mince':
+      return { shape: 'circle', r: 1.5, group: 'heap', shrinks: false };
+    case 'shaving':
+      return { shape: 'rect', w: 1.6, h: 4.2, group: 'scatter', shrinks: false };
+    case 'ring':
+      return { shape: 'circle', r: 3, group: 'scatter', shrinks: false };
     case 'drumstick':
       return { shape: 'rect', w: 4.5, h: 12, group: 'pair', shrinks: false };
     case 'egg':
@@ -156,6 +167,7 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       return { shape: 'circle', r: 1.05, group: 'heap', shrinks: false };
     case 'leaf':
       if (ingredient === 'cabbage') return { shape: 'rect', w: 6, h: 7, group: 'scatter', shrinks: false };
+      if (ingredient === 'romaine') return { shape: 'rect', w: 4.4, h: 10, group: 'fan', shrinks: false };
       return { shape: 'rect', w: 3.6, h: 6.5, group: 'scatter', shrinks: false };
     case 'crumble':
       return { shape: 'circle', r: 0.75, group: 'scatter', shrinks: false };
@@ -164,7 +176,9 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
     case 'smash':
       return { shape: 'circle', r: 4.0, group: 'pair', shrinks: false };
     case 'mash':
-      return { shape: 'circle', r: ingredient === 'milk' ? 4.2 : 5.0, group: 'pair', shrinks: false };
+      // (R10 Group 3: potato mash is a swoosh, about 11 x 5 cm.)
+      if (ingredient === 'potato') return { shape: 'rect', w: 5, h: 11, group: 'pair', shrinks: false };
+      return { shape: 'circle', r: 4.2, group: 'pair', shrinks: false };
     default:
       return { shape: 'circle', r: 2, group: 'heap', shrinks: false };
   }

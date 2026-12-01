@@ -44,6 +44,10 @@ export interface DishIdea {
   baseFamily?: import('../ingredients/families').FamilyId;
   /** Generated drinks: the glass a world dish's looks note asks for (else the drink's fruit decides). */
   glass?: import('./kit/glass').GlassKind;
+  /** R10 Group 3: the spread laid on each toast first (its colour family). */
+  spread?: import('../ingredients/families').FamilyId;
+  /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
+  glaze?: string;
 }
 
 const d = (id: string, title: string, heroes: [string, string, string], course: DishIdea['course'], ware: DishIdea['ware'], base: string, big: string, medium: string[], small: string[], description: string): DishIdea => ({ id, title, heroes, course, ware, base, big, medium, small, description });

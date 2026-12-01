@@ -58,7 +58,7 @@ import { ROAST_GLSL } from '../roastRamp';
  */
 
 /** The skin kinds. The shader receives the position in this list. */
-export const SKIN_KINDS = ['none', 'pebbled', 'pores', 'streaks', 'seeds', 'leaf', 'florets', 'crust', 'crumb', 'label', 'melon', 'melonRind', 'marbled', 'poultry', 'knuckle', 'onion', 'pepper', 'avocado', 'grape', 'blueberry', 'spinach', 'romaine', 'cabbage', 'salmon', 'egg', 'rice', 'glaze', 'carton', 'tomato', 'pear', 'peach', 'potato', 'lime', 'garlic', 'mushroom', 'eggshell', 'pulp', 'yolk', 'ceramic', 'flesh', 'sauce', 'charred'] as const;
+export const SKIN_KINDS = ['none', 'pebbled', 'pores', 'streaks', 'seeds', 'leaf', 'florets', 'crust', 'crumb', 'label', 'melon', 'melonRind', 'marbled', 'poultry', 'knuckle', 'onion', 'pepper', 'avocado', 'grape', 'blueberry', 'spinach', 'romaine', 'cabbage', 'salmon', 'egg', 'rice', 'glaze', 'carton', 'tomato', 'pear', 'peach', 'potato', 'lime', 'garlic', 'mushroom', 'eggshell', 'pulp', 'yolk', 'ceramic', 'flesh', 'sauce', 'charred', 'steak'] as const;
 export type SkinKind = (typeof SKIN_KINDS)[number];
 
 export interface Skin {
@@ -1558,7 +1558,7 @@ if (kind > 0 && amount > 0.0) {
       lab = depthWash(lab, q, vec3(0.02, 0.0, 0.035), vec3(-0.09, 0.045, -0.02), 0.08, 0.9 * amount);
       float facing = pow(abs(dot(N, V)), 1.6);
       lab = mix(lab, vec3(lab.x + 0.06, lab.y - 0.02, lab.z + 0.03), facing * 0.55 * lit * amount);
-      lab = mix(lab, vec3(lab.x - 0.09, lab.y + 0.06, lab.z - 0.01), smoothstep(0.0, 0.7, edgeOn) * 0.8 * amount);
+      lab = mix(lab, vec3(lab.x - 0.09, mix(lab.y + 0.06, roastRamp(1.0).y, step(0.001, uSkin.w)), mix(lab.z - 0.01, roastRamp(1.0).z, step(0.001, uSkin.w))), smoothstep(0.0, 0.7, edgeOn) * 0.8 * amount);
       float scuff = smoothstep(0.58, 0.8, fbm3(q * 0.55 + 12.0)) * smoothstep(0.35, 0.65, paperGrain);
       lab = mix(lab, vec3(lab.x + 0.08, lab.y * 0.5, lab.z * 0.7), scuff * 0.55 * lit * amount);
       float speck = (1.0 - smoothstep(0.08, 0.2, skinCells(p))) * smoothstep(0.4, 0.7, fbm3(q * 0.7 + 4.0));
@@ -1579,7 +1579,13 @@ if (kind > 0 && amount > 0.0) {
       float grit = smoothstep(0.6, 0.85, valueNoise3(q * 12.0)) * smoothstep(0.45, 0.75, paperGrain);
       lab = shadeOwn(lab, grit * 0.5 * show);
       lab = mix(lab, vec3(lab.x + 0.035, lab.y + 0.005, lab.z + 0.035), smoothstep(0.3, 0.95, NdotL) * lightMask * 0.6 * amount);
-      lab = mix(lab, vec3(lab.x - 0.075, lab.y + 0.03, lab.z - 0.085), shadeSide * 0.7 * amount);
+      // (R10 Group 3: a roast potato's shaded side and outline go to the roast ramp's red-brown,
+      // never the raw potato's rose-violet.)
+      float cookedP = step(0.001, uSkin.w);
+      vec3 rbP = roastRamp(1.0);
+      vec3 rawShade = vec3(lab.x - 0.075, lab.y + 0.03, lab.z - 0.085);
+      vec3 roastShadeP = vec3(lab.x - 0.075, mix(lab.y, rbP.y, 0.55), mix(lab.z, rbP.z, 0.55));
+      lab = mix(lab, mix(rawShade, roastShadeP, cookedP), shadeSide * 0.7 * amount);
     }
     // The shared chalky dry-brush texture, light.
     float dry = smoothstep(0.55, 0.8, valueNoise3(vec3(q.x * 1.3, q.y * 3.0, q.z * 1.3))) * smoothstep(0.4, 0.7, paperGrain);
@@ -1701,8 +1707,17 @@ if (kind > 0 && amount > 0.0) {
       stemLab = mix(stemLab, stemTan, smoothstep(0.55, 0.85, along) * 0.28);
       stemLab = mix(stemLab, stemTan, smoothstep(0.45, 0.75, fbm3(cm * 0.6 + 6.0)) * 0.4);
       stemLab = mix(stemLab, stemTan, smoothstep(0.62, 0.8, part) * (1.0 - smoothstep(0.8, 0.97, part)) * 0.35);
+      // (R10 Group 3: a cooked cap follows the roast ramp, golden, orange, caramel to red-brown,
+      // never the raw chestnut wash; the raw table mushroom keeps its wash.)
+      if (uSkin.w > 0.0) {
+        float rt = clamp(0.38 + (fbm3(cm * 0.7 + each * 2.0) - 0.5) * 0.45 + (1.0 - smoothstep(0.0, 1.5, outR)) * 0.2 + smoothstep(0.12, 0.3, part) * 0.3 - bloomCap * 0.3, 0.0, 0.95);
+        capLab = roastRamp(rt) + vec3(tone * 0.7, 0.0, 0.0);
+        gillLab = mix(gillLab, roastRamp(0.9) + vec3(tone * 0.7 - 0.04, 0.0, 0.0), 0.6);
+      }
       lab = capLab * capW + gillLab * gillW + stemLab * stemW;
-      lab = mix(lab, vec3(lab.x - 0.035, lab.y + 0.015, lab.z - 0.06), shadeSide * 0.45 * amount);
+      vec3 plumShade = vec3(lab.x - 0.035, lab.y + 0.015, lab.z - 0.06);
+      vec3 rampShade = vec3(lab.x - 0.04, mix(lab.y, roastRamp(1.0).y, 0.4), mix(lab.z, roastRamp(1.0).z, 0.4));
+      lab = mix(lab, mix(plumShade, rampShade, step(0.001, uSkin.w)), shadeSide * 0.45 * amount);
       lab = mix(lab, linearToOklab(uGlowColour), turnBand * 0.18 * capW * amount);
     } else if (kind == 35) {
       // Brown eggs. uv.x: each egg's own mix; uv.y: height share.
@@ -1748,7 +1763,7 @@ if (kind > 0 && amount > 0.0) {
     lab = mix(lab, cream, film * 0.85 * amount);
     lab = mix(lab, vec3(lab.x - 0.03, lab.y + 0.03, lab.z - 0.05), shadeSide * 0.35 * (1.0 - film) * amount);
     highlightOwn = max(highlightOwn, film);
-  } else if (kind >= 38 && kind <= 41) {
+  } else if (kind >= 38 && kind <= 42) {
     // Dishes (2026-11-18): tableware, cut flesh and sauces, for every dish to share.
     vec3 cm = objectPos * 3.8169;
     float NdotL = dot(N, L);
@@ -1783,7 +1798,7 @@ if (kind > 0 && amount > 0.0) {
       vec3 bare = linearToOklab(uMelonPale);
       lab = mix(lab, vec3(bare.x + tone * 0.8, bare.y, bare.z), foot * 0.7 * amount);
       lab = mix(lab, vec3(lab.x - 0.025, lab.y + 0.012, lab.z - 0.045), shadeSide * 0.45 * amount);
-    } else if (kind == 39 || kind == 41) {
+    } else if (kind == 39 || kind == 41 || kind == 42) {
       // Cut flesh (a peach's wedge, a tomato's half): uv.x 0 at the core, 1 at the skin. Deeper and
       // warmer toward the core (uMelonPale: a peach's red by its stone), fibres fanning out from
       // the core, a soft band of the skin's colour (uMelonGreen) at the rim, never a hard line;
@@ -1835,12 +1850,27 @@ if (kind > 0 && amount > 0.0) {
         vec3 brown = mix(roastRamp(0.42) + vec3(tone * 0.6, 0.0, 0.0), roastRamp(1.0) + vec3(tone * 0.5 - 0.03, 0.0, 0.0), smoothstep(0.7, 1.0, r));
         lab = searInto(lab, brown, edge * uSkin.w * 0.85);
       }
-      lab = mix(lab, linearToOklab(uGlowColour), clamp(turnBand * 0.35 + (1.0 - lit) * 0.22, 0.0, 0.45) * amount);
+      // A carved steak (R10 Group 3, kind 42): three bands across each slice, never a ham pink. A
+      // rosy pink centre, a grey-brown cooked band round it, and a dark seared crust (the roast
+      // ramp's red-brown, a step darker) on the outside and over the slab's own skin.
+      if (kind == 42) {
+        float rb = r + wander * 0.25;
+        vec3 pink = vec3(0.66 + tone * 0.7, 0.13, 0.035);
+        vec3 band = vec3(0.6 + tone * 0.7, 0.035, 0.04);
+        vec3 crustLab = roastRamp(1.0) + vec3(tone * 0.5 - 0.1, -0.01, -0.01);
+        lab = mix(pink, band, smoothstep(0.5, 0.66, rb));
+        lab = mix(lab, crustLab, smoothstep(0.8, 0.9, rb));
+        lab = mix(lab, roastRamp(0.85) + vec3(tone * 0.5 - 0.04, 0.0, 0.0), smoothstep(0.55, 0.8, fbm3(cm * 2.2 + 7.0)) * smoothstep(0.95, 1.1, r) * 0.6);
+      }
+      lab = mix(lab, linearToOklab(uGlowColour), clamp(turnBand * 0.35 + (1.0 - lit) * 0.22, 0.0, 0.45) * amount * (kind == 42 ? 0.25 : 1.0));
       float sparkle = smoothstep(0.72, 0.9, valueNoise3(cm * 6.0 + 1.0));
       highlightBumpy = max(highlightBumpy, 0.8);
       highlightGlint = max(highlightGlint, sparkle * 0.6);
       highlightOwn = max(highlightOwn, 0.6);
-      lab = mix(lab, vec3(lab.x - 0.025, lab.y + 0.02, lab.z - 0.05), shadeSide * 0.35 * amount);
+      // (A cooked cut face shades along the roast ramp; only raw fruit takes the cool shade.)
+      vec3 coolShade = vec3(lab.x - 0.025, lab.y + 0.02, lab.z - 0.05);
+      vec3 roastShade = vec3(lab.x - 0.04, mix(lab.y, roastRamp(1.0).y, 0.35), mix(lab.z, roastRamp(1.0).z, 0.35));
+      lab = mix(lab, mix(coolShade, roastShade, step(0.001, uSkin.w)), shadeSide * 0.35 * amount);
     } else {
       // Sauce (a pool on a plate: jam, glaze, foam, brown butter): uv.x 0 at its middle, 1 at its
       // edge. Deeper and richer where it is thick, paler and brighter where it thins at the edge
@@ -1870,7 +1900,7 @@ if (kind > 0 && amount > 0.0) {
   // Seared (dishes): a crust over what faces up, golden caramel with deeper, broken patches and a
   // soft edge where the pan stopped touching; never black.
   // (A cut face, kinds 39 and 41, browns at its edges instead: see the flesh skin.)
-  if (uSkin.w > 0.0 && kind != 39 && kind != 41) {
+  if (uSkin.w > 0.0 && kind != 39 && kind != 41 && kind != 42) {
     vec3 cmS = objectPos * 3.8169;
     // Light and shade from the lighting alone (colour, before the skin painted on it): measured
     // after the skin, the salmon's pale fat lines leaked into the crust as lighter stripes.
@@ -1928,6 +1958,12 @@ if (kind > 0 && amount > 0.0) {
     highlightBreak = max(highlightBreak, crust * smoothstep(0.35, 0.6, lumpHere));
     highlightGlint = max(highlightGlint, crust * smoothstep(0.35, 0.8, emboss) * 0.5);
     highlightOwn = max(highlightOwn, crust * 0.8);
+    // (R10 Group 3: a roasted piece's sides and underside go to the ramp's red-brown, never a plum
+    // or magenta wash: a hue below the ramp's, toward red-violet, is turned onto the ramp.)
+    float hueS = atan(lab.z, lab.y);
+    float plumS = (1.0 - smoothstep(0.35, 0.6, hueS)) * step(-1.3, hueS);
+    vec3 rbS = roastRamp(1.0);
+    lab.yz = mix(lab.yz, normalize(rbS.yz) * max(length(lab.yz), 0.07), plumS * (1.0 - upward) * min(1.0, uSkin.w * 2.0) * 0.85);
   }
   // Drizzled sauce (dishes): pooled on what faces up in soft blobs, running down the sides in
   // streaks, in the sauce's own colour (shaded like the surface under it), wet and glinting.

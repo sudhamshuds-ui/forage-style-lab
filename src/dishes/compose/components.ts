@@ -1,4 +1,4 @@
-import { CylinderGeometry, SphereGeometry, type BufferGeometry } from 'three';
+import { CylinderGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { signed } from '../../ingredients/forms/kit/random';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { FamilyId } from '../../ingredients/families';
@@ -44,7 +44,8 @@ export type ComponentKind =
   | 'chip'
   | 'shaving'
   | 'pool'
-  | 'drizzle';
+  | 'drizzle'
+  | 'ring';
 
 export interface DishComponent {
   kind: ComponentKind;
@@ -74,7 +75,7 @@ export const COMPONENT_PIECES: Record<string, ComponentKind> = {
 };
 
 /** Garnish components: built by the builder's garnish layer, never planned as pieces. */
-export const GARNISH_KINDS: ComponentKind[] = ['oil-dot', 'gel', 'microherb'];
+export const GARNISH_KINDS: ComponentKind[] = ['oil-dot', 'gel', 'microherb', 'ring'];
 
 export function isComponent(ingredient: string): boolean {
   return ingredient in COMPONENT_PIECES;
@@ -86,7 +87,7 @@ export function componentPiece(ingredient: keyof typeof COMPONENT_PIECES, family
 }
 
 /** A garnish component (oil dots, gel beads, microherbs). */
-export function componentGarnish(kind: 'oil-dot' | 'gel' | 'microherb', family: FamilyId, count: number): DishComponent {
+export function componentGarnish(kind: 'oil-dot' | 'gel' | 'microherb' | 'ring', family: FamilyId, count: number): DishComponent {
   return { kind, family, role: `comp_${kind}_${family}`, count, place: 'dots-around' };
 }
 
@@ -139,7 +140,7 @@ export function componentLooks(ingredient: string, family: FamilyId): RoleLook[]
 
 /** The look of a garnish component. */
 export function garnishLook(c: DishComponent): RoleLook {
-  if (c.kind === 'microherb') return { role: c.role, family: c.family };
+  if (c.kind === 'microherb' || c.kind === 'ring') return { role: c.role, family: c.family };
   return { role: c.role, family: c.family, skin: SAUCE_SKIN, glossy: true };
 }
 
@@ -255,17 +256,20 @@ function smear(random: () => number): BufferGeometry {
   return withFrame(g, false);
 }
 
-/** A puree: a small soft mound spooned on the plate, its top swirled by the spoon. */
+/**
+ * A puree: small with character (R10 Group 3), a low spooned round with a spiral swirl rising to
+ * its rim and a shallow well pressed in its middle for the sauce, never a dome.
+ */
 function puree(random: () => number): BufferGeometry {
   const R = 1.9 + random() * 0.3;
   const ph = random() * 6;
   const g = pool({
     at: [0, 0],
-    depth: 0.9,
+    depth: 0.7,
     floor: () => 0,
     edge: 0.6,
     outline: (a) => R * (1 + 0.06 * Math.cos(3 * a + ph)),
-    bumps: (x, z) => 0.12 * Math.sin(Math.atan2(z, x) * 2 + Math.hypot(x, z) * 2.4 + ph),
+    bumps: (x, z, rn) => 0.16 * Math.sin(Math.atan2(z, x) + Math.hypot(x, z) * 3.2 + ph) * rn - 0.35 * Math.exp(-((Math.hypot(x, z) / (R * 0.4)) ** 2)),
     rings: 20,
     segments: 64,
   });
@@ -308,4 +312,17 @@ export function chive(random: () => number): FormPiece {
   g.rotateY(random() * Math.PI);
   g.translate(0, 0.022, 0);
   return { role: 'herb', geometry: withFrame(g, false) };
+}
+
+/**
+ * A sliced ring of spring onion or chilli (R10 Group 3): a tiny hollow ring about 0.6 cm across,
+ * lying flat, scattered over a bowl.
+ */
+export function garnishRing(role: string, random: () => number): FormPiece {
+  const r = 0.24 + random() * 0.08;
+  const g = new TorusGeometry(r, r * 0.38, 6, 14);
+  g.rotateX(Math.PI / 2);
+  g.scale(1, 0.55, 0.85 + random() * 0.2);
+  g.translate(0, r * 0.38 * 0.55, 0);
+  return { role, geometry: withFrame(g, false) };
 }

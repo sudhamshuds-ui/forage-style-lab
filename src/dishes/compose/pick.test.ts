@@ -323,7 +323,8 @@ describe('pickDish', () => {
       const pieces = piecesOf(idea);
       for (const p of pieces) {
         expect(`${p.ingredient}:${p.form}`).not.toBe('pepper:whole');
-        if (p.ingredient === 'chicken' && p.form === 'cube') expect(idea.layout).toBe('soup-bowl');
+        // (Cubes in a soup, or in a curry's gravy: R10 Group 3's meat rule.)
+        if (p.ingredient === 'chicken' && p.form === 'cube') expect(idea.layout === 'soup-bowl' || idea.base.startsWith('soup:'), idea.title).toBe(true);
       }
       // (An Unhinged sweet dish's single savoury piece is the deliberate exception.)
       for (const p of pieces.filter((q) => q.ingredient === 'pepper' && idea.ware !== 'glass' && !idea.sweet)) expect(p.count, `${idea.title}`).toBeGreaterThanOrEqual(2);

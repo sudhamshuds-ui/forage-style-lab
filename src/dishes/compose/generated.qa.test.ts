@@ -85,7 +85,7 @@ describe('generated dish QA', () => {
         [
           '# Generated dish QA (the Kitchen\'s Cook)',
           '',
-          'Written by `npm run qa:generated`. Each row is a table of ingredients and cooking choices, cooked by `pickDish` and laid out by the composer's rules. The contract (the composable dishes spec): widest gap at most 0.5 cm, nothing floating, overlap at most 1 cm, nothing outside its ware or lost, nothing towering or on its edge, every piece near the hero (off centre 0), at least 70% of the garnish over food or its pool.',
+          'Written by `npm run qa:generated`. Each row is a table of ingredients and cooking choices, cooked by `pickDish` and laid out by the composer\'s rules. The contract (the composable dishes spec): widest gap at most 0.5 cm, nothing floating, overlap at most 1 cm, nothing outside its ware or lost, nothing towering or on its edge, every piece near the hero (off centre 0), at least 70% of the garnish over food or its pool.',
           '',
           `${FIXTURE.length - failing.length} of ${FIXTURE.length} pass.`,
           '',

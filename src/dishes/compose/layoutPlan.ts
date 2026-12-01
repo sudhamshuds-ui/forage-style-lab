@@ -37,7 +37,7 @@ function packR(info: ElementInfo, scale: number): number {
 /** Flat pieces (slices, wheels, leaves, chips, crumbs) may shingle; chunks only just touch. */
 function isFlat(part: Part): boolean {
   // Fries count here too: they pile into a planned two-layer bunch (allowed up to 2.6 cm high).
-  return ['slice', 'wheel', 'leaf', 'chip', 'crumble', 'strip', 'fries'].includes(part.form);
+  return ['slice', 'wheel', 'leaf', 'chip', 'crumble', 'strip', 'fries', 'halfmoon', 'shaving', 'ring'].includes(part.form);
 }
 
 interface Disc {
@@ -87,10 +87,42 @@ function discsAt(shape: Shape, c: [number, number], angle: number, flat = false)
  * it can be. Long pieces try lying along the bunch and pointing out from it. `limit` keeps a piece
  * inside the ware; `sep` is how close two coins may come (1: just touching, below 1: a light shingle).
  */
-function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], limit: (c: [number, number], r: number) => boolean, flat: boolean, random: () => number, byCoins = false): { at: [number, number]; angle: number }[] {
+function grow(mass: Disc[], n: number, shape: Shape, anchor: [number, number], limit: (c: [number, number], r: number) => boolean, flat: boolean, random: () => number, byCoins = false, fan = false): { at: [number, number]; angle: number }[] {
   const out: { at: [number, number]; angle: number }[] = [];
   const extent = shape.r + shape.half;
+  // (R10 Group 3: a fan of slices is laid as one, each slice shingled half over the last, turning a
+  // little, so a fan of five is five slices on the plate, never one with the rest left off.)
+  const others = mass.slice();
   for (let k = 0; k < n; k++) {
+    if (fan && k > 0) {
+      // The next slice half over the last one: across its width first, then any way round it that
+      // stays inside the ware and clear of the other food.
+      const prev = out[k - 1];
+      const turn = (7 + random() * 4) * (k % 2 ? 1 : -1) * 0.5;
+      let pick: { at: [number, number]; angle: number } | null = null;
+      let bestScore = Infinity;
+      for (let s = 0; s < 12; s++) {
+        const a = ((prev.angle + 90) * Math.PI) / 180 + (s * Math.PI) / 6;
+        const c: [number, number] = [prev.at[0] + Math.cos(a) * shape.r * 0.6, prev.at[1] + Math.sin(a) * shape.r * 0.6];
+        const angle = prev.angle + turn;
+        const coins = discsAt(shape, c, angle, flat);
+        // (The ware is fitted to the food once it is laid, R4: a fan past the planned rim only costs a
+        // little; inside it is still preferred.)
+        const outside = coins.every((q) => limit(q.c, q.r)) ? 0 : 1 + Math.max(...coins.map((q) => Math.hypot(q.c[0], q.c[1]) + q.r));
+        if (!coins.every((q) => others.every((e) => Math.hypot(q.c[0] - e.c[0], q.c[1] - e.c[1]) >= (e.r + q.r) * 0.98))) continue;
+        // (Overlapping only the slice before it, never two back: a fan, not a pile.)
+        if (k > 1 && out.slice(0, k - 1).some((o) => Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) < shape.r * 0.75)) continue;
+        // (Carrying on the way the fan runs, gently curving, before any other way.)
+        const run = k > 1 ? Math.atan2(prev.at[1] - out[k - 2].at[1], prev.at[0] - out[k - 2].at[0]) : a;
+        const score = Math.abs(Math.atan2(Math.sin(a - run), Math.cos(a - run))) + (s % 6 === 0 ? 0 : 0.2) + outside;
+        if (score < bestScore) (bestScore = score), (pick = { at: c, angle });
+      }
+      if (pick) {
+        out.push(pick);
+        mass.push(...discsAt(shape, pick.at, pick.angle, flat));
+        continue;
+      }
+    }
     let best: { at: [number, number]; angle: number } | null = null;
     let bestScore = Infinity;
     let fallback: { at: [number, number]; angle: number } = { at: anchor, angle: random() * 360 };
@@ -321,7 +353,7 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       const a = away + turn;
       const d = heroR + r * 1.5;
       const anchor: [number, number] = [heroCentre[0] + Math.cos(a) * d, heroCentre[1] + Math.sin(a) * d];
-      spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random, idea.ware === 'deep');
+      spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random, idea.ware === 'deep', info.group === 'fan' && isFlat(part));
     }
     spots.forEach(({ at, angle }, k) => {
       placed.push({ part, size: g.size, scale, at, angle, index: gi * 20 + k, layer: g.layer });

@@ -6,7 +6,8 @@ import { componentGarnish, componentPiece, isComponent, type DishComponent } fro
 import { SKEWERS } from './elements';
 import { BODY, elementInfo } from './layout';
 import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass';
-import { WORLD_DISHES, applyLooks, pickWorldDish, worldComponents } from './world';
+import { composeLayoutPlan } from './layoutPlan';
+import { WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
 import { layoutById, type LayoutId, type LayoutSpec } from './layouts';
 
 /**
@@ -67,6 +68,10 @@ export interface Slots {
   texture?: string;
   /** A drink's glass, from its world dish's looks note (R7). */
   glass?: GlassKind;
+  /** R10 Group 3: the spread on each toast (its colour family and its name in the caption). */
+  spread?: { family: FamilyId; words: string };
+  /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
+  glaze?: string;
 }
 
 /** The longest a title may be: it must fit on one line on the result screen (the fix list). */
@@ -201,6 +206,9 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
     if (threaded) add('skewer-platter');
     // A sweet snack of fruit or milk is pancakes first; anything else is toast.
     const sweetSnack = taste !== 'Savoury' && ids.some((id) => TART_FILLING.includes(id));
+    // (R10 Group 3, item n: one fruit alone at Classic stays about that fruit, a few pieces on a
+    // small plate; pancakes or toast carrying it only as a step out.)
+    if (sweetSnack && ids.length === 1) add('plated-dessert');
     if (sweetSnack && !ids.includes('baguette')) add('pancake-stack');
     add('toast-board');
     if (sweetSnack) add('pancake-stack');
@@ -338,13 +346,17 @@ function capForTrueSize(slots: Slots): void {
   }
   // An area budget (cm², seen from above): what the vessel holds at true size without piling. The
   // biggest group gives up a piece at a time, never below one, so every ingredient still shows.
-  const budget: Partial<Record<LayoutId, number>> = { 'rice-bowl': 92, 'soup-bowl': 110, 'skillet-bake': 170, 'dessert-bowl': 150 };
+  const budget: Partial<Record<LayoutId, number>> = { 'rice-bowl': 110, 'soup-bowl': 110, 'skillet-bake': 170, 'dessert-bowl': 150 };
   const limit = budget[slots.layout.id] ?? (['toast-board', 'tart', 'pancake-stack', 'glass-drink', 'mash-plate'].includes(slots.layout.id) ? Infinity : 240);
   const area = (p: Piece) => {
     if (isComponent(p.id)) return 0;
     const info = elementInfo(p.id, p.form);
-    return (info.shape === 'rect' ? info.w! * info.h! : info.shape === 'half' ? (Math.PI * info.r! ** 2) / 2 : Math.PI * info.r! ** 2) * p.count;
+    const one = info.shape === 'rect' ? info.w! * info.h! : info.shape === 'half' ? (Math.PI * info.r! ** 2) / 2 : Math.PI * info.r! ** 2;
+    // (R10 Group 3: a fan overlaps, each slice covering about a third of a new slice's area.)
+    return info.group === 'fan' ? one * (1 + 0.3 * (p.count - 1)) : one * p.count;
   };
+  // (A fan of avocado on a bowl is three slices at least: one slice read as a stray, item i.)
+  for (const p of [...slots.support, ...slots.accent]) if (p.id === 'avocado' && p.form === 'slice' && slots.layout.id === 'rice-bowl') p.count = Math.max(p.count, 3);
   const groups = [slots.hero, ...slots.support, ...slots.accent];
   for (let guard = 0; guard < 40 && groups.reduce((sum, p) => sum + area(p), 0) > limit; guard++) {
     const biggest = groups.filter((p) => p.count > 1).sort((a, b) => area(b) - area(a))[0];
@@ -825,7 +837,7 @@ export function chooseComponents(slots: Slots, wild: number, random: () => numbe
   return out;
 }
 
-const NOUN: Record<string, string> = {
+export const NOUN: Record<string, string> = {
   steak: 'steak', salmon: 'salmon', chicken: 'chicken', eggs: 'egg', potato: 'potato', rice: 'rice', baguette: 'bread', broccoli: 'broccoli',
   apple: 'apple', pear: 'pear', peach: 'peach', orange: 'orange', lemon: 'lemon', lime: 'lime', strawberry: 'strawberry', watermelon: 'watermelon',
   tomato: 'tomato', onion: 'red onion', pepper: 'pepper', avocado: 'avocado', grapes: 'grape', blueberries: 'blueberry', mushroom: 'mushroom',
@@ -887,7 +899,7 @@ function firstFit(candidates: string[], fallback: string): string {
 }
 
 /** How a piece reads in a sentence ("a fan of avocado slices", "crisp garlic chips"). */
-function piecePhrase(p: Piece): string {
+export function piecePhrase(p: Piece): string {
   if (p.id === 'quenelle') return p.form === 'custard' ? 'a scoop of egg custard ice cream' : 'a scoop of vanilla ice cream';
   if (p.id === 'puree') return ({ 'drink-pink': 'a thin glaze of rose syrup', caramel: 'a thin caramel glaze', honey: 'a thread of honey', custard: 'a spoonful of custard' } as Record<string, string>)[p.form] ?? 'a spoonful of cream';
   if (p.id === 'whip') return 'a cap of whipped cream';
@@ -895,13 +907,13 @@ function piecePhrase(p: Piece): string {
   const n = NOUN[p.id] ?? p.id;
   const many = p.count > 1;
   switch (p.form) {
-    case 'slice': return p.id === 'avocado' ? 'a fan of avocado slices' : p.id === 'chicken' ? 'sliced roast chicken' : p.id === 'steak' ? 'sliced steak' : many ? `${n} slices` : `a slice of ${n}`;
+    case 'slice': return p.id === 'avocado' ? (p.count >= 3 ? 'a fan of avocado slices' : many ? `${numberWord(p.count)} slices of avocado` : 'a slice of avocado') : p.id === 'chicken' ? 'sliced roast chicken' : p.id === 'steak' ? 'sliced steak' : many ? `thin ${n} slices` : `a slice of ${n}`;
     case 'steak': return p.id === 'chicken' ? 'a carved chicken breast' : 'a seared steak, sliced';
     case 'fillet': return `a ${p.id === 'salmon' ? 'salmon' : n} fillet with a seared top`;
     case 'wheel': return p.id === 'onion' ? 'rings of red onion' : many ? `${n} wheels` : `a ${n} wheel`;
-    case 'wedge': return `${n} wedges`;
+    case 'wedge': return many ? `${n} wedges` : p.id === 'cheese' ? 'a wedge of cheese with its rind' : `a ${n} wedge`;
     case 'half': return many ? `${n} halves` : `half a ${n}`;
-    case 'cube': return p.id === 'baguette' ? 'golden croutons' : `diced ${n}`;
+    case 'cube': return p.id === 'baguette' ? 'golden croutons' : p.id === 'chicken' ? 'diced roast chicken' : `diced ${n}`;
     case 'strip': return 'roast pepper strips';
     case 'torn': return 'pulled chicken';
     case 'chip': return 'crisp garlic chips';
@@ -909,13 +921,18 @@ function piecePhrase(p: Piece): string {
     case 'berry': return PLURAL[p.id] ?? n;
     case 'leaf': return `${n} leaves`;
     case 'fries': return 'golden fries';
-    case 'drumstick': return 'roast drumsticks';
+    case 'drumstick': return many ? 'roast drumsticks' : 'a roast drumstick';
     case 'egg': return many ? 'fried eggs' : 'a fried egg';
     case 'omelette': return 'a soft omelette';
     case 'skewer': return `${n} skewers`;
     case 'whole': return many ? PLURAL[p.id] ?? n : `a whole ${n}`;
-    case 'toast': return many ? 'two slices of toast' : 'a slice of toast';
-    case 'mash': return 'a low dome of buttery mash';
+    case 'toast': return many ? `${numberWord(p.count)} slices of toast` : 'a slice of toast';
+    case 'mash': return p.id === 'milk' ? 'a dome of milk pudding' : 'a swoosh of buttery mash';
+    case 'halfmoon': return 'thin slices of tomato';
+    case 'crumb': return 'tiny broccoli florets';
+    case 'mince': return `minced ${n}`;
+    case 'shaving': return `shaved ${n}`;
+    case 'ring': return p.id === 'onion' ? (many ? 'thin rings of red onion' : 'a thin ring of red onion') : `${n} rings`;
     case 'pancake': return 'a stack of pancakes';
     default: return pieceWords(p);
   }
@@ -960,8 +977,12 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
   else if (base === 'mash:risotto') where = 'in a creamy rice pudding';
   else if (layout.id === 'tart') where = 'in a crisp pastry shell';
   else if (layout.id === 'pancake-stack') where = `, ${sauceWords ?? 'syrup'} poured over`;
-  else if (layout.id === 'toast-board') where = platform ? pick([`piled on ${hero.count > 1 ? 'two slices of ' : ''}toasted bread`, `on golden ${hero.count > 1 ? 'toasts' : 'toast'}`]) : 'golden from the pan';
-  else if (layout.id === 'mash-plate') where = platform ? pick(['on a low dome of buttery mash', 'over a swirl of potato mash']) : '';
+  else if (layout.id === 'toast-board') {
+    // (R10 Group 3: the toasts counted as they are, and the spread under the toppings named.)
+    const toasts = hero.count > 1 ? `${numberWord(hero.count)} slices of toast` : 'a slice of toast';
+    where = platform ? (slots.spread ? `on ${toasts} spread with ${slots.spread.words}` : pick([`laid on ${toasts}`, `on ${toasts}`])) : 'golden from the pan';
+  }
+  else if (layout.id === 'mash-plate') where = platform ? pick(['on a swoosh of buttery mash', 'over a swirl of potato mash']) : '';
   else if (sauceWords) where = pick([`over ${sauceWords}`, `on a pool of ${sauceWords}`, `with ${sauceWords} spooned round`]);
   const extras = components
     .map((c) => c.label ?? ({ quenelle: 'a scoop of ice cream', 'whipped-cream': 'whipped cream', smear: 'a swipe of sauce', tuile: 'a crisp tuile', puree: 'a silky puree', gel: 'bright gel beads', 'oil-dot': pick(['a few drops of oil', 'a thread of oil']), microherb: pick(['microherbs', 'a scatter of fresh herbs']) } as Record<string, string>)[c.kind])
@@ -980,7 +1001,11 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
   const twist = slots.twist ? `, and ${piecePhrase(slots.twist).replace(/^an? /, 'a single ')} for contrast` : '';
   // (Never say the same thing twice: "a crisp pastry tart in a crisp pastry shell".)
   if (where && lead.toLowerCase().includes(where.replace(/^(in|on|over) (a |an )?/, '').split(' ').slice(0, 2).join(' '))) where = '';
-  const sentence = `${cap(lead)}${withSides}${twist}${where ? ` ${where}` : ''}${finish}.`;
+  // (R10 Group 3: a smooth soup says what is blended into it: a Vichyssoise's onion.)
+  const soupOwn = base.startsWith('soup:') ? base.split(':')[1] : '';
+  const blended = layout.id === 'soup-bowl' ? slots.inBase.filter((id) => id !== soupOwn && !['milk', 'butter', 'sauce'].includes(id) && TRAITS[id]) : [];
+  const blendNote = blended.length ? `, the ${listOf([...new Set(blended)].map((id) => NOUN[id] ?? id))} blended in` : '';
+  const sentence = `${cap(lead)}${withSides}${twist}${where ? ` ${where}` : ''}${finish}${blendNote}.`;
   return sentence.replace(/\s+/g, ' ').replace(/ ,/g, ',');
 }
 
@@ -1059,6 +1084,133 @@ export function titleDish(slots: Slots, cooked: boolean, components: DishCompone
 }
 
 /** The table and the choices as one plated dish idea. Never throws, never the stand-in salmon. */
+/** Plan the dish as it will be built (composeLayoutPlan) and keep each group to the pieces it laid. */
+function fitToPlan(slots: Slots, components: DishComponent[], seed: number): void {
+  const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
+  const pieces = components.filter((c) => c.part).map((c) => c.part!);
+  const draft = {
+    id: 'plan', title: '', heroes: ['', '', ''] as [string, string, string], course: slots.course, description: '', ware: slots.ware, base: slots.base,
+    big: part(slots.hero), medium: slots.support.map(part), small: [...slots.accent.map(part), ...pieces], layout: slots.layout.id, seed, glass: slots.glass, spread: slots.spread?.family,
+  };
+  let plan;
+  try {
+    plan = composeLayoutPlan(draft, slots.layout, seed);
+  } catch {
+    return;
+  }
+  for (const p of [...slots.support, ...slots.accent]) {
+    const laid = plan.placed.filter((q) => q.size !== 'big' && q.part.ingredient === p.id && q.part.form === p.form).length;
+    // (Pepper stays two strips at least, the P2 fix list: its caption is the same for two or more.)
+    if (laid > 0 && laid < p.count) p.count = p.id === 'pepper' ? Math.max(laid, Math.min(2, p.count)) : laid;
+  }
+}
+
+/** Number words for captions (R10 Group 3, item m: the caption counts what is on the plate). */
+const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+export const numberWord = (n: number) => NUMBER[n] ?? String(n);
+
+/**
+ * R10 Group 3, the composer's form rules: one pass over every dish, after the slots are filled and
+ * the world dish's looks applied, so the rules hold for every dish, not dish by dish.
+ * - Toast is built in layers: a spread first, then flat overlapping slices, then herbs. Never a
+ *   raw chunk on toast.
+ * - Meat is the dish's cut: a whole drumstick, fillet or steak only when the piece is the dish;
+ *   sliced on rice bowls, shredded in wraps, cubes in a curry or a stew.
+ * - Bowls and rice get plated layers and colour (a drizzle, spring onion, chilli, peas, sesame).
+ * - A soup's onion is thin separate rings; a smooth soup's onion is blended in.
+ * - Cheese is a real form for its dish (shaved, crumbled, sliced or a board wedge with a rind).
+ */
+function finishForms(slots: Slots, table: string[], world: WorldDish | undefined, random: () => number): void {
+  const all = () => [slots.hero, ...slots.support, ...slots.accent];
+  const layout = slots.layout.id;
+  // ---- Toast: spread, flat slices, herbs ----
+  if (layout === 'toast-board' && slots.hero.form === 'toast') {
+    const tops = [...slots.support, ...slots.accent];
+    const on = (id: string) => tops.some((p) => p.id === id);
+    const flat: Record<string, string> = { tomato: 'halfmoon', broccoli: 'crumb', cheese: 'shaving', onion: 'ring', apple: 'slice', pear: 'slice', peach: 'slice', avocado: 'slice', salmon: 'ribbon', chicken: 'torn', mushroom: 'slice', potato: 'wheel', strawberry: 'half', pepper: 'strip' };
+    for (const p of tops) {
+      const form = flat[p.id];
+      if (!form || p.form === form) continue;
+      // Only raw chunks are recut (a wedge, a half, a whole piece, a full wheel of tomato or onion);
+      // what is already flat or fine stays (a salmon flake, a bruschetta's diced tomato, crumbled feta).
+      const chunk = ['wedge', 'half', 'whole', 'fillet'].includes(p.form) || (p.form === 'cube' && !['tomato', 'cheese'].includes(p.id)) || (p.form === 'wheel' && ['tomato', 'onion'].includes(p.id));
+      if (!chunk || (p.id === 'strawberry' && p.form === 'half')) continue;
+      p.form = form;
+      p.count = Math.max(p.count, form === 'crumb' ? 7 : form === 'halfmoon' ? 2 * slots.hero.count : 3);
+    }
+    // Avocado on toast is smashed with a few slices on top; broccoli is a green purée; otherwise a
+    // whipped cheese (or, on sweet toast, cream cheese).
+    const avocado = tops.find((p) => p.id === 'avocado');
+    if (avocado) avocado.count = Math.min(avocado.count, slots.hero.count + 1);
+    slots.spread = avocado
+      ? { family: 'avocado-flesh', words: 'smashed avocado' }
+      : on('broccoli')
+        ? { family: 'green-gravy', words: 'a broccoli purée' }
+        : on('cheese') || table.includes('cheese')
+          ? { family: 'cream', words: 'whipped cheese' }
+          : slots.sweet
+            ? { family: 'cream', words: 'cream cheese' }
+            : { family: 'cream', words: 'whipped ricotta' };
+  }
+  // ---- Pancakes carry their fruit where it shows: a fan of slices on top (item n) ----
+  if (layout === 'pancake-stack') for (const p of slots.support) if (p.form === 'slice' && p !== slots.twist && SWEET_OK_TASTE(p.id)) p.count = Math.max(p.count, 5);
+  // ---- Meat: the dish's cut, a composer rule ----
+  const bowl = layout === 'rice-bowl' || slots.base === 'rice' || slots.ware === 'deep';
+  const gravy = slots.base.startsWith('soup:') && layout !== 'soup-bowl';
+  for (const p of all()) {
+    if (p.id === 'chicken') {
+      if (p.form === 'drumstick' && (bowl || gravy || p !== slots.hero || ['leaf-salad', 'soup-bowl', 'toast-board', 'tartare-crudo'].includes(layout))) {
+        // Sliced on rice, cubes in a gravy or a soup, shredded in a salad.
+        Object.assign(p, bowl ? { form: 'slice', count: 1 } : gravy || layout === 'soup-bowl' ? { form: 'cube', count: odd(between(random, [5, 7])) } : { form: 'torn', count: odd(between(random, [7, 9])) });
+      }
+      if (gravy && p.form === 'slice') Object.assign(p, { form: 'cube', count: odd(between(random, [5, 7])) });
+    }
+    if (p.id === 'steak') {
+      if (gravy && p.form === 'steak') Object.assign(p, { form: 'cube', count: odd(between(random, [5, 7])) });
+    }
+  }
+  // ---- Bowls and rice: plated layers and colour ----
+  if (bowl && !slots.sweet) {
+    const finishText = (world?.looks?.finish ?? '') + ' ' + (world?.supportingComponents ?? []).join(' ') + ' ' + (world?.name ?? '');
+    if (/teriyaki|glaze|lacquer/i.test(finishText) && ['salmon', 'chicken', 'steak'].includes(slots.hero.id)) slots.glaze = '#7a3412';
+  }
+  // ---- Soups: onion rings, or the onion blended in ----
+  if (layout === 'soup-bowl') {
+    const smooth = !!world?.looks?.base && /smooth|velvety|puree|purée|cream/.test(world.looks.base.texture);
+    for (const list of [slots.support, slots.accent]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        if (p.id !== 'onion') continue;
+        if (smooth) {
+          list.splice(i, 1);
+          if (!slots.inBase.includes('onion')) slots.inBase.push('onion');
+        } else Object.assign(p, { form: 'ring', count: 2 + Math.floor(random() * 2) });
+      }
+    }
+    if (slots.hero.id === 'onion') {
+      if (smooth && !slots.inBase.includes('onion')) slots.inBase.push('onion');
+      Object.assign(slots.hero, smooth ? { id: 'puree', form: 'cream', count: 1 } : { form: 'ring', count: 3 });
+    }
+    // A smooth soup shows no chunks of what it is made of: its own ingredient is blended in, and a
+    // swirl of cream sits on it with the chives (a Vichyssoise).
+    const from = world?.looks?.base?.from;
+    if (smooth && from && slots.hero.id === from) {
+      if (!slots.inBase.includes(from)) slots.inBase.push(from);
+      slots.hero = slots.support.shift() ?? slots.accent.shift() ?? { id: 'puree', form: 'cream', count: 1 };
+    }
+  }
+  // ---- Cheese and fruit on a savoury plate: real forms, never a raw chunk ----
+  if (!slots.sweet && ['circular-plate', 'composed-plate', 'leaf-salad', 'mash-plate', 'skillet-bake'].includes(layout)) {
+    for (const p of all()) {
+      // (Beside a lead, never a raw chunk; an apple that leads stays a few tidy wedges.)
+      if (['apple', 'pear'].includes(p.id) && p.form === 'wedge' && p !== slots.hero) Object.assign(p, { form: 'slice', count: odd(between(random, [5, 7])) });
+      if (p.id === 'cheese' && p.form === 'wedge' && p !== slots.hero) Object.assign(p, { form: 'shaving', count: 7 });
+    }
+    // A cheese wedge as the hero is one board wedge (two read as a cartoon pair).
+    if (slots.hero.id === 'cheese' && slots.hero.form === 'wedge') slots.hero.count = 1;
+  }
+}
+
 export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number } = {}): DishIdea {
   const table = [...new Set(ids)].filter((id) => TRAITS[id]).slice(0, 3);
   if (!table.length) table.push('apple');
@@ -1103,6 +1255,8 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
       else components.push(c);
     }
   if (world?.looks && !world.looks.scoop) components = components.filter((c) => c.kind !== 'quenelle');
+  // (R10 Group 3, item l: leaves alone on a plate carry no stray puree; the herb oil is their dressing.)
+  if (slots.hero.form === 'leaf' && !slots.support.length) components = components.filter((c) => c.kind !== 'puree');
   // A swipe of sauce belongs on a flat plate; in a bowl it slid away from everything (R7 QA).
   if (['dessert-bowl', 'soup-bowl', 'rice-bowl'].includes(slots.layout.id) || slots.ware === 'bowl' || slots.ware === 'deep') components = components.filter((c) => c.kind !== 'smear');
   if (world?.looks && !world.looks.whip) {
@@ -1119,6 +1273,23 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
       // (R8: an onion in a soup is one slice fallen into its rings.)
       if (p.id === 'onion' && p.form === 'wheel') p.count = 1;
     }
+  finishForms(slots, table, world, random);
+  // R10 Group 3 (item i): a rice bowl gets plated layers and colour, never one microherb: spring
+  // onion and chilli over it, and from the dish's looks note sesame, peas and carrot (a jollof).
+  if ((slots.layout.id === 'rice-bowl' || slots.ware === 'deep') && !slots.sweet) {
+    const note = `${world?.name ?? ''} ${world?.looks?.finish ?? ''} ${(world?.supportingComponents ?? []).join(' ')} ${(world?.looks?.claim ?? []).join(' ')}`.toLowerCase();
+    components = components.filter((c) => c.kind !== 'microherb');
+    const add = (c: DishComponent) => {
+      if (!components.some((o) => o.kind === c.kind && o.family === c.family)) components.push(c);
+    };
+    add({ ...componentGarnish('ring', 'leaf', 11), label: 'spring onion' });
+    add({ ...componentGarnish('ring', 'chili-oil', 5), label: 'sliced chilli' });
+    if (/jollof|pepper rice|tomato rice|plantain/.test(note) || look.family === 'rice-red') {
+      add({ ...componentGarnish('gel', 'leaf', 9), label: 'green peas' });
+      add({ ...componentGarnish('gel', 'pepper-flesh', 7), label: 'diced carrot' });
+    }
+    if (/teriyaki|sesame|japanese|korean|poke|don\b/.test(note) && !components.some((c) => /seed|sesame/.test(c.label ?? ''))) add({ ...componentGarnish('gel', 'pastry', 13), label: 'toasted sesame' });
+  }
   // Toppings that fit their toasts (R8: salmon, avocado and pepper on two true-size toasts piled
   // up and three were lost): a third toast when they need it, then the biggest group one fewer
   // until what lies on the toasts covers at most about half of them (they lie side by side, never piled).
@@ -1146,6 +1317,9 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     if (n && n > 1 && !['bowl', 'deep'].includes(slots.ware)) slots.hero.count = n;
   }
   const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
+  // R10 Group 3 (item m): the caption counts what is plated. The plate is planned here, and a group
+  // the plan could only fit in part is cut to what it laid, before a word is written.
+  fitToPlan(slots, components, seed);
   const raw = ['tartare-crudo', 'leaf-salad', 'glass-drink'].includes(layout.id) || slots.course === 'dessert';
   const made = titleDish(slots, !raw, components, seededRandom(seed ^ 0x7e57));
   // A world dish keeps its real name; its caption still says what is on the plate, and where from.
@@ -1176,6 +1350,8 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     sweet: slots.sweet,
     baseFamily: look.family,
     glass: slots.glass,
+    spread: slots.spread?.family,
+    glaze: slots.glaze,
     world: world ? { id: world.id, cuisine: world.cuisine, region: world.region } : undefined,
   };
 }

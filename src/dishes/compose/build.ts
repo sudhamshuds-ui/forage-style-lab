@@ -19,7 +19,7 @@ import { planFor, effectiveIdea, tracedParts, TRACES } from './traces';
 import { refFamilies, refRoom } from './refLook';
 import { layoutById } from './layouts';
 import { PLATFORM_FORMS } from './layoutPlan';
-import { GARNISH_KINDS, chive, dot, garnishLook, isComponent, microherb } from './components';
+import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
@@ -77,6 +77,9 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     const supportRoles = new Set(idea.medium.flatMap((text) => elementLooks(readPart(text), seared).map((l) => l.role)));
     for (const look of looks) if (supportRoles.has(look.role) && look.skin) look.skin = { ...look.skin, drizzle: { colour, amount: 0.35 } };
   }
+  // R10 Group 3: the spread on each toast, and a glaze lacquered over the hero (a teriyaki salmon).
+  if (idea.spread) add({ role: 'spread', family: idea.spread, skin: { ...SAUCE_SKIN, amount: 0.5 } });
+  if (idea.glaze && looks[0]?.skin) looks[0].skin = { ...looks[0].skin, drizzle: { colour: idea.glaze, amount: 0.75 } };
   if (idea.layout === 'pancake-stack' && idea.sauce) add({ role: 'syrup', family: BASE_FAMILY[idea.sauce] ?? 'maple', skin: SAUCE_SKIN, glossy: true });
   for (const c of idea.components ?? []) if (GARNISH_KINDS.includes(c.kind)) add(garnishLook(c));
   if (idea.ware !== 'glass') {
@@ -338,6 +341,60 @@ function* supportSteps(food: FormPiece[][], ground: Table): Generator<void, { fl
   return { floating, deepest, gaps, depths };
 }
 
+/**
+ * A spread on a slice of toast (R10 Group 3): a thin layer (0.3 cm) laid over its top, a little in
+ * from the crust, its edge soft and uneven as a knife leaves it.
+ */
+function spreadOn(toastPieces: FormPiece[], random: () => number): FormPiece {
+  const b = boundsOf(toastPieces);
+  const hx = (b.max.x - b.min.x) / 2 - 0.55;
+  const hz = (b.max.z - b.min.z) / 2 - 0.55;
+  const ph = random() * 6;
+  const g = pool({
+    at: [0, 0],
+    depth: 0.3,
+    floor: () => 0,
+    edge: 0.4,
+    // A rounded rectangle, its edge wandering where the knife stopped.
+    outline: (a) => {
+      const c = Math.abs(Math.cos(a)) / hx;
+      const s2 = Math.abs(Math.sin(a)) / hz;
+      return (1 / Math.pow(c ** 4 + s2 ** 4, 0.25)) * (1 + 0.05 * Math.sin(a * 5 + ph) + 0.03 * Math.sin(a * 11 + ph));
+    },
+    bumps: (x, z) => 0.05 * Math.sin(x * 2.1 + ph) * Math.sin(z * 1.7 - ph),
+    rings: 14,
+    segments: 64,
+  });
+  const geometry = withFrame(g, false);
+  // The toast's top, under the spread's middle (its crumb dips a little: it sits just into it).
+  geometry.translate((b.min.x + b.max.x) / 2, b.max.y - 0.12, (b.min.z + b.max.z) / 2);
+  return { role: 'spread', geometry };
+}
+
+/** A slit through a rim garnish: the triangles where the glass wall (below the rim) passes through it. */
+function slit(geometry: BufferGeometry, axis: [number, number], r: number, rimY: number): BufferGeometry {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  const pos = flat.getAttribute('position');
+  const keep: number[] = [];
+  for (let t = 0; t < pos.count; t += 3) {
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < 3; k++) (x += pos.getX(t + k) / 3), (y += pos.getY(t + k) / 3), (z += pos.getZ(t + k) / 3);
+    const inWall = y < rimY + 0.05 && Math.abs(Math.hypot(x - axis[0], z - axis[1]) - r) < 0.14;
+    if (!inWall) keep.push(t, t + 1, t + 2);
+  }
+  if (keep.length === pos.count) return geometry;
+  const out = new BufferGeometry();
+  for (const name of Object.keys(flat.attributes)) {
+    const a = flat.getAttribute(name);
+    const data = new Float32Array(keep.length * a.itemSize);
+    keep.forEach((i, j) => {
+      for (let c = 0; c < a.itemSize; c++) data[j * a.itemSize + c] = a.array[i * a.itemSize + c] as number;
+    });
+    out.setAttribute(name, new BufferAttribute(data, a.itemSize));
+  }
+  return out;
+}
+
 /** The longest side of pieces seen from above (cm). */
 function footprintOf(pieces: FormPiece[]): number {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -362,6 +419,8 @@ export interface LayoutReport {
   deepest: number;
   /** Pieces outside their ware (over the rim, on the table). */
   outside: number;
+  /** R10 Group 3: how many pieces of each part (`ingredient:form`) are on the plate, as built. */
+  counts?: Record<string, number>;
 }
 
 export interface Cohesion {
@@ -490,7 +549,7 @@ function cohesion(food: FormPiece[][], anchors: FormPiece[][] = []): Cohesion {
 }
 
 /** Forms that should lie flat (cut face or belly down): one tipped past 35 degrees is on its edge. */
-const LIES_FLAT = new Set(['wheel', 'slice', 'strip', 'fillet', 'half', 'wedge', 'leaf', 'chip', 'toast', 'mash', 'pancake', 'omelette', 'egg', 'steak', 'torn']);
+const LIES_FLAT = new Set(['wheel', 'slice', 'strip', 'fillet', 'half', 'wedge', 'leaf', 'chip', 'toast', 'mash', 'pancake', 'omelette', 'egg', 'steak', 'torn', 'halfmoon', 'shaving', 'ring', 'crumb', 'mince']);
 
 function boundsOf(pieces: FormPiece[]): Box3 {
   const box = new Box3();
@@ -697,6 +756,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     let syrupPoured = false;
     /** Ingredients set straight onto a glass's rim (outside the physics). */
     const rimServed: string[] = [];
+    const rimParts: string[] = [];
     // Which plan entry each drop came from, and the hero's pieces (the base a platform's toppings rest on).
     const placedOf = new Map<FormPiece[], Placed>();
     const heroPieces: FormPiece[] = [];
@@ -709,6 +769,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       for (const p of group) {
         const elementSeed = (seed + p.index * 7919 + p.part.ingredient.length * 104729) >>> 0;
         const element = budgetMs === Infinity ? makeElement(p.part, random, elementSeed) : yield* inSlices((replayed) => makeElement(p.part, replayed, elementSeed), random);
+        // R10 Group 3: a toast carries its spread first, as one piece with it (the layer under the slices).
+        if (p.part.form === 'toast' && idea.spread) element.push(spreadOn(element, random));
         yield;
         // A traced piece is cut to its real size in the reference (its longest side, seen from above).
         // (R8: a drumstick is 12 cm long whatever the ware, never stretched to fill a rice bowl.)
@@ -734,7 +796,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           // Only a leaf floats in the drink.
           // (Whipped cream, a staple cap on a drink with nothing to cut, sits on the drink, not the rim.)
           const onRim = p.part.form !== 'leaf' && !isComponent(p.part.ingredient);
-          const a = Math.PI * (rimServed.length ? 1.82 : 1.15);
+          // (R10 Group 3: on the side, its face to the camera, so it reads as slid onto the rim.)
+          const a = Math.PI * (rimServed.length ? 1.9 : 1.06);
           const radial = new Vector3(Math.cos(a), 0, Math.sin(a));
           const tangent = new Vector3(-Math.sin(a), 0, Math.cos(a));
           // Flat cuts are stood up, their face to the side (turned a quarter round the radial line).
@@ -754,11 +817,17 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const spot: [number, number] = onRim
             ? [baseAt[0] + radial.x * served.rim.r, baseAt[1] + radial.z * served.rim.r]
             : [baseAt[0] + served.level.r * 0.25, baseAt[1] + served.level.r * 0.2];
-          const y = onRim ? served.rim.y - box.min.y - 0.42 * height : served.level.y - box.min.y - 0.45 * height;
+          // (R10 Group 3: the slit runs to its middle, so its middle sits on the rim and it hangs half below,
+          // touching the glass, never perched above it.)
+          const y = onRim ? served.rim.y - box.min.y - 0.55 * height : served.level.y - box.min.y - 0.45 * height;
           // Its shadow under the high light fell at the glass's foot like a grey pebble: none.
-          const rim = posed(upright, { at: [spot[0] - cx, y, spot[1] - cz] }).map((piece) => ({ ...piece, noShadow: true }));
+          let rim = posed(upright, { at: [spot[0] - cx, y, spot[1] - cz] }).map((piece) => ({ ...piece, noShadow: true }));
+          // (R10 Group 3: a rim garnish has its cut, a slit from its edge to its middle where the
+          // glass wall passes through it.)
+          if (onRim && standUp) rim = rim.map((piece) => ({ ...piece, geometry: slit(piece.geometry, baseAt, served.rim.r, served.rim.y) }));
           parts.push(...rim);
           rimServed.push(p.part.ingredient);
+          rimParts.push(`${p.part.ingredient}:${p.part.form}`);
           continue;
         }
         const flat = ['wheel', 'slice', 'leaf', 'egg', 'toast', 'mash'].includes(p.part.form);
@@ -1124,6 +1193,11 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         }).length : 0,
         ...(idea.layout ? { offCentre: offCentre(food, heroFood), towering: food.filter(towers).length, maxFoodHeight: height } : {}),
         served: [...new Set([...food.map((f) => placedOf.get(f)?.part.ingredient), ...rimServed])].filter((id): id is string => !!id),
+        counts: food.reduce<Record<string, number>>((all, f) => {
+          const part = placedOf.get(f)?.part;
+          if (part) all[`${part.ingredient}:${part.form}`] = (all[`${part.ingredient}:${part.form}`] ?? 0) + 1;
+          return all;
+        }, Object.fromEntries(rimParts.map((k) => [k, rimParts.filter((o) => o === k).length]))),
       });
     }
 
@@ -1214,7 +1288,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const at = pick();
           if (!at) break;
           count1(at[0], at[1]);
-          const made = c.kind === 'microherb' ? microherb(c.role, random) : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)];
+          const made = c.kind === 'microherb' ? microherb(c.role, random) : c.kind === 'ring' ? [garnishRing(c.role, random)] : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)];
           placeOn(made, at[0], at[1], { turn: random() * Math.PI * 2 });
         }
       }
