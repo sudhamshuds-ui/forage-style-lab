@@ -15,6 +15,7 @@ keep code readable with friendly comments.
 ## Rules
 - UI copy never uses em dashes. Use a full stop, comma, or colon instead.
 - UI copy uses sentence case ("Copy settings", "Stroke size").
+- **Log each session in Notion** (the user, 2026-12-01, for a case study later): at the end of each working session, add one row to the Notion Process log (what we tried, what the user said in their own words, where we ended, branch, link) and update the related Tasks and Milestones. Hub: https://app.notion.com/p/429a02c66ad581d58c77fa2684b978e4 (Process log data source: `collection://429a02c6-6ad5-815c-8e2d-000b75e424be`). Use the Notion connector; if it is not connected, say so instead of skipping silently.
 - **Every round goes on the preview, finished or not.** Whenever there is something to look at
   (a work in progress included), push the branch and publish the preview ("Forage Style Lab",
   built with `NEXT=<id>`) before writing to the user, so they can look and give feedback. Never
