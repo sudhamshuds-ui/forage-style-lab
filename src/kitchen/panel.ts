@@ -19,8 +19,8 @@ interface ChipGroup {
   options: string[];
 }
 
-const GROUPS: ChipGroup[] = [
-  { key: 'course', label: 'Course', options: ['Starter', 'Main', 'Dessert', 'Snack', 'Drink'] },
+export const GROUPS: ChipGroup[] = [
+  { key: 'course', label: 'Course', options: ['Starter', 'Main', 'Dessert', 'Snack'] },
   { key: 'taste', label: 'Taste', options: ['Savoury', 'Sweet', 'Both'] },
 ];
 
@@ -126,7 +126,8 @@ export function mountCookPanel(root: HTMLElement, options: { onCook: (choices: C
   /** Show the current choices on the controls. */
   function paint(): void {
     for (const { group, option, button } of chipButtons) {
-      const on = choices[group.key] === option;
+      // (R11: Drink has no chip; the hidden test hook course=drink shows as Snack.)
+      const on = (choices[group.key] === 'Drink' ? 'Snack' : choices[group.key]) === option;
       button.toggleAttribute('data-on', on);
       button.setAttribute('aria-pressed', String(on));
     }

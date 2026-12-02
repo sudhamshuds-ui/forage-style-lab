@@ -1109,6 +1109,26 @@ function fitToPlan(slots: Slots, components: DishComponent[], seed: number): Slo
 const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export const numberWord = (n: number) => NUMBER[n] ?? String(n);
 
+/** What makes a table drink-friendly (R11, Group 4): fruit, citrus, juicy vegetables, milk. */
+export const DRINK_FRIENDLY = ['apple', 'pear', 'peach', 'orange', 'lemon', 'lime', 'strawberry', 'watermelon', 'grapes', 'blueberries', 'tomato', 'pepper', 'spinach', 'avocado', 'milk'];
+
+/**
+ * True when this cook serves a drink though Drink was not asked for (R11, Group 4): only for a
+ * Snack (a juice, a cooler, a shake), a Starter (a savoury juice) or a Dessert (a milkshake), only
+ * when the table is mostly drink-friendly, and more likely as Wild rises. Seeded on its own stream,
+ * so every cook that stays a dish is the dish it was.
+ */
+export function drinkInstead(table: string[], choices: CookChoices, seed: number): boolean {
+  const course = (choices.course ?? '').toLowerCase();
+  if (!['snack', 'starter', 'dessert'].includes(course)) return false;
+  const friendly = table.filter((id) => DRINK_FRIENDLY.includes(id)).length;
+  if (!friendly || friendly * 2 < table.length) return false;
+  // A starter drink is a savoury one: a sweet starter stays a dish.
+  if (course === 'starter' && choices.taste === 'Sweet') return false;
+  const chance = ({ snack: 0.12, starter: 0.06, dessert: 0.08 } as Record<string, number>)[course] + ({ snack: 0.3, starter: 0.14, dessert: 0.22 } as Record<string, number>)[course] * (choices.wild / 100);
+  return seededRandom((seed ^ 0xd51c) >>> 0)() < chance;
+}
+
 /**
  * R10 Group 3, the composer's form rules: one pass over every dish, after the slots are filled and
  * the world dish's looks applied, so the rules hold for every dish, not dish by dish.
@@ -1215,6 +1235,9 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   const table = [...new Set(ids)].filter((id) => TRAITS[id]).slice(0, 3);
   if (!table.length) table.push('apple');
   const random = seededRandom(seed);
+  // R11 (Group 4): no Drink chip. A drink-friendly table may be served as a drink for a Snack, a
+  // Starter or a Dessert, more often as Wild rises. (course=drink stays a hidden test hook.)
+  if (drinkInstead(table, choices, seed)) choices = { ...choices, course: 'Drink' };
   // A real world dish first (world-dishes-brief.md): it lends the name, the layout and its finishing
   // touches; the table's ingredients still fill the plate. Otherwise the templates cook.
   // (Tests may name the world dish, to check it renders as its looks note says.)

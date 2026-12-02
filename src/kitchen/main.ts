@@ -1447,6 +1447,7 @@ function readTestLink(): { table: string[]; choices: Partial<CookChoices>; seed?
   const table = [...new Set((params.get('table') ?? '').split(',').map((word) => word.trim().toLowerCase()).filter(Boolean).map((word) => known.get(word) ?? ALIASES[word]).filter((id): id is string => !!id && known.has(id)))].slice(0, MAX_ITEMS);
   const title = (word: string | null, options: string[]) => options.find((option) => option.toLowerCase() === (word ?? '').toLowerCase());
   const choices: Partial<CookChoices> = {};
+  // (R11: course=drink is a hidden test hook: it forces a drink and shows as Snack in the panel.)
   const course = title(params.get('course'), ['Starter', 'Main', 'Dessert', 'Snack', 'Drink']);
   const taste = title(params.get('taste'), ['Savoury', 'Sweet', 'Both']);
   if (course) choices.course = course;
