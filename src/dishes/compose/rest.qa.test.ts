@@ -25,18 +25,17 @@ const LINKS: [string[], CookChoices][] = [
   [['cheese', 'apple'], { course: 'Main', taste: 'Savoury', wild: 0 }],
   [['apple', 'eggs'], { course: 'Dessert', taste: 'Sweet', wild: 0 }],
   [['steak', 'potato'], { course: 'Main', taste: 'Savoury', wild: 0 }],
+  [['tomato', 'romaine', 'lemon'], { course: 'Drink', taste: 'Savoury', wild: 100 }],
+  [['cheese', 'milk'], { course: 'Dessert', taste: 'Sweet', wild: 0 }],
 ];
 // The kitchen's URL seed (seed=N) is the Cook press it stands for.
-const SEEDS: Record<string, number> = { 'cabbage,tomato,avocado': 5, 'salmon,potato,butter': 9, 'strawberry,blueberries,grapes': 3 };
+const SEEDS: Record<string, number> = { 'cabbage,tomato,avocado': 5, 'salmon,potato,butter': 9, 'strawberry,blueberries,grapes': 3, 'tomato,romaine,lemon': 4 };
 
 /**
- * Catalogue layouts (traced from the references, laid by their own passes) that this stricter
- * check exposes and round 11 left for the next round, named in its report: toppings traced past
- * a board's edge (the toast boards and the cheese board), the fried egg past the rim of
- * mushroom-egg-rice, a salmon slice 0.3 cm up on the rösti, a pear slice 0.1 cm up. Any other
- * dish failing, and every generated dish, is held to the check.
+ * Catalogue layouts this check may skip. R11 Group 2 (A1) fixed the nine round 11 left (their
+ * traced toppings now rest on their toasts, board and rösti), so every dish is held to the check.
  */
-const KNOWN = new Set(['avocado-toast-tomato', 'garlic-mushroom-toast', 'mushroom-egg-rice', 'orange-pear-salad', 'rosti-salmon-onion', 'pear-blue-cheese-toast', 'peach-cheese-board', 'strawberry-cheese-toast', 'mushroom-spinach-toast']);
+const KNOWN = new Set<string>([]);
 
 describe('rest QA (nothing levitates, sauce on the ware)', () => {
   beforeAll(async () => {

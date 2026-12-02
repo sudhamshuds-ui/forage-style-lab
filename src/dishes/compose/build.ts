@@ -280,7 +280,8 @@ function syrupOn(stack: FormPiece[][], floor: (x: number, z: number) => number, 
   const R = (tb.max.x - tb.min.x + tb.max.z - tb.min.z) / 4;
   const onTop = new Table(floor);
   onTop.add(top);
-  const pr = R * (0.52 + random() * 0.14);
+  // (R11 Group 2, A3: a generous pool that reaches near the rim, so a drip is a short pour over it.)
+  const pr = R * (0.7 + random() * 0.1);
   const off = R * 0.08;
   const oa = random() * Math.PI * 2;
   const pc: [number, number] = [c[0] + Math.cos(oa) * off, c[1] + Math.sin(oa) * off];
@@ -295,10 +296,16 @@ function syrupOn(stack: FormPiece[][], floor: (x: number, z: number) => number, 
     const step = Math.max(1, Math.floor(pos.count / 6000));
     for (let i = 0; i < pos.count; i += step) verts.push(new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
   }
+  const topVerts = new Set<Vector3>();
+  for (const piece of top) {
+    const pos = piece.geometry.getAttribute('position');
+    const step = Math.max(1, Math.floor(pos.count / 3000));
+    for (let i = 0; i < pos.count; i += step) topVerts.add(new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+  }
   const all3 = boundsOf(all);
-  const reach = (a: number, y: number): number => {
+  const reach = (a: number, y: number, from: Iterable<Vector3> = verts): number => {
     let best = 0;
-    for (const v of verts) {
+    for (const v of from) {
       const dx = v.x - c[0];
       const dz = v.z - c[1];
       const d = Math.hypot(dx, dz);
@@ -323,39 +330,47 @@ function syrupOn(stack: FormPiece[][], floor: (x: number, z: number) => number, 
     }
   }
   const yTop = tb.max.y;
+  // (R11 Group 2, A3: a poured drip, never a tube. It leaves the pool's edge as a flat glossy ribbon
+  // lying on the top pancake, wraps its own rounded rim, runs down the side following the stack's
+  // curve a little wider, and ends in a small rounded bead. It never reaches past the stack.)
   for (const a of angles) {
     const dir = new Vector3(Math.cos(a), 0, Math.sin(a));
     const run = Math.min(yTop - all3.min.y - 0.4, 0.9 + random() * 1.7);
     const path: Vector3[] = [];
     const out: Vector3[] = [];
     const radius: number[] = [];
-    const thick = 0.18 + random() * 0.07;
-    // On the top: from inside the pool out to the start of the rim.
-    const rimR = reach(a, yTop - 0.45);
-    // (From the pool's edge, so the drip is one pour with it.)
-    const from = Math.max(0.3, (outline(a) - 0.4) / rimR);
-    for (const f of [from, (from * 2 + 0.9) / 3, (from + 0.9 * 2) / 3]) {
+    const thick = 0.2 + random() * 0.07;
+    // The top pancake's own edge in this direction (never a lower, wider one's).
+    const rimR = reach(a, yTop - 0.35, topVerts) || reach(a, yTop - 0.2, topVerts) || R * 0.95;
+    const from = Math.min(0.86, Math.max(0.5, (outline(a) - 0.25) / rimR));
+    // On the top: a short flat run from the pool's edge to the rim, lying on the pancake.
+    for (const f of [from, (from + 0.9) / 2, 0.9]) {
       const d = rimR * f;
       const x = c[0] + dir.x * d;
       const z = c[1] + dir.z * d;
-      path.push(new Vector3(x, onTop.height(x, z) + thick * 0.35, z));
+      path.push(new Vector3(x, onTop.height(x, z) + 0.02, z));
       out.push(new Vector3(0, 1, 0));
-      radius.push(thick * 0.85);
+      radius.push(thick * (1.05 - 0.15 * (f - from)));
     }
-    // Over the rounded rim and down the side, a hair off the surface.
+    // Over the rounded rim and down the side, lying on it.
     const steps = Math.max(5, Math.ceil((run + 0.5) / 0.1));
+    let lastD = rimR * 0.9;
     for (let i = 0; i <= steps; i++) {
       const y = yTop - 0.05 - (i / steps) * (run + 0.05);
       const t = i / steps;
-      const r = thick * (0.85 + 0.55 * t ** 1.4) + (t > 0.82 ? 0.09 * Math.sin(((t - 0.82) / 0.18) * Math.PI * 0.9) : 0);
-      const d = (reach(a, y) * 2 + reach(a, y + 0.06) + reach(a, y - 0.06)) / 4 + r * 0.5;
+      const r = thick * (0.95 + 0.3 * t) + (t > 0.8 ? 0.14 * Math.sin(((t - 0.8) / 0.2) * Math.PI * 0.85) : 0);
+      const side = (reach(a, y) * 2 + reach(a, y + 0.06) + reach(a, y - 0.06)) / 4;
+      // (Where nothing is under it, it ends: the bead forms there, never in the air.)
+      if (side < R * 0.5) break;
+      const d = Math.min(side + 0.03, lastD + 0.25);
+      lastD = d;
       path.push(new Vector3(c[0] + dir.x * d, y, c[1] + dir.z * d));
       // Outward: up on the top, out from the side lower down.
       const up = Math.max(0, 1 - i / 3);
       out.push(new Vector3(dir.x * (1 - up), up, dir.z * (1 - up)).normalize());
       radius.push(r);
     }
-    pieces.push({ role: 'syrup', geometry: drip(path, radius, out) });
+    pieces.push({ role: 'syrup', geometry: drip(path, radius, out, 14, { across: 1.9, out: 0.32 }) });
   }
   return pieces;
 }
@@ -1010,12 +1025,17 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     let syrupPoured = false;
     /** Ingredients set straight onto a glass's rim (outside the physics). */
     const rimServed: string[] = [];
+    /** Cuts floated in the drink (R11 Group 2, A2): a tomato wheel by the glass hung in the air. */
+    let floated = 0;
+    const floatedIds: string[] = [];
     const rimParts: string[] = [];
     // Which plan entry each drop came from, and the hero's pieces (the base a platform's toppings rest on).
     const placedOf = new Map<FormPiece[], Placed>();
     const heroPieces: FormPiece[] = [];
     const heroForm = readPart(idea.big).form;
-    const platformDish = !!idea.layout && (layoutById(idea.layout)?.packing === 'platform' || PLATFORM_FORMS.includes(heroForm) || readPart(idea.big).ingredient === 'tart');
+    // (R11 Group 2, A1: a catalogue toast board's traced toppings rest on their toasts too; they were
+    // pushed off onto the board, past its edge.)
+    const platformDish = (!!idea.layout && (layoutById(idea.layout)?.packing === 'platform' || PLATFORM_FORMS.includes(heroForm) || readPart(idea.big).ingredient === 'tart')) || (!idea.layout && (heroForm === 'toast' || (heroForm === 'mash' && readPart(idea.big).ingredient === 'potato' && idea.id.startsWith('rosti'))));
     for (const group of groups) {
       if (!group) continue;
       // Food before the second layer is the hero.
@@ -1046,12 +1066,15 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const citrusRim = ['lemon', 'lime', 'orange'].includes(p.part.ingredient) && ['wheel', 'wedge'].includes(p.part.form) && rimServed.length < 2 && !rimServed.includes(p.part.ingredient);
         // (A cap of cream or foam always sits on the drink, never on the table beside it: R7, the
         // Limonada's cream lay by the glass like a crumpled paper.)
-        if (kind === 'drink' && served && ((p.size === 'big' && p.index === 0 && (rimCut || isComponent(p.part.ingredient))) || (citrusRim && rimServed.length > 0) || isComponent(p.part.ingredient))) {
+        // (R11 Group 2, A2: any other flat cut of fruit or vegetable floats in the drink, never beside it.)
+        const heroCut = p.size === 'big' && p.index === 0;
+        const inDrink = kind === 'drink' && !!served && rimCut && ['wheel', 'slice'].includes(p.part.form) && !heroCut && !citrusRim && !['lemon', 'lime', 'orange'].includes(p.part.ingredient);
+        if (kind === 'drink' && served && ((heroCut && (rimCut || isComponent(p.part.ingredient))) || (citrusRim && rimServed.length > 0) || isComponent(p.part.ingredient) || inDrink)) {
           // Every garnish stands upright on the rim through a slit (Group 3): the rim runs two fifths
           // of the way into it, half of it hangs outside the glass, and it leans about 12 degrees out.
           // Only a leaf floats in the drink.
           // (Whipped cream, a staple cap on a drink with nothing to cut, sits on the drink, not the rim.)
-          const onRim = p.part.form !== 'leaf' && !isComponent(p.part.ingredient);
+          const onRim = p.part.form !== 'leaf' && !isComponent(p.part.ingredient) && !inDrink;
           // (R10 Group 3: on the side, its face to the camera, so it reads as slid onto the rim.)
           const a = Math.PI * (rimServed.length ? 1.9 : 1.06);
           const radial = new Vector3(Math.cos(a), 0, Math.sin(a));
@@ -1064,15 +1087,19 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const most = Math.max(0.1, footprintOf(own), boundsOf(own).max.y - boundsOf(own).min.y);
           const cap = ['lemon', 'lime', 'orange'].includes(p.part.ingredient) ? 5.5 : 3.2;
           const sized = most > cap ? posed(own, { scale: cap / most }) : own;
-          const stood = onRim && standUp ? posed(sized, new Matrix4().makeRotationAxis(radial, Math.PI / 2)) : onRim ? sized : turned;
+          const stood = onRim && standUp ? posed(sized, new Matrix4().makeRotationAxis(radial, Math.PI / 2)) : onRim || inDrink ? sized : turned;
           // Then tipped outward (a turn about the tangent moves the top out for a negative angle).
           const upright = onRim ? posed(stood, new Matrix4().makeRotationAxis(tangent, (-12 * Math.PI) / 180)) : stood;
           const box = boundsOf(upright);
           const [cx, cz] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
           const height = box.max.y - box.min.y;
+          const fa = 0.7 + floated * 2.3;
           const spot: [number, number] = onRim
             ? [baseAt[0] + radial.x * served.rim.r, baseAt[1] + radial.z * served.rim.r]
-            : [baseAt[0] + served.level.r * 0.25, baseAt[1] + served.level.r * 0.2];
+            : inDrink
+              ? [baseAt[0] + Math.cos(fa) * served.level.r * 0.3, baseAt[1] + Math.sin(fa) * served.level.r * 0.3]
+              : [baseAt[0] + served.level.r * 0.25, baseAt[1] + served.level.r * 0.2];
+          if (inDrink) floated++;
           // (R10 Group 3: the slit runs to its middle, so its middle sits on the rim and it hangs half below,
           // touching the glass, never perched above it.)
           const y = onRim ? served.rim.y - box.min.y - 0.55 * height : served.level.y - box.min.y - 0.45 * height;
@@ -1082,7 +1109,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           // glass wall passes through it.)
           if (onRim && standUp) rim = rim.map((piece) => ({ ...piece, geometry: slit(piece.geometry, baseAt, served.rim.r, served.rim.y) }));
           parts.push(...rim);
-          rimServed.push(p.part.ingredient);
+          if (!inDrink) rimServed.push(p.part.ingredient);
+          else floatedIds.push(p.part.ingredient);
           rimParts.push(`${p.part.ingredient}:${p.part.form}`);
           continue;
         }
@@ -1398,7 +1426,14 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const s0 = yield* supportSteps(food, groundOnly);
         const deep0 = s0.deepest;
         const sunk0 = s0.depths.filter((d) => d > 0.8).length;
-        const tower0 = food.filter(towers).length;
+        // (R11 Group 2, A1: in a rice bowl the settle may lay a flat cut half on the hero or shingled on another, up to 2 cm,
+        // rather than over the rim; that is not a pile, so it does not undo the pass.)
+        const settleTower = (pieces: FormPiece[]) => {
+          const p = placedOf.get(pieces);
+          if (idea.ware === 'deep' && p && ['slice', 'wheel', 'leaf', 'strip', 'ribbon', 'shaving'].includes(p.part.form)) return liftAbove(pieces, baseUnder(p)) > 2;
+          return towers(pieces);
+        };
+        const tower0 = food.filter(settleTower).length;
         const centre: [number, number] = fit ? fit.at : [0, 0];
         const leafDrop = kind === 'leaves' ? 1.2 : 0.5;
         const offWare = offTheWare(idea.ware, w.floor, w.pieces);
@@ -1425,12 +1460,16 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             const b0 = boundsOf(pieces);
             if ((globalThis as { DEBUG_REST?: boolean }).DEBUG_REST) console.log('rest', round, p.part.ingredient, p.part.form, r0.gap.toFixed(2), r0.supported.toFixed(2), r0.outside.toFixed(2), 'box', (b0.max.x - b0.min.x).toFixed(1), (b0.max.y - b0.min.y).toFixed(1), (b0.max.z - b0.min.z).toFixed(1), 'at', ((b0.max.x + b0.min.x) / 2).toFixed(1), b0.min.y.toFixed(1), ((b0.max.z + b0.min.z) / 2).toFixed(1));
             // (Over a bowl's rim at all reads as hanging: moved in once an eighth of it is outside.)
-            if (!steep && r0.supported >= 0.6 && r0.outside <= 0.12) continue;
+            // (R11 Group 2, A1: in a rice bowl nothing may reach over the rim at all: a slice there read as hanging.)
+            const rimShare = idea.ware === 'deep' ? 0 : 0.12;
+            if (!steep && r0.supported >= 0.6 && r0.outside <= rimShare) continue;
             const [cx, cz] = centreOf(pieces);
             const away = Math.hypot(cx - centre[0], cz - centre[1]);
             const toward = away > 0.05 ? Math.atan2(centre[1] - cz, centre[0] - cx) : 0;
             const tries: [number, number, number][] = [];
-            for (let d = 0.4; d <= 9.6; d += 0.4) for (const turn of [0, 0.5, -0.5, 1, -1]) tries.push([d, toward + turn, d + Math.abs(turn) * 1.5]);
+            // (R11 Group 2, A1: in a rice bowl, round the hero too: the free rice may lie to its side.)
+            const turns = idea.ware === 'deep' ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2] : [0, 0.5, -0.5, 1, -1];
+            for (let d = 0.4; d <= 9.6; d += 0.4) for (const turn of turns) tries.push([d, toward + turn, d + Math.abs(turn) * 1.5]);
             tries.sort((a, b) => a[2] - b[2]);
             const allowance = stackAllowance(p);
             // (On a platform dish the platform, a toast or a tart, is what any topping rests on.)
@@ -1445,7 +1484,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
               const r = restOf(list, under, offWare, leafDrop);
               const near = nearestPair(list, others)?.gap ?? 0;
               if (near > Math.max(0.45, near0)) return false;
-              return r.supported >= (lift === Infinity ? 0.45 : 0.6) && r.outside <= 0.12 && r.gap <= 0.1 && (idea.ware === 'glass' || onPlate(list, w.floor)) && liftAbove(list, restBase) <= Math.max(lift, lift0 + 0.05);
+              return r.supported >= (lift === Infinity ? 0.45 : 0.6) && r.outside <= rimShare && r.gap <= 0.1 && (idea.ware === 'glass' || onPlate(list, w.floor)) && liftAbove(list, restBase) <= Math.max(lift, lift0 + 0.05);
             };
             // Clean spots first (never piled); then, for a flat cut in a rice bowl, a spot overlapping the
             // food a little (a tomato wheel half on the chicken, never hanging over the bowl's rim).
@@ -1453,7 +1492,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             const [mx, mz] = centreOf(pieces);
             const my = boundsOf(pieces).min.y;
             const sized = (k: number) => (k === 1 ? pieces : posed(posed(posed(pieces, { at: [-mx, -my, -mz] }), { scale: k }), { at: [mx, my, mz] }));
-            for (const [k, lift] of (flatCut && idea.ware === 'deep' ? [[1, allowance], [1, 1.4], [0.85, 1.4], [0.72, 1.4], [0.72, Infinity]] : [[1, allowance], [0.85, allowance]]) as [number, number][]) {
+            for (const [k, lift] of (flatCut && idea.ware === 'deep' ? [[1, allowance], [0.85, allowance], [0.72, allowance], [0.6, allowance], [0.85, 1.4], [0.72, 1.4], [0.72, Infinity]] : [[1, allowance], [0.85, allowance]]) as [number, number][]) {
               const base = sized(k);
               for (const [n, [d, a]] of tries.entries()) {
                 if (n % 6 === 0) yield;
@@ -1499,8 +1538,11 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const s1 = yield* supportSteps(food, groundOnly);
         const deep1 = s1.deepest;
         const sunk1 = s1.depths.filter((d) => d > 0.8).length;
-        const tower1 = food.filter(towers).length;
-        if (gap1 > Math.max(0.45, gap0) + 0.02 || deep1 > deep0 + 0.02 || sunk1 > sunk0 || tower1 > tower0)
+        const tower1 = food.filter(settleTower).length;
+        // (R11 Group 2, A1: on a platform, a topping moved in onto its tart may leave the cream or the
+        // scoop beside it up to a centimetre away; that is not the dish breaking apart.)
+        const spread = platformDish ? Math.max(1, gap0) : Math.max(0.45, gap0);
+        if (gap1 > spread + 0.02 || deep1 > deep0 + 0.02 || sunk1 > sunk0 || tower1 > tower0)
           food.forEach((pieces, i) => pieces.forEach((piece, k) => (piece.geometry = before[i][k])));
       }
       // (R8: a leaf tucked under another at one end hung over air at the other, 0.3 cm up; the
@@ -1614,7 +1656,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           return Math.hypot((b.min.x + b.max.x) / 2 - baseAt[0], (b.min.z + b.max.z) / 2 - baseAt[1]) > served!.rim.r + 0.3;
         }).length : 0,
         ...(idea.layout ? { offCentre: offCentre(food, heroFood), towering: food.filter(towers).length, maxFoodHeight: height } : {}),
-        served: [...new Set([...food.map((f) => placedOf.get(f)?.part.ingredient), ...rimServed])].filter((id): id is string => !!id),
+        served: [...new Set([...food.map((f) => placedOf.get(f)?.part.ingredient), ...rimServed, ...floatedIds])].filter((id): id is string => !!id),
         counts: food.reduce<Record<string, number>>((all, f) => {
           const part = placedOf.get(f)?.part;
           if (part) all[`${part.ingredient}:${part.form}`] = (all[`${part.ingredient}:${part.form}`] ?? 0) + 1;

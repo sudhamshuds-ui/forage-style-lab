@@ -46,7 +46,7 @@ export const TRACES: Record<string, Trace> = {
     edge: [15, 340, 65, 300],
     layers: [
       [['potato:mash', 'b', 175, 192, 17, 0]],
-      [['salmon:slice', 'm', 165, 152, 6, 30], ['salmon:slice', 'm', 197, 142, 6, -40], ['salmon:slice', 'm', 150, 182, 6, 80], ['salmon:slice', 'm', 192, 178, 6, -10], ['salmon:slice', 'm', 178, 122, 5.5, 60]],
+      [['salmon:slice', 'm', 165, 158, 6, 30], ['salmon:slice', 'm', 197, 150, 6, -40], ['salmon:slice', 'm', 155, 186, 6, 80], ['salmon:slice', 'm', 192, 182, 6, -10], ['salmon:slice', 'm', 178, 146, 4.5, 60]],
       [['onion:wheel', 's', 132, 142, 5, 0], ['onion:wheel', 's', 165, 112, 5, 0], ['onion:wheel', 's', 205, 117, 5, 0], ['onion:wheel', 's', 215, 165, 5.5, 0], ['onion:wheel', 's', 152, 165, 4.5, 0]],
     ],
     herbs: [6, 175, 140, 4],
@@ -218,8 +218,8 @@ export const TRACES: Record<string, Trace> = {
     edge: [0, 345, 75, 335],
     layers: [
       [['baguette:toast', 'b', 180, 185, 20, -10]],
-      [['avocado:slice', 'm', 180, 172, 7, 0, 6, 4]],
-      [['tomato:wedge', 'm', 180, 152, 3.5, 0, 7, 4], ['lime:wedge', 's', 182, 100, 4, 20]],
+      [['avocado:slice', 'm', 175, 176, 6.5, 0, 6, 2.2]],
+      [['tomato:wedge', 'm', 170, 172, 3.5, 0, 6, 2.2], ['lime:wedge', 's', 222, 182, 4, 20]],
     ],
     herbs: [10, 180, 160, 6],
   },
@@ -231,9 +231,9 @@ export const TRACES: Record<string, Trace> = {
   'garlic-mushroom-toast': {
     edge: [0, 345, 95, 340],
     layers: [
-      [['baguette:toast', 'b', 170, 175, 18, -5]],
-      [['mushroom:half', 'm', 165, 155, 3.5, 0, 12, 5]],
-      [['garlic:chip', 's', 165, 150, 1.6, 0, 9, 3.0]],
+      [['baguette:toast', 'b', 170, 200, 18, -5]],
+      [['mushroom:half', 'm', 168, 200, 3.3, 0, 10, 3]],
+      [['garlic:chip', 's', 168, 196, 1.6, 0, 9, 2.6]],
     ],
     herbs: [14, 165, 155, 6],
   },
@@ -407,9 +407,9 @@ export const TRACES: Record<string, Trace> = {
   'pear-blue-cheese-toast': {
     edge: [10, 340, 95, 340],
     layers: [
-      [['baguette:toast', 'b', 110, 152, 9, -10], ['baguette:toast', 'b', 230, 137, 9, 0], ['baguette:toast', 'b', 230, 207, 10, 0]],
-      [['cheese:slice', 'm', 110, 145, 4, 0], ['cheese:slice', 'm', 230, 130, 4, 0], ['cheese:slice', 'm', 230, 200, 4, 0]],
-      [['pear:slice', 'm', 110, 142, 5, 0, 3, 1.5], ['pear:slice', 'm', 230, 127, 5, 0, 3, 1.5], ['pear:slice', 'm', 230, 197, 5, 0, 3, 1.5]],
+      [['baguette:toast', 'b', 118, 162, 9, -10], ['baguette:toast', 'b', 230, 137, 9, 0], ['baguette:toast', 'b', 230, 200, 10, 0]],
+      [['cheese:slice', 'm', 118, 157, 4, 0], ['cheese:slice', 'm', 230, 142, 4, 0], ['cheese:slice', 'm', 230, 195, 4, 0]],
+      [['pear:slice', 'm', 118, 158, 4.5, 0, 3, 1], ['pear:slice', 'm', 230, 150, 4.5, 0, 3, 1], ['pear:slice', 'm', 230, 194, 4.5, 0, 3, 1]],
     ],
     herbs: [10, 190, 165, 6],
   },
@@ -550,13 +550,13 @@ export const TRACES: Record<string, Trace> = {
       [
         ['cheese:wedge', 'b', 110, 147, 10, 0], ['cheese:wedge', 'b', 210, 112, 8, 20], ['cheese:wedge', 'b', 275, 182, 7, -30],
         ['peach:wedge', 'm', 60, 172, 6, 60], ['peach:wedge', 'm', 110, 202, 6, 20], ['peach:wedge', 'm', 165, 197, 6, -10], ['peach:wedge', 'm', 178, 147, 6, 40],
-        ['grapes:berry', 'm', 225, 207, 2, 0, 12, 3.5], ['grapes:berry', 's', 100, 92, 1.8, 0, 6, 2.5],
+        ['grapes:berry', 'm', 220, 195, 2, 0, 10, 2.8], ['grapes:berry', 's', 130, 128, 1.8, 0, 5, 2],
       ],
     ],
   },
   'mushroom-egg-rice': {
     edge: [30, 330, 50, 250],
-    layers: [[['mushroom:half', 'm', 180, 197, 3, 0, 10, 4]], [['eggs:egg', 'b', 200, 147, 7, 0]]],
+    layers: [[['mushroom:half', 'm', 180, 197, 3, 0, 10, 4]], [['eggs:egg', 'b', 192, 165, 6.2, 0]]],
     herbs: [10, 190, 170, 4],
   },
   'avocado-tomato-salad': {
@@ -569,7 +569,7 @@ export const TRACES: Record<string, Trace> = {
   },
   'strawberry-cheese-toast': {
     edge: [15, 345, 80, 315],
-    layers: [[['baguette:toast', 'b', 200, 177, 18, 0]], [['cheese:slice', 'm', 200, 177, 5, 0, 3, 3]], [['strawberry:half', 'm', 200, 152, 3, 0, 9, 4]]],
+    layers: [[['baguette:toast', 'b', 200, 177, 18, 0]], [['cheese:slice', 'm', 200, 177, 5, 0, 3, 2.2]], [['strawberry:half', 'm', 200, 165, 3, 0, 9, 3.2]]],
     herbs: [8, 200, 160, 5],
   },
   'apple-chicken-salad': {
@@ -626,7 +626,7 @@ export const TRACES: Record<string, Trace> = {
   },
   'mushroom-spinach-toast': {
     edge: [0, 345, 70, 335],
-    layers: [[['baguette:toast', 'b', 220, 172, 18, 0]], [['spinach:leaf', 'm', 230, 162, 5, 0, 8, 4], ['mushroom:slice', 'm', 200, 167, 3, 0, 8, 4]]],
+    layers: [[['baguette:toast', 'b', 220, 172, 18, 0]], [['spinach:leaf', 'm', 225, 170, 4.5, 0, 8, 3], ['mushroom:slice', 'm', 205, 170, 3, 0, 8, 3.2]]],
   },
   'orange-pear-salad': {
     edge: [10, 335, 60, 300],

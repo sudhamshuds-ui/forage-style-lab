@@ -17,9 +17,21 @@ describe('the Drink chip is gone', () => {
     return n;
   };
 
-  it('a drink-friendly table gives a drink now and then for Snack and Dessert', () => {
-    expect(drinks(['strawberry', 'milk'], 'Snack', 'Sweet', 60)).toBeGreaterThan(0);
-    expect(drinks(['peach', 'milk'], 'Dessert', 'Sweet', 60)).toBeGreaterThan(0);
+  it('a drink-friendly table gives a drink now and then at Wild 100, more often than at Wild 30', () => {
+    expect(drinks(['strawberry', 'milk'], 'Snack', 'Sweet', 100)).toBeGreaterThan(0);
+    expect(drinks(['peach', 'milk'], 'Dessert', 'Sweet', 100)).toBeGreaterThan(0);
+    expect(drinks(['strawberry', 'milk'], 'Snack', 'Sweet', 100)).toBeGreaterThan(drinks(['strawberry', 'milk'], 'Snack', 'Sweet', 30));
+  });
+
+  it('never a drink at Wild 0 (R11 Group 2, A4)', () => {
+    for (const [ids, course] of [[['strawberry', 'milk'], 'Snack'], [['peach', 'milk'], 'Dessert'], [['apple', 'milk'], 'Snack'], [['tomato', 'pepper'], 'Starter']] as [string[], string][])
+      expect(drinks(ids, course, course === 'Starter' ? 'Savoury' : 'Sweet', 0)).toBe(0);
+  });
+
+  it('never a drink when any item on the table is not drink-friendly (R11 Group 2, A4)', () => {
+    for (const ids of [['cheese', 'milk'], ['eggs', 'apple'], ['baguette', 'tomato'], ['peach', 'rice'], ['salmon', 'lemon']])
+      for (const course of ['Snack', 'Starter', 'Dessert'])
+        for (let s = 0; s < 40; s++) expect(drinkInstead(ids, { course, taste: 'Sweet', wild: 100 }, s)).toBe(false);
   });
 
   it('a table with nothing drink-friendly never gives one', () => {

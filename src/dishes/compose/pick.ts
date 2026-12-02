@@ -628,6 +628,10 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       // Salmon on toast lies flat and cut to size (R4): smoked-style ribbons, or seared flakes on a
       // step out; never a whole fillet block.
       if (layout.id === 'toast-board' && id === 'salmon') form = band(wild) >= 1 && random() < 0.5 ? 'flake' : 'ribbon';
+      // (R11 Group 2, A2: on a mash the salmon is a fillet lying on it, never a twisted ribbon over air;
+      // among salad leaves a tomato lies flat in wheels, never a wedge stood on its curved edge.)
+      if (layout.id === 'mash-plate' && id === 'salmon') form = 'fillet';
+      if (layout.id === 'leaf-salad' && id === 'tomato' && form === 'wedge') form = 'wheel';
       // A carved breast or a steak is one piece (sliced), never four of them.
       const single = ['steak', 'fillet', 'drumstick'].includes(form) || (id === 'chicken' && form === 'slice' && !platform);
       // Avocado slices fan in a short curve of five to seven (twelve read as a pile of cucumber).
@@ -960,11 +964,18 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
     const blendedIn = slots.inBase.filter((id) => id !== slots.star && !['milk', 'cheese', 'butter'].includes(id) && !(DRINK_OF[id] && DRINK_OF[id] === base));
     const glass = slots.texture ? cap(slots.texture) : DRINK_WORDS[base] ?? 'A cold drink';
     const blendNote = blendedIn.length ? ` ${cap(blendedIn.map((id) => NOUN[id] ?? id).join(' and '))} ${blendedIn.length > 1 ? 'are' : 'is'} blended in.` : '';
+    // (R11 Group 2, A2: a wheel or slice of fruit or vegetable floats in the drink, as the build lays it.)
+    const sidePieces = (platform ? toppings.slice(1) : toppings).slice(0, 2);
+    const floats = (p: Piece) => ['wheel', 'slice'].includes(p.form) && !['lemon', 'lime', 'orange', 'steak', 'salmon', 'chicken', 'eggs', 'baguette', 'potato', 'cheese', 'butter', 'garlic'].includes(p.id) && !isComponent(p.id);
+    const inIt = sidePieces.filter(floats).map(piecePhrase);
+    const by = sidePieces.filter((p) => !floats(p)).map(piecePhrase);
+    const sideNote = (inIt.length ? ` ${cap(listOf(inIt))} floating in it.` : '') + (by.length ? ` ${cap(listOf(by))} beside the glass.` : '');
+    void sides;
     // "Over ice" only when the glass has ice in it (Group 3).
     const kind = glassFor(base, slots.glass);
     return (takesIce(base, kind)
       ? pick([`${glass} over ice, ${lead} on the rim.`, `${glass}, poured over ice and finished with ${lead}.`])
-      : pick([`${glass}, poured cold, ${lead} on the rim.`, `${glass}, served chilled with ${lead}.`])) + (sides.length ? ` ${cap(listOf(sides.slice(0, 2)))} beside the glass.` : '') + blendNote;
+      : pick([`${glass}, poured cold, ${lead} on the rim.`, `${glass}, served chilled with ${lead}.`])) + sideNote + blendNote;
   }
   // Where it sits: only what is really under it.
   let where = '';
@@ -1115,17 +1126,18 @@ export const DRINK_FRIENDLY = ['apple', 'pear', 'peach', 'orange', 'lemon', 'lim
 /**
  * True when this cook serves a drink though Drink was not asked for (R11, Group 4): only for a
  * Snack (a juice, a cooler, a shake), a Starter (a savoury juice) or a Dessert (a milkshake), only
- * when the table is mostly drink-friendly, and more likely as Wild rises. Seeded on its own stream,
- * so every cook that stays a dish is the dish it was.
+ * when EVERY item on the table is drink-friendly (R11 Group 2, A4: cheese, eggs, meat, fish, bread,
+ * potato or rice never become a drink), never at Wild 0 and more likely as Wild rises. Seeded on
+ * its own stream, so every cook that stays a dish is the dish it was.
  */
 export function drinkInstead(table: string[], choices: CookChoices, seed: number): boolean {
   const course = (choices.course ?? '').toLowerCase();
   if (!['snack', 'starter', 'dessert'].includes(course)) return false;
-  const friendly = table.filter((id) => DRINK_FRIENDLY.includes(id)).length;
-  if (!friendly || friendly * 2 < table.length) return false;
+  if (!table.length || !table.every((id) => DRINK_FRIENDLY.includes(id))) return false;
+  if (choices.wild <= 0) return false;
   // A starter drink is a savoury one: a sweet starter stays a dish.
   if (course === 'starter' && choices.taste === 'Sweet') return false;
-  const chance = ({ snack: 0.12, starter: 0.06, dessert: 0.08 } as Record<string, number>)[course] + ({ snack: 0.3, starter: 0.14, dessert: 0.22 } as Record<string, number>)[course] * (choices.wild / 100);
+  const chance = ({ snack: 0.42, starter: 0.2, dessert: 0.3 } as Record<string, number>)[course] * (choices.wild / 100);
   return seededRandom((seed ^ 0xd51c) >>> 0)() < chance;
 }
 

@@ -83,7 +83,7 @@ export function wobble(radius: number, lobes: [number, number, number][]): (angl
  * surface's outward direction at each point), closed at both ends with rounded caps.
  * Thin where it leaves the pool, thicker toward its bead at the bottom.
  */
-export function drip(path: Vector3[], radius: number[], outward: Vector3[], sides = 14): BufferGeometry {
+export function drip(path: Vector3[], radius: number[], outward: Vector3[], sides = 14, shape: { across: number; out: number } = { across: 1.25, out: 0.8 }): BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const index: number[] = [];
@@ -98,7 +98,9 @@ export function drip(path: Vector3[], radius: number[], outward: Vector3[], side
     for (let j = 0; j < sides; j++) {
       const a = (j / sides) * Math.PI * 2;
       // Wider across than out (a drip lies flat against what it runs on).
-      const p = centre.clone().addScaledVector(side, Math.cos(a) * r * 1.25).addScaledVector(o, Math.sin(a) * r * 0.8);
+      // (A flat ribbon, R11 Group 2: its underside lies flat on what it runs on, its top domed.)
+      const up = Math.sin(a);
+      const p = centre.clone().addScaledVector(side, Math.cos(a) * r * shape.across).addScaledVector(o, (up < 0 && shape.out < 0.5 ? up * 0.25 : up) * r * shape.out);
       positions.push(p.x, p.y, p.z);
       uvs.push(0.95, v);
     }
