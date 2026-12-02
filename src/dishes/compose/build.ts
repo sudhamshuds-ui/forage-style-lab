@@ -4,7 +4,8 @@ import { leafPiece } from '../../ingredients/forms/kit/stemLeaf';
 import type { FormBuilder, FormPiece } from '../../ingredients/forms/kit/piece';
 import type { FamilyId } from '../../ingredients/families';
 import { riceBowlParts } from '../../ingredients/forms/rice';
-import { SAUCE_SKIN, CERAMIC_SKIN } from '../../shading/effects/skinTexture';
+import { SAUCE_SKIN, CERAMIC_SKIN, FLESH_SKIN } from '../../shading/effects/skinTexture';
+import { roastHex } from '../../shading/roastRamp';
 import { withFrame } from '../kit/cut';
 import { Table, clearance, plate, posed } from '../kit/place';
 import { drain, sliced } from '../../ingredients/forms/kit/slices';
@@ -43,6 +44,9 @@ function isCooked(idea: DishIdea): boolean {
 }
 
 /** Every role the dish uses, in order (the hero first: it takes the main highlight and the entry's skin). */
+/** R11 Group 2 (B2): the colour of a gratin's vegetable layers. */
+const BAKE_LAYER: Record<string, FamilyId> = { potato: 'potato-flesh', broccoli: 'green-gravy', spinach: 'green-gravy', cabbage: 'cabbage-flesh', mushroom: 'roast-mushroom', tomato: 'tomato-sauce' };
+
 export function dishLooks(original: DishIdea): RoleLook[] {
   const idea = effectiveIdea(original);
   const seared = isCooked(idea);
@@ -59,6 +63,14 @@ export function dishLooks(original: DishIdea): RoleLook[] {
   // A world dish's looks note may colour its base (a green gravy, red rice, a yoghurt drink).
   if (kind === 'pool' || kind === 'soup' || kind === 'mash') add({ role: 'pool', family: idea.baseFamily ?? BASE_FAMILY[idea.base] ?? 'cream', skin: SAUCE_SKIN, glossy: kind !== 'mash' });
   if (kind === 'leaves') add({ role: 'bed', family: BASE_FAMILY[idea.base] ?? 'leaf' });
+  // R11 Group 2 (B2): a gratin's layers (its vegetable, cream, its vegetable again) and its browned top.
+  if (kind === 'bake') {
+    const veg = BAKE_LAYER[idea.base.split(':')[1]] ?? 'potato-flesh';
+    add({ role: 'bakeLayer0', family: veg, skin: { ...SAUCE_SKIN, amount: 0.35 } });
+    add({ role: 'bakeLayer1', family: idea.base.includes('cheese') ? 'cheese-sauce' : 'cream', skin: { ...SAUCE_SKIN, amount: 0.3 }, glossy: true });
+    add({ role: 'bakeLayer2', family: veg, skin: { ...SAUCE_SKIN, amount: 0.35 } });
+    add({ role: 'bakeTop', family: 'oven-baked', skin: { ...FLESH_SKIN, pale: '#f7cf7a', green: roastHex(0.62), seared: 0.7 } });
+  }
   if (kind === 'drink') {
     add({ role: 'drink', family: idea.baseFamily ?? BASE_FAMILY[idea.base] ?? 'drink-pale', skin: { ...SAUCE_SKIN, amount: 0.5 }, glossy: true });
     add({ role: 'ice', family: 'ice', glossy: true });
@@ -81,6 +93,9 @@ export function dishLooks(original: DishIdea): RoleLook[] {
   // R10 Group 3: the spread on each toast, and a glaze lacquered over the hero (a teriyaki salmon).
   if (idea.spread) add({ role: 'spread', family: idea.spread, skin: { ...SAUCE_SKIN, amount: 0.5 } });
   if (idea.glaze && looks[0]?.skin) looks[0].skin = { ...looks[0].skin, drizzle: { colour: idea.glaze, amount: 0.75 } };
+  // R11 Group 2 (B2): a stir-fry's pieces share one glossy sauce coat.
+  if (idea.layout === 'stir-fry')
+    for (const look of looks) if (look.skin && !look.role.startsWith('comp_') && !['herb', 'pool', 'plate'].includes(look.role)) Object.assign(look, { glossy: true, skin: { ...look.skin, drizzle: { colour: idea.base === 'pool:chili' ? '#9a2a12' : '#5a2a10', amount: 0.55 } } });
   if (idea.layout === 'pancake-stack' && idea.sauce) add({ role: 'syrup', family: BASE_FAMILY[idea.sauce] ?? 'maple', skin: SAUCE_SKIN, glossy: true });
   for (const c of idea.components ?? []) if (GARNISH_KINDS.includes(c.kind)) add(garnishLook(c));
   if (idea.ware !== 'glass') {
@@ -980,6 +995,37 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       });
       table.add([{ role: 'pool', geometry }]);
       late.push({ role: 'pool', geometry });
+    } else if (kind === 'bake') {
+      // R11 Group 2 (B2): a gratin or bake: the table's vegetable layered with cream under a browned
+      // cheese top, filling the dish, one spoonful cut out at the front so the layers show at the cut.
+      const ph = [random() * 6, random() * 6];
+      const notch = Math.PI / 2 + signed(random) * 0.35;
+      // (The bottom layer stays whole; the spoonful is taken out of the layers above it, so the cut
+      // shows as a step with the layers in its wall.)
+      const outlineOf = (cut: number) => (a: number) => {
+        const d = Math.atan2(Math.sin(a - notch), Math.cos(a - notch));
+        const scoop = Math.max(0, 1 - (Math.abs(d) / 0.5) ** 2);
+        return baseR * (1 + 0.02 * Math.sin(a * 3 + ph[0]) + 0.015 * Math.sin(a * 5 + ph[1])) * (1 - cut * scoop);
+      };
+      let floor = w.floor;
+      for (const [role, depth] of [['bakeLayer0', 0.8], ['bakeLayer1', 0.55], ['bakeLayer2', 0.7], ['bakeTop', 0.45]] as [string, number][]) {
+        const under = floor;
+        const top = role === 'bakeTop';
+        const geometry = pool({
+          outline: outlineOf(role === 'bakeLayer0' ? 0 : 0.6),
+          at: baseAt,
+          depth,
+          edge: 0.12,
+          floor: under,
+          // (The top is bubbled and browned, a little domed; the layers under it lie level.)
+          bumps: top ? (x, z, rn) => 0.25 * (1 - rn * rn) + 0.14 * Math.abs(Math.sin(x * 2.3 + ph[0]) * Math.sin(z * 2.1 + ph[1])) : undefined,
+          rings: 30,
+          segments: 110,
+        });
+        table.add([{ role, geometry }]);
+        late.push({ role, geometry });
+        floor = (x, z) => under(x, z) + depth;
+      }
     } else if (kind === 'leaves') {
       // A tossed, mounded nest of leaves (item 8, never a flat star): three tiers, each set down on
       // the ones below, the outer leaves lying low with their tips out, the inner ones shorter and
@@ -1168,7 +1214,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const restOpts = { tilt: level ? 0 : flat ? 0.15 : 0.3, sink, add: false };
         // Where it may go: not piled on another loose piece (a platform, toast or omelette, not on
         // another platform at all), and inside its ware.
-        const platformForm = ['toast', 'omelette', 'egg'].includes(p.part.form);
+        // (R11 Group 2, B2: a fried egg that tops something, a toast or a skewer, rests on it; only a hero egg is a platform.)
+        const platformForm = ['toast', 'omelette'].includes(p.part.form) || (p.part.form === 'egg' && p.size === 'big');
         const loose = kind !== 'drink';
         const base = platformForm ? groundOnly : baseUnder(p);
         const allowance = platformForm ? 0.3 : stackAllowance(p);
@@ -1395,7 +1442,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       }
       // Into the soup or the rice (R4): each piece sinks about a third of its height, tilted its own
       // way, so some break the surface and none sit on top like toys on a table.
-      if (idea.base.startsWith('soup:') || idea.ware === 'deep') {
+      // (R11 Group 2, B2: and into a stew's sauce, a gratin's top or a risotto, as set into one mass.)
+      const mass = idea.base.startsWith('bake:') || idea.layout === 'risotto';
+      if (idea.base.startsWith('soup:') || idea.ware === 'deep' || mass) {
         for (const pieces of food) {
           // (R8: onion rings float flat on the surface, never tipped in to show as arcs and rods.)
           if (placedOf.get(pieces)?.part.ingredient === 'onion' && placedOf.get(pieces)?.part.form === 'wheel') {
@@ -1407,10 +1456,14 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const h = box.max.y - box.min.y;
           const centre = new Vector3((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2);
           // (R8: a drumstick sinks a third into the rice, never perched on it.)
-          const sink = placedOf.get(pieces)?.part.form === 'drumstick' ? 0.34 : 0.22 + random() * 0.2;
+          const stew = idea.layout === 'stew-bowl';
+          const sink = placedOf.get(pieces)?.part.form === 'drumstick' ? 0.34 : stew ? 0.45 + random() * 0.12 : mass ? 0.3 + random() * 0.1 : 0.22 + random() * 0.2;
+          // (R11 Group 2, B2: a flat cut, an avocado slice, lies on the rice, tipped only a little: tipped
+          // as far as a chunk it stood up over the rim.)
+          const lean = FLAT_FORMS.includes(placedOf.get(pieces)?.part.form ?? '') ? 0.06 : 0.24;
           const tilt = new Matrix4()
             .makeTranslation(centre.x, centre.y - h * sink, centre.z)
-            .multiply(new Matrix4().makeRotationFromEuler(new Euler(signed(random) * 0.24, random() * 0.6, signed(random) * 0.24)))
+            .multiply(new Matrix4().makeRotationFromEuler(new Euler(signed(random) * lean, random() * 0.6, signed(random) * lean)))
             .multiply(new Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
           for (const piece of pieces) piece.geometry.applyMatrix4(tilt);
         }

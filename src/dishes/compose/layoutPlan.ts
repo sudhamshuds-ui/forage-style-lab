@@ -306,7 +306,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     // (a tart's ice cream sits next to the slice).
     // (R8: a sliced steak is fanned over the sauce beside the mash, never perched on top of it.)
     const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || part.form === 'steak';
-    if (part.ingredient === 'tuile' && idea.ware !== 'glass') {
+    // (R11 Group 2, B2: so is a fried egg on a dish with no platform for it: laid over the hero, never off the ware.)
+    const laidOver = idea.ware !== 'glass' && (part.ingredient === 'tuile' || (part.form === 'egg' && !platform));
+    if (laidOver) {
       // (R11 Group 2, B2: the crisp is laid over the dish's middle, on the food, to lean on the hero, the
       // scoop or the topping it lands on: never alone on the ware.)
       const tall = placed.filter((q) => q.size === 'big' || q.size === 'medium' || q.part.ingredient === 'quenelle' || q.part.ingredient === 'whip');
@@ -325,6 +327,7 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
         for (let k = 0; k < part.count; k++) {
           // (R8: every slice in turn, a third toast included, before a piece is left off.)
           const order = heroPieces.map((_, j) => (k + j) % heroPieces.length);
+          const had = spots.length;
           for (const t of order) {
             const own = heroPieces[t];
             const insideOwn = (c: [number, number], rr: number) => own.some((d) => Math.hypot(c[0] - d.c[0], c[1] - d.c[1]) + rr * 0.55 <= d.r * 0.92) && wareLimit(c, rr);
@@ -343,6 +346,16 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
               spots.push(here[0]);
               break;
             }
+          }
+          // (R11 Group 2, B2: a piece too big for any slice's free room, a fried egg, goes on the middle
+          // of the slice with least on it, never off the toast.)
+          if (spots.length === had && k === 0) {
+            const load = (own: (typeof heroPieces)[number]) => top.filter((d) => own.some((o) => Math.hypot(d.c[0] - o.c[0], d.c[1] - o.c[1]) < o.r)).length;
+            const own = heroPieces.reduce((best, p) => (load(p) < load(best) ? p : best), heroPieces[0]);
+            const at: [number, number] = [own.reduce((a, d) => a + d.c[0], 0) / own.length, own.reduce((a, d) => a + d.c[1], 0) / own.length];
+            const first = { at, angle: random() * 360 };
+            top.push(...discsAt(shape, first.at, first.angle, isFlat(part)));
+            spots.push(first);
           }
         }
       } else if (!top.length) {
@@ -373,7 +386,7 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     }
     spots.forEach(({ at, angle }, k) => {
       // (A crisp goes down last, onto what is already there.)
-      placed.push({ part, size: g.size, scale, at, angle, index: gi * 20 + k, layer: part.ingredient === 'tuile' && idea.ware !== 'glass' ? g.layer + 1 : g.layer });
+      placed.push({ part, size: g.size, scale, at, angle, index: gi * 20 + k, layer: laidOver ? g.layer + 1 : g.layer });
     });
   });
 

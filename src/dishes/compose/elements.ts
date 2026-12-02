@@ -1315,6 +1315,10 @@ export const BASE_FAMILY: Record<string, FamilyId> = {
   'soup:pepper': 'drink-orange',
   'mash:potato': 'mash',
   'mash:risotto': 'cooked-rice',
+  // R11 Group 2 (B2): a stew's sauce body.
+  'soup:stew-red': 'tomato-sauce',
+  'soup:stew-brown': 'jus',
+  'soup:stew-green': 'green-gravy',
   'leaves:cabbage': 'cabbage',
   'leaves:romaine': 'romaine',
   'leaves:spinach': 'spinach',

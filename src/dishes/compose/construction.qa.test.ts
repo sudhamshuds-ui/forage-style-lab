@@ -4,7 +4,9 @@ import { loadPhysics } from '../kit/physics';
 import { cookSeed, namedIn, pickDish, type CookChoices } from './pick';
 import { seededRandom, seedFromId } from '../../ingredients/forms/kit/random';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
-import { isBuilt, LOOSE_CAP } from './construction';
+import { BUILT_FORMS, HOLDING, LOOSE_CAP, PLATFORM_KINDS, isBuilt } from './construction';
+import { readPart } from './layout';
+import type { DishIdea } from '../catalog';
 import { TRAITS } from '../../ingredients/traits';
 
 /**
@@ -15,9 +17,10 @@ import { TRAITS } from '../../ingredients/traits';
  * is not accounted for, or when the rest QA fails (nothing floating, nothing over the ware's edge).
  * World dishes are kept out of the share, but held to the loose cap and the rest QA.
  */
-// TODO(R11 Group 2, B3): raise to 0.8 once the cooked-together constructions (B2, B3) are in. After
-// B1 (the plan fields and the loose cap only) the sweep measures about half built.
-const BUILT_SHARE = 0.45;
+// TODO(R11 Group 2, B3): raise to 0.8 once B3's constructions (wraps, skewers, stuffed, stacks, pressed
+// mash, tossed salads, soups) are in. "Built" now means visibly built (visiblyBuilt below): B2 measures
+// 73 of 146 (50%) on this sweep, most loose pieces 4.
+const BUILT_SHARE = 0.5;
 const COOKS = 160;
 
 describe('construction QA (built dishes, few loose pieces)', () => {
@@ -48,7 +51,7 @@ describe('construction QA (built dishes, few loose pieces)', () => {
       const what = `${table.join(',')} ${choices.course} ${choices.taste} ${choices.wild}: ${idea.title} (${idea.construction?.kind ?? 'none'})`;
       if (!idea.world) {
         generated++;
-        if (isBuilt(idea.construction)) built++;
+        if (visiblyBuilt(idea)) built++;
         else unbuilt.push(`${what} base=${idea.construction?.base} binder=${idea.construction?.binder}`);
       }
       const dish = composedDish(idea);
@@ -85,3 +88,54 @@ function accounted(idea: ReturnType<typeof pickDish>, id: string): boolean {
   const parts = [idea.big, ...idea.medium, ...idea.small].map((p) => p.split(':')[0]);
   return parts.includes(id) || (idea.blended ?? []).includes(id) || (idea.components ?? []).some((c) => c.from === id) || idea.base.includes(id);
 }
+
+/**
+ * R11 Group 2 (B2): built in the picture, not only in words: the hero is a mass or a built form (a
+ * stew, a bake, a platform, a whole fillet) AND the binder is a real element on the plate (a sauce body,
+ * a pool the hero sits in, rice or mash it is set into, a glaze, a spread, a tart's filling, a melted top).
+ */
+export function visiblyBuilt(idea: DishIdea): boolean {
+  const c = idea.construction;
+  if (!c || !isBuilt(c)) return false;
+  const hero = readPart(idea.big);
+  const mass = HOLDING.includes(c.kind) || PLATFORM_KINDS.includes(c.kind) || BUILT_FORMS.includes(hero.form) || hero.ingredient === 'tart';
+  const [bk] = idea.base.split(':');
+  const binder = ['pool', 'soup', 'rice', 'mash', 'bake'].includes(bk) || !!idea.glaze || !!idea.spread || hero.ingredient === 'tart' || c.kind === 'pancakes' || c.kind === 'omelette';
+  return mass && binder;
+}
+
+/** R11 Group 2 (B2): the five cooked-together constructions rest right and name what is in them. */
+const B2_TABLES: [string[], string][] = [
+  [['chicken', 'tomato', 'onion'], 'Main'], [['steak', 'potato', 'pepper'], 'Starter'],
+  [['potato', 'cheese', 'milk'], 'Main'], [['broccoli', 'cheese', 'butter'], 'Snack'],
+  [['chicken', 'pepper', 'broccoli'], 'Main'], [['steak', 'mushroom', 'onion'], 'Main'],
+  [['rice', 'mushroom', 'cheese'], 'Main'], [['rice', 'spinach', 'butter'], 'Starter'],
+  [['eggs', 'spinach', 'mushroom'], 'Snack'], [['eggs', 'potato', 'onion'], 'Main'],
+];
+
+describe('cooked-together constructions (B2)', () => {
+  beforeAll(async () => {
+    await loadPhysics();
+  });
+  it('Classic makes the construction; nothing floats or hangs off the ware; every ingredient named', () => {
+    const failing: string[] = [];
+    for (const [table, course] of B2_TABLES)
+      for (const wild of [0, 30, 100]) {
+        const choices: CookChoices = { course, taste: 'Savoury', wild };
+        const idea = pickDish(table, choices, cookSeed(table, choices, 1));
+        const dish = composedDish(idea);
+        (dish.entry.form as FormBuilder)({ state: 'whole', seed: seedFromId(dish.entry.spec.id) >>> 0 });
+        const qa = LAST_QA.get(idea.id)!;
+        const what = `${table.join(',')} ${course} ${wild}: ${idea.title} (${idea.construction?.kind})`;
+        const problems = [
+          wild === 0 && !['stew', 'bake', 'stir-fry', 'risotto', 'omelette'].includes(idea.construction?.kind ?? '') && !idea.world ? 'not a cooked-together dish at Classic' : '',
+          qa.hovering?.length ? `hovering ${qa.hovering.join(', ')}` : '',
+          qa.overhanging?.length ? `off the ware ${qa.overhanging.join(', ')}` : '',
+          qa.outside ? `${qa.outside} outside the ware` : '',
+          ...table.filter((id) => !namedIn(`${idea.title} ${idea.description}`.toLowerCase(), id)).map((id) => `${id} not named`),
+        ].filter(Boolean);
+        if (problems.length) failing.push(`${what}: ${problems.join('; ')}`);
+      }
+    expect(failing, failing.join('\n')).toEqual([]);
+  }, 1800000);
+});

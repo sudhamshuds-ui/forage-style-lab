@@ -27,7 +27,13 @@ export type LayoutId =
   | 'plated-dessert'
   | 'pancake-stack'
   | 'tartare-crudo'
-  | 'composed-plate';
+  | 'composed-plate'
+  // R11 Group 2 (B2): the cooked-together constructions, one merged mass each.
+  | 'stew-bowl'
+  | 'gratin-dish'
+  | 'stir-fry'
+  | 'risotto'
+  | 'omelette-plate';
 
 /**
  * How the pieces pack round the hero:
@@ -82,6 +88,16 @@ export const LAYOUTS: LayoutSpec[] = [
   { id: 'tartare-crudo', courses: ['starter'], ware: 'plate', wildWare: 'slate', packing: 'cluster', wantsUnderPool: true, wantsTopSauce: false, savoryGarnish: false, support: [2, 3], accent: [1, 2], heroShare: 0.5, poolShare: 0.55 },
   // A composed small plate: the hero cut properly, a smear, oil dots, microherbs, a crisp element.
   { id: 'composed-plate', courses: ['starter'], ware: 'plate', wildWare: 'slate', packing: 'cluster', wantsUnderPool: true, wantsTopSauce: false, savoryGarnish: true, support: [2, 3], accent: [1, 2], heroShare: 0.55, poolShare: 0.55 },
+  // R11 Group 2 (B2): a stew or curry: a glossy sauce body filling a deep bowl, big pieces sunk into it, a swirl on top.
+  { id: 'stew-bowl', courses: ['main', 'starter'], ware: 'bowl', packing: 'cluster', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: true, support: [3, 4], accent: [2, 3], heroShare: 0.55, poolShare: 0.98 },
+  // A gratin or bake: a baking dish of layers under a browned top, one spoonful cut out so the layers show.
+  { id: 'gratin-dish', courses: ['main', 'snack'], ware: 'bowl', packing: 'cluster', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: true, support: [2, 3], accent: [1, 2], heroShare: 0.5, poolShare: 0.9 },
+  // A stir-fry: a glistening heap of small cut pieces in one sauce coat on rice, one hero on top.
+  { id: 'stir-fry', courses: ['main'], ware: 'bowl', packing: 'cluster', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: true, support: [4, 5], accent: [3, 4], heroShare: 0.5, poolShare: 0 },
+  // A risotto or pilaf: rice cooked with the table's ingredients, spread in a shallow bowl, a hero on top.
+  { id: 'risotto', courses: ['main', 'starter'], ware: 'bowl', packing: 'cluster', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: true, support: [3, 4], accent: [2, 3], heroShare: 0.45, poolShare: 0.9 },
+  // An omelette or frittata: the folded omelette is the platform, the table's ingredients inside and on top.
+  { id: 'omelette-plate', courses: ['snack', 'main', 'starter'], ware: 'plate', packing: 'platform', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: true, support: [2, 3], accent: [1, 2], heroShare: 0.6, poolShare: 0 },
 ];
 
 export function layoutById(id: LayoutId | undefined): LayoutSpec | undefined {

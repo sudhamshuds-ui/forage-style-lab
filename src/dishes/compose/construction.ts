@@ -51,10 +51,10 @@ export interface Construction {
 export const LOOSE_CAP = 4;
 
 /** Constructions whose base holds every piece in it or on it (nothing in them is ever loose). */
-export const HOLDING: ConstructionKind[] = ['rice-bowl', 'stir-fry', 'risotto', 'stew', 'soup', 'tossed-salad', 'drink', 'pudding'];
+export const HOLDING: ConstructionKind[] = ['rice-bowl', 'stir-fry', 'risotto', 'stew', 'bake', 'soup', 'tossed-salad', 'drink', 'pudding'];
 
 /** Platform constructions: toppings rest on the platform (the hero), not on the ware. */
-export const PLATFORM_KINDS: ConstructionKind[] = ['toast', 'tart', 'pancakes', 'pressed-mash', 'omelette', 'bake', 'stack', 'stuffed', 'wrap'];
+export const PLATFORM_KINDS: ConstructionKind[] = ['toast', 'tart', 'pancakes', 'pressed-mash', 'omelette', 'stack', 'stuffed', 'wrap'];
 
 /** The construction each plating layout makes by default (B2 and B3 add the cooked-together ones). */
 export const LAYOUT_CONSTRUCTION: Record<LayoutId, ConstructionKind> = {
@@ -73,10 +73,15 @@ export const LAYOUT_CONSTRUCTION: Record<LayoutId, ConstructionKind> = {
   'pancake-stack': 'pancakes',
   'tartare-crudo': 'plated',
   'composed-plate': 'plated',
+  'stew-bowl': 'stew',
+  'gratin-dish': 'bake',
+  'stir-fry': 'stir-fry',
+  risotto: 'risotto',
+  'omelette-plate': 'omelette',
 };
 
 /** The forms that are a built thing in themselves (a platform, a mass, a whole), never a loose cut. */
-export const BUILT_FORMS = ['mash', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg', 'skewer', 'steak', 'fillet', 'drumstick', 'whole', 'roll', 'stew'];
+export const BUILT_FORMS = ['mash', 'rosti', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg', 'skewer', 'steak', 'fillet', 'drumstick', 'whole', 'roll', 'stew', 'bake', 'stir-fry', 'risotto'];
 
 /** Whether a construction has all three of base, hero and binder. */
 export function isBuilt(c: Construction | undefined): boolean {

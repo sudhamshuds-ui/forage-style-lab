@@ -189,7 +189,10 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
     add('pancake-stack');
     return out;
   }
-  if (has('rice')) return ['rice-bowl'];
+  // R11 Group 2 (B2): the cooked-together constructions come first where the table clearly suits them.
+  const built = cookedTogether(ids, course, taste);
+  if (has('rice')) return built.includes('risotto') ? (protein ? ['rice-bowl', 'risotto'] : ['risotto', 'rice-bowl']) : ['rice-bowl'];
+  for (const id of built) add(id);
   // A main is always plated, never a salad or a soup (Group 1): its leaves are wilted beside the food.
   if (has('romaine') && course !== 'main') return ['leaf-salad'];
   const threaded = ['chicken', 'steak', 'salmon'].find((p) => has(p) && SKEWERS[p].some((bead) => bead.ingredient !== p && has(bead.ingredient)));
@@ -227,6 +230,27 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
   // A main is always a plated dish, never a soup (item H); soup is a starter.
   void soupy;
   return out;
+}
+
+/**
+ * R11 Group 2 (B2): the cooked-together dishes a savoury table suits, most recognisable first: an
+ * omelette (eggs with anything), a stir-fry (a protein with two or more stir-fry vegetables), a stew or
+ * curry (a protein with a vegetable that stews), a gratin (a vegetable with cheese, milk or butter), a
+ * risotto (rice with mushroom, spinach, cheese, butter, tomato, pepper or a protein). Never on a sweet table.
+ */
+export function cookedTogether(ids: string[], course: Course, taste: string): LayoutId[] {
+  if (taste === 'Sweet' || course === 'dessert' || course === 'drink') return [];
+  const has = (id: string) => ids.includes(id);
+  const count = (list: string[]) => list.filter(has).length;
+  const protein = ids.some((id) => ['chicken', 'steak', 'salmon'].includes(id));
+  const out: LayoutId[] = [];
+  if (has('eggs') && ids.length > 1) out.push('omelette-plate');
+  if (has('rice') && (protein || count(['mushroom', 'spinach', 'cheese', 'butter', 'tomato', 'pepper']) > 0) && course !== 'snack') out.push('risotto');
+  if (has('rice')) return out;
+  if (protein && course === 'main' && count(['pepper', 'broccoli', 'mushroom', 'onion', 'cabbage', 'garlic']) >= 2) out.push('stir-fry');
+  if (protein && course !== 'snack' && count(['tomato', 'onion', 'pepper', 'potato', 'mushroom', 'spinach']) >= 1) out.push('stew-bowl');
+  if (course !== 'starter' && count(['potato', 'broccoli', 'cabbage', 'spinach', 'mushroom', 'tomato']) >= 1 && count(['cheese', 'milk', 'butter']) >= 1) out.push('gratin-dish');
+  return out.filter((id) => layoutById(id)!.courses.includes(course));
 }
 
 /**
@@ -419,6 +443,28 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     if (left.has('milk')) take('milk'), inBase.push('milk');
   }
   if (layout.id === 'dessert-bowl' && left.has('rice')) (base = 'mash:risotto'), take('rice'), inBase.push('rice');
+  // R11 Group 2 (B2): the cooked-together bases. A stew's sauce body takes its colour from what is
+  // cooked into it (tomato or pepper red, spinach green, else a brown braise); a gratin's layers are its
+  // vegetable with the dairy; a risotto is the rice itself; a stir-fry's coat is a glossy dark sauce.
+  const into = (id: string) => left.has(id) && (take(id), inBase.push(id));
+  if (layout.id === 'stew-bowl') {
+    base = left.has('tomato') || left.has('pepper') ? 'soup:stew-red' : left.has('spinach') ? 'soup:stew-green' : 'soup:stew-brown';
+    for (const id of ['tomato', 'milk', 'butter', 'sauce']) into(id);
+    if (base === 'soup:stew-green') into('spinach');
+  }
+  if (layout.id === 'gratin-dish') {
+    const veg = ['potato', 'broccoli', 'cabbage', 'spinach', 'mushroom', 'tomato'].find((id) => left.has(id)) ?? 'potato';
+    base = `bake:${veg}${left.has('cheese') ? ':cheese' : ''}`;
+    for (const id of ['cheese', 'milk', 'butter']) into(id);
+  }
+  if (layout.id === 'risotto') {
+    base = 'mash:risotto';
+    for (const id of ['rice', 'cheese', 'butter', 'milk']) into(id);
+  }
+  if (layout.id === 'stir-fry') {
+    base = left.has('sauce') ? 'pool:chili' : 'pool:jus';
+    into('sauce');
+  }
 
   if (layout.id === 'glass-drink') {
     // Any juicable hero makes the drink; milk makes it a shake; a table with nothing to juice
@@ -522,6 +568,32 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       if (left.has('baguette')) take('baguette');
       // Two slices (item 6); one crostini under a whole seared salmon fillet (item D).
       hero = { id: 'baguette', form: 'toast', count: 2 };
+      break;
+    }
+    // R11 Group 2 (B2): the cooked-together heroes.
+    case 'stew-bowl':
+    case 'stir-fry': {
+      // Big pieces of the protein, sunk into the stew; small pieces of it in the stir-fry heap.
+      const p = ['chicken', 'steak', 'salmon'].find((id) => left.has(id));
+      if (p) heroFrom(p, p === 'chicken' ? 'torn' : 'cube', layout.id === 'stir-fry' ? 7 : 5);
+      break;
+    }
+    case 'gratin-dish': {
+      // The vegetable's slices on the browned top, set into it.
+      const veg = ['potato', 'broccoli', 'mushroom', 'tomato', 'cabbage', 'spinach'].find((id) => left.has(id));
+      const cut: Record<string, [string, number]> = { potato: ['wheel', 5], broccoli: ['half', 3], mushroom: ['slice', 5], tomato: ['wheel', 3], cabbage: ['leaf', 3], spinach: ['leaf', 4] };
+      if (veg) heroFrom(veg, cut[veg][0], cut[veg][1]);
+      break;
+    }
+    case 'risotto': {
+      // One hero on top of the rice: mushroom slices, the protein, a tomato or pepper, spinach.
+      const lead = ['mushroom', 'salmon', 'chicken', 'steak', 'tomato', 'pepper', 'spinach'].find((id) => left.has(id));
+      const cut: Record<string, [string, number]> = { mushroom: ['slice', 5], salmon: ['flake', 5], chicken: ['torn', 5], steak: ['cube', 4], tomato: ['wedge', 3], pepper: ['strip', 3], spinach: ['leaf', 4] };
+      if (lead) heroFrom(lead, cut[lead][0], cut[lead][1]);
+      break;
+    }
+    case 'omelette-plate': {
+      if (left.has('eggs')) heroFrom('eggs', 'omelette', 1);
       break;
     }
     case 'mash-plate': {
@@ -658,6 +730,26 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     }
     take(id);
   }
+  // R11 Group 2 (B2): in a cooked-together dish everything else is cut to cook with it: chunks in a
+  // stew, small pieces in a stir-fry, a risotto or an omelette, a few pieces set into a gratin's top.
+  const COOK_CUT: Partial<Record<LayoutId, Record<string, string>>> = {
+    'stew-bowl': { potato: 'cube', pepper: 'strip', onion: 'wheel', mushroom: 'half', spinach: 'leaf', broccoli: 'half', cabbage: 'leaf', baguette: 'cube', garlic: 'chip' },
+    'stir-fry': { pepper: 'strip', broccoli: 'half', mushroom: 'slice', onion: 'wheel', cabbage: 'leaf', potato: 'cube', tomato: 'wedge', spinach: 'leaf', avocado: 'cube' },
+    risotto: { mushroom: 'slice', pepper: 'strip', tomato: 'wedge', spinach: 'leaf', onion: 'wheel', broccoli: 'half', chicken: 'torn', steak: 'cube', salmon: 'flake' },
+    'omelette-plate': { spinach: 'leaf', mushroom: 'slice', tomato: 'wedge', potato: 'cube', onion: 'wheel', pepper: 'strip', cheese: 'crumble', steak: 'cube', chicken: 'torn', salmon: 'flake', avocado: 'slice', broccoli: 'half' },
+    'gratin-dish': { broccoli: 'half', mushroom: 'slice', tomato: 'wheel', potato: 'wheel', spinach: 'leaf', onion: 'wheel', steak: 'cube', chicken: 'torn', salmon: 'flake' },
+  };
+  // (A stir-fry's onion is cooked into its sauce: a whole ring hung over the bowl's rim.)
+  if (layout.id === 'stir-fry')
+    for (const list of [support, accent])
+      for (const p of [...list]) if (p.id === 'onion') list.splice(list.indexOf(p), 1), inBase.push('onion');
+  const cookCut = COOK_CUT[layout.id];
+  if (cookCut)
+    for (const p of [...support, ...accent]) {
+      if (cookCut[p.id]) p.form = cookCut[p.id];
+      const most = layout.id === 'stir-fry' ? 5 : layout.id === 'gratin-dish' ? 2 : 3;
+      p.count = p.id === 'garlic' ? Math.min(p.count, 5) : p.form === 'wheel' && p.id === 'onion' ? 1 : Math.min(Math.max(p.count, 2), most);
+    }
   // A second protein never sits beside the first as a second giant: it is cut small.
   for (const s of support) if (PROTEINS.includes(s.id) && PROTEINS.includes(hero.id) && s.id !== 'eggs') s.form = s.id === 'chicken' ? 'torn' : TRAITS[s.id].forms.support?.includes('cube') ? 'cube' : s.form;
 
@@ -1034,6 +1126,8 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
 
 /** A short dish name in sentence case and one sentence for the card (no em dashes). */
 export function titleDish(slots: Slots, cooked: boolean, components: DishComponent[] = [], random: () => number = () => 0): { title: string; description: string } {
+  const together = cookedWords(slots, components, random);
+  if (together) return together;
   const { layout, hero, support, accent, base } = slots;
   // In a sweet dish a savoury star is named as what it became ("lime curd tart", Group 1).
   const madeStar = slots.sweet ? slots.made?.find((c) => c.from === slots.star) : undefined;
@@ -1185,6 +1279,16 @@ export function planConstruction(slots: Slots, kind: ConstructionKind, component
     sauceWords;
   const garnish = components.find((c) => ['microherb', 'ring', 'crumble', 'whipped-cream', 'quenelle', 'tuile', 'oil-dot', 'gel'].includes(c.kind));
   const finish = garnish ? garnish.label ?? words(garnish.kind) : slots.layout.savoryGarnish && !slots.sweet ? 'herbs' : '';
+  // R11 Group 2 (B2): a cooked-together dish's hero is the mass itself, its binder what holds it.
+  const COOKED: Partial<Record<ConstructionKind, [string, string, string]>> = {
+    stew: ['deep bowl', 'stew', `${words(bw).replace(/^stew /, '')} stew sauce`],
+    bake: ['baking dish', 'bake', bw === 'cheese' || slots.base.endsWith(':cheese') ? 'melted cheese top' : 'baked cream top'],
+    'stir-fry': ['bowl', 'stir-fry', `glossy ${words(bw)} coat`],
+    risotto: ['shallow bowl', 'risotto', 'creamy rice'],
+    omelette: ['omelette', 'omelette', 'set egg'],
+  };
+  const cooked = COOKED[kind];
+  if (cooked) return { kind, base: cooked[0], hero: cooked[1], binder: cooked[2], finish };
   return { kind, base, hero, binder, finish };
 }
 
@@ -1366,6 +1470,12 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   if (slots.hero.form === 'leaf' && !slots.support.length) components = components.filter((c) => c.kind !== 'puree');
   // A swipe of sauce belongs on a flat plate; in a bowl it slid away from everything (R7 QA).
   if (['dessert-bowl', 'soup-bowl', 'rice-bowl'].includes(slots.layout.id) || slots.ware === 'bowl' || slots.ware === 'deep') components = components.filter((c) => c.kind !== 'smear');
+  // R11 Group 2 (B2): a cooked-together dish is one mass: no purée, crisp or scoop beside it, only its
+  // finish on top (a stew's swirl of cream, herbs over the rest).
+  if (COOKED_LAYOUTS.includes(slots.layout.id)) {
+    components = components.filter((c) => ['oil-dot', 'microherb', 'ring', 'gel'].includes(c.kind) && !c.part);
+    if (slots.layout.id === 'stew-bowl') components = [...components.filter((c) => c.kind !== 'oil-dot'), { ...componentGarnish('oil-dot', 'cream', 9), label: 'a swirl of cream' }];
+  }
   if (world?.looks && !world.looks.whip) {
     components = components.filter((c) => c.kind !== 'whipped-cream');
     if (slots.hero.id === 'whip') slots.hero = { id: 'puree', form: 'cream', count: 1 };
@@ -1532,3 +1642,69 @@ export function namedIn(text: string, id: string): boolean {
   const noun = (NOUN[id] ?? id).toLowerCase();
   return text.includes(noun) || text.includes(id) || (!!words && words.test(text));
 }
+
+/**
+ * R11 Group 2 (B2): the name and caption of a cooked-together dish, saying what it is ("Chicken and
+ * tomato stew", "Potato and cheese gratin", "Mushroom risotto", "Chicken stir-fry", "Spinach omelette")
+ * and what is cooked into it. Sentence case, no em dashes.
+ */
+function cookedWords(slots: Slots, components: DishComponent[], random: () => number): { title: string; description: string } | undefined {
+  const { layout, hero, support, accent, base, inBase } = slots;
+  const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length) % list.length];
+  const noun = (id: string) => NOUN[id] ?? id;
+  const others = [...support, ...accent].filter((p) => !isComponent(p.id) && p.id !== hero.id).map((p) => p.id);
+  const cookedIn = inBase.filter((id) => TRAITS[id] && !['rice', 'sauce'].includes(id) && id !== hero.id);
+  const swirl = components.find((c) => c.kind === 'oil-dot' || c.kind === 'microherb');
+  const finish = swirl ? `, finished with ${swirl.label ?? (swirl.kind === 'microherb' ? 'fresh herbs' : 'a swirl of oil')}` : '';
+  switch (layout.id) {
+    case 'stew-bowl': {
+      const veg = [...cookedIn.filter((id) => !['milk', 'butter', 'cheese'].includes(id)), ...others][0];
+      const sauce = base === 'soup:stew-red' ? (inBase.includes('tomato') ? 'tomato' : 'rich red') : base === 'soup:stew-green' ? 'spinach' : 'rich brown';
+      const kind = pick(['stew', 'stew', 'braise']);
+      return {
+        title: cap(`${hero.id === 'steak' ? 'beef' : noun(hero.id)}${veg ? ` and ${noun(veg)}` : ''} ${kind}`),
+        description: `${cap(PLURAL_CHUNK[hero.id] ?? `pieces of ${noun(hero.id)}`)} simmered in a glossy ${sauce} sauce${others.length ? ` with ${listOf(others.map(noun))}` : ''}${finish}.`,
+      };
+    }
+    case 'gratin-dish': {
+      const veg = base.split(':')[1];
+      const dairy = inBase.includes('cheese') ? 'cheese' : inBase.includes('butter') ? 'butter' : 'cream';
+      return {
+        title: cap(`${noun(veg)} and ${dairy} gratin`),
+        description: `Layers of ${noun(veg)} baked in ${listOf([...cookedIn.filter((id) => ['milk', 'butter'].includes(id)).map(noun), 'cream'])} under a golden ${dairy === 'cheese' ? 'cheese' : 'crumb'} crust${others.length ? `, ${listOf(others.map(noun))} set into the top` : ''}, one spoonful scooped out to show the layers.`,
+      };
+    }
+    case 'stir-fry': {
+      const veg = others.slice(0, 2).map(noun);
+      return {
+        title: cap(`${hero.id === 'steak' ? 'beef' : noun(hero.id)} stir-fry${veg.length ? ` with ${listOf(veg)}` : ''}`),
+        description: `${cap(hero.id === 'steak' ? 'beef' : noun(hero.id))} tossed hot with ${veg.length ? listOf(others.map(noun)) : 'its vegetables'} in one glossy ${base === 'pool:chili' ? 'chilli' : 'soy'} sauce${cookedIn.length ? ` with ${listOf(cookedIn.map(noun))} cooked into it` : ''}, piled up and glistening.`,
+      };
+    }
+    case 'risotto': {
+      const lead = noun(hero.id);
+      const creamy = cookedIn.filter((id) => ['cheese', 'butter', 'milk'].includes(id)).map(noun);
+      const also = others.map(noun);
+      return {
+        title: cap(`${lead} risotto`),
+        description: `Creamy rice cooked slowly${creamy.length ? ` with ${listOf(creamy)}` : ''}${also.length ? ` and ${listOf(also)} stirred through` : ''}, ${lead} on top${finish}.`,
+      };
+    }
+    case 'omelette-plate': {
+      const fill = others.map(noun);
+      const kind = pick(['omelette', 'omelette', 'frittata']);
+      return {
+        title: cap(`${fill.length ? `${listOf(fill.slice(0, 2))} ` : ''}${kind}`),
+        description: `A golden folded ${kind === 'frittata' ? 'frittata' : 'omelette'}${fill.length ? ` filled and topped with ${listOf(fill)}` : ''}${finish}.`,
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** What a stew's protein is cut into, in words. */
+const PLURAL_CHUNK: Record<string, string> = { chicken: 'tender chunks of chicken', steak: 'chunks of beef', salmon: 'flakes of salmon' };
+
+/** R11 Group 2 (B2): the cooked-together layouts (one merged mass each). */
+export const COOKED_LAYOUTS: LayoutId[] = ['stew-bowl', 'gratin-dish', 'stir-fry', 'risotto', 'omelette-plate'];
