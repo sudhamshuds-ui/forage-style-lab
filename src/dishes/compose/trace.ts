@@ -48,7 +48,7 @@ const SIZE: Record<'b' | 'm' | 's', Size> = { b: 'big', m: 'medium', s: 'small' 
 
 /** How tall a piece stands, as a share of its traced size (for pieces laid on top of it). */
 const HEIGHT_SHARE: Record<string, number> = {
-  cake: 0.4, pastry: 0.12, pancake: 0.1, mash: 0.18, toast: 0.17, fillet: 0.25, steak: 0.2, omelette: 0.2,
+  cake: 0.4, pastry: 0.12, pancake: 0.1, mash: 0.18, rosti: 0.08, toast: 0.17, fillet: 0.25, steak: 0.2, omelette: 0.2,
   fries: 0.18, chip: 0.05, whole: 0.6, cube: 0.8, half: 0.45, slice: 0.08, wheel: 0.1, leaf: 0.05, egg: 0.15, wedge: 0.5, roll: 0.45, drumstick: 0.3, skewer: 0.15,
 };
 

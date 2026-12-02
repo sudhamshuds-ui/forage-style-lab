@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { LAST_QA, composedDish } from './build';
 import { loadPhysics } from '../kit/physics';
-import { cookSeed, pickDish, type CookChoices } from './pick';
+import { cookSeed, namedIn, pickDish, type CookChoices } from './pick';
 import { seededRandom, seedFromId } from '../../ingredients/forms/kit/random';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
 import { isBuilt, LOOSE_CAP } from './construction';
@@ -62,11 +62,19 @@ describe('construction QA (built dishes, few loose pieces)', () => {
         qa.overhanging?.length ? `off the ware ${qa.overhanging.join(', ')}` : '',
         qa.sauceOnFood?.length ? `sauce over food ${qa.sauceOnFood.join(', ')}` : '',
         ...table.filter((id) => !(idea.table ?? []).includes(id) || !accounted(idea, id)).map((id) => `${id} not in the dish`),
+        // (B2: every table ingredient is named in the title or the caption, by its name or its form word.)
+        ...table.filter((id) => !namedIn(`${idea.title} ${idea.description}`.toLowerCase(), id)).map((id) => `${id} not named`),
+        // (B2: a caption that names a filling never shows an empty shell.)
+        /\b(filling|filled)\b/.test(idea.description) && /^tart:pastry/.test(idea.big) ? 'empty tart shell under a named filling' : '',
+        // (B2: at most one crisp on a plate, and never alone on the ware.)
+        (qa.crisps ?? 0) > 1 ? `${qa.crisps} crisps` : '',
+        qa.crispAlone?.length ? `crisp alone on the ware` : '',
+        qa.tipped?.length ? `tipped ${qa.tipped.join(', ')}` : '',
       ].filter(Boolean);
       if (problems.length) failing.push(`${what}: ${problems.join('; ')}`);
     }
     const share = built / Math.max(1, generated);
-    console.log(`construction QA: ${built}/${generated} built (${(share * 100).toFixed(0)}%), most loose ${worst.n}: ${worst.what}`);
+    console.log(`construction QA: ${built}/${generated} built (${(share * 100).toFixed(0)}%), most loose ${worst.n}: ${worst.what}\nnot built (${unbuilt.length}):\n${unbuilt.join('\n')}`);
     expect(failing, failing.join('\n')).toEqual([]);
     expect(share, `built share ${share.toFixed(2)}; not built:\n${unbuilt.slice(0, 20).join('\n')}`).toBeGreaterThanOrEqual(BUILT_SHARE);
   }, 3600000);

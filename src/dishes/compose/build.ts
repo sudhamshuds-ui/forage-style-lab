@@ -18,7 +18,7 @@ import { SLICE_FORMS, WARE_PLAN, elementInfo, footprint, readPart, varySlices, t
 import { planFor, effectiveIdea, tracedParts, TRACES } from './traces';
 import { refFamilies, refRoom } from './refLook';
 import { layoutById } from './layouts';
-import { PLATFORM_FORMS } from './layoutPlan';
+import { PLATFORM_FORMS, riderOnMash } from './layoutPlan';
 import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
 import { BUILT_FORMS, HOLDING } from './construction';
@@ -420,6 +420,21 @@ function offTheWare(ware: DishIdea['ware'], floor: (x: number, z: number) => num
  * way, the one that leaves it lowest, about its middle.
  */
 function flattened(pieces: FormPiece[]): FormPiece[] {
+  const { c, ax, az } = flattest(pieces);
+  const m = new Matrix4()
+    .makeTranslation(c.x, c.y, c.z)
+    .multiply(new Matrix4().makeRotationFromEuler(new Euler(ax, 0, az)))
+    .multiply(new Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+  return posed(pieces, m);
+}
+
+/** R11 Group 2 (B2): how far a piece is tipped off lying flat (radians), measured against its flattest turn. */
+export function tiltOf(pieces: FormPiece[]): number {
+  const { ax, az } = flattest(pieces);
+  return Math.hypot(ax, az);
+}
+
+function flattest(pieces: FormPiece[]): { c: Vector3; ax: number; az: number } {
   const pts: Vector3[] = [];
   for (const p of pieces) {
     const pos = p.geometry.getAttribute('position');
@@ -441,11 +456,20 @@ function flattened(pieces: FormPiece[]): FormPiece[] {
       }
       if (hi - lo < best.h - 1e-4) best = { h: hi - lo, ax: i * 0.087, az: j * 0.087 };
     }
-  const m = new Matrix4()
-    .makeTranslation(c.x, c.y, c.z)
-    .multiply(new Matrix4().makeRotationFromEuler(new Euler(best.ax, 0, best.az)))
-    .multiply(new Matrix4().makeTranslation(-c.x, -c.y, -c.z));
-  return posed(pieces, m);
+  return { c, ax: best.ax, az: best.az };
+}
+
+/** R11 Group 2 (B2): flat cuts, which lie flat or shingled, never stood up. */
+export const FLAT_FORMS = ['slice', 'wheel', 'leaf', 'strip', 'ribbon', 'shaving'];
+/** The most a flat cut may tip off lying flat (radians, about 15 degrees and a step of the measure). */
+export const TILT_MOST = 0.3;
+/** A flat cut tipped past about 10 degrees may have at most this much air under its far end (cm). */
+export const WIDEST_AIR = 1.5;
+
+/** R11 Group 2 (B2): a flat cut rising on a steep tilt, or on a tilt with its far end over air (the teriyaki slice: 14 degrees, 2.3 cm). */
+export function isTipped(pieces: FormPiece[], widest: number): boolean {
+  const tilt = tiltOf(pieces);
+  return tilt > TILT_MOST || (tilt > 0.17 && widest > WIDEST_AIR);
 }
 
 /** The sauce parts (R11, 1a): laid only on the ware, under the food, never over it. */
@@ -476,7 +500,7 @@ function sauceOverFood(sauce: FormPiece[], others: FormPiece[][]): boolean {
  * support (cm); `supported`, the share of its footprint with something under it no more than
  * `drop` cm (0.5; a soft leaf bed's hollows 1.2) below its lowest point; `outside`, the share off the ware.
  */
-export function restOf(pieces: FormPiece[], under: Table, off?: (x: number, z: number) => boolean, drop = 0.5): { gap: number; supported: number; outside: number } {
+export function restOf(pieces: FormPiece[], under: Table, off?: (x: number, z: number) => boolean, drop = 0.5): { gap: number; supported: number; outside: number; widest: number } {
   const cell = 0.3;
   const key = (x: number, z: number) => (Math.floor(x / cell) + 32768) * 65536 + (Math.floor(z / cell) + 32768);
   const low = new Map<number, [number, number, number]>();
@@ -496,6 +520,8 @@ export function restOf(pieces: FormPiece[], under: Table, off?: (x: number, z: n
   let cells = 0;
   let held = 0;
   let outside = 0;
+  // (R11 Group 2, B2: the most air under any cell of the sole: a slice whose far end stands up off its support.)
+  let widest = 0;
   for (const [x, y, z] of low.values()) {
     cells++;
     const h = under.height(x, z);
@@ -507,9 +533,10 @@ export function restOf(pieces: FormPiece[], under: Table, off?: (x: number, z: n
       continue;
     }
     gap = Math.min(gap, y - h);
+    if (!off?.(x, z)) widest = Math.max(widest, y - h);
     if (base - h <= drop) held++;
   }
-  return { gap: Number.isFinite(gap) ? gap : 0, supported: cells ? held / cells : 1, outside: cells ? outside / cells : 0 };
+  return { gap: Number.isFinite(gap) ? gap : 0, supported: cells ? held / cells : 1, outside: cells ? outside / cells : 0, widest };
 }
 
 /** (As steps, R10: a pause after each piece is measured.) */
@@ -689,6 +716,11 @@ export interface LayoutReport {
   overhanging?: string[];
   /** R11 (1a): sauce (a smear, a puree) laid over another ingredient instead of on the ware. */
   sauceOnFood?: string[];
+  /** R11 Group 2 (B2): crisps (a tuile, a brittle) lying alone on the ware, and how many crisps the plate has. */
+  crispAlone?: string[];
+  crisps?: number;
+  /** R11 Group 2 (B2): flat cuts tipped more than about 15 degrees, or with a far end in the air (with the measure). */
+  tipped?: string[];
   /** R11 Group 2 (B1): table ingredients' cut pieces lying loose straight on the ware or its sauce, beside the hero. */
   loosePieces?: string[];
 }
@@ -819,7 +851,7 @@ function cohesion(food: FormPiece[][], anchors: FormPiece[][] = []): Cohesion {
 }
 
 /** Forms that should lie flat (cut face or belly down): one tipped past 35 degrees is on its edge. */
-const LIES_FLAT = new Set(['wheel', 'slice', 'strip', 'fillet', 'half', 'wedge', 'leaf', 'chip', 'toast', 'mash', 'pancake', 'omelette', 'egg', 'steak', 'torn', 'halfmoon', 'shaving', 'ring', 'crumb', 'mince']);
+const LIES_FLAT = new Set(['wheel', 'slice', 'strip', 'fillet', 'half', 'wedge', 'leaf', 'chip', 'toast', 'mash', 'rosti', 'pancake', 'omelette', 'egg', 'steak', 'torn', 'halfmoon', 'shaving', 'ring', 'crumb', 'mince']);
 
 function boundsOf(pieces: FormPiece[]): Box3 {
   const box = new Box3();
@@ -1014,7 +1046,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     // Crispy garlic and crumbs are garnish-sized: like the shavings, they may lie over the food.
     // A pancake stack is the one tall exception (item 5): three or four high.
     // (R10: on a platform a topping may lie over one layer of flat slices: spread, slices, then herbs.)
-    const stackAllowance = (p: Placed) => (p.part.form === 'fries' ? 2.6 : platformDish && (p.layer ?? 0) > 0 && LIES_FLAT.has(p.part.form) ? 0.9 : p.part.form === 'pancake' ? 6 : ['chip', 'crumble'].includes(p.part.form) ? 6 : 0.4);
+    // (R11 Group 2, B2: a crisp leans on the food: it is never piled.)
+    const stackAllowance = (p: Placed) => (p.part.ingredient === 'tuile' ? 8 : p.part.form === 'fries' ? 2.6 : platformDish && (p.layer ?? 0) > 0 && LIES_FLAT.has(p.part.form) ? 0.9 : p.part.form === 'pancake' ? 6 : ['chip', 'crumble'].includes(p.part.form) ? 6 : 0.4);
     /** A piece that stands on its edge (when it should lie flat) or is piled on another loose piece. */
     const towers = (pieces: FormPiece[]): boolean => {
       const p = placedOf.get(pieces);
@@ -1038,7 +1071,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     const heroForm = readPart(idea.big).form;
     // (R11 Group 2, A1: a catalogue toast board's traced toppings rest on their toasts too; they were
     // pushed off onto the board, past its edge.)
-    const platformDish = (!!idea.layout && (layoutById(idea.layout)?.packing === 'platform' || PLATFORM_FORMS.includes(heroForm) || readPart(idea.big).ingredient === 'tart')) || (!idea.layout && (heroForm === 'toast' || (heroForm === 'mash' && readPart(idea.big).ingredient === 'potato' && idea.id.startsWith('rosti'))));
+    const platformDish = (!!idea.layout && (layoutById(idea.layout)?.packing === 'platform' || PLATFORM_FORMS.includes(heroForm) || readPart(idea.big).ingredient === 'tart')) || (!idea.layout && (heroForm === 'toast' || heroForm === 'rosti' || (heroForm === 'mash' && readPart(idea.big).ingredient === 'potato' && idea.id.startsWith('rosti'))));
     for (const group of groups) {
       if (!group) continue;
       // Food before the second layer is the hero.
@@ -1118,7 +1151,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           continue;
         }
         // (R11: a ribbon, a strip or a shaving lies flat too: rocked 0.3 rad a salmon ribbon stood on end.)
-        const flat = ['wheel', 'slice', 'leaf', 'egg', 'toast', 'mash', 'ribbon', 'strip', 'shaving'].includes(p.part.form);
+        const flat = ['wheel', 'slice', 'leaf', 'egg', 'toast', 'mash', 'rosti', 'ribbon', 'strip', 'shaving'].includes(p.part.form);
         // Snapped down onto what is under it: a third of its height into rice or a soup, a little into
         // a sauce or a mash, resting on toast, a plate or the layer beneath. A platform (toast, a
         // pancake, a rösti) and a flat cut stay as they were laid; the rest may rock a little to rest.
@@ -1129,7 +1162,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const intoRice = !!w.rice && (p.layer ?? 0) === 0 && !platformDish;
         // (A leaf is soft: it settles into what is under it, the way a laid leaf flattens a little.)
         const sink = kind === 'soup' || intoRice ? ownHeight / 3 : p.part.form === 'leaf' ? 0.3 : p.part.form === 'crumble' ? 0.4 : kind === 'pool' || kind === 'mash' ? 0.12 : 0.03;
-        const level = ['mash', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg'].includes(p.part.form) || p.part.ingredient === 'tart' || p.part.form === 'skewer' || (!!idea.layout && (LIES_FLAT.has(p.part.form) || isComponent(p.part.ingredient)));
+        const level = ['mash', 'rosti', 'pancake', 'cake', 'pastry', 'toast', 'omelette', 'egg'].includes(p.part.form) || p.part.ingredient === 'tart' || p.part.form === 'skewer' || (!!idea.layout && (LIES_FLAT.has(p.part.form) || isComponent(p.part.ingredient)));
         void cx;
         void cz;
         const restOpts = { tilt: level ? 0 : flat ? 0.15 : 0.3, sink, add: false };
@@ -1445,17 +1478,26 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             yield;
             const p = placedOf.get(pieces);
             // (A pancake is the one planned stack: it stays as stacked.)
-            if (!p || SAUCE_PARTS.has(p.part.ingredient) || p.part.form === 'pancake') continue;
+            // (R11 Group 2, B2: nor is a crisp leaning on the dish: moved to a clean spot it lay alone on the ware.)
+            if (!p || SAUCE_PARTS.has(p.part.ingredient) || p.part.form === 'pancake' || p.part.ingredient === 'tuile') continue;
             // (In a rice bowl the rice holds what is set into it: only a flat cut, a wheel or a slice, is moved.)
             if (idea.ware === 'deep' && !['slice', 'wheel', 'leaf', 'strip', 'ribbon', 'shaving'].includes(p.part.form)) continue;
             const others = food.filter((_, j) => j !== i);
             const under = new Table(groundOnly.height.bind(groundOnly));
             for (const other of others) under.add(other);
             const r0 = restOf(pieces, under, offWare, leafDrop);
+            // (R11 Group 2, B2: a fillet on a mash swoosh is pressed into the mash until it is held along
+            // its sole, never moved off it: the swoosh's top is domed, so a level fillet touched its crest only.)
+            if (p.part.form === 'fillet' && riderOnMash(idea)) {
+              for (let k = 0; k < 8 && restOf(pieces, under, offWare, leafDrop).supported < 0.7; k++) for (const piece of pieces) piece.geometry.translate(0, -0.1, 0);
+              continue;
+            }
             // (A flat cut standing steep, against a bowl's wall or a neighbour, is laid flat again.)
             const flatCut0 = ['slice', 'wheel', 'leaf', 'strip', 'ribbon', 'shaving'].includes(p.part.form);
             const bx = boundsOf(pieces);
-            const steep = flatCut0 && p.size !== 'big' && bx.max.y - bx.min.y > 0.45 * Math.min(bx.max.x - bx.min.x, bx.max.z - bx.min.z) + 0.6;
+            // (R11 Group 2, B2: or tipped more than about 15 degrees, or with its far end up in the air: a
+            // teriyaki avocado slice stood diagonally over the rim with its box no taller than the rule allowed.)
+            const steep = flatCut0 && p.size !== 'big' && (bx.max.y - bx.min.y > 0.45 * Math.min(bx.max.x - bx.min.x, bx.max.z - bx.min.z) + 0.6 || isTipped(pieces, r0.widest));
             if (steep) {
               const flatter = flattened(pieces);
               pieces.forEach((piece, k) => (piece.geometry = flatter[k].geometry));
@@ -1630,6 +1672,42 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             }
           }
         }
+      // R11 Group 2 (B2): no flat cut rises on a tilt with its far end in the air (a teriyaki avocado
+      // slice stood diagonally over the bowl's rim): one tipped is laid flat about its middle and set
+      // down on what lies under it (traced dishes too).
+      let laidFlat = 0;
+      if (!served)
+        for (const [i, pieces] of food.entries()) {
+          const p = placedOf.get(pieces);
+          if (!p || !FLAT_FORMS.includes(p.part.form) || isComponent(p.part.ingredient) || p.part.ingredient === 'herb') continue;
+          yield;
+          const low = boundsOf(pieces).min.y;
+          const under = new Table(groundOnly.height.bind(groundOnly));
+          const lower = new Table(groundOnly.height.bind(groundOnly));
+          for (const [j, other] of food.entries()) {
+            if (j === i) continue;
+            under.add(other);
+            if (boundsOf(other).min.y < low + 0.05) lower.add(other);
+          }
+          if (!isTipped(pieces, restOf(pieces, under, offTheWare(idea.ware, w.floor, w.pieces)).widest)) continue;
+          const flat = flattened(pieces);
+          const dy = -clearance(flat, (x, z) => lower.height(x, z)) - 0.05;
+          const laid = posed(flat, { at: [0, dy, 0] });
+          if (idea.ware !== 'glass' && !onPlate(laid, w.floor)) continue;
+          pieces.forEach((piece, k) => (piece.geometry = laid[k].geometry));
+          laidFlat++;
+        }
+      // (What rested on a piece laid flat is set down onto it again: never left over air.)
+      for (let pass = 0; laidFlat && pass < 3; pass++) {
+        const { gaps } = yield* supportSteps(food, groundOnly);
+        let moved = false;
+        gaps.forEach((g, i) => {
+          if (!(g > 0.08 && g < 5)) return;
+          for (const piece of food[i]) piece.geometry.translate(0, -(g - 0.02), 0);
+          moved = true;
+        });
+        if (!moved) break;
+      }
       const height = food.reduce((most, pieces) => {
         const b = boundsOf(pieces);
         return Math.max(most, b.max.y - w.floor((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
@@ -1649,9 +1727,18 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         if (p.size === 'big' && !heroSeen) return ((heroSeen = true), []);
         return liftAbove(f, groundOnly) < 0.15 ? [`${p.part.ingredient}:${p.part.form}`] : [];
       });
+      // R11 Group 2 (B2): a crisp lying alone on the ware (not on or against the food) counts as loose.
+      const crispAlone = served ? [] : food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile' && liftAbove(f, groundOnly) < 0.15 && (nearestPair(f, food.filter((g) => g !== f && !SAUCE_PARTS.has(placedOf.get(g)?.part.ingredient ?? '')))?.gap ?? 9) > 0.3).map((f) => `tuile:${placedOf.get(f)!.part.form}`);
+      loosePieces.push(...crispAlone);
       LAST_QA.set(idea.id, {
         loosePieces,
+        crispAlone,
+        crisps: food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile').length,
         hovering: served ? [] : rests.filter(({ i }) => support.gaps[i] > 0.1).map(({ label, i }) => `${label} ${support.gaps[i].toFixed(2)}`),
+        tipped: restChecked.filter(({ f, r }) => {
+          const p = placedOf.get(f);
+          return !!p && FLAT_FORMS.includes(p.part.form) && !isComponent(p.part.ingredient) && p.part.ingredient !== 'herb' && isTipped(f, r.widest);
+        }).map(({ f, label, r }) => `${label} ${Math.round((tiltOf(f) * 180) / Math.PI)} deg, ${r.widest.toFixed(1)} cm air`),
         unsupported: restChecked.filter(({ r }) => r.supported < 0.6).map(({ label, r }) => `${label} ${Math.round(r.supported * 100)}%`),
         overhanging: restChecked.filter(({ r }) => r.outside > 0.4).map(({ label, r }) => `${label} ${Math.round(r.outside * 100)}%`),
         sauceOnFood: food.filter((f) => SAUCE_PARTS.has(placedOf.get(f)?.part.ingredient ?? '') && sauceOverFood(f, food.filter((g) => g !== f && !SAUCE_PARTS.has(placedOf.get(g)?.part.ingredient ?? '')))).map((f) => `${placedOf.get(f)!.part.ingredient}`),

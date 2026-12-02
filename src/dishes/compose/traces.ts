@@ -44,12 +44,14 @@ export const TRACES: Record<string, Trace> = {
   },
   'rosti-salmon-onion': {
     edge: [15, 340, 65, 300],
+    // (R11 Group 2, B2: the rösti is a round disc 12.5 cm across, traced as a 17 cm swoosh it came out
+    // 7.7 x 17; the salmon folds and the onion rings are set inside its rim.)
     layers: [
-      [['potato:mash', 'b', 175, 192, 17, 0]],
-      [['salmon:slice', 'm', 165, 158, 6, 30], ['salmon:slice', 'm', 197, 150, 6, -40], ['salmon:slice', 'm', 155, 186, 6, 80], ['salmon:slice', 'm', 192, 182, 6, -10], ['salmon:slice', 'm', 178, 146, 4.5, 60]],
-      [['onion:wheel', 's', 132, 142, 5, 0], ['onion:wheel', 's', 165, 112, 5, 0], ['onion:wheel', 's', 205, 117, 5, 0], ['onion:wheel', 's', 215, 165, 5.5, 0], ['onion:wheel', 's', 152, 165, 4.5, 0]],
+      [['potato:rosti', 'b', 177, 185, 12.5, 0]],
+      [['salmon:slice', 'm', 165, 182, 5, 30], ['salmon:slice', 'm', 190, 180, 5, -40], ['salmon:slice', 'm', 170, 196, 5, 80], ['salmon:slice', 'm', 188, 196, 5, -10]],
+      [['onion:wheel', 's', 160, 186, 3.2, 0], ['onion:wheel', 's', 190, 184, 3.2, 0], ['onion:wheel', 's', 176, 200, 3, 0]],
     ],
-    herbs: [6, 175, 140, 4],
+    herbs: [6, 177, 180, 3.5],
   },
   'pear-cheese-garlic': {
     edge: [10, 330, 65, 295],

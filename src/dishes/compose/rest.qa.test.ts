@@ -54,6 +54,7 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
         qa.hovering?.length ? `hovering ${qa.hovering.join(', ')}` : '',
         qa.overhanging?.length ? `off the ware ${qa.overhanging.join(', ')}` : '',
         qa.sauceOnFood?.length ? `sauce over food ${qa.sauceOnFood.join(', ')}` : '',
+        qa.tipped?.length ? `tipped ${qa.tipped.join(', ')}` : '',
       ].filter(Boolean);
       if (problems.length && !KNOWN.has(idea.id)) failing.push(`${idea.id}: ${problems.join('; ')}`);
     }

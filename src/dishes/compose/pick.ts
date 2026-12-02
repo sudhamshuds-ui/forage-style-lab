@@ -8,7 +8,7 @@ import { SKEWERS } from './elements';
 import { BODY, elementInfo } from './layout';
 import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass';
 import { composeLayoutPlan } from './layoutPlan';
-import { WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
+import { NAME_WORDS, WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
 import { layoutById, type LayoutId, type LayoutSpec } from './layouts';
 
 /**
@@ -69,6 +69,8 @@ export interface Slots {
   texture?: string;
   /** A drink's glass, from its world dish's looks note (R7). */
   glass?: GlassKind;
+  /** R11 Group 2 (B2): a sweet tart filled with a table ingredient made sweet (a tomato jam), never an empty-looking cream. */
+  filling?: { from: string; label: string };
   /** R10 Group 3: the spread on each toast (its colour family and its name in the caption). */
   spread?: { family: FamilyId; words: string };
   /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
@@ -124,9 +126,9 @@ const SWEETENED: Record<string, { kind: 'smear' | 'gel' | 'tuile'; family: Famil
   garlic: { kind: 'gel', family: 'honey', label: 'beads of garlic honey' },
   avocado: { kind: 'smear', family: 'avocado-flesh', label: 'an avocado mousse' },
   spinach: { kind: 'gel', family: 'lime-flesh', label: 'beads of green spinach syrup' },
-  romaine: { kind: 'gel', family: 'lime-flesh', label: 'beads of green syrup' },
-  cabbage: { kind: 'gel', family: 'lime-flesh', label: 'beads of green syrup' },
-  broccoli: { kind: 'gel', family: 'lime-flesh', label: 'beads of green syrup' },
+  romaine: { kind: 'gel', family: 'lime-flesh', label: 'beads of green romaine syrup' },
+  cabbage: { kind: 'gel', family: 'lime-flesh', label: 'beads of green cabbage syrup' },
+  broccoli: { kind: 'gel', family: 'lime-flesh', label: 'beads of green broccoli syrup' },
   mushroom: { kind: 'gel', family: 'caramel', label: 'beads of mushroom caramel' },
   potato: { kind: 'tuile', family: 'pastry', label: 'a candied potato crisp' },
   rice: { kind: 'tuile', family: 'pastry', label: 'a puffed rice crisp' },
@@ -679,6 +681,7 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   const sweet = isSweetDish(layout.id, course, choices.taste, ids);
   const made: DishComponent[] = [];
   let twist: Piece | undefined;
+  let filling: Slots['filling'];
   if (sweet) {
     const savoury = [...support, ...accent].filter((p) => !sweetPiece(p.id, p.form));
     // The twist is something with a presence (an egg, a slice of meat, a pepper strip), never a lone leaf.
@@ -712,6 +715,14 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
     const curdTart = hero.id === 'tart' && ['lemon-flesh', 'lime-flesh'].includes(hero.form);
     for (const id of inBase) if (ids.includes(id) && !SWEET_OK_TASTE(id) && !['eggs', 'rice', 'baguette', 'milk', 'butter'].includes(id) && !(curdTart && ['lemon', 'lime'].includes(id))) sweeten(id);
     if (ids.includes('eggs') && !made.some((c) => c.from === 'eggs') && !['tart', 'pancake-stack'].includes(layout.id) && hero.form !== 'custard' && twist?.id !== 'eggs') sweeten('eggs');
+    // R11 Group 2 (B2): a plain cream tart with a table ingredient made into a jam, a curd or a mousse is
+    // filled with it (a steak, bread and tomato tart read as empty pastry with three beads of jam).
+    const jam = hero.id === 'tart' && hero.form === 'cream' && !ids.includes('cheese') && !ids.includes('milk') ? made.find((c) => c.kind === 'gel' || c.kind === 'smear') : undefined;
+    if (jam) {
+      hero = { ...hero, form: jam.family };
+      made.splice(made.indexOf(jam), 1);
+      filling = { from: jam.from!, label: jam.label!.replace(/^(an? |beads of )/, '').replace(/^vanilla egg custard$/, 'egg custard') };
+    }
   }
 
   // Never drop an ingredient (the P0 list): one that found no part above joins as an accent in any
@@ -725,7 +736,7 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   }
   const dishCourse: Course = course === 'drink' ? 'snack' : course;
   const sauce = base.startsWith('pool:') ? base : chooseSauce(layout, ids, star, choices.taste, wild, isSweetDish(layout.id, course, choices.taste, ids));
-  return { layout, hero, support, accent, base, inBase, ware, course: dishCourse, star, sauce, sweet, made, twist };
+  return { layout, hero, support, accent, base, inBase, ware, course: dishCourse, star, sauce, sweet, made, twist, filling };
 }
 
 /**
@@ -1418,6 +1429,28 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   // R11 Group 2 (B1): the dish's construction, and at most LOOSE_CAP loose cut pieces beside the hero.
   const kind = LAYOUT_CONSTRUCTION[slots.layout.id];
   capLoose(slots, kind);
+  // R11 Group 2 (B2): at most one crisp (a tuile, a brittle) on a plate, and it leans on the dish (layoutPlan);
+  // a second one carrying a table ingredient is crumbled over it instead (toasted bread crumbs).
+  const crisps = components.filter((c) => c.kind === 'tuile');
+  if (crisps.length > 1) {
+    const keep = crisps.find((c) => c.label) ?? crisps[0];
+    for (const c of crisps) {
+      if (c === keep) continue;
+      components.splice(components.indexOf(c), 1);
+      if (c.label && c.from) components.push({ ...componentGarnish('gel', 'pastry', 9), label: `${c.label.replace(/^an? /, '').replace(/ (crisp|brittle|praline)$/, '')} crumbs`, from: c.from });
+    }
+  }
+  // R11 Group 2 (B2): a leafy green cooked into a savoury plate's sauce shows as a green purée swiped
+  // beside it (spinach in a citrus oil was never seen); the plate's plain swipe of sauce becomes it.
+  if (!slots.sweet && slots.layout.id !== 'glass-drink') {
+    const leafy = table.find((id) => ['spinach', 'romaine', 'cabbage', 'broccoli'].includes(id) && slots.inBase.includes(id) && !slots.base.endsWith(`:${id}`) && !components.some((c) => c.from === id) && ![slots.hero, ...slots.support, ...slots.accent].some((p) => p.id === id));
+    if (leafy) {
+      const label = `a swipe of ${NOUN[leafy] ?? leafy} purée`;
+      const plain = components.find((c) => c.kind === 'smear' && !c.label);
+      if (plain) Object.assign(plain, componentPiece('smear', 'green-gravy', 1, plain.place), { label, from: leafy });
+      else if (!slots.base.startsWith('soup:') && slots.base !== 'rice') components.push({ ...componentPiece('smear', 'green-gravy', 1, 'beside'), label, from: leafy });
+    }
+  }
   const construction = planConstruction(slots, kind, components);
   const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
   // R10 Group 3 (item m): the caption counts what is plated. The plate is planned here, and a group
@@ -1427,7 +1460,8 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57));
   // A world dish keeps its real name; its caption still says what is on the plate, and where from.
   const title = world ? world.name : made.title;
-  const description = world ? `${made.description.replace(/\.$/, '')}, the ${world.cuisine} way.` : made.description;
+  const said = nameEvery(title, made.description, table, components, slots);
+  const description = world ? `${said.replace(/\.$/, '')}, the ${world.cuisine} way.` : said;
   const heroes = [...table, ...table, ...table].slice(0, 3) as [string, string, string];
   const pieces = components.filter((c) => c.part).map((c) => c.part!);
   // On a platform, library cream sits with the toppings (on it); everything else beside.
@@ -1458,4 +1492,43 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     construction,
     world: world ? { id: world.id, cuisine: world.cuisine, region: world.region } : undefined,
   };
+}
+
+/**
+ * R11 Group 2 (B2): every table ingredient is named in the title or the caption (its name or its form
+ * word): one cooked into a component by its label ("a toasted bread crisp"), one filling a tart as its
+ * filling, one cooked into the sauce or the base as such. (A steak, bread and tomato tart named only
+ * the steak; spinach in a citrus oil was never said.)
+ */
+export function nameEvery(title: string, description: string, table: string[], components: DishComponent[], slots: Slots): string {
+  const text = () => `${title} ${description}`.toLowerCase();
+  const clauses: string[] = [];
+  const cooked: { how: string; nouns: string[] }[] = [];
+  for (const id of table) {
+    if (namedIn(text() + ' ' + clauses.join(' ') + ' ' + cooked.flatMap((c) => c.nouns).join(' '), id)) continue;
+    const c = components.find((k) => k.from === id && k.label);
+    if (c) clauses.push(c.label!);
+    else if (slots.filling?.from === id) clauses.push(`${/^[aeiou]/.test(slots.filling.label) ? 'an' : 'a'} ${slots.filling.label} filling`);
+    else if (TRAITS[id]) {
+      const sauce = SAUCE_WORDS[slots.base] ?? (slots.sauce !== 'none' ? SAUCE_WORDS[slots.sauce] : undefined);
+      const noun = NOUN[id] ?? id;
+      const how = slots.layout.id === 'skewer-platter' ? 'threaded on the skewers' : slots.base.startsWith('soup:') ? 'blended into the soup' : sauce ? `cooked into the ${sauce.replace(/^(an? |the )/, '')}` : 'cooked in';
+      const same = cooked.find((c) => c.how === how);
+      if (same) same.nouns.push(noun);
+      else cooked.push({ how, nouns: [noun] });
+    }
+  }
+  // (One clause per way of cooking in: "grape and pepper threaded on the skewers", never the phrase twice.)
+  for (const c of cooked) clauses.push(`${listOf(c.nouns)} ${c.how}`);
+  if (!clauses.length) return description;
+  // (Never a phrase twice: "finished with beads of green syrup, with beads of tomato jam" reads as tomato jam beads.)
+  const said = clauses.map((c) => (/^beads of /.test(c) ? `${c.replace(/^beads of /, '')} beads` : c));
+  return `${description.replace(/\.$/, '')}${description.includes(' with ') ? ', and' : ', with'} ${listOf(said)}.`;
+}
+
+/** Whether a caption names a table ingredient (its own name, or a form word that means it: mash for potato). */
+export function namedIn(text: string, id: string): boolean {
+  const words = NAME_WORDS[id];
+  const noun = (NOUN[id] ?? id).toLowerCase();
+  return text.includes(noun) || text.includes(id) || (!!words && words.test(text));
 }

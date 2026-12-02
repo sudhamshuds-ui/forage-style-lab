@@ -217,6 +217,9 @@ export function elementLooks(part: Part, seared: boolean): RoleLook[] {
     case 'potato:mash':
       // Never seared brown: mash stays vibrant yellow-white (item 9).
       return [{ role: id, family: 'mash', skin: { ...SAUCE_SKIN, amount: 0.4 } }];
+    case 'potato:rosti':
+      // Golden and crisp, browned at the edge (never the pale mash).
+      return [{ role: id, family: 'fries', skin: { ...FLESH_SKIN, pale: '#fbd77e', green: roastHex(0.5), seared: 0.55 } }];
     case 'milk:mash':
       return [{ role: id, family: 'cream', skin: { ...SAUCE_SKIN, amount: 0.4 } }];
     case 'avocado:half':
@@ -1139,6 +1142,10 @@ export function makeElement(part: Part, random: () => number, seed: number): For
       return [{ role, geometry: swoosh(random) }];
     case 'milk:mash':
       return mound(role, random, 4.2, 2.4);
+    case 'potato:rosti':
+      // R11 Group 2 (B2): a rösti is a round, flat, golden disc about 12.5 cm across and a centimetre
+      // thick, its top a little crisp and uneven (traced from the 17 cm swoosh it came out 7.7 x 17).
+      return mound(role, random, 6.25, 1.0, 0.15);
     case 'avocado:half': {
       const body = bodyField('avocado', random);
       const g = cutBody(body, [[new Vector3(0, 0, 1), 0]], { reach: 5.3, depth: 3, rounding: 0.3 });

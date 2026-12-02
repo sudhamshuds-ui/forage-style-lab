@@ -175,6 +175,9 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       return { shape: 'rect', w: 8, h: 11, group: 'pair', shrinks: false };
     case 'smash':
       return { shape: 'circle', r: 4.0, group: 'pair', shrinks: false };
+    case 'rosti':
+      // (R11 Group 2, B2: a rösti is a round flat disc about 12.5 cm across, never a long swoosh.)
+      return { shape: 'circle', r: 6.25, group: 'pair', shrinks: false };
     case 'mash':
       // (R10 Group 3: potato mash is a swoosh, about 11 x 5 cm.)
       if (ingredient === 'potato') return { shape: 'rect', w: 5, h: 11, group: 'pair', shrinks: false };

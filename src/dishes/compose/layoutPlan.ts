@@ -230,6 +230,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     }
     heroDiscs.push({ c: heroAt, r: packR(heroInfo, heroScale) * 0.97 });
   } else {
+    // (R11 Group 2, B2: a fillet laid on a mash swoosh lies along it, wholly on it: the swoosh is
+    // spread a little longer to hold it, never half on the mash and half on the plate or a crisp.)
+    if (riderOnMash(idea)) heroScale *= 1.14;
     const group = arrange(heroInfo.group, hero.count, heroInfo, heroScale, random);
     let reach = 0;
     group.forEach((p) => (reach = Math.max(reach, Math.hypot(p.at[0], p.at[1]) + footprint(heroInfo, heroScale))));
@@ -280,7 +283,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     const part = readPart(g.text);
     const info = elementInfo(part.ingredient, part.form);
     // Toppings on a platform are cut to fit it: several side by side across a tart or a toast.
-    const onTop = platform && idea.ware !== 'glass' && !['quenelle', 'smear', 'tuile', 'puree'].includes(part.ingredient);
+    // (R11 Group 2, B2: a crisp, a tuile or a brittle, lies across the top of the dish or leans into it,
+    // never alone on the ware: on a platform it is a topping like the others.)
+    const onTop = platform && idea.ware !== 'glass' && !['quenelle', 'smear', 'puree'].includes(part.ingredient);
     const cap = onTop ? Math.min(R * 0.34, heroR * (g.size === 'medium' ? 0.62 : 0.4)) : idea.ware === 'deep' ? R * 0.5 : g.size === 'medium' ? R * 0.34 : R * 0.24;
     // On a platform the whole bunch must fit inside its edge: each piece is sized so the bunch's
     // area is about two thirds of the platform's (never the usual floor of 45%).
@@ -290,7 +295,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       return Math.min(tier, (tier * Math.min(cap, each)) / Math.max(0.1, footprint(info, tier)));
     };
     // True size everywhere but by a glass (its garnish is cut small); a platform holds what fits.
-    const scale = idea.ware === 'glass' ? fitWare(tier, info, cap) : 1;
+    // (R11 Group 2, B2: a fillet on a mash swoosh is cut a portion shorter, to lie wholly on it.)
+    const rider = platform && hero.form === 'mash' && part.form === 'fillet';
+    const scale = idea.ware === 'glass' ? fitWare(tier, info, cap) : rider ? 0.84 : 1;
     void fitTop;
     const shape = shapeFor(info, scale);
     const r = shape.r + shape.half;
@@ -298,8 +305,14 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     // A quenelle, a smear, a tuile or a puree goes beside a platform on the plate, never on it
     // (a tart's ice cream sits next to the slice).
     // (R8: a sliced steak is fanned over the sauce beside the mash, never perched on top of it.)
-    const besidePlatform = ['quenelle', 'smear', 'tuile', 'puree'].includes(part.ingredient) || part.form === 'steak';
-    if (platform && idea.ware !== 'glass' && !besidePlatform) {
+    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || part.form === 'steak';
+    if (part.ingredient === 'tuile' && idea.ware !== 'glass') {
+      // (R11 Group 2, B2: the crisp is laid over the dish's middle, on the food, to lean on the hero, the
+      // scoop or the topping it lands on: never alone on the ware.)
+      const tall = placed.filter((q) => q.size === 'big' || q.size === 'medium' || q.part.ingredient === 'quenelle' || q.part.ingredient === 'whip');
+      const c = tall.length ? [tall.reduce((a, q) => a + q.at[0], 0) / tall.length, tall.reduce((a, q) => a + q.at[1], 0) / tall.length] : heroCentre;
+      spots = [{ at: [c[0] + signed(random) * 0.6, c[1] + signed(random) * 0.6], angle: random() * 360 }];
+    } else if (platform && idea.ware !== 'glass' && !besidePlatform) {
       // Toppings on the platform: support spread over it, accents round its edge, all on top.
       const edge = heroR * 0.86;
       // On the platform itself, never in a gap between two slices of toast or over the board
@@ -337,6 +350,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
         const seat = heroDiscs.reduce((best, d) => (Math.hypot(d.c[0] - heroCentre[0], d.c[1] - heroCentre[1]) - d.r < Math.hypot(best.c[0] - heroCentre[0], best.c[1] - heroCentre[1]) - best.r ? d : best), heroDiscs[0]);
         const onSeat = inside(heroCentre, shape.r + shape.half) ? heroCentre : seat.c;
         const first = { at: [onSeat[0] + signed(random) * 0.4, onSeat[1] + signed(random) * 0.4] as [number, number], angle: random() * 360 };
+        // (R11 Group 2, B2: the fillet lies along the swoosh, on its middle; the swoosh is built running
+        // across at a turn of 0, a fillet front to back, so a quarter turn between them.)
+        if (rider) (first.at = [heroCentre[0], heroCentre[1]]), (first.angle = (placed.find((q) => q.size === 'big')?.angle ?? 0) + 90 + signed(random) * 4);
         top.push(...discsAt(shape, first.at, first.angle, isFlat(part)));
         spots = [first, ...grow(top, part.count - 1, shape, heroCentre, inside, isFlat(part), random)];
       } else {
@@ -356,7 +372,8 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random, idea.ware === 'deep', info.group === 'fan' && isFlat(part));
     }
     spots.forEach(({ at, angle }, k) => {
-      placed.push({ part, size: g.size, scale, at, angle, index: gi * 20 + k, layer: g.layer });
+      // (A crisp goes down last, onto what is already there.)
+      placed.push({ part, size: g.size, scale, at, angle, index: gi * 20 + k, layer: part.ingredient === 'tuile' && idea.ware !== 'glass' ? g.layer + 1 : g.layer });
     });
   });
 
@@ -400,4 +417,10 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     base: { kind: baseKind, what: baseWhat, at: baseAt, r: baseR },
     herbs,
   };
+}
+
+/** R11 Group 2 (B2): a potato mash swoosh carrying a fillet on top (the fillet lies along it). */
+export function riderOnMash(idea: DishIdea): boolean {
+  const hero = readPart(idea.big);
+  return hero.form === 'mash' && hero.ingredient === 'potato' && idea.medium.some((text) => readPart(text).form === 'fillet');
 }
