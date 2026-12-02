@@ -21,6 +21,7 @@ import { layoutById } from './layouts';
 import { PLATFORM_FORMS } from './layoutPlan';
 import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
+import { BUILT_FORMS, HOLDING } from './construction';
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
@@ -688,6 +689,8 @@ export interface LayoutReport {
   overhanging?: string[];
   /** R11 (1a): sauce (a smear, a puree) laid over another ingredient instead of on the ware. */
   sauceOnFood?: string[];
+  /** R11 Group 2 (B1): table ingredients' cut pieces lying loose straight on the ware or its sauce, beside the hero. */
+  loosePieces?: string[];
 }
 
 export interface Cohesion {
@@ -1138,7 +1141,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const allowance = platformForm ? 0.3 : stackAllowance(p);
         // (R11, 1a: a smear or a puree lies on the ware itself, never over another ingredient.)
         const fits = (candidate: FormPiece[]) =>
-          (!loose || p.part.form === 'pancake' || liftAbove(candidate, base) <= allowance) && (idea.ware === 'glass' || onPlate(candidate, w.floor)) && (!SAUCE_PARTS.has(p.part.ingredient) || liftAbove(candidate, groundOnly) < 0.1);
+          (!loose || p.part.form === 'pancake' || liftAbove(candidate, base) <= allowance) && (idea.ware === 'glass' || onPlate(candidate, w.floor)) && (!SAUCE_PARTS.has(p.part.ingredient) || (liftAbove(candidate, groundOnly) < 0.1 && !sauceOverFood(candidate, food)));
         // (Spots are tried level, which is quick; the one chosen is then let rock to rest.)
         // (It sinks only into the ground it lies on, rice, soup, sauce: on another piece it rests.)
         const at = (dx: number, dz: number, rock = false) => {
@@ -1541,8 +1544,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const tower1 = food.filter(settleTower).length;
         // (R11 Group 2, A1: on a platform, a topping moved in onto its tart may leave the cream or the
         // scoop beside it up to a centimetre away; that is not the dish breaking apart.)
-        const spread = platformDish ? Math.max(1, gap0) : Math.max(0.45, gap0);
-        if (gap1 > spread + 0.02 || deep1 > deep0 + 0.02 || sunk1 > sunk0 || tower1 > tower0)
+        const spread = platformDish && !idea.world ? Math.max(1, gap0) : Math.max(0.45, gap0);
+        // (In a rice bowl a cut moved in off the rim may touch the hero, up to 0.4 cm in: a slice laid against it.)
+        if (gap1 > spread + 0.02 || deep1 > Math.max(deep0 + 0.02, idea.ware === 'deep' ? 0.4 : 0) || sunk1 > sunk0 || tower1 > tower0)
           food.forEach((pieces, i) => pieces.forEach((piece, k) => (piece.geometry = before[i][k])));
       }
       // (R8: a leaf tucked under another at one end hung over air at the other, 0.3 cm up; the
@@ -1635,7 +1639,18 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       const rests = food.map((f, i) => ({ f, i, label: `${placedOf.get(f)?.part.ingredient ?? f[0]?.role}:${placedOf.get(f)?.part.form ?? ''}`, r: restOf(f, ((t) => (food.forEach((g, j) => j !== i && t.add(g)), t))(new Table(groundOnly.height.bind(groundOnly))), offTheWare(idea.ware, w.floor, w.pieces), kind === 'leaves' ? 1.2 : 0.5) }));
       const restChecked = served ? [] : rests;
       const support = yield* supportSteps(food, groundOnly);
+      // R11 Group 2 (B1): the loose cut pieces: a table ingredient's cut lying straight on the ware or
+      // its sauce (not in rice, a soup or leaves, not on the hero or a platform), the hero's first piece aside.
+      const ckind = idea.construction?.kind;
+      let heroSeen = false;
+      const loosePieces = !ckind || served || HOLDING.includes(ckind) ? [] : food.flatMap((f) => {
+        const p = placedOf.get(f);
+        if (!p || isComponent(p.part.ingredient) || SAUCE_PARTS.has(p.part.ingredient) || ['herb', 'whip', 'tart', 'puree', 'quenelle'].includes(p.part.ingredient) || BUILT_FORMS.includes(p.part.form)) return [];
+        if (p.size === 'big' && !heroSeen) return ((heroSeen = true), []);
+        return liftAbove(f, groundOnly) < 0.15 ? [`${p.part.ingredient}:${p.part.form}`] : [];
+      });
       LAST_QA.set(idea.id, {
+        loosePieces,
         hovering: served ? [] : rests.filter(({ i }) => support.gaps[i] > 0.1).map(({ label, i }) => `${label} ${support.gaps[i].toFixed(2)}`),
         unsupported: restChecked.filter(({ r }) => r.supported < 0.6).map(({ label, r }) => `${label} ${Math.round(r.supported * 100)}%`),
         overhanging: restChecked.filter(({ r }) => r.outside > 0.4).map(({ label, r }) => `${label} ${Math.round(r.outside * 100)}%`),

@@ -3,6 +3,7 @@ import { TRAITS, heroPriority } from '../../ingredients/traits';
 import type { FamilyId } from '../../ingredients/families';
 import type { DishIdea } from '../catalog';
 import { componentGarnish, componentPiece, isComponent, type DishComponent } from './components';
+import { BUILT_FORMS, HOLDING, LAYOUT_CONSTRUCTION, LOOSE_CAP, PLATFORM_KINDS, type Construction, type ConstructionKind } from './construction';
 import { SKEWERS } from './elements';
 import { BODY, elementInfo } from './layout';
 import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass';
@@ -1116,6 +1117,66 @@ function fitToPlan(slots: Slots, components: DishComponent[], seed: number): Slo
   return { ...slots, support: slots.support.map(fit), accent: slots.accent.map(fit) };
 }
 
+/** A table ingredient's cut piece that lies loose on the ware in a plated dish (never a built form or a component). */
+const looseCut = (p: Piece) => !isComponent(p.id) && !['whip', 'tart', 'puree', 'quenelle'].includes(p.id) && !BUILT_FORMS.includes(p.form);
+
+/** The loose cut pieces a plated construction lays straight on the ware: the hero's beyond its first, the rest. */
+export function plannedLoose(slots: Pick<Slots, 'hero' | 'support' | 'accent'>, kind: ConstructionKind): number {
+  if (HOLDING.includes(kind) || PLATFORM_KINDS.includes(kind) || kind === 'skewer') return 0;
+  const hero = looseCut(slots.hero) ? slots.hero.count - 1 : 0;
+  return hero + [...slots.support, ...slots.accent].filter(looseCut).reduce((sum, p) => sum + p.count, 0);
+}
+
+/**
+ * The loose-piece cap (R11 Group 2, B1): a plated dish lays at most LOOSE_CAP cut pieces straight on
+ * the ware beside its hero, and never three ingredients each as its own loose pile. The biggest
+ * group gives a piece first (never below one); a third loose ingredient is cooked into the sauce
+ * (it stays in the dish, named in the caption, never dropped).
+ */
+function capLoose(slots: Slots, kind: ConstructionKind): void {
+  if (plannedLoose(slots, kind) === 0) return;
+  const loosePiles = () => [...(looseCut(slots.hero) ? [slots.hero] : []), ...[...slots.support, ...slots.accent].filter(looseCut)];
+  while (new Set(loosePiles().map((p) => p.id)).size >= 3) {
+    const last = [...slots.accent, ...slots.support].filter(looseCut).pop()!;
+    for (const list of [slots.support, slots.accent]) if (list.includes(last)) list.splice(list.indexOf(last), 1);
+    if (!slots.support.concat(slots.accent).some((p) => p.id === last.id)) slots.inBase.push(last.id);
+  }
+  for (let guard = 0; guard < 40 && plannedLoose(slots, kind) > LOOSE_CAP; guard++) {
+    // (Pepper stays two strips at least: one strip reads as a stray, the P2 fix list.)
+    const least = (p: Piece) => (p.id === 'pepper' ? 2 : 1);
+    const most = [...slots.support, ...slots.accent].filter((p) => looseCut(p) && p.count > least(p)).sort((a, b) => b.count - a.count)[0];
+    if (most) most.count--;
+    else if (looseCut(slots.hero) && slots.hero.count > 1) slots.hero.count--;
+    else break;
+  }
+}
+
+/** The dish's construction plan (R11 Group 2, B1): base, hero, binder and finish, in words. */
+export function planConstruction(slots: Slots, kind: ConstructionKind, components: DishComponent[]): Construction {
+  const [bk, bw = ''] = slots.base.split(':');
+  const words = (w: string) => w.replace(/-/g, ' ');
+  const heroPart = `${slots.hero.id}:${slots.hero.form}`;
+  const topping = slots.support[0] ?? slots.accent[0];
+  const PLATFORM_BASE: Partial<Record<ConstructionKind, string>> = { toast: 'toast', tart: 'pastry shell', pancakes: 'pancake stack', 'pressed-mash': 'mash', omelette: 'omelette', bake: 'baking dish' };
+  const base =
+    PLATFORM_BASE[kind] ??
+    (bk === 'rice' ? 'rice' : bk === 'leaves' ? `${bw} leaves` : bk === 'soup' ? `${words(bw)} soup` : bk === 'mash' ? (bw === 'risotto' ? 'creamy rice' : 'mash') : bk === 'drink' ? 'the drink' : kind === 'skewer' && bk === 'pool' ? `${words(bw)} pool` : '');
+  const hero = ['toast', 'tart', 'pancakes'].includes(kind) && topping ? `${topping.id}:${topping.form}` : heroPart;
+  const sauceWords = slots.sauce.startsWith('pool:') ? `${words(slots.sauce.slice(5))} sauce` : slots.sauce !== 'none' ? words(slots.sauce) : '';
+  const binder =
+    slots.glaze ? 'glaze' :
+    kind === 'toast' ? slots.spread?.words ?? (sauceWords || 'olive oil') :
+    kind === 'tart' ? `${words(slots.hero.form)} filling` :
+    kind === 'pancakes' ? 'syrup' :
+    kind === 'tossed-salad' ? 'dressing' :
+    kind === 'soup' ? 'cream' :
+    kind === 'drink' ? 'ice' :
+    sauceWords;
+  const garnish = components.find((c) => ['microherb', 'ring', 'crumble', 'whipped-cream', 'quenelle', 'tuile', 'oil-dot', 'gel'].includes(c.kind));
+  const finish = garnish ? garnish.label ?? words(garnish.kind) : slots.layout.savoryGarnish && !slots.sweet ? 'herbs' : '';
+  return { kind, base, hero, binder, finish };
+}
+
 /** Number words for captions (R10 Group 3, item m: the caption counts what is on the plate). */
 const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export const numberWord = (n: number) => NUMBER[n] ?? String(n);
@@ -1309,6 +1370,9 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
       if (p.id === 'onion' && p.form === 'wheel') p.count = 1;
     }
   finishForms(slots, table, world, random);
+  // (R11 Group 2, A1: a rice bowl has room on its rice for one wheel beside the hero; a second rode
+  // up on the hero and read as floating.)
+  if (slots.layout.id === 'rice-bowl') for (const p of [...slots.support, ...slots.accent]) if (p.form === 'wheel' && ['tomato', 'onion', 'orange'].includes(p.id)) p.count = 1;
   // R10 Group 3 (item i): a rice bowl gets plated layers and colour, never one microherb: spring
   // onion and chilli over it, and from the dish's looks note sesame, peas and carrot (a jollof).
   if ((slots.layout.id === 'rice-bowl' || slots.ware === 'deep') && !slots.sweet) {
@@ -1351,6 +1415,10 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     const n = natural[slots.hero.form];
     if (n && n > 1 && !['bowl', 'deep'].includes(slots.ware)) slots.hero.count = n;
   }
+  // R11 Group 2 (B1): the dish's construction, and at most LOOSE_CAP loose cut pieces beside the hero.
+  const kind = LAYOUT_CONSTRUCTION[slots.layout.id];
+  capLoose(slots, kind);
+  const construction = planConstruction(slots, kind, components);
   const part = (p: Piece) => `${p.id}:${p.form}${p.count > 1 ? `*${p.count}` : ''}`;
   // R10 Group 3 (item m): the caption counts what is plated. The plate is planned here, and a group
   // the plan could only fit in part is cut to what it laid, before a word is written.
@@ -1387,6 +1455,7 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     glass: slots.glass,
     spread: slots.spread?.family,
     glaze: slots.glaze,
+    construction,
     world: world ? { id: world.id, cuisine: world.cuisine, region: world.region } : undefined,
   };
 }

@@ -48,6 +48,8 @@ export interface DishIdea {
   spread?: import('../ingredients/families').FamilyId;
   /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
   glaze?: string;
+  /** R11 Group 2: how the generated dish is built (base, hero, binder, finish; construction.ts). */
+  construction?: import('./compose/construction').Construction;
 }
 
 const d = (id: string, title: string, heroes: [string, string, string], course: DishIdea['course'], ware: DishIdea['ware'], base: string, big: string, medium: string[], small: string[], description: string): DishIdea => ({ id, title, heroes, course, ware, base, big, medium, small, description });
