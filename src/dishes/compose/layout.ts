@@ -595,3 +595,51 @@ function relax(placed: Placed[], limit: number, centre: [number, number] = [0, 0
     if (!moved) break;
   }
 }
+
+/** The cuts that are laid in rows and fans (R11, 1d). */
+export const SLICE_FORMS = new Set(['slice', 'wheel', 'coin', 'round', 'ribbon', 'shaving']);
+
+/**
+ * Slices of one ingredient in a row or fan, each turned its own way (R11, 1d): never one rotation
+ * shared down a row and never a neighbour flipped exactly round (a copy). A seeded start turn per
+ * dish, then a seeded 8 to 18 degree turn per slice, mostly alternating so the row keeps its order
+ * with a small sway; a neighbour within 3 degrees of a half turn is turned 11 more.
+ * Returns a copy; the plan given is left as it was.
+ */
+export function varySlices(placed: Placed[], seed: number): Placed[] {
+  const random = seededRandom((seed ^ 0x51ce) >>> 0);
+  const out = placed.map((p) => ({ ...p }));
+  const groups = new Map<string, Placed[]>();
+  for (const p of out) {
+    if (!SLICE_FORMS.has(p.part.form)) continue;
+    const key = `${p.part.ingredient}:${p.part.form}:${p.layer ?? -1}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(p);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 3) continue;
+    group.sort((a, b) => a.index - b.index);
+    const start = signed(random) * 20;
+    let sign = random() < 0.5 ? -1 : 1;
+    for (const p of group) {
+      p.angle += start + sign * (8 + random() * 10);
+      if (random() < 0.75) sign = -sign;
+    }
+    // (Should every neighbour still lie within 5 degrees of the last, every other one turns 12 more.)
+    const turn = (k: number) => {
+      const d = (((group[k].angle - group[k - 1].angle) % 360) + 360) % 360;
+      return Math.min(d, 360 - d);
+    };
+    if (group.slice(1).every((_, k) => turn(k + 1) <= 5)) group.forEach((p, k) => (p.angle += k % 2 ? 12 : 0));
+    for (let k = 1; k < group.length; k++) {
+      const d = (((group[k].angle - group[k - 1].angle) % 360) + 360) % 360;
+      if (Math.abs(d - 180) < 3) group[k].angle += 11;
+    }
+  }
+  return out;
+}
+
+/** The turn (degrees, 0 to 180) between two neighbours, and how near it is to a half turn. */
+export function yawSteps(group: Placed[]): number[] {
+  const sorted = [...group].sort((a, b) => a.index - b.index);
+  return sorted.slice(1).map((p, k) => (((p.angle - sorted[k].angle) % 360) + 360) % 360);
+}

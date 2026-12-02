@@ -1,5 +1,6 @@
 import { ROAST, roastHex } from '../../shading/roastRamp';
 import { BufferAttribute, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, Vector2, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { relaxOnSurface, surfaceNets } from '../../ingredients/forms/kit/surfaceNets';
 import { roundedIntersection } from '../../ingredients/forms/kit/wedge';
 import { leafPiece } from '../../ingredients/forms/kit/stemLeaf';
@@ -1186,13 +1187,42 @@ export function makeElement(part: Part, random: () => number, seed: number): For
       return settle(posed([{ role, geometry: g }], { turn: Math.PI / 2 }));
     }
     case 'milk:pancake': {
-      const field: Field = (x, y, z) => roundBox(Math.max(Math.hypot(x, z) - 6, Math.abs(y) - 0.4), 0.35) + 0.05 * Math.sin(x * 1.3 + z);
-      const g = cutBody(field, [], { reach: 6.6, depth: 0.4, rounding: 0 });
+      // R11 (1c): turned on a lathe, a smooth rounded rim (the surface-nets grid, a cell a third of
+      // its thickness, cut the rim into a saw). A soft dome on top, a seeded gentle wobble round it.
+      const R = 6;
+      const H = 0.8;
+      const e = H / 2;
+      const profile: Vector2[] = [];
+      for (let i = 0; i <= 8; i++) profile.push(new Vector2(((R - e) * i) / 8, 0.012 * (i / 8) ** 2));
+      for (let i = 1; i < 24; i++) {
+        const a = -Math.PI / 2 + (i / 24) * Math.PI;
+        // A rounded edge, a little squarer than a half circle.
+        const c = Math.cos(a);
+        const sn = Math.sin(a);
+        profile.push(new Vector2(R - e + e * Math.sign(c) * Math.abs(c) ** 0.8, e + e * Math.sign(sn) * Math.abs(sn) ** 0.85));
+      }
+      for (let i = 8; i >= 0; i--) profile.push(new Vector2(((R - e) * i) / 8 + (i === 0 ? 0.0001 : 0), H + 0.07 * (1 - (i / 8) ** 2)));
+      profile[0].x = 0.0001;
+      const g = new LatheGeometry(profile, 120);
+      const lobes: [number, number, number][] = [[2, 0.012, random() * 6], [3, 0.014, random() * 6], [5, 0.008, random() * 6]];
       const pos = g.getAttribute('position');
-      const uv = g.getAttribute('uv') as BufferAttribute;
-      // Golden on top and underneath, pale round its edge.
-      for (let i = 0; i < pos.count; i++) uv.setX(i, Math.min(1.2, Math.hypot(pos.getX(i), pos.getZ(i)) / 6));
-      return settle([{ role, geometry: g }]);
+      const uv = new Float32Array(pos.count * 2);
+      const own = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        const a = Math.atan2(z, x);
+        const k = 1 + lobes.reduce((sum, [n, amount, phase]) => sum + amount * Math.cos(n * a + phase), 0);
+        pos.setXYZ(i, x * k, pos.getY(i), z * k);
+        // Golden on top and underneath, pale round its edge.
+        uv[2 * i] = Math.min(1.2, Math.hypot(x, z) / R);
+        own.set([x * k, pos.getY(i), z * k], 3 * i);
+      }
+      g.setAttribute('uv', new BufferAttribute(uv, 2));
+      g.setAttribute('ownPos', new BufferAttribute(own, 3));
+      g.deleteAttribute('normal');
+      // (The lathe's seam welded, so the rim shades as one smooth band.)
+      return settle([{ role, geometry: mergeVertices(g, 1e-4) }]);
     }
     case 'cabbage:roll': {
       // A stuffed cabbage leaf, rolled: a plump soft log, its leaf wrinkles running round it.

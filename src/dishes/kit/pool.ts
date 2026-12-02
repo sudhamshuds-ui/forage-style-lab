@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 
 /**
  * Sauce: a pool of something poured on a plate (tomato jam, a glaze, a lime foam, brown butter).
@@ -75,4 +75,79 @@ export function pool(o: PoolOptions): BufferGeometry {
 /** A wobbly outline: a base radius with a few soft lobes (seeded by the phases given). */
 export function wobble(radius: number, lobes: [number, number, number][]): (angle: number) => number {
   return (a) => radius * (1 + lobes.reduce((sum, [k, amount, phase]) => sum + amount * Math.cos(k * a + phase), 0));
+}
+
+/**
+ * A drip of syrup running down a side (R11, 1c): a soft tube along `path`, its radius at each
+ * point from `radius`, a little flattened against the surface it runs on (`outward` is the
+ * surface's outward direction at each point), closed at both ends with rounded caps.
+ * Thin where it leaves the pool, thicker toward its bead at the bottom.
+ */
+export function drip(path: Vector3[], radius: number[], outward: Vector3[], sides = 14): BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  const n = path.length;
+  const ring = (centre: Vector3, t: Vector3, out: Vector3, r: number, v: number) => {
+    // The ring's frame: across the surface (side) and out from it.
+    // (Outward made square to the path, so the frame never folds where the drip turns over the rim.)
+    const o = out.clone().addScaledVector(t, -out.dot(t));
+    if (o.lengthSq() < 1e-6) o.set(0, 1, 0).addScaledVector(t, -t.y);
+    o.normalize();
+    const side = new Vector3().crossVectors(t, o).normalize();
+    for (let j = 0; j < sides; j++) {
+      const a = (j / sides) * Math.PI * 2;
+      // Wider across than out (a drip lies flat against what it runs on).
+      const p = centre.clone().addScaledVector(side, Math.cos(a) * r * 1.25).addScaledVector(o, Math.sin(a) * r * 0.8);
+      positions.push(p.x, p.y, p.z);
+      uvs.push(0.95, v);
+    }
+  };
+  const tangent = (i: number) => path[Math.min(n - 1, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize();
+  // The top cap, the rings along the path, the bottom cap (a half dome of shrinking rings).
+  const capRings = 4;
+  let rings = 0;
+  const t0 = tangent(0);
+  for (let k = capRings; k >= 1; k--) {
+    const a = (k / capRings) * (Math.PI / 2);
+    ring(path[0].clone().addScaledVector(t0, -Math.sin(a) * radius[0]), t0, outward[0], Math.max(0.004, Math.cos(a) * radius[0]), 0);
+    rings++;
+  }
+  for (let i = 0; i < n; i++) {
+    ring(path[i], tangent(i), outward[i], radius[i], i / (n - 1));
+    rings++;
+  }
+  const tn = tangent(n - 1);
+  for (let k = 1; k <= capRings; k++) {
+    const a = (k / capRings) * (Math.PI / 2);
+    ring(path[n - 1].clone().addScaledVector(tn, Math.sin(a) * radius[n - 1]), tn, outward[n - 1], Math.max(0.004, Math.cos(a) * radius[n - 1]), 1);
+    rings++;
+  }
+  for (let i = 0; i + 1 < rings; i++)
+    for (let j = 0; j < sides; j++) {
+      const a = i * sides + j;
+      const b = i * sides + ((j + 1) % sides);
+      const c = (i + 1) * sides + ((j + 1) % sides);
+      const d = (i + 1) * sides + j;
+      index.push(a, d, c, a, c, b);
+    }
+  // The two tips, closed.
+  const top = positions.length / 3;
+  const p0 = path[0].clone().addScaledVector(t0, -radius[0]);
+  positions.push(p0.x, p0.y, p0.z);
+  uvs.push(0.95, 0);
+  const bottom = top + 1;
+  const p1 = path[n - 1].clone().addScaledVector(tn, radius[n - 1]);
+  positions.push(p1.x, p1.y, p1.z);
+  uvs.push(0.95, 1);
+  const last = (rings - 1) * sides;
+  for (let j = 0; j < sides; j++) {
+    index.push(top, j, (j + 1) % sides);
+    index.push(bottom, last + ((j + 1) % sides), last + j);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
+  g.setIndex(index);
+  return g;
 }
