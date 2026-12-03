@@ -997,7 +997,21 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
    * Off the wall the nearest way in: straight toward the middle, or, where that leaves it sunk in a
    * neighbour (as the layout's own check reads it), a little to one side. `settle` sets it down after.
    */
+  /**
+   * A piece in the middle wider than the bowl's floor cannot slide in: it rests higher, on the
+   * sloped wall, and what is stacked on it comes up with it.
+   */
+  const upWall = (b: Body, bowl: BowlWall) => {
+    const above = bodies.filter((o) => o !== b && o.rule.move && o.min.y >= b.min.y + 0.05 && o.max.x >= b.min.x && o.min.x <= b.max.x && o.max.z >= b.min.z && o.min.z <= b.max.z);
+    let up = 0;
+    while (up < 3 && throughWall(b, bowl).worst > 0.1) {
+      shift(b, 0, 0.05, 0);
+      up += 0.05;
+    }
+    for (const o of above) shift(o, 0, up, 0);
+  };
   const offWall = (b: Body, bowl: BowlWall, settle: () => void) => {
+    if (Math.hypot(centre[0] - b.com.x, centre[1] - b.com.z) < 0.3) return upWall(b, bowl);
     const c0 = Math.max(coarseDepth(bodies, b), 0.9);
     const from = b.com.clone();
     const undo = snapshot(b);
