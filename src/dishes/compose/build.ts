@@ -1651,7 +1651,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       // lifted until it rests on it, the deeper of the two first; then set down again if that
       // left it over air.
       // (The catalogue's own dishes only: a generated dish lays a piece again rather than stack it.)
-      if (!idea.layout && !idea.base.startsWith('soup:')) {
+      // (R11 Group 2, B2: and a stew, whose chunks sank into each other as they sank into the sauce.)
+      if ((!idea.layout && !idea.base.startsWith('soup:')) || idea.layout === 'stew-bowl') {
         for (let round = 0; round < 40; round++) {
           yield;
           const { depths } = yield* supportSteps(food, groundOnly);

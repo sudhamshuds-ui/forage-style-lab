@@ -1127,6 +1127,10 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
 /** A short dish name in sentence case and one sentence for the card (no em dashes). */
 export function titleDish(slots: Slots, cooked: boolean, components: DishComponent[] = [], random: () => number = () => 0): { title: string; description: string } {
   const together = cookedWords(slots, components, random);
+  // (A dish name is at least three words: a short one gets the cooking in front, "creamy mushroom risotto".)
+  const how: Partial<Record<LayoutId, string>> = { 'stew-bowl': 'slow-cooked', 'gratin-dish': 'golden', 'stir-fry': 'quick', risotto: 'creamy', 'omelette-plate': 'golden' };
+  if (together && together.title.split(/\s+/).length < 3) together.title = cap(`${how[slots.layout.id] ?? 'home-cooked'} ${together.title.toLowerCase()}`);
+  if (together && together.title.split(/\s+/).length < 3) together.title = cap(`${together.title.toLowerCase().replace(/ (\S+)$/, ' egg $1')}`);
   if (together) return together;
   const { layout, hero, support, accent, base } = slots;
   // In a sweet dish a savoury star is named as what it became ("lime curd tart", Group 1).

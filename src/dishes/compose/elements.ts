@@ -1319,6 +1319,8 @@ export const BASE_FAMILY: Record<string, FamilyId> = {
   'soup:stew-red': 'tomato-sauce',
   'soup:stew-brown': 'jus',
   'soup:stew-green': 'green-gravy',
+  // (A gratin or bake: its browned top; the layers under it have their own looks.)
+  ...Object.fromEntries(['potato', 'broccoli', 'cabbage', 'spinach', 'mushroom', 'tomato'].flatMap((v) => [[`bake:${v}`, 'oven-baked'], [`bake:${v}:cheese`, 'oven-baked']])),
   'leaves:cabbage': 'cabbage',
   'leaves:romaine': 'romaine',
   'leaves:spinach': 'spinach',
