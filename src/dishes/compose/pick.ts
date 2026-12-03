@@ -368,7 +368,9 @@ function capForTrueSize(slots: Slots): void {
     if (!many.includes(p.form) || p.id === 'baguette') continue;
     const r = BODY[p.id]?.r ?? 2;
     // (A full 7 cm onion slice is a big flat piece: two at most.)
-    const cap = p.id === 'onion' && p.form === 'wheel' ? 2 : r >= 3.2 ? 3 : r >= 2.4 ? 4 : 99;
+    // (R12 part 2: a cube is cut to its true 2 to 2.5 cm whatever the body it came from, so a steak's
+    // cubes are not held to three as its whole steak would be.)
+    const cap = p.id === 'onion' && p.form === 'wheel' ? 2 : p.form === 'cube' ? 99 : r >= 3.2 ? 3 : r >= 2.4 ? 4 : 99;
     p.count = Math.min(p.count, cap, slots.layout.id === 'rice-bowl' ? 5 : 99);
   }
   // An area budget (cm², seen from above): what the vessel holds at true size without piling. The
@@ -545,7 +547,10 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       if (left.has('milk')) take('milk'), inBase.push('milk');
       const top = filling[0] ?? byRank([...left])[0];
       if (top) {
-        const form = TOPPING_CUT[top] ?? formFor(top, 'support', wild, random) ?? 'slice';
+        let form = TOPPING_CUT[top] ?? formFor(top, 'support', wild, random) ?? 'slice';
+        // (R12 part 2d: on a pancake stack a steak is seared bites at true size, on top, never a whole
+        // 14 cm steak hanging over the stack and the rim.)
+        if (layout.id === 'pancake-stack' && form === 'steak') form = 'cube';
         support.push({ id: top, form, count: toppingCount(form, random) });
         take(top);
         star = top;
@@ -622,7 +627,9 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       else if (lead === 'chicken' || lead === 'steak') heroFrom(lead, 'steak', 1);
       else if (lead === 'salmon') heroFrom('salmon', b === 2 ? 'cube' : 'slice', b === 2 ? 7 : 5);
       else if (lead) {
-        const form = formFor(lead, 'support', wild, random) ?? formFor(lead, 'hero', wild, random)!;
+        let form = formFor(lead, 'support', wild, random) ?? formFor(lead, 'hero', wild, random)!;
+        // (R12 part 2d: cheese in a rice bowl is diced, never 5 cm slabs a third of the bowl across.)
+        if (lead === 'cheese' && ['slice', 'wedge'].includes(form)) form = 'cube';
         heroFrom(lead, form, form === 'whole' ? 1 : odd(between(random, [5, 7])));
         if (lead === 'avocado') hero!.count = 5;
       }
@@ -707,6 +714,9 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       // among salad leaves a tomato lies flat in wheels, never a wedge stood on its curved edge.)
       if (layout.id === 'mash-plate' && id === 'salmon') form = 'fillet';
       if (layout.id === 'leaf-salad' && id === 'tomato' && form === 'wedge') form = 'wheel';
+      // (R12 part 2d: on a pancake stack a steak is seared bites at true size, on top, never a whole
+      // 14 cm steak hanging over the stack and the rim.)
+      if (layout.id === 'pancake-stack' && id === 'steak' && form === 'steak') form = 'cube';
       // A carved breast or a steak is one piece (sliced), never four of them.
       const single = ['steak', 'fillet', 'drumstick'].includes(form) || (id === 'chicken' && form === 'slice' && !platform);
       // Avocado slices fan in a short curve of five to seven (twelve read as a pile of cucumber).
@@ -783,6 +793,8 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
       twist.count = 1;
       if (twist.id === 'eggs') twist.form = 'egg';
       if (twist.id === 'chicken') twist.form = 'slice';
+      // (A steak twist is one seared steak, sliced, never a lone cube.)
+      if (twist.id === 'steak') twist.form = 'steak';
       savoury.splice(savoury.indexOf(twist), 1);
     }
     const sweeten = (id: string) => {

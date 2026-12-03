@@ -17,6 +17,7 @@ import { buildCheese } from '../../ingredients/forms/cheese';
 import { CERAMIC_SKIN, FLESH_SKIN, NO_SKIN, SAUCE_SKIN, type Skin } from '../../shading/effects/skinTexture';
 import { cutPieces, knife, withFrame } from '../kit/cut';
 import { inCm, posed } from '../kit/place';
+import { trueLength } from './sizes';
 import { pool, wobble } from '../kit/pool';
 import { COOKED_PORTION } from '../forms/salmonPeach';
 
@@ -537,11 +538,12 @@ function cutElement(part: Part, role: string, random: () => number): FormPiece[]
     default: {
       // A cube cut from the flesh: a rounded box, its edges softly caught by the sear or the skin's colour.
       const s = ['steak', 'chicken'].includes(ingredient) ? 1.4 : ingredient === 'rice' ? 0 : 1.1;
-      const field = ingredient === 'rice' ? boxField(2.1, 0.7, 3, 0.45) : boxField(s, s * 0.92, s, s * 0.28);
-      // (Roast potato dice are irregular, their corners knocked off: never a neat crouton.)
-      const rough = ingredient === 'potato' ? 0.16 : 0.04;
+      // (R12 part 2d: a potato chunk is a clean rounded cube, its corners softened; the old knocked-off
+      // corners read as misshapen lumps with horns.)
+      const field = ingredient === 'rice' ? boxField(2.1, 0.7, 3, 0.45) : boxField(s, s * 0.92, s, s * (ingredient === 'potato' ? 0.4 : 0.28));
+      const rough = 0.04;
       const ph = random() * 6;
-      const lumpy: Field = (x, y, z) => field(x, y, z) + rough * Math.sin(x * 4.1 + y * 2.3 + ph) * Math.sin(z * 3.7 - y) + (ingredient === 'potato' ? 0.08 * Math.sin(x * 2.3 - z * 1.7 + ph) : 0);
+      const lumpy: Field = (x, y, z) => field(x, y, z) + rough * Math.sin(x * 4.1 + y * 2.3 + ph) * Math.sin(z * 3.7 - y);
       geometry = cutBody(lumpy, [], { reach: ingredient === 'rice' ? 3.4 : s * 1.3, depth: ingredient === 'rice' ? 0.7 : s, rounding: 0 });
       // A cube's map from its own middle: the edges and corners reach the skin's band.
       const pos = geometry.getAttribute('position');
@@ -984,6 +986,24 @@ function romaineLeaf(role: string, random: () => number): FormPiece[] {
 }
 
 export function makeElement(part: Part, random: () => number, seed: number): FormPiece[] {
+  const pieces = builtElement(part, random, seed);
+  // (R12 part 2: built to its true length, from the size table: a tomato wedge 4 cm, a steak 14 cm.)
+  const l = isComponent(part.ingredient) ? undefined : trueLength(part.ingredient, part.form);
+  if (l === undefined || !pieces.length) return pieces;
+  let lo = [Infinity, Infinity];
+  let hi = [-Infinity, -Infinity];
+  for (const p of pieces) {
+    const pos = p.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      lo = [Math.min(lo[0], pos.getX(i)), Math.min(lo[1], pos.getZ(i))];
+      hi = [Math.max(hi[0], pos.getX(i)), Math.max(hi[1], pos.getZ(i))];
+    }
+  }
+  const k = l / Math.max(0.01, hi[0] - lo[0], hi[1] - lo[1]);
+  return Math.abs(k - 1) < 0.02 ? pieces : posed(pieces, { scale: k });
+}
+
+function builtElement(part: Part, random: () => number, seed: number): FormPiece[] {
   const { ingredient, form } = part;
   if (isComponent(ingredient)) return makeComponent(ingredient, form, random);
   const role = elementLooks(part, false)[0].role;

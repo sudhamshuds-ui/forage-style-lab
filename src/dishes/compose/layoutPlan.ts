@@ -1,7 +1,9 @@
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import type { DishIdea } from '../catalog';
 import type { PlanShape } from '../kit/plan';
-import { PHI, WARE_PLAN, arrange, elementInfo, fitWare, footprint, readPart, shapeOf, tierScale, type ComposedPlan, type ElementInfo, type Part, type Placed } from './layout';
+import { capTopping } from './sizes';
+import { isComponent } from './components';
+import { PHI, WARE_PLAN, arrange, elementInfo, fitWare, footprint, longSide, readPart, shapeOf, shortSide, tierScale, type ComposedPlan, type ElementInfo, type Part, type Placed } from './layout';
 import { layoutById, type LayoutSpec } from './layouts';
 import { glassFor, glassRadius } from '../kit/glass';
 
@@ -179,6 +181,13 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
   let heroScale = tierScale('big', heroInfo, hero.ingredient);
   // Skewers fit the ware: never hanging off a dinner plate.
   if (hero.form === 'skewer') heroScale = Math.min(1, (idea.ware === 'board' ? 26 : 2 * R * 0.92) / 22);
+  // (R12 part 2a: a soft cap on the hero against its ware: one piece never longer than the ware is wide.)
+  if (hero.count === 1 && hero.form !== 'skewer' && !isComponent(hero.ingredient)) heroScale = Math.min(heroScale, (2 * R * 0.95) / longSide(heroInfo));
+  /** The hero's own length (one piece), what a topping is measured against. */
+  // (R12 part 2d: in a risotto or a gratin the mass is the dish; the pieces in it are cut as toppings are,
+  // wilted spinach in small pieces, never whole leaves draped over the bowl.)
+  if ((idea.layout === 'risotto' || idea.layout === 'gratin-dish') && !isComponent(hero.ingredient)) heroScale = Math.min(heroScale, capTopping(longSide(heroInfo), shortSide(heroInfo), 2 * R, R));
+  const heroLong = longSide(heroInfo) * heroScale;
   const golden = R / (PHI * PHI);
   const glassAt: [number, number] = [-1.5, -1];
   const heroAt: [number, number] =
@@ -228,7 +237,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       const at: [number, number] = [heroAt[0] + signed(random) * 0.35, heroAt[1] + signed(random) * 0.35];
       placed.push({ part: hero, size: 'big', scale: heroScale * (1 - k * 0.03), at, angle: random() * 360, index: k, layer: 0 });
     }
-    heroDiscs.push({ c: heroAt, r: packR(heroInfo, heroScale) * 0.97 });
+    // (R12 part 2b: toppings lie on the top pancake, the smallest, inside its own rim.)
+    const topCake = placed[placed.length - 1];
+    heroDiscs.push({ c: topCake.at, r: packR(heroInfo, topCake.scale) * 0.97 });
   } else {
     // (R11 Group 2, B2: a fillet laid on a mash swoosh lies along it, wholly on it: the swoosh is
     // spread a little longer to hold it, never half on the mash and half on the plate or a crisp.)
@@ -297,7 +308,11 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     // True size everywhere but by a glass (its garnish is cut small); a platform holds what fits.
     // (R11 Group 2, B2: a fillet on a mash swoosh is cut a portion shorter, to lie wholly on it.)
     const rider = platform && hero.form === 'mash' && part.form === 'fillet';
-    const scale = idea.ware === 'glass' ? fitWare(tier, info, cap) : rider ? 0.84 : 1;
+    // (R12 part 2a: a topping is never wider than 40% of the hero, nor than 30% of the ware's reach,
+    // nor longer than the reach: it is cut smaller, never left to hang or float to fit. The hero's
+    // footprint is its whole group's, a heap of berries as much as one steak.)
+    const capped = isComponent(part.ingredient) || part.ingredient === 'herb' ? 1 : capTopping(longSide(info), shortSide(info), Math.max(heroLong, 2 * heroR), R);
+    const scale = idea.ware === 'glass' ? fitWare(tier, info, cap) : Math.min(rider ? 0.84 : 1, capped);
     void fitTop;
     const shape = shapeFor(info, scale);
     const r = shape.r + shape.half;
@@ -305,7 +320,8 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     // A quenelle, a smear, a tuile or a puree goes beside a platform on the plate, never on it
     // (a tart's ice cream sits next to the slice).
     // (R8: a sliced steak is fanned over the sauce beside the mash, never perched on top of it.)
-    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || part.form === 'steak';
+    // (R12 part 2d: on a pancake stack the steak lies on top, cut to the caps, never beside it over the rim.)
+    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || (part.form === 'steak' && hero.form !== 'pancake');
     // (R11 Group 2, B2: so is a fried egg on a dish with no platform for it: laid over the hero, never off the ware.)
     const laidOver = idea.ware !== 'glass' && (part.ingredient === 'tuile' || (part.form === 'egg' && !platform));
     if (laidOver) {
@@ -319,7 +335,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       const edge = heroR * 0.86;
       // On the platform itself, never in a gap between two slices of toast or over the board
       // (item 6): inside one of the hero's own coins (a toast is a row of them).
-      const inside = (c: [number, number], rr: number) => heroDiscs.some((d) => Math.hypot(c[0] - d.c[0], c[1] - d.c[1]) + rr * 0.55 <= d.r * 0.92) && wareLimit(c, rr);
+      // (R12 part 2b: on a pancake or a round platform every coin of a piece is inside the rim, none over the edge.)
+      const whole = hero.form === 'pancake';
+      const inside = (c: [number, number], rr: number) => heroDiscs.some((d) => Math.hypot(c[0] - d.c[0], c[1] - d.c[1]) + rr * (whole ? 1 : 0.55) <= d.r * 0.92) && wareLimit(c, rr);
       if (hero.form === 'toast' && heroPieces.length > 1) {
         // Two slices of toast: toppings dealt across both in turn (R4: spread across both slices),
         // each kept inside its own slice.
@@ -367,12 +385,14 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
         // across at a turn of 0, a fillet front to back, so a quarter turn between them.)
         if (rider) (first.at = [heroCentre[0], heroCentre[1]]), (first.angle = (placed.find((q) => q.size === 'big')?.angle ?? 0) + 90 + signed(random) * 4);
         top.push(...discsAt(shape, first.at, first.angle, isFlat(part)));
-        spots = [first, ...grow(top, part.count - 1, shape, heroCentre, inside, isFlat(part), random)];
+        // (R12 part 2b: on a pancake the first topping leaves room on the top cake for the ones after it.)
+        const later = whole && groups.slice(gi + 1).some((o) => !isComponent(readPart(o.text).ingredient));
+        spots = [first, ...grow(top, (later ? Math.min(part.count, 5) : part.count) - 1, shape, heroCentre, inside, isFlat(part), random, whole)];
       } else {
         // Accents round the support, toward the platform's edge.
         const a = random() * Math.PI * 2;
         const anchor: [number, number] = [heroCentre[0] + Math.cos(a) * edge * 0.6, heroCentre[1] + Math.sin(a) * edge * 0.6];
-        spots = grow(top, part.count, shape, anchor, inside, isFlat(part), random);
+        spots = grow(top, part.count, shape, anchor, inside, isFlat(part), random, whole);
       }
     } else {
       // The support bunch sits on one side of the hero (the bigger pocket, toward the plate's middle);
@@ -429,6 +449,7 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     placed,
     base: { kind: baseKind, what: baseWhat, at: baseAt, r: baseR },
     herbs,
+    heroFoot: Math.max(heroLong, 2 * heroR),
   };
 }
 

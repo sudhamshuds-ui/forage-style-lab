@@ -1,4 +1,5 @@
 import { componentInfo, isComponent } from './components';
+import { TRUE_BODY, trueLength } from './sizes';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import type { DishIdea } from '../catalog';
 import type { Plan, PlanShape, Size } from '../kit/plan';
@@ -81,10 +82,31 @@ export const BODY: Record<string, { r: number; h: number; long?: number }> = {
   salmon: { r: 3, h: 1.6 },
   rice: { r: 2.5, h: 0.8 },
   milk: { r: 4, h: 2 },
+  // (R12 part 2: the size table's bodies, the source of truth.)
+  ...TRUE_BODY,
 };
+
+/** The longest side of a footprint at scale 1 (cm). */
+export function longSide(info: ElementInfo): number {
+  return info.shape === 'rect' ? Math.max(info.w!, info.h!) : 2 * info.r!;
+}
+
+/** The shorter side of a footprint at scale 1 (cm). */
+export function shortSide(info: ElementInfo): number {
+  return info.shape === 'rect' ? Math.min(info.w!, info.h!) : info.shape === 'half' ? info.r! : 2 * info.r!;
+}
 
 /** The footprint of an `ingredient:form` at scale 1, and how a group of them is laid out. */
 export function elementInfo(ingredient: string, form: string): ElementInfo {
+  const info = plannedInfo(ingredient, form);
+  // (R12 part 2: a cut the size table knows is planned at its true length, as it is built.)
+  const l = isComponent(ingredient) ? undefined : trueLength(ingredient, form);
+  if (l === undefined) return info;
+  const k = l / longSide(info);
+  return info.shape === 'rect' ? { ...info, w: info.w! * k, h: info.h! * k } : { ...info, r: info.r! * k };
+}
+
+function plannedInfo(ingredient: string, form: string): ElementInfo {
   if (isComponent(ingredient)) return componentInfo(ingredient);
   const body = BODY[ingredient] ?? { r: 2.5, h: 2.5 };
   // Forms the references brought in (2026-11-22), seen from above.
@@ -225,6 +247,8 @@ export interface ComposedPlan {
   base: { kind: string; what: string; at: [number, number]; r: number };
   /** Herb flecks, scattered last (top view points). */
   herbs: [number, number][];
+  /** The hero group's footprint across (cm), the toppings' cap is measured against (R12 part 2a). */
+  heroFoot?: number;
 }
 
 export function footprint(info: ElementInfo, scale: number): number {

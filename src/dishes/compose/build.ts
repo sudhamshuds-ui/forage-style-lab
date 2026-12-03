@@ -1035,7 +1035,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         depth,
         edge: kind === 'pool' ? 0.3 : 0.5,
         floor: w.floor,
-        bumps: kind === 'mash' ? (x, z) => 0.12 * Math.abs(Math.sin(x * 3.1 + 1) * Math.sin(z * 2.9 + 2)) : undefined,
+        // (R12 part 2d: a risotto is mounded in its bowl, about 1.3 cm higher in the middle, its grains
+        // showing in the surface: never a flat pale pool.)
+        bumps: idea.layout === 'risotto' ? (x, z, rn) => 1.3 * (1 - rn * rn) + 0.07 * Math.abs(Math.sin(x * 10.7 + 1) * Math.sin(z * 12.3 + 2)) + 0.05 * Math.sin(x * 2.3 - z * 1.9) : kind === 'mash' ? (x, z) => 0.12 * Math.abs(Math.sin(x * 3.1 + 1) * Math.sin(z * 2.9 + 2)) : undefined,
         rings: 36,
         segments: 110,
       });
@@ -1190,7 +1192,11 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const tip = SLICE_FORMS.has(p.part.form) ? signed(seededRandom(elementSeed ^ 0x7e1)) * 0.025 : 0;
         const turned = posed(element, { scale, turn: (-angle * Math.PI) / 180, tip });
         // (R8: a piece by a glass stands in front of it, toward the camera at +z, never hidden behind it.)
-        const z = served && kind === 'drink' && p.at[1] < baseAt[1] ? 2 * baseAt[1] - p.at[1] : p.at[1];
+        // (R12 part 2: the whole bunch is brought round together; mirrored one by one, a berry behind
+        // landed on the one already in front, a pile by the glass.)
+        const bunch = group.filter((q) => q.part.ingredient === p.part.ingredient && q.part.form === p.part.form);
+        const behind = bunch.reduce((a, q) => a + q.at[1], 0) / bunch.length < baseAt[1];
+        const z = served && kind === 'drink' && behind ? 2 * baseAt[1] - p.at[1] : p.at[1];
         const lifted = posed(turned, { at: [p.at[0], 20, z] });
         // On a drink, the hero garnish sits on the glass's rim.
         // (Only the first: an Unhinged heap of fruit sits on the table round the glass's foot.)
@@ -1926,6 +1932,22 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         }
         return fallback;
       };
+      // A bare spot on the ware just beside the food, for a spoonful set apart (R12 part 2c).
+      const besideFood = (): [number, number] | null => {
+        const all = new Box3();
+        boxes.forEach((b) => all.union(b));
+        if (all.isEmpty()) return null;
+        const cx = (all.min.x + all.max.x) / 2, cz = (all.min.z + all.max.z) / 2;
+        const bare = (x: number, z: number) => inside(x, z) && [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].every(([dx, dz]) => inside(x + dx, z + dz) && surface.height(x + dx, z + dz) <= groundOnly.height(x + dx, z + dz) + 0.05);
+        const turn0 = random() * Math.PI * 2;
+        for (let reach = 0.5; reach < 14; reach += 0.5)
+          for (let k = 0; k < 16; k++) {
+            const a = turn0 + (k / 16) * Math.PI * 2;
+            const x = cx + Math.cos(a) * reach, z = cz + Math.sin(a) * reach;
+            if (bare(x, z)) return [x, z];
+          }
+        return null;
+      };
       // Puddings and sweet plates take a light dusting of buttery crumbs, not the savoury layer
       // (the layout's `savoryGarnish`).
       // A sweet dish never takes the savoury layer, nor herbs (Group 1).
@@ -1960,6 +1982,20 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       // food, microherbs over it.
       for (const c of idea.components ?? []) {
         if (!GARNISH_KINDS.includes(c.kind)) continue;
+        // (R12 part 2c: a jam made from a table ingredient, sweet pepper jam on pancakes, is a small
+        // spoonful of glossy beads on the ware beside the food, where it shows: never scattered under the fruit.)
+        if (c.kind === 'gel' && c.from) {
+          const spot = besideFood();
+          if (spot) {
+            for (let i = 0; i < Math.max(5, c.count); i++) {
+              const a = i === 0 ? 0 : ((i - 1) / Math.max(1, Math.max(5, c.count) - 1)) * Math.PI * 2;
+              const d = i === 0 ? 0 : 0.75 + random() * 0.2;
+              const bead = posed([dot('gel', c.role, random)], { scale: 1.35 });
+              placeOn(bead, spot[0] + Math.cos(a) * d, spot[1] + Math.sin(a) * d, { turn: random() * Math.PI * 2 });
+            }
+            continue;
+          }
+        }
         for (let i = 0; i < c.count; i++) {
           const at = pick();
           if (!at) break;
