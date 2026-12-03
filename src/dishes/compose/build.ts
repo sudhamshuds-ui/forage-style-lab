@@ -59,6 +59,9 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     if (part.form === 'herb') add({ role: 'herb', family: 'leaf' });
     else for (const look of elementLooks(part, seared)) add(look);
   }
+  // R12 part 3: a stuffed half's filling takes the colour of what the dish filled it with, browned on top.
+  const filling = looks.find((l) => l.role === 'pepperFilling');
+  if (filling && idea.stuffing) Object.assign(filling, { family: idea.stuffing.family, skin: { ...filling.skin, seared: idea.stuffing.browned } });
   const [kind] = idea.base.split(':');
   // A world dish's looks note may colour its base (a green gravy, red rice, a yoghurt drink).
   if (kind === 'pool' || kind === 'soup' || kind === 'mash') add({ role: 'pool', family: idea.baseFamily ?? BASE_FAMILY[idea.base] ?? 'cream', skin: SAUCE_SKIN, glossy: kind !== 'mash' });

@@ -50,6 +50,8 @@ export interface DishIdea {
   glaze?: string;
   /** R11 Group 2: how the generated dish is built (base, hero, binder, finish; construction.ts). */
   construction?: import('./compose/construction').Construction;
+  /** R12 part 3: what fills a stuffed half (a pepper's), its colour family and its words in the caption. */
+  stuffing?: { family: import('../ingredients/families').FamilyId; label: string; browned: number };
 }
 
 const d = (id: string, title: string, heroes: [string, string, string], course: DishIdea['course'], ware: DishIdea['ware'], base: string, big: string, medium: string[], small: string[], description: string): DishIdea => ({ id, title, heroes, course, ware, base, big, medium, small, description });

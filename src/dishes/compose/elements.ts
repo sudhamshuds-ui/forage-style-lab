@@ -1,5 +1,5 @@
 import { ROAST, roastHex } from '../../shading/roastRamp';
-import { BufferAttribute, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, Vector2, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
+import { Box3, BufferAttribute, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, Vector2, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { relaxOnSurface, surfaceNets } from '../../ingredients/forms/kit/surfaceNets';
 import { roundedIntersection } from '../../ingredients/forms/kit/wedge';
@@ -194,7 +194,8 @@ export function elementLooks(part: Part, seared: boolean): RoleLook[] {
       // little char, never a smooth ovoid).
       // Bright and glossy with only a touch of char on a strip (more read as bacon); a half chars more.
       const roast: RoleLook = { role: id, family: 'pepper', skin: { kind: 'pepper', size_mm: 4, amount: 0.8, seared: form === 'strip' ? 0.2 : 0.45 }, glossy: true };
-      return form === 'half' ? [roast, { role: 'pepperStem', family: 'leaf' }] : [roast];
+      // (R12 part 3: never a green stem; a half is stuffed, its filling's colour set by the dish.)
+      return form === 'half' ? [roast, { role: 'pepperFilling', family: 'cooked-rice', skin: { ...FLESH_SKIN, pale: '#f4ead2', green: roastHex(0.5), seared: 0.5 } }] : [roast];
     }
     case 'cheese:crumble':
     case 'cheese:slice':
@@ -506,6 +507,9 @@ function cutElement(part: Part, role: string, random: () => number): FormPiece[]
         // Halved across its middle, the cut face up.
         geometry = cutBody(body, [[up, 0]], { reach, depth, rounding, segments, turn: random() * 6 });
         pieces = [{ role, geometry }];
+        // (R12 part 3: a peach half read as an empty cup, its stone's hollow a deep bowl: it lies cut face
+        // down, its blushed skin up, as a roasted half is served.)
+        if (ingredient === 'peach') pieces = posed(pieces, new Matrix4().makeRotationX(Math.PI));
       }
       break;
     }
@@ -589,8 +593,10 @@ function pepperStrip(random: () => number): BufferGeometry {
 }
 
 /**
- * Half a roasted pepper, lengthwise (NEW): a hollow boat lying on its back, its lobed wall thin, the
- * inside open to the camera, a short green stem stub at its shoulder. Never a solid blob.
+ * Half a roasted pepper, lengthwise (NEW): a hollow boat lying on its back, its lobed wall thin, cut
+ * face up. R12 part 3: never a green stem (the stalk end is a plain cut in the pepper's own colour), and
+ * never an empty cup: it is stuffed, the filling one painted mass mounding a little above the cut edge,
+ * inside the rim, its top browned.
  */
 function pepperHalf(role: string, random: () => number): FormPiece[] {
   const body = bodyField('pepper', random);
@@ -601,16 +607,33 @@ function pepperHalf(role: string, random: () => number): FormPiece[] {
     return Math.max(d, -d - 0.32);
   };
   const g = cutBody(shell, [[new Vector3(0, 0, 1), 0.2]], { reach: 4.8, depth: 0.32, rounding: 0.12 });
-  const stem = new CylinderGeometry(0.32, 0.42, 1.6, 10);
-  stem.translate(0, 4.6, -0.6);
-  const pieces = posed(
-    [
-      { role, geometry: g },
-      { role: 'pepperStem', geometry: withFrame(stem, false) },
-    ],
-    turnOnto(new Vector3(0, 0, 1), new Vector3(0, 1, 0)),
-  );
-  return posed(pieces, { turn: Math.PI / 2 });
+  const boat = posed(posed([{ role, geometry: g }], turnOnto(new Vector3(0, 0, 1), new Vector3(0, 1, 0))), { turn: Math.PI / 2 });
+  return [...boat, stuffingFor(boat, random)];
+}
+
+/**
+ * The filling of a stuffed half (R12 part 3, the stuffed-vegetable construction Part 5 reuses for a
+ * tomato, an onion or a mushroom half): a soft mound inside the opening, its edge tucked in from the rim,
+ * mounding about a centimetre over the cut edge, lumpy as a spooned filling.
+ */
+export function stuffingFor(boat: FormPiece[], random: () => number, role = 'pepperFilling'): FormPiece {
+  const b = new Box3();
+  for (const p of boat) (p.geometry.computeBoundingBox(), b.union(p.geometry.boundingBox!));
+  const hx = (b.max.x - b.min.x) / 2, hz = (b.max.z - b.min.z) / 2;
+  const depth = b.max.y - b.min.y;
+  const sy = Math.min(1.6, depth * 0.38);
+  const g = new SphereGeometry(1, 28, 16);
+  const ph = random() * 6;
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const lump = 1 + 0.06 * Math.sin(x * 5.1 + ph) * Math.sin(z * 4.3 - ph) + 0.04 * Math.sin(y * 7 + x * 3);
+    pos.setXYZ(i, x * hx * 0.84 * lump, y * sy * lump, z * hz * 0.86 * lump);
+  }
+  g.computeVertexNormals();
+  // (Its top about 0.8 cm over the cut edge, its bottom well inside the shell: never through its wall.)
+  g.translate((b.min.x + b.max.x) / 2, b.max.y + Math.min(0.8, sy * 0.55) - sy, (b.min.z + b.max.z) / 2);
+  return { role, geometry: withFrame(g, false) };
 }
 
 /**

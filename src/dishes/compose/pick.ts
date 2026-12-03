@@ -43,6 +43,8 @@ interface Piece {
   id: string;
   form: string;
   count: number;
+  /** R12 part 3: what a stuffed half is filled with, in the caption's words. */
+  stuffing?: string;
 }
 
 export interface Slots {
@@ -1018,6 +1020,25 @@ function firstFit(candidates: string[], fallback: string): string {
   return cap(candidates.find((c) => fits(cap(c))) ?? fallback);
 }
 
+/**
+ * R12 part 3: what fills a stuffed pepper half, from the table: rice (or a cooked grain), minced chicken,
+ * steak or mushroom, or diced vegetables, under melted cheese when the table has it, finished with a herb.
+ * With nothing on the table to fill it, a pantry filling named so (herbed grains). The ingredients used
+ * are in the filling (served by it).
+ */
+export function chooseStuffing(table: string[]): { family: FamilyId; label: string; browned: number; uses: string[] } {
+  const has = (id: string) => table.includes(id);
+  const cheese = has('cheese');
+  const meat = ['steak', 'chicken', 'mushroom'].find(has);
+  const veg = ['tomato', 'onion', 'spinach', 'broccoli'].filter(has);
+  let body: { family: FamilyId; label: string; uses: string[] };
+  if (has('rice')) body = { family: 'cooked-rice', label: meat ? `rice and minced ${NOUN[meat] ?? meat}` : 'herbed rice', uses: ['rice', ...(meat ? [meat] : [])] };
+  else if (meat) body = { family: meat === 'steak' ? 'bone-roast' : meat === 'chicken' ? 'roast-chicken' : 'mushroom', label: `minced ${meat === 'steak' ? 'beef' : NOUN[meat] ?? meat}${veg.length ? ` and ${NOUN[veg[0]] ?? veg[0]}` : ''}`, uses: [meat, ...veg.slice(0, 1)] };
+  else if (veg.length) body = { family: veg[0] === 'tomato' ? 'tomato-sauce' : veg[0] === 'onion' ? 'onion-flesh' : 'green', label: `diced ${listOf(veg.slice(0, 2).map((v) => NOUN[v] ?? v))} and grains`, uses: veg.slice(0, 2) };
+  else body = { family: 'cooked-rice', label: 'herbed grains', uses: [] };
+  return cheese ? { family: 'cheese', label: `${body.label} under melted cheese`, browned: 0.75, uses: [...body.uses, 'cheese'] } : { ...body, browned: 0.45 };
+}
+
 /** How a piece reads in a sentence ("a fan of avocado slices", "crisp garlic chips"). */
 export function piecePhrase(p: Piece): string {
   if (p.id === 'quenelle') return p.form === 'custard' ? 'a scoop of egg custard ice cream' : 'a scoop of vanilla ice cream';
@@ -1032,7 +1053,7 @@ export function piecePhrase(p: Piece): string {
     case 'fillet': return `a ${p.id === 'salmon' ? 'salmon' : n} fillet with a seared top`;
     case 'wheel': return p.id === 'onion' ? 'rings of red onion' : many ? `${n} wheels` : `a ${n} wheel`;
     case 'wedge': return many ? `${n} wedges` : p.id === 'cheese' ? 'a wedge of cheese with its rind' : `a ${n} wedge`;
-    case 'half': return many ? `${n} halves` : `half a ${n}`;
+    case 'half': return p.id === 'pepper' ? `roast pepper ${many ? 'halves' : 'half'} stuffed with ${p.stuffing ?? 'herbed grains'}` : many ? `${n} halves` : `half a ${n}`;
     case 'cube': return p.id === 'baguette' ? 'golden croutons' : p.id === 'chicken' ? 'diced roast chicken' : `diced ${n}`;
     case 'strip': return 'roast pepper strips';
     case 'torn': return 'pulled chicken';
@@ -1583,6 +1604,13 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   // the plan could only fit in part is cut to what it laid, before a word is written.
   // (The build plans from the same counts, so it lays the same pieces: only the words use the fit.)
   const raw = ['tartare-crudo', 'leaf-salad', 'glass-drink'].includes(layout.id) || slots.course === 'dessert';
+  // R12 part 3: a pepper half is always stuffed, its filling from the table and named in the caption.
+  const halves = [slots.hero, ...slots.support, ...slots.accent].filter((p) => p.id === 'pepper' && p.form === 'half');
+  const stuffing = halves.length ? chooseStuffing(table.filter((id) => id !== 'pepper')) : undefined;
+  if (stuffing) {
+    for (const p of halves) p.stuffing = stuffing.label;
+    for (const id of stuffing.uses) if (!slots.inBase.includes(id)) slots.inBase.push(id);
+  }
   const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57));
   // A world dish keeps its real name; its caption still says what is on the plate, and where from.
   const title = world ? world.name : made.title;
@@ -1616,6 +1644,7 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     spread: slots.spread?.family,
     glaze: slots.glaze,
     construction,
+    stuffing: stuffing ? { family: stuffing.family, label: stuffing.label, browned: stuffing.browned } : undefined,
     world: world ? { id: world.id, cuisine: world.cuisine, region: world.region } : undefined,
   };
 }
