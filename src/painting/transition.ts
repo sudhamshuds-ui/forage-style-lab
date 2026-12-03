@@ -59,9 +59,6 @@ export class ShuffleTransition {
   private time = 0;
   private flip = 0;
   private firstFrame = true;
-  /** Seconds held at the reveal so far (R10 Group 3: the dish still building). */
-  private held = 0;
-  private holdFrames = 0;
 
   /** `seconds`: the whole transition's length (the kitchen's Cook runs longer, the user 2026-11-16). */
   constructor(private readonly seconds = TRANSITION_SECONDS) {
@@ -84,8 +81,6 @@ export class ShuffleTransition {
         uRound: { value: 0 },
         uStyle: { value: 0 },
         uPaintIn: { value: 1 }, // Paint in is the default (the user, 2026-11-11)
-        uTPrev: { value: -1 },
-        uSeedPrev: { value: new Vector2(0, 0) },
       },
       vertexShader: transitionVertexShader,
       fragmentShader: smudgeFragmentShader,
@@ -160,8 +155,6 @@ export class ShuffleTransition {
     this.time = 0;
     this.flip = 0;
     this.firstFrame = true;
-    this.held = 0;
-    this.holdFrames = 0;
     this.smudgeMaterial.uniforms.uCell.value = cell;
     this.smudgeMaterial.uniforms.uRound.value = round;
     // A new seed every click (the user, 2026-11-10): every stroke's place, angle, length and
@@ -203,51 +196,6 @@ export class ShuffleTransition {
   /** How far through the transition we are, 0..1. */
   get progress(): number {
     return Math.min(this.time / this.seconds, 1);
-  }
-
-  /**
-   * Held at the reveal while the next card is still being made (R10 Group 3, the user's request):
-   * the strokes keep arriving, one after another, in the same brush, sizes, colours and shapes, round
-   * after round, each round a fresh set laid over the last, until the card is ready. The transition's
-   * own clock does not move, so the reveal then plays exactly as it always does.
-   */
-  hold(renderer: WebGLRenderer, delta: number): void {
-    const smudge = this.smudgeMaterial.uniforms;
-    const seed = smudge.uSeed.value as Vector2;
-    const main = { t: smudge.uT.value as number, seed: seed.clone() };
-    // A round lasts as long as the smudge's own wave (half the transition); the round before is
-    // still finishing its last strokes while the next one starts.
-    const round = this.seconds * 0.5;
-    this.held += Math.min(delta, 0.1);
-    // (On a slow device, where a frame takes longer than a twentieth of a second, the strokes are
-    // painted every sixth frame only, so the dish being built gets the time it needs.)
-    this.holdFrames++;
-    if (delta > 0.05 && this.holdFrames % 6 !== 1) return;
-    const k = Math.floor(this.held / round);
-    const at = (this.held % round) / this.seconds;
-    const seedOf = (n: number) => new Vector2(seed.x + 91.7 * (n + 1), seed.y + 53.3 * (n + 1));
-    smudge.uSeed.value = seedOf(k);
-    (smudge.uSeedPrev.value as Vector2).copy(k > 0 ? seedOf(k - 1) : main.seed);
-    smudge.uT.value = at;
-    // (The first round follows on from the transition's own strokes, still moving at the reveal's start.)
-    smudge.uTPrev.value = k > 0 ? at + 0.5 : this.progress + at;
-    smudge.tPrev.value = this.smudge[this.flip].texture;
-    smudge.uStep.value = delta * 60;
-    const write = this.smudge[1 - this.flip];
-    this.quad.material = this.smudgeMaterial;
-    renderer.setRenderTarget(write);
-    renderer.render(this.scene, this.camera);
-    this.flip = 1 - this.flip;
-    smudge.uSeed.value = main.seed;
-    smudge.uTPrev.value = -1;
-    smudge.uT.value = main.t;
-    // The card as it stands: the smear over the leaving card (the reveal has not begun).
-    const composite = this.compositeMaterial.uniforms;
-    composite.tSmudge.value = write.texture;
-    composite.uT.value = this.progress;
-    this.quad.material = this.compositeMaterial;
-    renderer.setRenderTarget(null);
-    renderer.render(this.scene, this.camera);
   }
 
   /** Paint the next frame to the screen. Returns true once the transition has finished. */

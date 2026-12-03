@@ -149,6 +149,25 @@ export function plate(parts: FormPiece[]): FormPiece[] {
  * so the next piece can be set down on it. Like a terrain seen from above: for each small cell,
  * the highest point of anything in it.
  */
+/** Each geometry's sampled cells, by cell size, with the versions of its points they were taken at. */
+const CELLS = new WeakMap<BufferGeometry, { cell: number; pos: BufferAttribute; version: number; index: number; cells: Map<number, number> }[]>();
+
+function cellsOf(geometry: BufferGeometry, cell: number, key: (q: Vector3) => number): Map<number, number> {
+  const pos = geometry.getAttribute('position') as BufferAttribute;
+  const index = geometry.getIndex()?.version ?? -1;
+  const kept = CELLS.get(geometry) ?? [];
+  const hit = kept.find((c) => c.cell === cell && c.pos === pos && c.version === pos.version && c.index === index);
+  if (hit) return hit.cells;
+  const cells = new Map<number, number>();
+  Table.sample([{ role: '', geometry }], (q) => {
+    const k = key(q);
+    const h = cells.get(k);
+    if (h === undefined || q.y > h) cells.set(k, q.y);
+  }, cell);
+  CELLS.set(geometry, [...kept.filter((c) => c.cell !== cell), { cell, pos, version: pos.version, index, cells }]);
+  return cells;
+}
+
 export class Table {
   private readonly cells = new Map<number, number>();
   constructor(
@@ -160,6 +179,13 @@ export class Table {
     return Math.floor(x / this.cell) * 100003 + Math.floor(z / this.cell);
   }
 
+  /** A copy with the same surface (R12 part 1: a ground measured once, reused). */
+  clone(): Table {
+    const copy = new Table(this.floor, this.cell);
+    for (const [k, h] of this.cells) copy.cells.set(k, h);
+    return copy;
+  }
+
   /** The highest surface at a point. */
   height(x: number, z: number): number {
     const h = this.cells.get(this.key(x, z));
@@ -169,15 +195,23 @@ export class Table {
 
   /** Add pieces to the table: every triangle is sampled finely, so a big flat face counts too. */
   add(pieces: FormPiece[]): void {
+    // (R12 part 1: each piece's own cells are worked out once and kept with its geometry, until it is
+    // moved: the same cells as before, merged here, without sampling its triangles again.)
+    for (const piece of pieces) {
+      const own = cellsOf(piece.geometry, this.cell, (q) => this.key(q.x, q.z));
+      for (const [k, y] of own) {
+        const h = this.cells.get(k);
+        if (h === undefined || y > h) this.cells.set(k, y);
+      }
+    }
+  }
+
+  /** The cells one piece covers, sampled from its triangles (the old `add`). */
+  static sample(pieces: FormPiece[], put: (q: Vector3) => void, cell: number): void {
     const a = new Vector3();
     const b = new Vector3();
     const c = new Vector3();
     const p = new Vector3();
-    const put = (q: Vector3) => {
-      const k = this.key(q.x, q.z);
-      const h = this.cells.get(k);
-      if (h === undefined || q.y > h) this.cells.set(k, q.y);
-    };
     for (const piece of pieces) {
       const g = piece.geometry;
       const pos = g.getAttribute('position') as BufferAttribute;
@@ -189,7 +223,7 @@ export class Table {
         b.fromBufferAttribute(pos, at(t + 1));
         c.fromBufferAttribute(pos, at(t + 2));
         const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
-        const n = Math.max(1, Math.ceil(longest / (this.cell * 0.7)));
+        const n = Math.max(1, Math.ceil(longest / (cell * 0.7)));
         for (let i = 0; i <= n; i++) {
           for (let j = 0; j <= n - i; j++) {
             const u = i / n;

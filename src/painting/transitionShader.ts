@@ -130,10 +130,6 @@ uniform float uStyle;
 // Paint in (prototype, 2026-11-11): the strokes carry real paint. Here, a little more of
 // the old card's own colour is laid down as they smudge it.
 uniform float uPaintIn;
-// R10 Group 3: while a Cook holds at the reveal (the dish still building), the strokes keep
-// arriving: the round before this one, still finishing its strokes (its clock, or -1 for none).
-uniform float uTPrev;
-uniform vec2 uSeedPrev;
 
 ${strokeGLSL}
 
@@ -169,10 +165,6 @@ void main() {
   float bestKey = -1.0;
   float bestA = 0.0;
   vec3 bestC = colour;
-  for (int rd = 0; rd < 2; rd++) {
-  float tt = rd == 0 ? uT : uTPrev;
-  if (tt < 0.0) continue;
-  vec2 sd = rd == 0 ? uSeed : uSeedPrev;
   for (int layer = 0; layer < 2; layer++) {
   float fl = float(layer);
   float cell = max(uCell * 3.0, uResolution.y * 0.12) * (1.0 - 0.3 * fl);
@@ -184,8 +176,8 @@ void main() {
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
       vec2 id = base + vec2(float(i), float(j));
-      vec4 rnd = hash42(id + sd + 17.3 + fl * 41.9);
-      vec4 rnd2 = hash42(id * 1.37 + sd + 3.3 + fl * 13.7);
+      vec4 rnd = hash42(id + uSeed + 17.3 + fl * 41.9);
+      vec4 rnd2 = hash42(id * 1.37 + uSeed + 3.3 + fl * 13.7);
       vec2 centre = (id + 0.15 + 0.7 * rnd.yz - shift) * cells;
       // A wave out from the ingredient, loosened with some randomness: the first half
       // of the transition (uT 0..0.5). Each stroke takes 0.45 to 0.7 seconds.
@@ -194,7 +186,7 @@ void main() {
       else if (uStyle > 1.5 && uStyle < 2.5) start = 0.45 * (0.35 * waveOrder(centre / uResolution) + 0.65 * rnd.x); // dabs: scattered
       float duration = (0.45 + 0.25 * rnd2.x) / uSeconds;
       if (uStyle > 1.5 && uStyle < 2.5) duration *= 0.6; // a dab is quick
-      float grown = clamp((tt - start) / duration, 0.0, 1.0);
+      float grown = clamp((uT - start) / duration, 0.0, 1.0);
       if (grown <= 0.0 || grown >= 1.0) continue; // only strokes still moving drag paint
 
       // Directions cross, like a hand working the paint, never all one way.
@@ -254,15 +246,12 @@ void main() {
       vec3 pigment = texture2D(tStill, tailUv).rgb;
       vec3 c = mix(dragged, pigment, mix(0.06, 0.16, uPaintIn) * min(uStep, 2.0));
 
-      // (A held round's strokes lie over the round before it.)
-      float key = start + (rd == 0 ? 1.0 : 0.0);
-      if (key > bestKey) {
-        bestKey = key;
+      if (start > bestKey) {
+        bestKey = start;
         bestA = a;
         bestC = c;
       }
     }
-  }
   }
   }
 

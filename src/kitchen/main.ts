@@ -966,11 +966,8 @@ function playSwap(next: Item[] | (() => Item[] | null), atSwap: () => void, done
     // the card, and carry on exactly as before once it is ready.
     // (Held, nothing is painted: the last frame of strokes stays on the card, and the page has the
     // time to finish the dish.)
-    // (R10 Group 3, the user's request: while it holds, the strokes keep arriving, the same brush.)
-    if (!swapped && transition.progress >= REVEAL_STARTS && !swap()) {
-      transition.hold(stage.renderer, delta);
-      return;
-    }
+    // (R12: the held strokes of R10 Group 3 are gone, the user's decision: held, the strokes stay still, as on main.)
+    if (!swapped && transition.progress >= REVEAL_STARTS && !swap()) return;
     if (transition.progress >= NEARLY_PAINTED) tell();
     // Each still is painted once, and again only if the view turned (R7: strokes repainted every
     // frame of the transition were the slow part of a cook).

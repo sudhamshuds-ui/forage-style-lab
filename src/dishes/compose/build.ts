@@ -785,6 +785,52 @@ function nearestPair(pieces: FormPiece[], food: FormPiece[][]): { gap: number; d
   return best;
 }
 
+/** The points nearestPair samples, seen from above (x, z), at most `most` per piece. */
+function samplePoints(list: FormPiece[], most: number): [number, number][] {
+  const pts: [number, number][] = [];
+  for (const p of list) {
+    const pos = p.geometry.getAttribute('position');
+    const step = Math.max(1, Math.floor(pos.count / most));
+    for (let i = 0; i < pos.count; i += step) pts.push([pos.getX(i), pos.getZ(i)]);
+  }
+  return pts;
+}
+
+/**
+ * R12 part 1: the same answer as `(nearestPair(pieces, food)?.gap ?? 0) <= limit`, quicker: the food's
+ * points are sampled once (`near`) and kept in a grid of `limit`-sized cells, and the search stops at
+ * the first pair within the limit.
+ */
+function nearGrid(food: FormPiece[][], limit: number): { empty: boolean; within: (pieces: FormPiece[]) => boolean } {
+  const size = Math.max(0.05, limit);
+  const grid = new Map<string, [number, number][]>();
+  let count = 0;
+  for (const other of food)
+    for (const q of samplePoints(other, 120)) {
+      const k = `${Math.floor(q[0] / size)},${Math.floor(q[1] / size)}`;
+      const list = grid.get(k);
+      if (list) list.push(q);
+      else grid.set(k, [q]);
+      count++;
+    }
+  return {
+    empty: count === 0,
+    within: (pieces) => {
+      if (count === 0) return true;
+      for (const [ax, az] of samplePoints(pieces, 120)) {
+        const gx = Math.floor(ax / size);
+        const gz = Math.floor(az / size);
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) {
+            const list = grid.get(`${gx + i},${gz + j}`);
+            if (list) for (const [bx, bz] of list) if (Math.hypot(bx - ax, bz - az) <= limit) return true;
+          }
+      }
+      return false;
+    },
+  };
+}
+
 /** For each point of `a`, the distance to the nearest point of the `others` (Infinity if none). */
 function nearestEach(a: [number, number][], others: [number, number][][]): number[] {
   const size = 0.5;
@@ -1082,9 +1128,16 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     groundOnly.add(settled);
     groundList.push(...settled);
     /** What a piece may rest on: the ware and its base, plus the hero for a platform's toppings. */
+    // (R12 part 1: the ground's surface measured once and copied, while its pieces are the same ones.)
+    let groundCache: { geometries: unknown[]; table: Table } | null = null;
     const baseUnder = (p: Placed) => {
-      const t = new Table(w.floor);
-      t.add(groundList);
+      const geometries = groundList.map((piece) => piece.geometry);
+      if (!groundCache || groundCache.geometries.length !== geometries.length || geometries.some((g, k) => g !== groundCache!.geometries[k])) {
+        const fresh = new Table(w.floor);
+        fresh.add(groundList);
+        groundCache = { geometries, table: fresh };
+      }
+      const t = groundCache.table.clone();
       if (platformDish && (p.layer ?? 0) > 0) t.add(heroPieces);
       return t;
     };
@@ -1578,11 +1631,14 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             const tilt = flatCut ? 0.12 : 0.3;
             // (And never further from its neighbours than it was: the dish stays one group.)
             const near0 = nearestPair(pieces, others)?.gap ?? 0;
+            // (R12 part 1: the neighbours sampled once for every spot tried, and the cheap checks first; the same answers.)
+            const neighbours = nearGrid(others, Math.max(0.45, near0));
             const good = (list: FormPiece[], lift: number) => {
               const r = restOf(list, under, offWare, leafDrop);
-              const near = nearestPair(list, others)?.gap ?? 0;
-              if (near > Math.max(0.45, near0)) return false;
-              return r.supported >= (lift === Infinity ? 0.45 : 0.6) && r.outside <= rimShare && r.gap <= 0.1 && (idea.ware === 'glass' || onPlate(list, w.floor)) && liftAbove(list, restBase) <= Math.max(lift, lift0 + 0.05);
+              if (!(r.supported >= (lift === Infinity ? 0.45 : 0.6) && r.outside <= rimShare && r.gap <= 0.1)) return false;
+              if (!(idea.ware === 'glass' || onPlate(list, w.floor))) return false;
+              if (!(liftAbove(list, restBase) <= Math.max(lift, lift0 + 0.05))) return false;
+              return neighbours.within(list);
             };
             // Clean spots first (never piled); then, for a flat cut in a rice bowl, a spot overlapping the
             // food a little (a tomato wheel half on the chicken, never hanging over the bowl's rim).
