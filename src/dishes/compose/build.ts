@@ -23,6 +23,7 @@ import { PLATFORM_FORMS, riderOnMash } from './layoutPlan';
 import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
 import { BUILT_FORMS, HOLDING } from './construction';
+import { RESTING_STATS, bowlWall, restFood, restMeasure, type RestReport } from './rest';
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
@@ -725,6 +726,10 @@ export interface LayoutReport {
   settled?: number;
   /** How far the settle moved any piece sideways, its bounds in x or z (cm): always 0. */
   settleShift?: number;
+  /** R12, the resting system: the island-by-island measures before (when asked) and after it, and how far it moved any body sideways (cm). */
+  restBefore?: RestReport;
+  rest?: RestReport;
+  restSideways?: number;
   /** The deepest a piece sits inside another (cm). */
   deepest: number;
   /** Pieces outside their ware (over the rim, on the table). */
@@ -1856,6 +1861,44 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       }
       SETTLE_STATS.ms += performance.now() - settleStart;
       SETTLE_STATS.dishes++;
+      // R12, the resting system: each separate piece (each island of a mesh) rests under gravity, over
+      // its centre of mass, inside its bowl (never through the wall at any height) and on its plate.
+      // A short fixed pass on the shapes as laid, inside the sliced build, before the reveal. No physics engine.
+      yield;
+      const soupy = idea.base.startsWith('soup:');
+      const rules = food.map((pieces) => {
+          const p = placedOf.get(pieces);
+          const form = p?.part.form ?? '';
+          const flat = FLAT_FORMS.includes(form);
+          return { move: !!p && !served && idea.ware !== 'glass' && !SAUCE_PARTS.has(p.part.ingredient), turn: !soupy && form !== 'pancake', flat, soup: soupy, whole: !p || BUILT_FORMS.includes(form) || isComponent(p.part.ingredient) };
+        });
+      const restWorld = {
+          ground: ((t) => (t.add(groundList.filter((piece) => !piece.role.startsWith('riceFleck'))), t.height.bind(t)))(new Table(w.floor)),
+          soft: idea.ware === 'deep' ? 0.35 : 0,
+          bowl: idea.ware === 'bowl' || idea.ware === 'deep' ? bowlWall(w.pieces.filter((piece) => piece.role === 'bowl' || piece.role === 'plate')) : undefined,
+          ware: idea.ware === 'bowl' || idea.ware === 'deep' || idea.ware === 'glass' ? undefined : { floor: w.floor, at: centreOf(w.pieces) as [number, number] },
+        };
+      const restLabel = (i: number) => `${placedOf.get(food[i])?.part.ingredient ?? food[i][0]?.role}:${placedOf.get(food[i])?.part.form ?? ''}`;
+      const rested = restFood(food, rules, restWorld, restLabel);
+      if (rested.moved) {
+        // (Then, as the hidden settle measures: a piece left over air by what moved under it, a crumb on a
+        // cube that was set down, comes straight down onto it.)
+        const checkStart = performance.now();
+        let lowered = 0;
+        // (A few rounds, lowest first: what rests on a piece set down follows it.)
+        for (let round = 0; round < 3; round++) {
+          const now = yield* supportSteps(food, groundOnly);
+          const lowest = food.map((pieces) => boundsOf(pieces).min.y);
+          const order = food.map((_, k) => k).filter((k) => now.gaps[k] > 0.1 && now.gaps[k] < 30).sort((a, b) => lowest[a] - lowest[b]);
+          if (!order.length) break;
+          for (const i of order) for (const piece of food[i]) piece.geometry.translate(0, -(now.gaps[i] - 0.03), 0);
+          lowered += order.length;
+        }
+        RESTING_STATS.ms += performance.now() - checkStart;
+        // (The QA measures again what it set down; the kitchen does not measure.)
+        if (lowered && rested.after) rested.after = restMeasure(food, rules, restWorld, restLabel);
+      }
+      yield;
       const height = food.reduce((most, pieces) => {
         const b = boundsOf(pieces);
         return Math.max(most, b.max.y - w.floor((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
@@ -1879,6 +1922,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       const crispAlone = served ? [] : food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile' && liftAbove(f, groundOnly) < 0.15 && (nearestPair(f, food.filter((g) => g !== f && !SAUCE_PARTS.has(placedOf.get(g)?.part.ingredient ?? '')))?.gap ?? 9) > 0.3).map((f) => `tuile:${placedOf.get(f)!.part.form}`);
       loosePieces.push(...crispAlone);
       LAST_QA.set(idea.id, {
+        restBefore: rested.before,
+        rest: rested.after,
+        restSideways: rested.sideways,
         floatingBefore,
         settled,
         settleShift,
@@ -1921,7 +1967,12 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     // A fresh map of every surface, after the gaps were closed and pieces settled: garnish set on the
     // old heights hovered where a piece had moved away (R4). Each bit rests on the lowest point under
     // its footprint, so it touches, never floats.
-    const surface = table;
+    // (R12, the resting system: measured again from the shapes where they now lie. The placement's map
+    // kept every piece's first height, so a bit fell on a slice's old top and hung over it once the
+    // slice was set down into the rice.)
+    const surfaceStart = performance.now();
+    const surface = idea.ware === 'glass' ? table : ((t) => (t.add(parts.filter((piece) => !['plate', 'board', 'bowl', 'glassGlint', 'ice'].includes(piece.role))), t))(new Table(w.floor));
+    RESTING_STATS.ms += performance.now() - surfaceStart;
     const restAt = (x: number, z: number, r = 0.3) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => surface.height(x + dx, z + dz))) - 0.03;
     let garnishHover = 0;
     const placeOn = (made: FormPiece[], x: number, z: number, options: { scale?: number; turn?: number } = {}) => {

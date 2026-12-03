@@ -3,6 +3,7 @@ import { CATALOG, type DishIdea } from '../catalog';
 import { LAST_QA, composedDish } from './build';
 import { loadPhysics } from '../kit/physics';
 import { cookSeed, pickDish, type CookChoices } from './pick';
+import { RESTING } from './rest';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
 
@@ -37,6 +38,9 @@ const SEEDS: Record<string, number> = { 'cabbage,tomato,avocado': 5, 'salmon,pot
  */
 const KNOWN = new Set<string>([]);
 
+/** The most the resting pass may move a body sideways (cm): back inside a bowl, or its centre over its support. */
+const SCATTER = 4.5;
+
 describe('rest QA (nothing levitates, sauce on the ware)', () => {
   beforeAll(async () => {
     await loadPhysics();
@@ -62,12 +66,17 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
   }, 1800000);
 
   // R12 2f: the hidden settle lowers a floating piece straight down onto what is under it, nothing else.
-  it('after the hidden settle nothing floats, nothing moved sideways, nothing is off its ware', () => {
+  // R12, the resting system: after it, a body may move sideways only to come back inside its bowl (or
+  // onto its plate) or a little so its centre of mass comes over what holds it: never a scatter.
+  it('after the hidden settle and the resting pass nothing floats, nothing is off its ware, nothing scattered', () => {
+    RESTING.measure = true;
     const ideas: DishIdea[] = [...CATALOG];
     for (const [ids, choices] of [...LINKS, [['milk', 'strawberry', 'orange'], { course: 'Snack', taste: 'Sweet', wild: 0 }] as [string[], CookChoices]])
       ideas.push(pickDish(ids, choices, cookSeed(ids, choices, SEEDS[ids.join(',')] ?? 0)));
     let before = 0;
     let after = 0;
+    let side = 0;
+    let unstable = 0;
     const failing: string[] = [];
     for (const idea of ideas) {
       const dish = composedDish(idea);
@@ -75,9 +84,56 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
       const qa = LAST_QA.get(idea.id)!;
       before += qa.floatingBefore ?? 0;
       after += qa.floating;
-      if (qa.floating || (qa.settleShift ?? 0) > 1e-4 || qa.outside) failing.push(`${idea.id}: ${qa.floating} floating, moved ${(qa.settleShift ?? 0).toFixed(3)} cm sideways, ${qa.outside} outside`);
+      side = Math.max(side, qa.restSideways ?? 0);
+      if ((qa.restSideways ?? 0) > 0.01) console.log(`resting pass moved ${idea.id} (${idea.title}) ${(qa.restSideways ?? 0).toFixed(2)} cm sideways`);
+      if (qa.floating || (qa.settleShift ?? 0) > 1e-4 || qa.outside || (qa.restSideways ?? 0) > SCATTER)
+        failing.push(`${idea.id}: ${qa.floating} floating, settle moved ${(qa.settleShift ?? 0).toFixed(3)} cm and the resting pass ${(qa.restSideways ?? 0).toFixed(2)} cm sideways, ${qa.outside} outside`);
+      // Island by island: nothing through a bowl's wall, no island in the air, no stack in the air, nothing over a rim or edge.
+      const r = qa.rest!;
+      unstable += r.unstable;
+      // (In the air by more than the 0.2 cm the hidden settle allows: a crumb a hair over a cube is the other checks' business.)
+      if (r.wall || r.floatWorst > 0.2 || r.hanging) failing.push(`${idea.id}: ${r.labels.join('; ')}`);
     }
-    console.log(`hidden settle: ${before} floating before, ${after} after, over ${ideas.length} dishes`);
+    RESTING.measure = false;
+    console.log(`resting pass: ${unstable} bodies still with their centre of mass outside their contact patch`);
+    console.log(`hidden settle: ${before} floating before, ${after} after, over ${ideas.length} dishes; the resting pass moved a body at most ${side.toFixed(2)} cm sideways`);
     expect(failing, failing.join('\n')).toEqual([]);
   }, 1800000);
+
+  // R12, the resting system: the three links the user flagged on 3 Dec. Each is measured island by
+  // island before the pass (so a lowest point that touches cannot hide the rest) and after it.
+  it('the flagged links: no apple through the soup bowl, salmon slices on the rice, the crisp resting', () => {
+    RESTING.measureBefore = true;
+    RESTING.measure = true;
+    const flagged: [string[], CookChoices][] = [
+      [['potato', 'apple', 'garlic'], { course: 'Starter', taste: 'Savoury', wild: 0 }],
+      [['salmon', 'rice', 'milk'], { course: 'Starter', taste: 'Savoury', wild: 0 }],
+      [['pepper', 'orange'], { course: 'Starter', taste: 'Savoury', wild: 100 }],
+    ];
+    const reports = flagged.map(([ids, choices]) => {
+      const idea = pickDish(ids, choices, cookSeed(ids, choices, 0));
+      const dish = composedDish(idea);
+      (dish.entry.form as FormBuilder)({ state: 'whole', seed: seedFromId(dish.entry.spec.id) >>> 0 });
+      const qa = LAST_QA.get(idea.id)!;
+      const line = (r: typeof qa.rest) => `wall ${r!.wall} (worst ${r!.wallWorst.toFixed(2)} cm, ${r!.pastWall} past the outer wall), floating ${r!.floating}, stack in the air ${r!.stackInAir}, air under a flat cut ${Math.round(r!.airShare * 100)}%, unstable ${r!.unstable}, hanging ${r!.hanging}`;
+      console.log(`${idea.title}\n  before: ${line(qa.restBefore)}\n  after:  ${line(qa.rest)}\n  moved sideways ${(qa.restSideways ?? 0).toFixed(2)} cm`);
+      return { before: qa.restBefore!, after: qa.rest! };
+    });
+    RESTING.measureBefore = false;
+    RESTING.measure = false;
+    const [soup, salmon, pepper] = reports;
+    // Before: each fails as the user saw it.
+    expect(soup.before.wall).toBeGreaterThan(0);
+    expect(salmon.before.airShare).toBeGreaterThan(0.6);
+    expect(pepper.before.unstable).toBeGreaterThan(0);
+    // After: nothing through the wall, nothing in the air, nothing that would tip.
+    for (const r of reports) {
+      expect(r.after.wall).toBe(0);
+      expect(r.after.floating).toBe(0);
+      expect(r.after.stackInAir).toBe(0);
+      expect(r.after.unstable).toBe(0);
+      expect(r.after.hanging).toBe(0);
+    }
+    expect(salmon.after.airShare).toBeLessThan(salmon.before.airShare - 0.2);
+  }, 600000);
 });
