@@ -717,6 +717,11 @@ export const LAST_QA = new Map<string, LayoutReport & Cohesion>();
 export interface LayoutReport {
   /** Pieces whose lowest points stand clear of whatever lies under them. */
   floating: number;
+  /** R12 2f: pieces floating before the hidden settle, and how many it lowered. */
+  floatingBefore?: number;
+  settled?: number;
+  /** How far the settle moved any piece sideways, its bounds in x or z (cm): always 0. */
+  settleShift?: number;
   /** The deepest a piece sits inside another (cm). */
   deepest: number;
   /** Pieces outside their ware (over the rim, on the table). */
@@ -1824,6 +1829,30 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         });
         if (!moved) break;
       }
+      // R12 2f, the hidden settle (the user, 3 Dec: "phy settle as long as it doesnt affect performance"):
+      // the layout has placed every piece; each still floating (more than 0.2 cm over what is under it,
+      // measured as the QA measures) is lowered straight down, once, lower layers first, until its lowest
+      // point touches the highest surface under its footprint. Never moved in x or z, never turned, never
+      // sunk into what is under it; a piece with one end already touching is left. It runs inside the
+      // sliced build, before the reveal, so nobody sees it. No physics engine.
+      const settleStart = performance.now();
+      const settle = yield* supportSteps(food, groundOnly);
+      const floatingBefore = settle.floating;
+      let settled = 0;
+      let settleShift = 0;
+      if (floatingBefore) {
+        const lowest = food.map((pieces) => boundsOf(pieces).min.y);
+        const order = food.map((_, i) => i).filter((i) => settle.gaps[i] > 0.2 && settle.gaps[i] < 30).sort((a, b) => lowest[a] - lowest[b]);
+        for (const i of order) {
+          const was = boundsOf(food[i]);
+          for (const piece of food[i]) piece.geometry.translate(0, -(settle.gaps[i] - 0.03), 0);
+          const now = boundsOf(food[i]);
+          settleShift = Math.max(settleShift, Math.abs(now.min.x - was.min.x), Math.abs(now.min.z - was.min.z), Math.abs(now.max.x - was.max.x), Math.abs(now.max.z - was.max.z));
+          settled++;
+        }
+      }
+      SETTLE_STATS.ms += performance.now() - settleStart;
+      SETTLE_STATS.dishes++;
       const height = food.reduce((most, pieces) => {
         const b = boundsOf(pieces);
         return Math.max(most, b.max.y - w.floor((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
@@ -1847,6 +1876,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       const crispAlone = served ? [] : food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile' && liftAbove(f, groundOnly) < 0.15 && (nearestPair(f, food.filter((g) => g !== f && !SAUCE_PARTS.has(placedOf.get(g)?.part.ingredient ?? '')))?.gap ?? 9) > 0.3).map((f) => `tuile:${placedOf.get(f)!.part.form}`);
       loosePieces.push(...crispAlone);
       LAST_QA.set(idea.id, {
+        floatingBefore,
+        settled,
+        settleShift,
         loosePieces,
         crispAlone,
         crisps: food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile').length,
@@ -2025,6 +2057,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     return plate(all);
   };
 }
+
+/** R12 2f: the hidden settle's CPU time (ms) over the dishes built, for the performance check. */
+export const SETTLE_STATS = { ms: 0, dishes: 0 };
 
 /** A dish's typical food piece (its longest side, the median) against the dish's own width (R8). */
 export const PIECE_SHARE = new Map<string, number>();

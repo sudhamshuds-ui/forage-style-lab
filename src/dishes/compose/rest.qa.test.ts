@@ -60,4 +60,24 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
     }
     expect(failing, failing.join('\n')).toEqual([]);
   }, 1800000);
+
+  // R12 2f: the hidden settle lowers a floating piece straight down onto what is under it, nothing else.
+  it('after the hidden settle nothing floats, nothing moved sideways, nothing is off its ware', () => {
+    const ideas: DishIdea[] = [...CATALOG];
+    for (const [ids, choices] of [...LINKS, [['milk', 'strawberry', 'orange'], { course: 'Snack', taste: 'Sweet', wild: 0 }] as [string[], CookChoices]])
+      ideas.push(pickDish(ids, choices, cookSeed(ids, choices, SEEDS[ids.join(',')] ?? 0)));
+    let before = 0;
+    let after = 0;
+    const failing: string[] = [];
+    for (const idea of ideas) {
+      const dish = composedDish(idea);
+      (dish.entry.form as FormBuilder)({ state: 'whole', seed: seedFromId(dish.entry.spec.id) >>> 0 });
+      const qa = LAST_QA.get(idea.id)!;
+      before += qa.floatingBefore ?? 0;
+      after += qa.floating;
+      if (qa.floating || (qa.settleShift ?? 0) > 1e-4 || qa.outside) failing.push(`${idea.id}: ${qa.floating} floating, moved ${(qa.settleShift ?? 0).toFixed(3)} cm sideways, ${qa.outside} outside`);
+    }
+    console.log(`hidden settle: ${before} floating before, ${after} after, over ${ideas.length} dishes`);
+    expect(failing, failing.join('\n')).toEqual([]);
+  }, 1800000);
 });
