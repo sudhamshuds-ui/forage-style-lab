@@ -1072,6 +1072,26 @@ function nearestOf(bodies: Body[], b: Body): number {
   return near;
 }
 
+/**
+ * How far a dish part stands from every other part, seen from above (cm), as the layout's own
+ * cohesion check reads it: the nearest any of its pieces comes to a piece of another part.
+ */
+function partGap(bodies: Body[], entry: number): number {
+  const own = bodies.filter((o) => o.entry === entry);
+  let best = Infinity;
+  for (const a of own)
+    for (const o of bodies) {
+      if (o.entry === entry) continue;
+      const box = Math.hypot(Math.max(0, o.min.x - a.max.x, a.min.x - o.max.x), Math.max(0, o.min.z - a.max.z, a.min.z - o.max.z));
+      if (box >= best) continue;
+      const sa = 3 * Math.max(1, Math.floor(a.pts.length / 3 / 160));
+      const so = 3 * Math.max(1, Math.floor(o.pts.length / 3 / 160));
+      for (let i = 0; i < a.pts.length; i += sa)
+        for (let j = 0; j < o.pts.length; j += so) best = Math.min(best, Math.hypot(a.pts[i] - o.pts[j], a.pts[i + 2] - o.pts[j + 2]));
+    }
+  return best;
+}
+
 /** How high a body's lowest point stands over the ground alone (the ware and its base). */
 function liftOf(b: Body, world: RestWorld): number {
   let low = Infinity;
@@ -1280,6 +1300,7 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
     const z0 = b.com.z;
     const sole0 = b.rule.soup ? 0 : Math.min(0, Math.max(-1, soleOf(bodies, b, world).gap));
     const lift0 = b.rule.soup ? 0 : liftOf(b, world);
+    const coarse0 = world.ware ? Math.max(coarseDepth(bodies, b), 0.9) : 0;
     let changed = false;
     const settle = () => {
       if (b.rule.soup) return;
@@ -1304,6 +1325,8 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       }
     if (changed) {
       if (over) settle();
+      // (Brought in off a plate's edge against a neighbour: it rests on it, not in it.)
+      if (over && world.ware) for (let up = 0; up < 2.5 && coarseDepth(bodies, b) > coarse0; up += 0.1) shift(b, 0, 0.1, 0);
       sideways = Math.max(sideways, Math.hypot(b.com.x - x0, b.com.z - z0));
       moved++;
     }
@@ -1350,6 +1373,16 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
     const lift0 = liftOf(b, world);
     /** How much farther from its nearest neighbour a toppled or slid body may end (cm): it left them by falling. */
     let apart = 0;
+    let gap0: number | undefined;
+    const undoAll = snapshot(b);
+    const partGapBefore = () => {
+      // (Measured where it lay before any try.)
+      const now = snapshot(b);
+      undoAll();
+      const g = partGap(bodies, b.entry);
+      now();
+      return g;
+    };
     const fine = () => {
       // (The cheap checks first.)
       const now = soleOf(bodies, b, world);
@@ -1367,6 +1400,8 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       if (coarseDepth(bodies, b) > coarse0) return false;
       // (Never moved off on its own: no farther from its nearest neighbour, seen from above.)
       if (nearestOf(bodies, b) > near0 + apart) return false;
+      // (One that fell never leaves its dish part standing apart from the others.)
+      if (apart && partGap(bodies, b.entry) > Math.max(gap0 ??= partGapBefore(), 0.9)) return false;
       // (Never piled where it lay on the ware: no higher over the ground than it was, or than a topping's allowance.)
       if (liftOf(b, world) > Math.max(lift0 + 0.1, 0.4)) return false;
       return balanceOf(bodies, b, world).off <= BALANCE;
