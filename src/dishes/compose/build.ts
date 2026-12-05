@@ -1872,11 +1872,19 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const flat = FLAT_FORMS.includes(form);
           return { move: !!p && !served && idea.ware !== 'glass' && !SAUCE_PARTS.has(p.part.ingredient), turn: !soupy && form !== 'pancake', flat, soup: soupy, whole: !p || BUILT_FORMS.includes(form) || isComponent(p.part.ingredient) };
         });
+      // (Follow-up 2: a round plate's edge, past which is the table: the ware's own floor keeps its rim's
+      // height out there, so a fry lying past the rim read as resting on the plate.)
+      const plate = idea.ware === 'plate' ? w.pieces.filter((piece) => piece.role === 'plate') : [];
+      const restAt = centreOf(w.pieces) as [number, number];
+      const edge = plate.length ? ((b) => Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2)(boundsOf(plate)) : undefined;
+      const restGround = ((t) => (t.add(groundList.filter((piece) => !piece.role.startsWith('riceFleck'))), t.height.bind(t)))(new Table(w.floor));
       const restWorld = {
-          ground: ((t) => (t.add(groundList.filter((piece) => !piece.role.startsWith('riceFleck'))), t.height.bind(t)))(new Table(w.floor)),
+          ground: edge ? (x: number, z: number) => (Math.hypot(x - restAt[0], z - restAt[1]) > edge ? 0 : restGround(x, z)) : restGround,
           soft: idea.ware === 'deep' ? 0.35 : 0,
+          // (A bed of leaves gives: a chunky piece nestles into it.)
+          springy: idea.base.startsWith('leaves:') && idea.ware !== 'bowl' && idea.ware !== 'deep' ? 1 : 0,
           bowl: idea.ware === 'bowl' || idea.ware === 'deep' ? bowlWall(w.pieces.filter((piece) => piece.role === 'bowl' || piece.role === 'plate')) : undefined,
-          ware: idea.ware === 'bowl' || idea.ware === 'deep' || idea.ware === 'glass' ? undefined : { floor: w.floor, at: centreOf(w.pieces) as [number, number] },
+          ware: idea.ware === 'bowl' || idea.ware === 'deep' || idea.ware === 'glass' ? undefined : { floor: w.floor, at: restAt, edge },
         };
       const restLabel = (i: number) => `${placedOf.get(food[i])?.part.ingredient ?? food[i][0]?.role}:${placedOf.get(food[i])?.part.form ?? ''}`;
       const rested = restFood(food, rules, restWorld, restLabel);

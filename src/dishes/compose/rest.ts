@@ -123,8 +123,10 @@ export interface RestWorld {
   bowl?: BowlWall;
   /** How far a flat cut may settle into the ground (cm): rice is soft, a plate is not. */
   soft?: number;
-  /** Plates and boards: the ware's own top (0 on the table) and its middle. */
-  ware?: { floor: (x: number, z: number) => number; at: [number, number] };
+  /** Plates and boards: the ware's own top (0 on the table) and its middle; a round plate's edge (cm from its middle). */
+  ware?: { floor: (x: number, z: number) => number; at: [number, number]; edge?: number };
+  /** A bed of leaves (cm): how far a chunky piece may settle into it, as it nestles among the leaves. */
+  springy?: number;
 }
 
 interface Part {
@@ -594,7 +596,10 @@ function overhangOf(bodies: Body[], b: Body, world: RestWorld): { share: number;
     if (world.bowl) {
       const rim = world.bowl.rimAt(x, z);
       past = Math.hypot(x - world.bowl.cx, z - world.bowl.cz) - (rim.r - 0.1);
-    } else if (world.ware) past = world.ware.floor(x, z) <= 0.01 ? 0.3 : 0;
+    } else if (world.ware) {
+      const r = world.ware.edge ? Math.hypot(x - world.ware.at[0], z - world.ware.at[1]) - (world.ware.edge - 0.2) : 0;
+      past = r > 0 ? r : world.ware.floor(x, z) <= 0.01 ? 0.3 : 0;
+    }
     if (past <= 0) continue;
     if (y - supportAt(bodies, b, world, x, y, z).s > 0.3) {
       out++;
@@ -681,6 +686,110 @@ function flattestTurn(b: Body, least = 0.09): Matrix4 | null {
 /** The bodies a body may rest on: the ones lower than it. */
 function lowerThan(bodies: Body[], b: Body): Body[] {
   return bodies.filter((o) => o !== b && (o.com.y < b.com.y - 0.05 || o.max.y <= b.com.y + 0.05));
+}
+
+/**
+ * Toppled (follow-up 2): a body whose centre lies outside what holds it tips over the edge of its
+ * contact patch nearest its centre, toward the side it leans, a step at a time (at most `most`
+ * radians, a bounded turn, no spin, no roll on), until its leaning side lands on what is under it.
+ * Then, if `slide` cm is given, it slides that far on down the way it leans (off the side of a heap,
+ * a slice onto the plate beside it) and is laid onto what is under it there.
+ */
+function topple(bodies: Body[], b: Body, world: RestWorld, most: number, slide = 0): void {
+  const c = contactsOf(bodies, b, world);
+  if (!c.length) return;
+  const o = outsideOf(hull(c), b.com.x, b.com.z);
+  let [dx, dz] = [b.com.x - o.at[0], b.com.z - o.at[1]];
+  const len = Math.hypot(dx, dz);
+  if (len < 1e-3) return;
+  (dx /= len), (dz /= len);
+  // (What it may land on: the ground, and any piece reaching under the point, its top: it lands on a
+  // neighbour beside it as on one under it, never into it.)
+  const near = bodies.filter((n) => n !== b && n.max.x >= b.min.x - 4 && n.min.x <= b.max.x + 4 && n.max.z >= b.min.z - 4 && n.min.z <= b.max.z + 4);
+  const support = (x: number, y: number, z: number) => {
+    let s = world.ground(x, z);
+    const k = key(x, z);
+    for (const n of near) {
+      const lo = n.bottom.get(k);
+      if (lo === undefined || lo > y + 0.05) continue;
+      const t = n.top.get(k)!;
+      if (t > s) s = t;
+    }
+    return s;
+  };
+  // (The pivot: the body's own underside where it rests on the edge.)
+  const py = b.under.get(key(o.at[0], o.at[1]))?.[1] ?? b.min.y;
+  const pivot = new Vector3(o.at[0], py, o.at[1]);
+  const axis = new Vector3(dz, 0, -dx);
+  const p = b.pts;
+  const step = Math.max(1, Math.floor(p.length / 3 / 300));
+  const q = new Vector3();
+  const m = new Matrix4();
+  const at = (a: number) => new Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z).multiply(m.makeRotationAxis(axis, a)).multiply(new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+  // (Its leaning side: the points past the edge with air under them now; one already touching or set
+  // into a neighbour is what it rests on, not where it lands.)
+  const free: number[] = [];
+  for (let k = 0; k < p.length; k += 3 * step) {
+    if ((p[k] - pivot.x) * dx + (p[k + 2] - pivot.z) * dz < 0.3) continue;
+    if (p[k + 1] - support(p[k], p[k + 1], p[k + 2]) > 0.1) free.push(k);
+  }
+  if (!free.length) return;
+  /** The least air under its leaning side in this pose (cm). */
+  const lean = (pose: Matrix4) => {
+    let g = Infinity;
+    for (const k of free) {
+      q.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(pose);
+      g = Math.min(g, q.y - support(q.x, q.y, q.z));
+    }
+    return g;
+  };
+  let angle = 0;
+  for (let a = 0.05; a <= most + 1e-6; a += 0.05) {
+    const g = lean(at(a));
+    if (g < -0.02) break;
+    angle = a;
+    if (g <= 0.05) break;
+  }
+  if (angle > 0) turn(b, at(angle));
+  if (slide > 0) {
+    shift(b, dx * slide, 0, dz * slide);
+    if (b.rule.flat) fitFlat(bodies, b, world, 0.27);
+    else setOn(bodies, b, world, 0);
+  }
+}
+
+/** Round (a berry, a cube, a strawberry half): about as thick across its broad face as it is long. */
+function roundOf(b: Body): boolean {
+  const face = faceOf(b);
+  const p = b.pts;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const d = (p[i] - b.com.x) * face.x + (p[i + 1] - b.com.y) * face.y + (p[i + 2] - b.com.z) * face.z;
+    lo = Math.min(lo, d);
+    hi = Math.max(hi, d);
+  }
+  const size = b.max.clone().sub(b.min);
+  return hi - lo >= 0.6 * Math.max(size.x, size.y, size.z);
+}
+
+/**
+ * Nestled (follow-up 2): a chunky piece on a bed of leaves settles into the leaves, straight down,
+ * a step at a time (at most `world.springy` cm, never below the plate under the leaves), until its
+ * centre is over what holds it.
+ */
+function nestle(bodies: Body[], b: Body, world: RestWorld): void {
+  const most = world.springy ?? 0;
+  const floor = world.ware?.floor;
+  if (!(most > 0) || !floor) return;
+  let room = Infinity;
+  const p = b.pts;
+  for (let i = 0; i < p.length; i += 3) room = Math.min(room, p[i + 1] - floor(p[i], p[i + 2]) - 0.1);
+  const deepest = Math.min(most, room);
+  for (let d = 0.1; d <= deepest + 1e-6; d += 0.1) {
+    shift(b, 0, -0.1, 0);
+    if (balanceOf(bodies, b, world).off <= BALANCE) return;
+  }
 }
 
 /**
@@ -1239,6 +1348,8 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
     const box0 = { min: b.min.clone(), max: b.max.clone() };
     const tilt0 = b.rule.flat ? tiltAsMeasured(b) : 0;
     const lift0 = liftOf(b, world);
+    /** How much farther from its nearest neighbour a toppled or slid body may end (cm): it left them by falling. */
+    let apart = 0;
     const fine = () => {
       // (The cheap checks first.)
       const now = soleOf(bodies, b, world);
@@ -1252,10 +1363,10 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       if (world.bowl && throughWall(b, world.bowl).worst > 0.1) return false;
       if (overhangOf(bodies, b, world).share > 0.25) return false;
       // (A flat cut over air may come down onto the food under it as far as a set-down does: 0.3 cm.)
-      if (depthIn(bodies, b) > deep0 + (airy ? 0.3 : 0.1)) return false;
+      if (depthIn(bodies, b) > deep0 + (airy || apart ? 0.3 : 0.1)) return false;
       if (coarseDepth(bodies, b) > coarse0) return false;
       // (Never moved off on its own: no farther from its nearest neighbour, seen from above.)
-      if (nearestOf(bodies, b) > near0) return false;
+      if (nearestOf(bodies, b) > near0 + apart) return false;
       // (Never piled where it lay on the ware: no higher over the ground than it was, or than a topping's allowance.)
       if (liftOf(b, world) > Math.max(lift0 + 0.1, 0.4)) return false;
       return balanceOf(bodies, b, world).off <= BALANCE;
@@ -1274,8 +1385,22 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
         if (m) turn(b, m);
         setOn(bodies, b, world, sole0);
       });
+    // (Follow-up 2: still tipping, it topples over the edge it leans past, onto what is under it; or,
+    // off the side of a heap, it slides on down that way and comes to rest below.)
+    const falls: [number, () => void][] = [];
+    if (b.rule.turn && tipping) {
+      falls.push([0.5, () => topple(bodies, b, world, b.rule.flat ? 0.27 : 0.6)]);
+      // (A slice, a crisp or a fry slides on; a round piece, a berry or a cube, does not roll free.)
+      if (b.rule.flat || !roundOf(b)) for (const d of [1, 2, 3]) falls.push([d + 0.5, () => topple(bodies, b, world, b.rule.flat ? 0.27 : 0.6, d)]);
+    }
+    // (On a bed of leaves a chunky piece nestles into them; or topples, then nestles.)
+    if (tipping && !b.rule.flat && world.springy) {
+      falls.unshift([0, () => nestle(bodies, b, world)]);
+      if (b.rule.turn) falls.splice(2, 0, [0.5, () => (topple(bodies, b, world, 0.6), nestle(bodies, b, world))]);
+    }
     let kept = false;
-    for (const attempt of tries) {
+    for (const [k, attempt] of [...tries.map((t) => [0, t] as [number, () => void]), ...falls]) {
+      apart = k;
       const undo = snapshot(b);
       attempt();
       if (fine()) {
