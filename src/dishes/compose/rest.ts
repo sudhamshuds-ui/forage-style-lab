@@ -669,14 +669,19 @@ function rock(bodies: Body[], b: Body, world: RestWorld, most: number): void {
 /**
  * A flat cut laid onto what is under it (a soft slice settles onto the rice or the slice below): of
  * the tips and rolls up to `most` radians each way (no spin), the one that leaves the least of its
- * sole in the air, set down until it touches what lies lower or sinks `sink` cm into the soft ground
- * (no deeper than the layout set it); then the lowest.
+ * sole in the air, set down until it touches what lies lower or sinks into the soft ground (no
+ * deeper than the layout set it, nor than the ground's allowance). Only where no turn alone brings
+ * most of its sole down onto what is under it, a small shift toward the dish's `middle` (up to
+ * `reach` cm), or a turn of at most 0.2 radians about the upright, is tried as well; the smaller
+ * change is preferred.
  */
-function fitFlat(bodies: Body[], b: Body, world: RestWorld, most: number): void {
+function fitFlat(bodies: Body[], b: Body, world: RestWorld, most: number, reach = 0, middle: [number, number] = [0, 0]): void {
   const lower = lowerThan(bodies, b);
-  const others = bodies.filter((o) => o !== b && o.max.x >= b.min.x - 2 && o.min.x <= b.max.x + 2 && o.max.z >= b.min.z - 2 && o.min.z <= b.max.z + 2);
-  const p = b.pts;
-  const step = Math.max(1, Math.floor(p.length / 3 / 600));
+  const others = bodies.filter((o) => o !== b && o.max.x >= b.min.x - 2 - reach && o.min.x <= b.max.x + 2 + reach && o.max.z >= b.min.z - 2 - reach && o.min.z <= b.max.z + 2 + reach);
+  // (Measured on its sole: per cell its lowest point, as the QA measures the air under it.)
+  const cells = [...b.under.values()];
+  const stride = Math.max(1, Math.round(cells.length / 300));
+  const sole = stride === 1 ? cells : cells.filter((_, k) => k % stride === 0);
   const c = b.com.clone();
   const q = new Vector3();
   const m = new Matrix4();
@@ -692,62 +697,89 @@ function fitFlat(bodies: Body[], b: Body, world: RestWorld, most: number): void 
   // (Never deeper into the soft ground, nor into what lies under it, than the layout set it.)
   let sinkGround = 0;
   let sinkBody = 0;
-  for (let k = 0; k < p.length; k += 3 * step) {
-    sinkGround = Math.max(sinkGround, world.ground(p[k], p[k + 2]) - p[k + 1]);
-    sinkBody = Math.max(sinkBody, onBody(p[k], p[k + 2]) - p[k + 1]);
+  for (const [x, y, z] of sole) {
+    sinkGround = Math.max(sinkGround, world.ground(x, z) - y);
+    sinkBody = Math.max(sinkBody, onBody(x, z) - y);
   }
   sinkGround = Math.min(0.35, Math.max(sinkGround, world.soft ?? 0));
   sinkBody = Math.min(0.3, sinkBody);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  const zs: number[] = [];
-  let best = { score: Infinity, drop: 0, ax: 0, az: 0 };
+  const xs = new Float32Array(sole.length);
+  const ys = new Float32Array(sole.length);
+  const zs = new Float32Array(sole.length);
   // (Its broad face's normal: no turn may leave it tipped more than about 15 degrees off flat.)
   const face = faceOf(b);
   const cap = Math.max(0.27, Math.acos(Math.min(1, face.y)));
   const nrm = new Vector3();
-  const n = 3;
-  for (let i = -n; i <= n; i++)
-    for (let j = -n; j <= n; j++) {
-      const ax = (i / n) * most;
-      const az = (j / n) * most;
-      m.makeRotationFromEuler(new Euler(ax, 0, az));
-      if (Math.acos(Math.min(1, nrm.copy(face).applyMatrix4(m).y)) > cap + 1e-3) continue;
-      xs.length = ys.length = zs.length = 0;
-      let drop = Infinity;
-      for (let k = 0; k < p.length; k += 3 * step) {
-        q.set(p[k] - c.x, p[k + 1] - c.y, p[k + 2] - c.z).applyMatrix4(m).add(c);
-        xs.push(q.x), ys.push(q.y), zs.push(q.z);
-        drop = Math.min(drop, q.y - world.ground(q.x, q.z) + sinkGround, q.y - onBody(q.x, q.z) + sinkBody);
-      }
-      // The sole once set down: per cell its lowest point, and the air under it (measured as the QA measures).
-      const sole = new Map<number, number>();
-      for (let k = 0; k < xs.length; k++) {
-        const cell = key(xs[k], zs[k]);
-        const had = sole.get(cell);
-        if (had === undefined || ys[k] < ys[had]) sole.set(cell, k);
-      }
-      let air = 0;
-      for (const k of sole.values()) {
-        const y = ys[k] - drop;
-        let sup = world.ground(xs[k], zs[k]);
-        const cell = key(xs[k], zs[k]);
-        for (const o of others) {
-          const lo = o.bottom.get(cell);
-          if (lo !== undefined && lo <= y + 0.05) sup = Math.max(sup, Math.min(o.top.get(cell)!, y));
-        }
-        air += Math.max(0, y - sup);
-      }
-      const score = air / Math.max(1, sole.size) + (Math.abs(ax) + Math.abs(az)) * 0.03;
-      if (score < best.score) best = { score, drop, ax, az };
+  const euler = new Euler();
+  /** The share of the sole left over air once set down in this pose, the mean air, and how far it drops. */
+  const pose = (ax: number, yaw: number, az: number, dx: number, dz: number) => {
+    m.makeRotationFromEuler(euler.set(ax, yaw, az));
+    if (Math.acos(Math.min(1, nrm.copy(face).applyMatrix4(m).y)) > cap + 1e-3) return undefined;
+    let drop = Infinity;
+    for (let k = 0; k < sole.length; k++) {
+      const [x, y, z] = sole[k];
+      q.set(x - c.x, y - c.y, z - c.z).applyMatrix4(m).add(c);
+      q.x += dx;
+      q.z += dz;
+      xs[k] = q.x;
+      ys[k] = q.y;
+      zs[k] = q.z;
+      drop = Math.min(drop, q.y - world.ground(q.x, q.z) + sinkGround, q.y - onBody(q.x, q.z) + sinkBody);
     }
+    if (!(drop < 30)) return undefined;
+    let open = 0;
+    let air = 0;
+    for (let k = 0; k < sole.length; k++) {
+      const y = ys[k] - drop;
+      let sup = world.ground(xs[k], zs[k]);
+      const cell = key(xs[k], zs[k]);
+      for (const o of others) {
+        const lo = o.bottom.get(cell);
+        if (lo !== undefined && lo <= y + 0.05) sup = Math.max(sup, Math.min(o.top.get(cell)!, y));
+      }
+      const g = y - sup;
+      if (g > 0.1) open++;
+      air += Math.max(0, g);
+    }
+    const n = Math.max(1, sole.length);
+    return { share: open / n, mean: air / n, drop };
+  };
+  let best = { score: Infinity, share: 1, drop: 0, ax: 0, yaw: 0, az: 0, dx: 0, dz: 0 };
+  const n = 3;
+  const search = (yaw: number, dx: number, dz: number, cost: number, near?: { ax: number; az: number }) => {
+    // (Every tip and roll; or, with `near`, only those next to it.)
+    const [i0, j0, w] = near ? [Math.round((near.ax / most) * n), Math.round((near.az / most) * n), 1] : [0, 0, n];
+    for (let i = Math.max(-n, i0 - w); i <= Math.min(n, i0 + w); i++)
+      for (let j = Math.max(-n, j0 - w); j <= Math.min(n, j0 + w); j++) {
+        const ax = (i / n) * most;
+        const az = (j / n) * most;
+        const r = pose(ax, yaw, az, dx, dz);
+        if (!r) continue;
+        const score = r.share + r.mean + (Math.abs(ax) + Math.abs(az)) * 0.03 + cost;
+        if (score < best.score) best = { score, share: r.share, drop: r.drop, ax, yaw, az, dx, dz };
+      }
+  };
+  search(0, 0, 0, 0);
+  // (A turn alone leaves most of it over air: a small shift too, the smaller the better.)
+  // (Round the best turn only: the shift is the change, not a new pose.)
+  if (reach > 0 && best.share > 0.45) {
+    const near = { ax: best.ax, az: best.az };
+    for (const yaw of [0.2, -0.2]) search(yaw, 0, 0, Math.abs(yaw) * 0.1, near);
+    // (Never away from the dish's middle: a slice comes in onto the rice, it does not leave the others.)
+    const [mx, mz] = [middle[0] - c.x, middle[1] - c.z];
+    for (const r of [reach / 2, reach])
+      for (let a = 0; a < 8; a++) {
+        const [dx, dz] = [Math.cos((a * Math.PI) / 4) * r, Math.sin((a * Math.PI) / 4) * r];
+        if (dx * mx + dz * mz > 0) search(0, dx, dz, r * 0.04, near);
+      }
+  }
   if (!Number.isFinite(best.score)) return;
-  const pose = new Matrix4()
-    .makeTranslation(0, -best.drop, 0)
+  const move = new Matrix4()
+    .makeTranslation(best.dx, -best.drop, best.dz)
     .multiply(new Matrix4().makeTranslation(c.x, c.y, c.z))
-    .multiply(new Matrix4().makeRotationFromEuler(new Euler(best.ax, 0, best.az)))
+    .multiply(new Matrix4().makeRotationFromEuler(new Euler(best.ax, best.yaw, best.az)))
     .multiply(new Matrix4().makeTranslation(-c.x, -c.y, -c.z));
-  turn(b, pose);
+  turn(b, move);
 }
 
 /** A flat cut's broad face, the way it points (up when it lies flat): measured once, then turned with it. */
@@ -1143,7 +1175,8 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       }
       if (world.bowl && throughWall(b, world.bowl).worst > 0.1) return false;
       if (overhangOf(bodies, b, world).share > 0.25) return false;
-      if (depthIn(bodies, b) > deep0 + 0.1) return false;
+      // (A flat cut over air may come down onto the food under it as far as a set-down does: 0.3 cm.)
+      if (depthIn(bodies, b) > deep0 + (airy ? 0.3 : 0.1)) return false;
       if (coarseDepth(bodies, b) > coarse0) return false;
       // (Never moved off on its own: no farther from its nearest neighbour, seen from above.)
       if (nearestOf(bodies, b) > near0) return false;
@@ -1152,7 +1185,7 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       return balanceOf(bodies, b, world).off <= BALANCE;
     };
     const tries: (() => void)[] = [];
-    if (b.rule.turn && b.rule.flat) tries.push(() => fitFlat(bodies, b, world, 0.27));
+    if (b.rule.turn && b.rule.flat) tries.push(() => fitFlat(bodies, b, world, 0.27, airy ? 1 : 0, centre));
     // (Balanced, only lying on an edge with air under it: laid along what is under it, nothing more.)
     const tipping = bal.off > BALANCE;
     if (b.rule.turn && tipping) tries.push(() => rock(bodies, b, world, b.rule.flat ? 0.25 : 0.3));
