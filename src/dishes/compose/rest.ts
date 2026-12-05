@@ -130,6 +130,8 @@ export interface RestWorld {
 interface Part {
   geometry: BufferGeometry;
   verts: Uint32Array;
+  /** Which of the geometry's vertices are this part's (made when first needed). */
+  mask?: Uint8Array;
 }
 
 interface Body {
@@ -147,6 +149,8 @@ interface Body {
   com: Vector3;
   /** A flat cut's broad face (measured once, turned with it). */
   face?: Vector3;
+  /** A large body something rests on: its top and bottom are read from every triangle, not the sampled points. */
+  dense?: boolean;
 }
 
 /** Connected islands of one geometry (by triangles, vertices welded by position). */
@@ -253,8 +257,17 @@ function bodiesOf(food: FormPiece[][], rules: EntryRule[]): Body[] {
     }
     for (const g of big) bodies.push(made(entry, rule, g.parts));
   });
+  // (A large body, a stuffed pepper half, a toast, a mound of leaves, read densely only where a piece rests on it.)
+  for (const b of bodies) {
+    if ((b.max.x - b.min.x) * (b.max.z - b.min.z) < LARGE) continue;
+    const on = bodies.some((o) => o !== b && o.min.y > b.min.y + 0.5 && o.min.y < b.max.y + 0.5 && Math.min(o.max.x, b.max.x) - Math.max(o.min.x, b.min.x) > 0.3 && Math.min(o.max.z, b.max.z) - Math.max(o.min.z, b.min.z) > 0.3);
+    if (on) (b.dense = true), raster(b);
+  }
   return bodies;
 }
+
+/** A large body (its footprint, cm²): read from its triangles where a piece rests on it. */
+const LARGE = 9;
 
 function allVerts(geometry: BufferGeometry): Uint32Array {
   const n = geometry.getAttribute('position').count;
@@ -311,6 +324,54 @@ function index(b: Body): void {
     b.com.z += z;
   }
   if (p.length) b.com.multiplyScalar(3 / p.length);
+  if (b.dense) raster(b);
+}
+
+/**
+ * A large body's top and bottom, cell by cell, from its triangles: the sampled points of a stuffed
+ * pepper half are too far apart for a crisp laid on it to see the stuffing between them.
+ */
+function raster(b: Body): void {
+  for (const part of b.parts) {
+    const g = part.geometry;
+    const arr = g.getAttribute('position').array as ArrayLike<number>;
+    const count = g.getAttribute('position').count;
+    if (!part.mask && part.verts.length < count) {
+      part.mask = new Uint8Array(count);
+      for (const i of part.verts) part.mask[i] = 1;
+    }
+    const mask = part.mask;
+    const idx = g.index?.array as ArrayLike<number> | undefined;
+    const n = idx ? idx.length : count;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const [a, c, d] = idx ? [idx[t], idx[t + 1], idx[t + 2]] : [t, t + 1, t + 2];
+      if (mask && !(mask[a] && mask[c] && mask[d])) continue;
+      const ax = arr[a * 3], ay = arr[a * 3 + 1], az = arr[a * 3 + 2];
+      const bx = arr[c * 3], by = arr[c * 3 + 1], bz = arr[c * 3 + 2];
+      const cx = arr[d * 3], cy = arr[d * 3 + 1], cz = arr[d * 3 + 2];
+      const det = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+      // (Upright faces add nothing their corners do not.)
+      if (Math.abs(det) < 1e-6) continue;
+      const i0 = Math.floor(Math.min(ax, bx, cx) / CELL);
+      const i1 = Math.floor(Math.max(ax, bx, cx) / CELL);
+      const j0 = Math.floor(Math.min(az, bz, cz) / CELL);
+      const j1 = Math.floor(Math.max(az, bz, cz) / CELL);
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const x = (i + 0.5) * CELL;
+          const z = (j + 0.5) * CELL;
+          const u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / det;
+          const v = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det;
+          if (u < -1e-4 || v < -1e-4 || u + v > 1 + 1e-4) continue;
+          const y = ay + u * (by - ay) + v * (cy - ay);
+          const k = key(x, z);
+          const lo = b.bottom.get(k);
+          if (lo === undefined || y < lo) b.bottom.set(k, y);
+          const hi = b.top.get(k);
+          if (hi === undefined || y > hi) b.top.set(k, y);
+        }
+    }
+  }
 }
 
 /** Moves the body's own vertices only (its normals turned with it). */
@@ -927,11 +988,25 @@ export interface RestReport {
   unstable: number;
   /** Bodies hanging over a bowl's rim or a plate's edge. */
   hanging: number;
+  /** Per dish part, the most air under a body's middle (cm, within 1 cm of its centre): a crisp bridging a stuffed pepper's rim. */
+  middle: Record<string, number>;
   labels: string[];
 }
 
+/** The air under a body's middle (cm): the mean gap under the cells of its sole within 1 cm of its centre. */
+function middleGap(bodies: Body[], b: Body, world: RestWorld): number {
+  let sum = 0;
+  let n = 0;
+  for (const [x, y, z] of b.under.values()) {
+    if (Math.hypot(x - b.com.x, z - b.com.z) > 1) continue;
+    sum += Math.max(0, y - supportAt(bodies, b, world, x, y, z).s);
+    n++;
+  }
+  return n ? sum / n : 0;
+}
+
 function measure(bodies: Body[], world: RestWorld, label: (b: Body) => string): RestReport {
-  const r: RestReport = { bodies: bodies.length, wall: 0, pastWall: 0, wallWorst: 0, floating: 0, floatWorst: 0, stackInAir: 0, airShare: 0, unstable: 0, hanging: 0, labels: [] };
+  const r: RestReport = { bodies: bodies.length, wall: 0, pastWall: 0, wallWorst: 0, floating: 0, floatWorst: 0, stackInAir: 0, airShare: 0, unstable: 0, hanging: 0, middle: {}, labels: [] };
   for (const b of bodies) {
     if (!b.rule.move) continue;
     if (world.bowl) {
@@ -950,6 +1025,7 @@ function measure(bodies: Body[], world: RestWorld, label: (b: Body) => string): 
       r.labels.push(`${label(b)} in the air ${sole.gap.toFixed(2)} cm${sole.by ? ' over a piece' : ''}`);
     }
     if (b.rule.flat && sole.cells) r.airShare = Math.max(r.airShare, sole.air / sole.cells);
+    r.middle[label(b)] = Math.max(r.middle[label(b)] ?? 0, middleGap(bodies, b, world));
     const bal = balanceOf(bodies, b, world);
     if (sole.gap <= 0.1 && bal.off > BALANCE) {
       r.unstable++;

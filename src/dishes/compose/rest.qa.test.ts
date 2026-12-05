@@ -117,7 +117,7 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
       const dish = composedDish(idea);
       (dish.entry.form as FormBuilder)({ state: 'whole', seed: seedFromId(dish.entry.spec.id) >>> 0 });
       const qa = LAST_QA.get(idea.id)!;
-      const line = (r: typeof qa.rest) => `wall ${r!.wall} (worst ${r!.wallWorst.toFixed(2)} cm, ${r!.pastWall} past the outer wall), floating ${r!.floating}, stack in the air ${r!.stackInAir}, air under a flat cut ${Math.round(r!.airShare * 100)}%, unstable ${r!.unstable}, hanging ${r!.hanging}`;
+      const line = (r: typeof qa.rest) => `wall ${r!.wall} (worst ${r!.wallWorst.toFixed(2)} cm, ${r!.pastWall} past the outer wall), floating ${r!.floating}, stack in the air ${r!.stackInAir}, air under a flat cut ${Math.round(r!.airShare * 100)}%, unstable ${r!.unstable}, hanging ${r!.hanging}${r!.middle['tuile:pastry'] !== undefined ? `, air under the crisp's middle ${r!.middle['tuile:pastry'].toFixed(2)} cm` : ''}`;
       console.log(`${idea.title}\n  before: ${line(qa.restBefore)}\n  after:  ${line(qa.rest)}\n  moved sideways ${(qa.restSideways ?? 0).toFixed(2)} cm`);
       return { before: qa.restBefore!, after: qa.rest! };
     });
@@ -137,5 +137,9 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
       expect(r.after.hanging).toBe(0);
     }
     expect(salmon.after.airShare).toBeLessThan(0.5);
+    // (Follow-up 2: the stuffed pepper half is read from its triangles where the crisp lies on it, so the
+    // crisp sees the stuffing; its middle rests on it, no gap under it.)
+    expect(pepper.before.middle['tuile:pastry']).toBeGreaterThan(0.2);
+    expect(pepper.after.middle['tuile:pastry']).toBeLessThan(0.2);
   }, 600000);
 });
