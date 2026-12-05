@@ -78,6 +78,7 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
     let side = 0;
     let unstable = 0;
     const tipping: string[] = [];
+    const offBase: string[] = [];
     const failing: string[] = [];
     for (const idea of ideas) {
       const dish = composedDish(idea);
@@ -92,12 +93,16 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
       // Island by island: nothing through a bowl's wall, no island in the air, no stack in the air, nothing over a rim or edge.
       const r = qa.rest!;
       unstable += r.unstable;
+      // (Follow-up 3: a piece planned on a base, a toast, a pepper half, a tart, a leaf bed, ends on it.)
+      if (r.offBase) offBase.push(`${idea.id}: ${r.labels.filter((l) => l.includes('off its base')).join('; ')}`);
       if (r.unstable) tipping.push(`${r.unstable} ${idea.id}: ${r.labels.filter((l) => l.includes('unstable')).join('; ')}`);
       // (In the air by more than the 0.2 cm the hidden settle allows: a crumb a hair over a cube is the other checks' business.)
       if (r.wall || r.floatWorst > 0.2 || r.hanging) failing.push(`${idea.id}: ${r.labels.join('; ')}`);
     }
     RESTING.measure = false;
     console.log(`resting pass: ${unstable} bodies still with their centre of mass outside their contact patch, by dish:\n${tipping.join('\n')}`);
+    console.log(`off their base: ${offBase.length ? offBase.join('\n') : 'none'}`);
+    expect(offBase, offBase.join('\n')).toEqual([]);
     console.log(`hidden settle: ${before} floating before, ${after} after, over ${ideas.length} dishes; the resting pass moved a body at most ${side.toFixed(2)} cm sideways`);
     expect(failing, failing.join('\n')).toEqual([]);
   }, 1800000);
@@ -135,6 +140,7 @@ describe('rest QA (nothing levitates, sauce on the ware)', () => {
       expect(r.after.stackInAir).toBe(0);
       expect(r.after.unstable).toBe(0);
       expect(r.after.hanging).toBe(0);
+      expect(r.after.offBase).toBe(0);
     }
     expect(salmon.after.airShare).toBeLessThan(0.5);
     // (Follow-up 2: the stuffed pepper half is read from its triangles where the crisp lies on it, so the

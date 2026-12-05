@@ -1878,6 +1878,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       const restAt = centreOf(w.pieces) as [number, number];
       const edge = plate.length ? ((b) => Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2)(boundsOf(plate)) : undefined;
       const restGround = ((t) => (t.add(groundList.filter((piece) => !piece.role.startsWith('riceFleck'))), t.height.bind(t)))(new Table(w.floor));
+      const basePieces = groundList.filter((piece) => piece.role === 'bed' || piece.role.startsWith('bake'));
+      const restBase = basePieces.length ? ((t) => (t.add(basePieces), t))(new Table(w.floor)) : undefined;
       const restWorld = {
           ground: edge ? (x: number, z: number) => (Math.hypot(x - restAt[0], z - restAt[1]) > edge ? 0 : restGround(x, z)) : restGround,
           soft: idea.ware === 'deep' ? 0.35 : 0,
@@ -1885,6 +1887,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           springy: idea.base.startsWith('leaves:') && idea.ware !== 'bowl' && idea.ware !== 'deep' ? 1 : 0,
           bowl: idea.ware === 'bowl' || idea.ware === 'deep' ? bowlWall(w.pieces.filter((piece) => piece.role === 'bowl' || piece.role === 'plate')) : undefined,
           ware: idea.ware === 'bowl' || idea.ware === 'deep' || idea.ware === 'glass' ? undefined : { floor: w.floor, at: restAt, edge },
+          // (The dish's own base in the ground, a bed of leaves or a bake: a piece planned on it stays on it.)
+          base: restBase ? (x: number, z: number) => restBase.height(x, z) > w.floor(x, z) + 0.05 : undefined,
         };
       const restLabel = (i: number) => `${placedOf.get(food[i])?.part.ingredient ?? food[i][0]?.role}:${placedOf.get(food[i])?.part.form ?? ''}`;
       const rested = restFood(food, rules, restWorld, restLabel);
@@ -1904,7 +1908,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         }
         RESTING_STATS.ms += performance.now() - checkStart;
         // (The QA measures again what it set down; the kitchen does not measure.)
-        if (lowered && rested.after) rested.after = restMeasure(food, rules, restWorld, restLabel);
+        if (lowered && rested.after) rested.after = restMeasure(food, rules, restWorld, restLabel, rested.bases);
       }
       yield;
       const height = food.reduce((most, pieces) => {

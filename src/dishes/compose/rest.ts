@@ -127,6 +127,8 @@ export interface RestWorld {
   ware?: { floor: (x: number, z: number) => number; at: [number, number]; edge?: number };
   /** A bed of leaves (cm): how far a chunky piece may settle into it, as it nestles among the leaves. */
   springy?: number;
+  /** Where the dish's own base lies under the food (a bed of leaves, a bake), seen from above. */
+  base?: (x: number, z: number) => boolean;
 }
 
 interface Part {
@@ -153,6 +155,12 @@ interface Body {
   face?: Vector3;
   /** A large body something rests on: its top and bottom are read from every triangle, not the sampled points. */
   dense?: boolean;
+  /** The base it was planned on (a toast, a pepper half, the leaf bed): a large body under it, or the dish's base in the ground. */
+  base?: Body | 'ground';
+  /** How much of its sole lay over that base as planned. */
+  base0?: number;
+  /** Where its centre was as planned (x, z). */
+  from?: [number, number];
 }
 
 /** Connected islands of one geometry (by triangles, vertices welded by position). */
@@ -1119,8 +1127,49 @@ export interface RestReport {
   hanging: number;
   /** Per dish part, the most air under a body's middle (cm, within 1 cm of its centre): a crisp bridging a stuffed pepper's rim. */
   middle: Record<string, number>;
+  /** Bodies planned on a base (a toast, a pepper half, a leaf bed) whose sole ended off it. */
+  offBase: number;
   labels: string[];
 }
+
+/** A large body under another: a toast, a stuffed pepper half, a tart (its footprint at least LARGE). */
+function largeUnder(b: Body, o: Body): boolean {
+  return o !== b && o.min.y < b.min.y - 0.1 && (o.max.x - o.min.x) * (o.max.z - o.min.z) >= LARGE;
+}
+
+/** The share of a body's sole over a base, seen from above. */
+function overBase(b: Body, base: Body | 'ground', world: RestWorld): number {
+  let on = 0;
+  let cells = 0;
+  for (const [x, , z] of b.under.values()) {
+    cells++;
+    // (A body's top read from its sampled points has holes: a cell beside one counts.)
+    if (base === 'ground' ? world.base?.(x, z) : [0, CELL, -CELL].some((dx) => [0, CELL, -CELL].some((dz) => base.top.has(key(x + dx, z + dz))))) on++;
+  }
+  return cells ? on / cells : 0;
+}
+
+/** The base each piece was planned on, as laid: the large body or the ground's base under most of its sole. */
+function plannedBases(bodies: Body[], world: RestWorld): void {
+  for (const b of bodies) {
+    if (!b.rule.move || b.rule.soup) continue;
+    let best: Body | 'ground' | undefined;
+    let most = 0.5;
+    for (const o of bodies) {
+      if (!largeUnder(b, o) || o.max.x < b.min.x || o.min.x > b.max.x || o.max.z < b.min.z || o.min.z > b.max.z) continue;
+      const share = overBase(b, o, world);
+      if (share >= most) (most = share), (best = o);
+    }
+    if (!best && world.base && (most = overBase(b, 'ground', world)) >= 0.5) best = 'ground';
+    b.base = best;
+    b.base0 = best ? most : undefined;
+    b.from = [b.com.x, b.com.z];
+  }
+}
+
+/** Planned on a base and now off it: less than half its sole over it. */
+const offBase = (b: Body, world: RestWorld) => !!b.base && movedOf(b) > 0.1 && ((s) => s < 0.5 && s < b.base0! - 0.15)(overBase(b, b.base, world));
+const movedOf = (b: Body) => (b.from ? Math.hypot(b.com.x - b.from[0], b.com.z - b.from[1]) : 0);
 
 /** The air under a body's middle (cm): the mean gap under the cells of its sole within 1 cm of its centre. */
 function middleGap(bodies: Body[], b: Body, world: RestWorld): number {
@@ -1135,7 +1184,7 @@ function middleGap(bodies: Body[], b: Body, world: RestWorld): number {
 }
 
 function measure(bodies: Body[], world: RestWorld, label: (b: Body) => string): RestReport {
-  const r: RestReport = { bodies: bodies.length, wall: 0, pastWall: 0, wallWorst: 0, floating: 0, floatWorst: 0, stackInAir: 0, airShare: 0, unstable: 0, hanging: 0, middle: {}, labels: [] };
+  const r: RestReport = { bodies: bodies.length, wall: 0, pastWall: 0, wallWorst: 0, floating: 0, floatWorst: 0, stackInAir: 0, airShare: 0, unstable: 0, hanging: 0, middle: {}, offBase: 0, labels: [] };
   for (const b of bodies) {
     if (!b.rule.move) continue;
     if (world.bowl) {
@@ -1160,6 +1209,10 @@ function measure(bodies: Body[], world: RestWorld, label: (b: Body) => string): 
       r.unstable++;
       r.labels.push(`${label(b)} unstable ${bal.off.toFixed(2)} cm`);
     }
+    if (offBase(b, world)) {
+      r.offBase++;
+      r.labels.push(`${label(b)} off its base (${Math.round(b.base0! * 100)}% to ${Math.round(overBase(b, b.base!, world) * 100)}%, moved ${movedOf(b).toFixed(2)} cm)`);
+    }
     const o = overhangOf(bodies, b, world);
     if (o.share > 0.25) {
       r.hanging++;
@@ -1176,18 +1229,22 @@ const lap = (name: string, since: number) => ((RESTING_STATS.parts[name] = (REST
 export const RESTING = { measureBefore: false, measure: false };
 
 /** The island-by-island measures alone, for the QA. */
-export function restMeasure(food: FormPiece[][], rules: EntryRule[], world: RestWorld, label: (entry: number) => string): RestReport {
-  return measure(bodiesOf(food, rules), world, (b) => label(b.entry));
+export function restMeasure(food: FormPiece[][], rules: EntryRule[], world: RestWorld, label: (entry: number) => string, bases?: number[][]): RestReport {
+  const bodies = bodiesOf(food, rules);
+  // (The bases as planned, from the resting pass: by index, -1 none, -2 the ground's base.)
+  if (bases && bases.length === bodies.length) bodies.forEach((b, i) => ((b.base = bases[i][0] === -2 ? 'ground' : bases[i][0] >= 0 ? bodies[bases[i][0]] : undefined), (b.base0 = bases[i][1]), (b.from = [bases[i][2], bases[i][3]])));
+  return measure(bodies, world, (b) => label(b.entry));
 }
 
 /**
  * The resting pass. Returns the measures after it (and before, when asked), and how far any body
  * moved sideways (cm), for the QA.
  */
-export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWorld, label: (entry: number) => string): { before?: RestReport; after?: RestReport; sideways: number; moved: number } {
+export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWorld, label: (entry: number) => string): { before?: RestReport; after?: RestReport; sideways: number; moved: number; bases: number[][] } {
   const start = performance.now();
   let t = start;
   const bodies = bodiesOf(food, rules);
+  plannedBases(bodies, world);
   t = lap('bodies', t);
   const name = (b: Body) => label(b.entry);
   const t0 = performance.now();
@@ -1383,6 +1440,9 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       now();
       return g;
     };
+    /** Follow-up 3: refused only for leaving its base, the least lean still on it (with its restore). */
+    let offTried = false;
+    let lean: { off: number; keep: () => void } | undefined;
     const fine = () => {
       // (The cheap checks first.)
       const now = soleOf(bodies, b, world);
@@ -1404,7 +1464,15 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
       if (apart && partGap(bodies, b.entry) > Math.max(gap0 ??= partGapBefore(), 0.9)) return false;
       // (Never piled where it lay on the ware: no higher over the ground than it was, or than a topping's allowance.)
       if (liftOf(b, world) > Math.max(lift0 + 0.1, 0.4)) return false;
-      return balanceOf(bodies, b, world).off <= BALANCE;
+      const off = balanceOf(bodies, b, world).off;
+      // (Follow-up 3: it stays on the base it was planned on, a toast, a pepper half, a leaf bed; never fallen off it.)
+      if (offBase(b, world)) {
+        if (off <= BALANCE) offTried = true;
+        return false;
+      }
+      if (off <= BALANCE) return true;
+      if (off < bal.off - 0.05 && (!lean || off < lean.off)) lean = { off, keep: snapshot(b) };
+      return false;
     };
     const tries: (() => void)[] = [];
     if (b.rule.turn && b.rule.flat) tries.push(() => fitFlat(bodies, b, world, 0.27, airy ? 1 : 0, centre));
@@ -1443,6 +1511,11 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
         break;
       }
       undo();
+    }
+    // (Its only stable rest was off its base: the nearest rest still on it, leaning a little less, counted unstable.)
+    if (!kept && offTried && lean) {
+      lean.keep();
+      kept = true;
     }
     if (kept) {
       moved++;
@@ -1486,5 +1559,6 @@ export function restFood(food: FormPiece[][], rules: EntryRule[], world: RestWor
   lap('measure', t);
   RESTING_STATS.ms += performance.now() - start - (before ? beforeMs : 0);
   RESTING_STATS.dishes++;
-  return { before, after, sideways, moved };
+  const bases = bodies.map((b) => [b.base === 'ground' ? -2 : b.base ? bodies.indexOf(b.base) : -1, b.base0 ?? 0, b.from?.[0] ?? b.com.x, b.from?.[1] ?? b.com.z]);
+  return { before, after, sideways, moved, bases };
 }
