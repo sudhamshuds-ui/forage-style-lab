@@ -22,6 +22,16 @@ export interface FormPiece {
    * rind), so it shades exactly like the surface under it, with no seam at its edge.
    */
   keepNormals?: boolean;
+  /**
+   * See-through (glass, ice): painted over what lies behind it at this opacity, without hiding it,
+   * and drawn after the solid pieces. It casts no shadow.
+   */
+  seeThrough?: number;
+  /** Casts no shadow (a drink in a stemmed glass: its glass foot does, Group 3). */
+  noShadow?: boolean;
+  /** Only its lowest share (0 to 1 of its own height) casts a shadow: a plate or bowl's foot, so
+   * its shadow is a soft contact tight under it, never an offset disc (R7). */
+  shadowBelow?: number;
 }
 
 /** Which state to build (`whole`, `half`, ...) and the seed from the ingredient id. */

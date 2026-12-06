@@ -1,3 +1,5 @@
+import { componentInfo, isComponent } from './components';
+import { TRUE_BODY, trueLength } from './sizes';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import type { DishIdea } from '../catalog';
 import type { Plan, PlanShape, Size } from '../kit/plan';
@@ -22,7 +24,7 @@ import type { Plan, PlanShape, Size } from '../kit/plan';
  * build reads its positions from this plan and nothing else.
  */
 
-const PHI = (1 + Math.sqrt(5)) / 2;
+export const PHI = (1 + Math.sqrt(5)) / 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 export type Ware = DishIdea['ware'];
@@ -80,10 +82,32 @@ export const BODY: Record<string, { r: number; h: number; long?: number }> = {
   salmon: { r: 3, h: 1.6 },
   rice: { r: 2.5, h: 0.8 },
   milk: { r: 4, h: 2 },
+  // (R12 part 2: the size table's bodies, the source of truth.)
+  ...TRUE_BODY,
 };
+
+/** The longest side of a footprint at scale 1 (cm). */
+export function longSide(info: ElementInfo): number {
+  return info.shape === 'rect' ? Math.max(info.w!, info.h!) : 2 * info.r!;
+}
+
+/** The shorter side of a footprint at scale 1 (cm). */
+export function shortSide(info: ElementInfo): number {
+  return info.shape === 'rect' ? Math.min(info.w!, info.h!) : info.shape === 'half' ? info.r! : 2 * info.r!;
+}
 
 /** The footprint of an `ingredient:form` at scale 1, and how a group of them is laid out. */
 export function elementInfo(ingredient: string, form: string): ElementInfo {
+  const info = plannedInfo(ingredient, form);
+  // (R12 part 2: a cut the size table knows is planned at its true length, as it is built.)
+  const l = isComponent(ingredient) ? undefined : trueLength(ingredient, form);
+  if (l === undefined) return info;
+  const k = l / longSide(info);
+  return info.shape === 'rect' ? { ...info, w: info.w! * k, h: info.h! * k } : { ...info, r: info.r! * k };
+}
+
+function plannedInfo(ingredient: string, form: string): ElementInfo {
+  if (isComponent(ingredient)) return componentInfo(ingredient);
   const body = BODY[ingredient] ?? { r: 2.5, h: 2.5 };
   // Forms the references brought in (2026-11-22), seen from above.
   switch (form) {
@@ -103,7 +127,12 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       return { shape: 'rect', w: 1.3, h: 7, group: 'heap', shrinks: false };
     case 'chip':
       return { shape: 'circle', r: 0.8, group: 'heap', shrinks: false };
+    case 'strip':
+      return { shape: 'rect', w: 1.7, h: 7.2, group: 'scatter', shrinks: false };
+    case 'torn':
+      return { shape: 'rect', w: 1.5, h: 4.2, group: 'heap', shrinks: false };
   }
+  if (ingredient === 'chicken' && form === 'slice') return { shape: 'rect', w: 7, h: 13, group: 'pair', shrinks: false };
   switch (form) {
     case 'whole':
       if (ingredient === 'broccoli') return { shape: 'circle', r: 4, group: 'pair', shrinks: false };
@@ -113,12 +142,12 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       if (['pear', 'avocado', 'pepper'].includes(ingredient)) return { shape: 'rect', w: body.r * 2, h: Math.max(body.h, body.long ?? 0) * 2, group: 'pair', shrinks: true };
       return { shape: 'circle', r: body.r, group: 'heap', shrinks: true };
     case 'wedge':
-      if (ingredient === 'cheese') return { shape: 'half', r: 5, group: 'pair', shrinks: false };
+      if (ingredient === 'cheese') return { shape: 'half', r: 4.5, group: 'pair', shrinks: false };
       if (ingredient === 'cabbage') return { shape: 'half', r: 7, group: 'pair', shrinks: false };
       if (ingredient === 'potato') return { shape: 'rect', w: 3, h: 6.4, group: 'heap', shrinks: false };
       return { shape: 'half', r: body.r, group: 'heap', shrinks: true };
     case 'wheel':
-      if (ingredient === 'onion') return { shape: 'circle', r: 2.6, group: 'scatter', shrinks: false };
+      if (ingredient === 'onion') return { shape: 'circle', r: 3.5, group: 'scatter', shrinks: false };
       return { shape: 'circle', r: body.r, group: 'fan', shrinks: true };
     case 'slice':
       if (ingredient === 'salmon') return { shape: 'rect', w: 3.4, h: 7.5, group: 'fan', shrinks: false };
@@ -128,16 +157,31 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       if (ingredient === 'avocado') return { shape: 'rect', w: 3.2, h: 9.4, group: 'fan', shrinks: false };
       if (ingredient === 'strawberry') return { shape: 'circle', r: 1.6, group: 'fan', shrinks: false };
       return { shape: 'half', r: body.r, group: 'fan', shrinks: true };
+    case 'ribbon':
+      return { shape: 'rect', w: 2.2, h: 6.2, group: 'scatter', shrinks: false };
+    case 'flake':
+      return { shape: 'circle', r: 1.0, group: 'scatter', shrinks: false };
     case 'cube':
       if (ingredient === 'rice') return { shape: 'rect', w: 4.2, h: 6, group: 'pair', shrinks: false };
       if (ingredient === 'steak' || ingredient === 'chicken') return { shape: 'rect', w: 2.8, h: 2.8, group: 'heap', shrinks: false };
       return { shape: 'rect', w: 2.2, h: 2.2, group: 'heap', shrinks: false };
     case 'fillet':
-      return { shape: 'rect', w: 6.2, h: 13, group: 'pair', shrinks: false };
+      return { shape: 'rect', w: 5, h: 12, group: 'pair', shrinks: false };
     case 'steak':
-      return { shape: 'rect', w: 8, h: 14, group: 'pair', shrinks: false };
+      return { shape: 'rect', w: 8, h: 15, group: 'pair', shrinks: false };
+    // R10 Group 3: the layer pieces.
+    case 'halfmoon':
+      return { shape: 'half', r: 3, group: 'fan', shrinks: false };
+    case 'crumb':
+      return { shape: 'circle', r: 1.3, group: 'scatter', shrinks: false };
+    case 'mince':
+      return { shape: 'circle', r: 1.5, group: 'heap', shrinks: false };
+    case 'shaving':
+      return { shape: 'rect', w: 1.6, h: 4.2, group: 'scatter', shrinks: false };
+    case 'ring':
+      return { shape: 'circle', r: 3, group: 'scatter', shrinks: false };
     case 'drumstick':
-      return { shape: 'rect', w: 6, h: 14, group: 'pair', shrinks: false };
+      return { shape: 'rect', w: 4.5, h: 12, group: 'pair', shrinks: false };
     case 'egg':
       return { shape: 'circle', r: 4.2, group: 'pair', shrinks: false };
     case 'berry':
@@ -145,13 +189,21 @@ export function elementInfo(ingredient: string, form: string): ElementInfo {
       return { shape: 'circle', r: 1.05, group: 'heap', shrinks: false };
     case 'leaf':
       if (ingredient === 'cabbage') return { shape: 'rect', w: 6, h: 7, group: 'scatter', shrinks: false };
+      if (ingredient === 'romaine') return { shape: 'rect', w: 4.4, h: 10, group: 'fan', shrinks: false };
       return { shape: 'rect', w: 3.6, h: 6.5, group: 'scatter', shrinks: false };
     case 'crumble':
       return { shape: 'circle', r: 0.75, group: 'scatter', shrinks: false };
     case 'toast':
       return { shape: 'rect', w: 8, h: 11, group: 'pair', shrinks: false };
+    case 'smash':
+      return { shape: 'circle', r: 4.0, group: 'pair', shrinks: false };
+    case 'rosti':
+      // (R11 Group 2, B2: a rösti is a round flat disc about 12.5 cm across, never a long swoosh.)
+      return { shape: 'circle', r: 6.25, group: 'pair', shrinks: false };
     case 'mash':
-      return { shape: 'circle', r: ingredient === 'milk' ? 4.2 : 4.5, group: 'pair', shrinks: false };
+      // (R10 Group 3: potato mash is a swoosh, about 11 x 5 cm.)
+      if (ingredient === 'potato') return { shape: 'rect', w: 5, h: 11, group: 'pair', shrinks: false };
+      return { shape: 'circle', r: 4.2, group: 'pair', shrinks: false };
     default:
       return { shape: 'circle', r: 2, group: 'heap', shrinks: false };
   }
@@ -195,21 +247,23 @@ export interface ComposedPlan {
   base: { kind: string; what: string; at: [number, number]; r: number };
   /** Herb flecks, scattered last (top view points). */
   herbs: [number, number][];
+  /** The hero group's footprint across (cm), the toppings' cap is measured against (R12 part 2a). */
+  heroFoot?: number;
 }
 
-function footprint(info: ElementInfo, scale: number): number {
+export function footprint(info: ElementInfo, scale: number): number {
   if (info.shape === 'rect') return (Math.hypot(info.w!, info.h!) / 2) * scale;
   return info.r! * scale;
 }
 
-function shapeOf(label: string, size: Size, info: ElementInfo, scale: number, at: [number, number], angle: number): PlanShape {
+export function shapeOf(label: string, size: Size, info: ElementInfo, scale: number, at: [number, number], angle: number): PlanShape {
   if (info.shape === 'rect') return { kind: 'rect', label, size, at, angle, w: info.w! * scale, h: info.h! * scale, round: Math.min(info.w!, info.h!) * scale * 0.3 };
   if (info.shape === 'half') return { kind: 'half', label, size, at, angle, r: info.r! * scale };
   return { kind: 'circle', label, size, at, angle, r: info.r! * scale };
 }
 
 /** Garnish is cut smaller: medium fruit pieces about three quarters, small ones about 0.6. */
-function tierScale(size: Size, info: ElementInfo, ingredient: string): number {
+export function tierScale(size: Size, info: ElementInfo, ingredient: string): number {
   if (!info.shrinks) return 1;
   const r = BODY[ingredient]?.r ?? 2.5;
   if (size === 'big') return 1;
@@ -218,13 +272,13 @@ function tierScale(size: Size, info: ElementInfo, ingredient: string): number {
 }
 
 /** Garnish never outgrows its ware: a piece's reach is capped (a share of the ware's reach), never below 0.45. */
-function fitWare(scale: number, info: ElementInfo, cap: number): number {
+export function fitWare(scale: number, info: ElementInfo, cap: number): number {
   const reach = footprint(info, scale);
   return reach > cap ? Math.max(0.45 * scale, (scale * cap) / reach) : scale;
 }
 
 /** Positions of `n` pieces of one element, as a group round (0, 0), with their turns. */
-function arrange(group: Group, n: number, info: ElementInfo, scale: number, random: () => number): { at: [number, number]; angle: number }[] {
+export function arrange(group: Group, n: number, info: ElementInfo, scale: number, random: () => number): { at: [number, number]; angle: number }[] {
   const out: { at: [number, number]; angle: number }[] = [];
   const reach = footprint(info, scale);
   const width = info.shape === 'rect' ? Math.min(info.w!, info.h!) * scale : reach * 2;
@@ -567,4 +621,52 @@ function relax(placed: Placed[], limit: number, centre: [number, number] = [0, 0
     }
     if (!moved) break;
   }
+}
+
+/** The cuts that are laid in rows and fans (R11, 1d). */
+export const SLICE_FORMS = new Set(['slice', 'wheel', 'coin', 'round', 'ribbon', 'shaving']);
+
+/**
+ * Slices of one ingredient in a row or fan, each turned its own way (R11, 1d): never one rotation
+ * shared down a row and never a neighbour flipped exactly round (a copy). A seeded start turn per
+ * dish, then a seeded 8 to 18 degree turn per slice, mostly alternating so the row keeps its order
+ * with a small sway; a neighbour within 3 degrees of a half turn is turned 11 more.
+ * Returns a copy; the plan given is left as it was.
+ */
+export function varySlices(placed: Placed[], seed: number): Placed[] {
+  const random = seededRandom((seed ^ 0x51ce) >>> 0);
+  const out = placed.map((p) => ({ ...p }));
+  const groups = new Map<string, Placed[]>();
+  for (const p of out) {
+    if (!SLICE_FORMS.has(p.part.form)) continue;
+    const key = `${p.part.ingredient}:${p.part.form}:${p.layer ?? -1}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(p);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 3) continue;
+    group.sort((a, b) => a.index - b.index);
+    const start = signed(random) * 20;
+    let sign = random() < 0.5 ? -1 : 1;
+    for (const p of group) {
+      p.angle += start + sign * (8 + random() * 10);
+      if (random() < 0.75) sign = -sign;
+    }
+    // (Should every neighbour still lie within 5 degrees of the last, every other one turns 12 more.)
+    const turn = (k: number) => {
+      const d = (((group[k].angle - group[k - 1].angle) % 360) + 360) % 360;
+      return Math.min(d, 360 - d);
+    };
+    if (group.slice(1).every((_, k) => turn(k + 1) <= 5)) group.forEach((p, k) => (p.angle += k % 2 ? 12 : 0));
+    for (let k = 1; k < group.length; k++) {
+      const d = (((group[k].angle - group[k - 1].angle) % 360) + 360) % 360;
+      if (Math.abs(d - 180) < 3) group[k].angle += 11;
+    }
+  }
+  return out;
+}
+
+/** The turn (degrees, 0 to 180) between two neighbours, and how near it is to a half turn. */
+export function yawSteps(group: Placed[]): number[] {
+  const sorted = [...group].sort((a, b) => a.index - b.index);
+  return sorted.slice(1).map((p, k) => (((p.angle - sorted[k].angle) % 360) + 360) % 360);
 }

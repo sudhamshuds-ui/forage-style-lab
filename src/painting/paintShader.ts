@@ -36,6 +36,7 @@ uniform sampler2D tColour;
 uniform sampler2D tFlow;
 uniform vec2 uResolution;
 uniform float uCell;
+uniform float uFoodCell;
 uniform float uBackdropCell;
 uniform float uLength;
 uniform float uLoose;
@@ -446,16 +447,22 @@ void main() {
   colour = paintLayer(colour, px, uBackdropCell, 1.0, region, 1.0, 1.0);
   colour = paintLayer(colour, px, uBackdropCell * 0.8, 2.0, region, 1.0, 0.55);
 
-  // 2. The object: two passes of strokes at the main size.
-  colour = paintLayer(colour, px, uCell, 3.0, region, 2.0, 1.0);
-  colour = paintLayer(colour, px, uCell * 0.8, 4.0, region, 2.0, 0.85);
+  // 2. The object (the food): two passes of strokes. R8: their size follows the food's size on
+  // screen (the painter sets uFoodCell): a single ingredient filling the view near the main size,
+  // a full plate's small pieces about half of it, scaled by the Brush size slider. (R4's fixed
+  // quarter size made the strokes all but vanish on a solo ingredient.)
+  float food = max(uFoodCell, 3.0);
+  colour = paintLayer(colour, px, food, 3.0, region, 2.0, 1.0);
+  colour = paintLayer(colour, px, food * 0.8, 4.0, region, 2.0, 0.85);
 
-  // 3. Small detail strokes where edges need defining, on the object only. (On the
+  // 3. Finer still where edges need defining and in the highlights, on the object only. (On the
   // backdrop they made a pale, speckled halo round the outline: small strokes pick up
   // a slightly different colour from the big slabs around them.)
   float edges = smoothstep(0.03, 0.1, texture2D(tFlow, vUv).b);
-  if (edges > 0.0) {
-    colour = mix(colour, paintLayer(colour, px, uCell * 0.5, 5.0, region, 2.0, 1.0), edges);
+  float bright = smoothstep(0.72, 0.92, dot(under.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  float fine = max(edges, bright);
+  if (fine > 0.0) {
+    colour = mix(colour, paintLayer(colour, px, max(food * 0.5, 2.0), 5.0, region, 2.0, 1.0), fine);
   }
 
   // 4. Right on the object's outline, use the clean render so the silhouette stays smooth.

@@ -24,6 +24,34 @@ export interface DishIdea {
   big: string;
   medium: string[];
   small: string[];
+  /** Generated dishes (the Kitchen's Cook, `pickDish`): the plating layout and the seed it was laid out with. */
+  layout?: import('./compose/layouts').LayoutId;
+  seed?: number;
+  /** Generated dishes: the course's dish archetype (an apple tart, a crudo) and the library
+   * components that complete it (src/dishes/compose/components.ts). Never heroes. */
+  archetype?: string;
+  components?: import('./compose/components').DishComponent[];
+  /** Generated dishes: the table's ingredients, and those cooked into the base (rice, soup, sauce, drink). */
+  table?: string[];
+  blended?: string[];
+  /** Generated dishes: the chosen sauce (a pool key), also when it is not a pool (pancake syrup). */
+  sauce?: string;
+  /** Generated dishes: a sweet dish (no herbs, no savoury garnish layer). */
+  sweet?: boolean;
+  /** Generated dishes: the real world dish it is cooked as (world-dishes-brief.md), if one matched. */
+  world?: { id: string; cuisine: string; region: string };
+  /** Generated dishes: the base's colour family from a world dish's looks note (a green gravy, red rice). */
+  baseFamily?: import('../ingredients/families').FamilyId;
+  /** Generated drinks: the glass a world dish's looks note asks for (else the drink's fruit decides). */
+  glass?: import('./kit/glass').GlassKind;
+  /** R10 Group 3: the spread laid on each toast first (its colour family). */
+  spread?: import('../ingredients/families').FamilyId;
+  /** R10 Group 3: a glaze lacquered over the hero (a teriyaki salmon), as a colour. */
+  glaze?: string;
+  /** R11 Group 2: how the generated dish is built (base, hero, binder, finish; construction.ts). */
+  construction?: import('./compose/construction').Construction;
+  /** R12 part 3: what fills a stuffed half (a pepper's), its colour family and its words in the caption. */
+  stuffing?: { family: import('../ingredients/families').FamilyId; label: string; browned: number };
 }
 
 const d = (id: string, title: string, heroes: [string, string, string], course: DishIdea['course'], ware: DishIdea['ware'], base: string, big: string, medium: string[], small: string[], description: string): DishIdea => ({ id, title, heroes, course, ware, base, big, medium, small, description });
@@ -32,7 +60,7 @@ export const CATALOG: DishIdea[] = [
   d('salmon-citrus-crudo', 'Salmon crudo with orange and lime', ['salmon', 'orange', 'lime'], 'starter', 'plate', 'pool:citrus-oil', 'salmon:slice*5', ['orange:wheel*3'], ['lime:wheel*3', 'herb*10'], 'Thin slices of raw salmon fanned over citrus oil with orange wheels and lime.'),
   d('steak-frites-garlic', 'Steak frites with garlic butter', ['steak', 'potato', 'garlic'], 'main', 'plate', 'pool:brown-butter', 'steak:steak', ['potato:fries*5'], ['garlic:chip*2', 'herb*8'], 'A seared sliced steak with crisp potato wedges and roast garlic in brown butter.'),
   d('charred-cabbage-lemon', 'Charred cabbage, brown butter, lemon', ['cabbage', 'butter', 'lemon'], 'main', 'plate', 'pool:brown-butter', 'cabbage:wedge', ['lemon:wedge*2'], ['butter:cube*3', 'herb*8'], 'A wedge of cabbage seared deep golden, spooned with brown butter and lemon.'),
-  d('rosti-salmon-onion', 'Potato rösti with salmon and red onion', ['potato', 'salmon', 'onion'], 'main', 'plate', 'none', 'potato:mash', ['salmon:slice*4'], ['onion:wheel*4', 'herb*10'], 'A golden potato rösti topped with folds of salmon and rings of red onion.'),
+  d('rosti-salmon-onion', 'Potato rösti with salmon and red onion', ['potato', 'salmon', 'onion'], 'main', 'plate', 'none', 'potato:rosti', ['salmon:slice*4'], ['onion:wheel*4', 'herb*10'], 'A golden potato rösti topped with folds of salmon and rings of red onion.'),
   d('pear-cheese-garlic', 'Roast pear with melted cheese and honeyed garlic', ['pear', 'cheese', 'garlic'], 'starter', 'slate', 'pool:honey', 'pear:half*2', ['cheese:crumble*6'], ['garlic:chip*2', 'herb*6'], 'Halved roast pears with soft cheese melting over them and sweet roast garlic.'),
   d('hot-chicken-lime-avocado', 'Hot sauce chicken with lime and avocado', ['chicken', 'sauce', 'lime'], 'main', 'plate', 'pool:chili', 'chicken:drumstick*2', ['avocado:slice*5'], ['lime:wedge*3', 'herb*8'], 'Drumsticks glazed in hot sauce, cooled with avocado and lime.'),
   d('baked-eggs-tomato-pepper', 'Baked eggs in tomato and pepper', ['eggs', 'tomato', 'pepper'], 'main', 'bowl', 'pool:tomato-sauce', 'eggs:egg*3', ['pepper:slice*6'], ['tomato:half*3', 'herb*10'], 'Eggs baked soft in a pan of tomato and sweet pepper.'),

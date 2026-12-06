@@ -48,7 +48,7 @@ const SIZE: Record<'b' | 'm' | 's', Size> = { b: 'big', m: 'medium', s: 'small' 
 
 /** How tall a piece stands, as a share of its traced size (for pieces laid on top of it). */
 const HEIGHT_SHARE: Record<string, number> = {
-  cake: 0.4, pastry: 0.12, pancake: 0.1, mash: 0.18, toast: 0.17, fillet: 0.25, steak: 0.2, omelette: 0.2,
+  cake: 0.4, pastry: 0.12, pancake: 0.1, mash: 0.18, rosti: 0.08, toast: 0.17, fillet: 0.25, steak: 0.2, omelette: 0.2,
   fries: 0.18, chip: 0.05, whole: 0.6, cube: 0.8, half: 0.45, slice: 0.08, wheel: 0.1, leaf: 0.05, egg: 0.15, wedge: 0.5, roll: 0.45, drumstick: 0.3, skewer: 0.15,
 };
 
@@ -59,7 +59,7 @@ const HEIGHT_SHARE: Record<string, number> = {
  * pair is pushed apart until their footprints just touch. Flat pieces (slices, leaves, wheels) may
  * still overlap, as shingles.
  */
-function spreadLayer(layer: Placed[], shapes: PlanShape[], ware: DishIdea['ware']): void {
+function spreadLayer(layer: Placed[], shapes: PlanShape[], ware: DishIdea['ware'], under: { at: [number, number]; r: number }[] = []): void {
   const chunky = layer.filter((q) => (HEIGHT_SHARE[q.part.form] ?? 0.3) >= 0.25);
   const radius = (q: Placed) => {
     const shape = shapes.find((s) => s.at === q.at);
@@ -67,6 +67,9 @@ function spreadLayer(layer: Placed[], shapes: PlanShape[], ware: DishIdea['ware'
     return ((shape as { r?: number } | undefined)?.r ?? (q.target ?? 3) / 2) * 0.9;
   };
   const radii = chunky.map(radius);
+  // (R8: a topping traced over a toast or a tart stays over it while the bunch is spread: at true
+  // size, pushed apart, mushrooms went over the toast's edge and slid off.)
+  const seat = chunky.map((q) => under.find((d) => Math.hypot(q.at[0] - d.at[0], q.at[1] - d.at[1]) < d.r));
   for (let pass = 0; pass < 40; pass++) {
     let moved = false;
     for (let i = 0; i < chunky.length; i++) {
@@ -87,6 +90,13 @@ function spreadLayer(layer: Placed[], shapes: PlanShape[], ware: DishIdea['ware'
         moved = true;
       }
     }
+    chunky.forEach((q, i) => {
+      const d = seat[i];
+      if (!d) return;
+      const room = Math.max(0, d.r - radii[i] * 0.6);
+      const dist = Math.hypot(q.at[0] - d.at[0], q.at[1] - d.at[1]);
+      if (dist > room && dist > 1e-6) (q.at[0] = d.at[0] + ((q.at[0] - d.at[0]) * room) / dist), (q.at[1] = d.at[1] + ((q.at[1] - d.at[1]) * room) / dist);
+    });
     if (ware === 'deep') {
       for (let i = 0; i < chunky.length; i++) {
         const at = chunky[i].at;
@@ -158,8 +168,9 @@ export function tracedPlan(idea: DishIdea, trace: Trace): ComposedPlan {
         } else shapes.push({ kind: info.shape, label, size: SIZE[s], at, angle, r: cm / 2 } as PlanShape);
       }
     }
+    const lower = below.slice();
     below.push(...thisLayer);
-    spreadLayer(placed.filter((q) => q.layer === layerIndex), shapes, ware);
+    spreadLayer(placed.filter((q) => q.layer === layerIndex), shapes, ware, lower);
   });
   let base = trace.base ? { kind: trace.base[0].split(':')[0], what: trace.base[0].split(':')[1] ?? '', at: toCm(trace.base[1], trace.base[2]), r: trace.base[3] } : { kind: 'none', what: '', at: [0, 0] as [number, number], r: 0 };
   // No sauce in the reference but a pool chosen for the dish: it lies under the first layer, a

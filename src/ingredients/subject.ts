@@ -1,4 +1,4 @@
-import { Box3, Color, Group, Mesh, Sphere, Vector3, type BufferAttribute, type ShaderMaterial } from 'three';
+import { AddEquation, Box3, Color, ConstantAlphaFactor, CustomBlending, Group, Mesh, MeshDepthMaterial, OneFactor, RGBADepthPacking, OneMinusConstantAlphaFactor, Sphere, Vector3, ZeroFactor, type BufferAttribute, type ShaderMaterial } from 'three';
 import type { Settings } from '../params';
 import { setPalette, softenPalette, type Palette, type StylizedLook } from '../shading/stylizedMaterial';
 import { Apple } from './apple/apple';
@@ -215,10 +215,33 @@ class FormSubject implements Subject {
         else if (piece.geometry.getAttribute('uv')) setSkin(material, LEAF_SKIN);
         const mesh = new Mesh(piece.geometry, material);
         mesh.name = piece.role;
+        if (piece.seeThrough) {
+          // Glass and ice: their colour laid over what is behind at a low opacity, the painting's
+          // label (alpha) left as it was underneath, drawn after the solid pieces, no depth write.
+          material.transparent = true;
+          material.depthWrite = false;
+          material.blending = CustomBlending;
+          material.blendEquation = AddEquation;
+          material.blendSrc = ConstantAlphaFactor;
+          material.blendDst = OneMinusConstantAlphaFactor;
+          material.blendSrcAlpha = ZeroFactor;
+          material.blendDstAlpha = OneFactor;
+          material.blendAlpha = piece.seeThrough;
+          mesh.renderOrder = 10;
+        }
         if (entry.playfulHide?.includes(piece.role)) this.playfulHidden.push(mesh);
-        mesh.castShadow = true;
+        // See-through pieces cast none, nor do a glass's painted rim line and streaks (they cast a
+        // thin ring on the table); a glass's foot and stem do, so its shadow meets its base.
+        // (A glass's stem cast a grey pebble at its foot: only the soft contact spot stays there.)
+        mesh.castShadow = !piece.noShadow && !piece.seeThrough && piece.role !== 'glassRim' && piece.role !== 'glassGlint';
         // Catch shadows too: sepals on their berry, berries on each other.
         mesh.receiveShadow = true;
+        // Only its foot casts (a plate or bowl): the depth pass drops everything higher up.
+        if (piece.shadowBelow !== undefined) {
+          piece.geometry.computeBoundingBox();
+          const box = piece.geometry.boundingBox!;
+          mesh.customDepthMaterial = footDepthMaterial(box.min.y + (box.max.y - box.min.y) * piece.shadowBelow);
+        }
         member.add(mesh);
       });
       members.push(member);
@@ -353,18 +376,52 @@ function dressSkin(material: ShaderMaterial, skin: Skin): void {
  * each group with its own spots following its footprint. Nothing under the parts in the air.
  */
 export function feetSpots(member: Group, most: number): { centre: Vector3; radius: number }[] {
-  const all: Vector3[] = [];
-  for (const object of member.children) {
-    if (!(object instanceof Mesh) || PROPS.includes(object.name)) continue;
-    const position = object.geometry.getAttribute('position') as BufferAttribute;
-    const step = Math.max(1, Math.floor(position.count / 1500));
-    const points: Vector3[] = [];
-    for (let i = 0; i < position.count; i += step) points.push(new Vector3().fromBufferAttribute(position, i));
-    all.push(...transformed(points, member));
+  const gather = (props: boolean): Vector3[] => {
+    const out: Vector3[] = [];
+    for (const object of member.children) {
+      if (!(object instanceof Mesh) || PROPS.includes(object.name) !== props) continue;
+      const position = object.geometry.getAttribute('position') as BufferAttribute;
+      const step = Math.max(1, Math.floor(position.count / 1500));
+      const points: Vector3[] = [];
+      for (let i = 0; i < position.count; i += step) points.push(new Vector3().fromBufferAttribute(position, i));
+      out.push(...transformed(points, member));
+    }
+    return out;
+  };
+  let all = gather(false);
+  // Food served in ware (a soup in its bowl, a dish on its plate) never touches the table: its
+  // spots come from the ware's foot (from the food, the soup's spot lay off to one side, item F).
+  const ware = gather(true);
+  if (ware.length && all.length) {
+    const wareLow = Math.min(...ware.map((p) => p.y));
+    const foodLow = Math.min(...all.map((p) => p.y));
+    const box = new Box3().setFromPoints(ware).getSize(new Vector3());
+    // Ware stands up from the table (a plate's rim, a bowl); a flat prop (the butter's paper) does not.
+    const standing = box.y > Math.max(box.x, box.z) * 0.04;
+    if (standing && foodLow - wareLow > box.y * 0.15) all = ware;
   }
   const low = Math.min(...all.map((p) => p.y));
   const size = new Box3().setFromPoints(all).getSize(new Vector3());
-  const foot = all.filter((p) => p.y < low + Math.max(size.x, size.y, size.z) * 0.03);
+  let foot = all.filter((p) => p.y < low + Math.max(size.x, size.y, size.z) * 0.03);
+  // A glass stands on a round foot: one soft spot centred under it (sampled as a ring it broke into
+  // small grey blobs round the stem, Group 3). Fruit beside it keeps its own spots.
+  const glassMesh = member.children.find((o): o is Mesh => o instanceof Mesh && (o.name === 'glassFoot' || o.name === 'glass'));
+  const spots: { centre: Vector3; radius: number }[] = [];
+  if (glassMesh) {
+    const position = glassMesh.geometry.getAttribute('position') as BufferAttribute;
+    const pts: Vector3[] = [];
+    const step = Math.max(1, Math.floor(position.count / 1500));
+    for (let i = 0; i < position.count; i += step) pts.push(new Vector3().fromBufferAttribute(position, i));
+    const base = transformed(pts, member).filter((p) => p.y < low + size.y * 0.02);
+    if (base.length) {
+      const c = base.reduce((sum, p) => sum.add(p), new Vector3()).multiplyScalar(1 / base.length);
+      const r = Math.max(...base.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
+      spots.push({ centre: new Vector3(c.x, low, c.z), radius: r * 1.15 });
+      foot = foot.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) > r * 1.1);
+      most -= 1;
+      if (!foot.length || most <= 0) return spots;
+    }
+  }
   // Group the foot points: each joins the first group with a point near it on the table.
   const near = Math.max(size.x, size.z) * 0.12;
   const groups: Vector3[][] = [];
@@ -376,5 +433,16 @@ export function feetSpots(member: Group, most: number): { centre: Vector3; radiu
   // The biggest places first; each gets at least one spot.
   groups.sort((a, b) => b.length - a.length);
   const kept = groups.slice(0, most);
-  return kept.flatMap((g, i) => footprintSpots(g, i === 0 ? most - kept.length + 1 : 1));
+  return [...spots, ...kept.flatMap((g, i) => footprintSpots(g, i === 0 ? most - kept.length + 1 : 1))];
+}
+
+/** A shadow-map depth material that keeps only what lies below `height` in the mesh's own space. */
+function footDepthMaterial(height: number): MeshDepthMaterial {
+  const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vFootY;\nvoid main() {\n  vFootY = position.y;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying float vFootY;\nvoid main() {\n  if (vFootY > ${height.toFixed(3)}) discard;`);
+  };
+  material.customProgramCacheKey = () => `foot-${height.toFixed(3)}`;
+  return material;
 }

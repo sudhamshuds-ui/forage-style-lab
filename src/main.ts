@@ -22,10 +22,6 @@ import { createPanel } from './ui/panel';
 import { setupActions } from './ui/actions';
 import { mountStyleBar } from './ui/styleBar';
 import { paintLike } from './randomize';
-import { loadPhysics } from './dishes/kit/physics';
-
-// The dish review plates its dishes with real physics (the engine loads once, before the first dish).
-if (import.meta.env.VITE_COLLECTION === 'dishes') await loadPhysics();
 
 /**
  * Entry point: builds the scene, the painter, the panel and the buttons,
@@ -603,7 +599,9 @@ function update(): void {
     needsFraming = false;
   }
 
-  context.lightDirection.copy(stage.updateLight(settings.light.direction));
+  const lift = subject.entry.lightLift ?? 0;
+  const pad = settings.light.direction;
+  context.lightDirection.copy(stage.updateLight(lift ? { x: pad.x * (1 - lift * 0.6), y: pad.y + lift * 1.4 } : pad));
   context.cameraPosition.copy(stage.camera.position);
   context.cameraRight.setFromMatrixColumn(stage.camera.matrixWorld, 0);
   context.objectColours = subject.colours(settings);
@@ -690,6 +688,16 @@ if (import.meta.env.DEV) {
           if (!entry) throw new Error(`No ingredient "${id}". Try: ${REGISTRY.map((e) => e.spec.id).join(', ')}`);
           showIngredient(entry);
           return snapshot();
+        },
+        /** Cook a table the Kitchen's way and show it (dev): styleLab.cook(['steak','potato'], 'Main', 'Savoury', 40). */
+        cook: async (ids: string[], course = 'Main', taste = 'Savoury', wild = 40, attempt = 0, world?: string) => {
+          const [{ pickDish, cookSeed }, { composedDish, LAST_QA }] = await Promise.all([import('./dishes/compose/pick'), import('./dishes/compose/build')]);
+          const choices = { course, taste, wild };
+          const idea = pickDish(ids, choices, cookSeed(ids, choices, attempt), { world, attempt });
+          const dish = composedDish(idea);
+          showIngredient(dish.entry);
+          setName(dish.title);
+          return { idea, qa: LAST_QA.get(idea.id) };
         },
         ...devChecks(stage, look, settings, () => subject, snapshot),
       },

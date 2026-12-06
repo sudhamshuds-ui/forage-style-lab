@@ -34,7 +34,7 @@ export const REF_COLOURS: Record<string, { roles: Record<string, string>; base?:
  },
  "rosti-salmon-onion": {
   "roles": {
-   "potatoMash": "#c38638",
+   "potatoRosti": "#c38638",
    "salmonSlice": "#d87f42",
    "onionWheel": "#cd774c"
   },
