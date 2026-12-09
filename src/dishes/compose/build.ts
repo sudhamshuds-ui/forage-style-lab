@@ -2167,11 +2167,8 @@ function painterly(skin: Look): Look {
   return { ...skin, amount: skin.amount * PAINT_TOUCH, seared: skin.seared ? skin.seared * 0.7 : skin.seared };
 }
 
-/** A catalogue idea as a dish for the review and the kitchen. */
-export function composedDish(idea: DishIdea): Dish {
-  // A traced dish takes its colours and its room from its reference.
-  // A sample is kept only when it agrees with the ingredient's own colour: a small piece's sample
-  // can catch what lies under it (blueberries on a pancake read pancake-brown).
+/** A catalogue idea's looks, each role in its reference's sampled colour where that agrees. */
+export function catalogLooks(idea: DishIdea): RoleLook[] {
   const sampled = refFamilies(idea.id);
   // Colours the user set by hand stay their own (the steak's saturated pink, golden fries and chips).
   const KEEP_OWN = new Set<FamilyId>(['rare', 'fries', 'garlic-chip']);
@@ -2182,7 +2179,15 @@ export function composedDish(idea: DishIdea): Dish {
     const gap = Math.abs(((((a.h - b.h) % 360) + 540) % 360) - 180);
     return gap < 50;
   };
-  const looks = dishLooks(idea).map((l) => (sampled[l.role] && (l.role === 'pool' ? !!TRACES[idea.id]?.base : l.role === 'plate' || (!KEEP_OWN.has(l.family) && agrees(l.family, sampled[l.role]))) ? { ...l, family: sampled[l.role] } : l));
+  return dishLooks(idea).map((l) => (sampled[l.role] && (l.role === 'pool' ? !!TRACES[idea.id]?.base : l.role === 'plate' || (!KEEP_OWN.has(l.family) && agrees(l.family, sampled[l.role]))) ? { ...l, family: sampled[l.role] } : l));
+}
+
+/** A catalogue idea as a dish for the review and the kitchen. */
+export function composedDish(idea: DishIdea): Dish {
+  // A traced dish takes its colours and its room from its reference.
+  // A sample is kept only when it agrees with the ingredient's own colour: a small piece's sample
+  // can catch what lies under it (blueberries on a pancake read pancake-brown).
+  const looks = catalogLooks(idea);
   const [hero, ...rest] = looks;
   const partSkins: Record<string, Look> = {};
   for (const l of rest) if (l.skin) partSkins[l.role] = painterly(l.skin);

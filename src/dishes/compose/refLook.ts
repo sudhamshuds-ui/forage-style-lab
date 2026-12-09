@@ -30,6 +30,39 @@ export function familyFrom(hex: string, name: string): { name: string; colours: 
   };
 }
 
+/**
+ * Samples that came out muddy (round 13). Where toppings cover a piece, the sampler's fallback disc
+ * ignores what lies over it, and a channel-wise median of dark leaves and brown mushrooms reads
+ * olive; a glass, a shadow or a dark painted berry reads grey. Each fix is a colour taken by hand
+ * from a clean part of the same reference (the toast's crust, a lit mushroom), or `null` to keep
+ * the ingredient's own family (spinach green, a salmon's coral).
+ */
+export const REF_FIXES: Record<string, Record<string, string | null>> = {
+  'mushroom-spinach-toast': { baguetteToast: '#b97a45', mushroom: '#c09b65', spinachLeaf: null },
+  'spinach-mushroom-omelette': { mushroom: '#b98d5a' },
+  'broccoli-lemon-garlic': { broccoli_florets: null },
+  'caesar-romaine-egg': { cheeseSlice: null },
+  'lemon-chicken-spinach': { spinachLeaf: null },
+  'pear-spinach-orange': { spinachLeaf: null },
+  'egg-spinach-rice': { spinachLeaf: null },
+  'grape-chicken-salad': { chickenCube: null },
+  'broccoli-salmon-rice': { salmonCube: null },
+  'lime-avocado-mousse': { limeWheel: null, avocadoWhole: null },
+  'lime-chili-chicken': { limeWedge: null },
+  'cabbage-apple-slaw': { limeWedge: null },
+  'salmon-avocado-rice': { limeWedge: null },
+  'blueberry-lemon-cheesecake': { blueberriesBerry: null },
+  'blueberry-smoothie': { blueberriesBerry: null },
+  'pear-grape-cheese-board': { grapesBerry: null },
+  'strawberry-milkshake': { strawberryHalf: null },
+  'orange-lime-cooler': { orangeWheel: null },
+  'tomato-juice-pepper': { lemonWheel: null },
+  'grape-pear-spritz': { pearSlice: null },
+  'apple-tart': { butterPastry: null },
+  'salmon-spinach-lemon': { spinachLeaf: null },
+  'egg-avocado-toast': { baguetteToast: '#b5824f' },
+};
+
 /** Register a family for each sampled colour of a dish (`ref:{id}:{role}`); returns role to family. */
 export function refFamilies(id: string): Record<string, FamilyId> {
   const ref = REF_COLOURS[id];
@@ -41,7 +74,8 @@ export function refFamilies(id: string): Record<string, FamilyId> {
     (FAMILIES as Record<string, unknown>)[key] = familyFrom(hex, `${id} ${role}`);
     out[role] = key;
   };
-  for (const [role, hex] of Object.entries(ref.roles)) add(role, hex);
+  const fixes = REF_FIXES[id] ?? {};
+  for (const [role, hex] of Object.entries(ref.roles)) add(role, role in fixes ? (fixes[role] ?? undefined) : hex);
   add('pool', ref.base);
   add('plate', ref.plate);
   return out;
