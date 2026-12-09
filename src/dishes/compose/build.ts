@@ -730,6 +730,8 @@ export interface LayoutReport {
   restBefore?: RestReport;
   rest?: RestReport;
   restSideways?: number;
+  /** R13: a traced catalogue toast's toppings lying on the board instead of on the toast (0 passes). */
+  offToast?: string[];
   /** The deepest a piece sits inside another (cm). */
   deepest: number;
   /** Pieces outside their ware (over the rim, on the table). */
@@ -1303,13 +1305,41 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         };
         let offset: [number, number] = [0, 0];
         let laid = at(0, 0, true);
+        // (R13: a catalogue toast's traced topping planned on the toast looks for its free spot on the
+        // toast too: the nearest free spot of the strawberry toast's ninth half was on the board.)
+        // (And one laid mostly over the board past the toast's edge, a mushroom half with a fifth of its
+        // sole on the toast, was tipped onto the board by the resting pass: it too looks for a spot
+        // with its sole over the toast. Pieces mostly on the toast stay where they were laid.)
+        const keepUp = platformDish && (p.layer ?? 0) > 0 && !!TRACES[idea.id] && liftAbove(laid, groundOnly) > 0.5;
+        const platform = keepUp ? ((t) => (t.add(heroPieces), t))(new Table(w.floor)) : null;
+        const heldShare = (candidate: FormPiece[]) => {
+          if (!platform) return 1;
+          let low = Infinity;
+          for (const piece of candidate) {
+            const pos = piece.geometry.getAttribute('position') as BufferAttribute;
+            for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 300))) low = Math.min(low, pos.getY(i));
+          }
+          let sole = 0;
+          let held = 0;
+          for (const piece of candidate) {
+            const pos = piece.geometry.getAttribute('position') as BufferAttribute;
+            for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 300))) {
+              if (pos.getY(i) > low + 0.4) continue;
+              sole++;
+              if (platform.height(pos.getX(i), pos.getZ(i)) > w.floor(pos.getX(i), pos.getZ(i)) + 0.5) held++;
+            }
+          }
+          return sole ? held / sole : 1;
+        };
+        const firstHeld = heldShare(laid);
+        const offEdge = firstHeld > 0 && firstHeld < 0.35;
         // Laid over another piece: the nearest free spot round where it was planned.
-        if (!fits(laid)) {
+        if (!fits(laid) || offEdge) {
           found: for (let r = 0.4; r <= 10; r += 0.4)
             for (let k = 0; k < 12; k++) {
               const a = (k / 12) * Math.PI * 2;
               const tried = at(Math.cos(a) * r, Math.sin(a) * r);
-              if (fits(tried)) {
+              if (fits(tried) && (!keepUp || liftAbove(tried, groundOnly) > 0.5) && (!offEdge || heldShare(tried) >= 0.97)) {
                 offset = [Math.cos(a) * r, Math.sin(a) * r];
                 laid = tried;
                 break found;
@@ -1937,6 +1967,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         restBefore: rested.before,
         rest: rested.after,
         restSideways: rested.sideways,
+        offToast: TRACES[idea.id] && heroForm === 'toast' ? food.filter((f) => (placedOf.get(f)?.layer ?? 0) > 0 && liftAbove(f, groundOnly) < 0.5).map((f) => `${placedOf.get(f)!.part.ingredient}:${placedOf.get(f)!.part.form}`) : [],
         floatingBefore,
         settled,
         settleShift,
