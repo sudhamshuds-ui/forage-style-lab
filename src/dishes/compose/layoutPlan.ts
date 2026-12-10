@@ -399,7 +399,10 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       // accents round the other way, still touching the mass.
       const away = Math.atan2(-heroCentre[1], -heroCentre[0] + 1e-6);
       const turn = g.size === 'medium' ? side * (0.35 + gi * 0.5) : -side * (1.6 + gi * 0.4);
-      const a = away + turn;
+      // (R13 follow-up, item 2: a meat on a plated dessert lies in front of the cheese or fruit, to one
+      // side, where it shows; never hidden behind a standing wedge.)
+      const meatShown = layout.id === 'plated-dessert' && ['steak:steak', 'salmon:fillet', 'chicken:slice'].includes(`${part.ingredient}:${part.form}`);
+      const a = meatShown ? Math.PI / 2 + side * 0.75 : away + turn;
       const d = heroR + r * 1.5;
       const anchor: [number, number] = [heroCentre[0] + Math.cos(a) * d, heroCentre[1] + Math.sin(a) * d];
       spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random, idea.ware === 'deep', info.group === 'fan' && isFlat(part));

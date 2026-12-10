@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TRAITS } from '../../ingredients/traits';
 import { BASE_FAMILY, SKEWERS } from './elements';
 import { readPart } from './layout';
-import { TITLE_MAX, cookSeed, pickDish, sweetPiece, type CookChoices } from './pick';
+import { TITLE_MAX, cookSeed, pickDish, platedMeat, sweetPiece, type CookChoices } from './pick';
 import { isComponent } from './components';
 import { WORLD_DISHES } from './world';
 
@@ -92,7 +92,8 @@ describe('pickDish (the P0 list)', () => {
       if (!idea.sweet) continue;
       sweetSeen++;
       const where = `${ids.join('+')} ${choices.course} ${choices.taste} wild ${choices.wild}: ${idea.title} / ${idea.description} [${idea.big}; ${idea.medium}; ${idea.small}]`;
-      const savoury = piecesOf(idea).filter((p) => !sweetPiece(p.ingredient, p.form));
+      // (R13 follow-up, item 2: a meat on a plated dessert shows as itself, cooked, beside the fruit or cheese.)
+      const savoury = piecesOf(idea).filter((p) => !sweetPiece(p.ingredient, p.form) && !platedMeat(idea.layout, p, ids));
       // Never herbs, microherbs, croutons or savoury oils on a sweet dish, at any Wild level.
       expect(idea.small.some((t) => t.startsWith('herb')), where).toBe(false);
       expect((idea.components ?? []).some((c) => c.kind === 'microherb' || c.kind === 'crouton' || ['herb-oil', 'chili-oil', 'citrus-oil'].includes(c.family)), where).toBe(false);

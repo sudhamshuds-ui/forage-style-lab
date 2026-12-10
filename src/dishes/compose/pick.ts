@@ -208,8 +208,15 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
 const TIE_BREAK = 2.2;
 
 const PROTEIN_MEAT = ['steak', 'salmon', 'chicken'];
+/** A meat on a plated dessert (R13 follow-up, item 2): its existing cooked piece. */
+const PLATED_MEAT: Record<string, { form: string; count: number }> = { steak: { form: 'steak', count: 1 }, salmon: { form: 'fillet', count: 1 }, chicken: { form: 'slice', count: 1 } };
 /** What a meat sits beside on a plated dessert (R13 follow-up): a fruit or a cheese. */
 const PLATE_PARTNER = ['apple', 'pear', 'peach', 'strawberry', 'blueberries', 'grapes', 'orange', 'lemon', 'lime', 'watermelon', 'cheese', 'avocado'];
+/** True for a meat shown as itself on a plated dessert, beside a fruit or a cheese (R13 follow-up, item 2). */
+export function platedMeat(layout: string | undefined, p: { id?: string; ingredient?: string; form: string }, ids: string[]): boolean {
+  const id = p.id ?? p.ingredient ?? '';
+  return layout === 'plated-dessert' && PLATED_MEAT[id]?.form === p.form && ids.some((t) => PLATE_PARTNER.includes(t));
+}
 
 /**
  * R13: an ingredient's leaning toward each archetype, by course (round 12 Part 4): milk and eggs a
@@ -955,7 +962,18 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   let twist: Piece | undefined;
   let filling: Slots['filling'];
   if (sweet) {
-    const savoury = [...support, ...accent].filter((p) => !sweetPiece(p.id, p.form));
+    // R13 follow-up (item 2): on a plated dessert a meat shows as itself, a cooked piece of it lying on
+    // the plate beside the fruit or the cheese (sliced seared steak, a piece of seared salmon, sliced
+    // roast chicken), never a crisp balanced on the food.
+    // (Only beside a fruit or a cheese; first of the supports, so the plate always has room for it.)
+    if (layout.id === 'plated-dessert' && ids.some((id) => PLATE_PARTNER.includes(id)))
+      for (const id of ids)
+        if (PLATED_MEAT[id] && hero.id !== id) {
+          for (const list of [support, accent]) for (const p of [...list]) if (p.id === id) list.splice(list.indexOf(p), 1);
+          if (inBase.includes(id)) inBase.splice(inBase.indexOf(id), 1);
+          support.unshift({ id, ...PLATED_MEAT[id] });
+        }
+    const savoury = [...support, ...accent].filter((p) => !sweetPiece(p.id, p.form) && !platedMeat(layout.id, p, ids));
     // The twist is something with a presence (an egg, a slice of meat, a pepper strip), never a lone leaf.
     const candidates = savoury.filter((p) => p.form !== 'leaf' && p.id !== 'lemon' && p.id !== 'lime');
     if (b === 2 && candidates.length) {
@@ -1040,7 +1058,8 @@ export function chooseComponents(slots: Slots, wild: number, random: () => numbe
       if (b === 2) out.push(componentPiece('quenelle', 'ice-cream', 1, 'beside'));
       break;
     case 'plated-dessert':
-      out.push(componentPiece('quenelle', 'ice-cream', 1, 'beside'));
+      // (R13 follow-up, item 2: a meat shown on the plate takes the scoop's place; no pale scoop beside it.)
+      if (!slots.support.some((p) => PLATED_MEAT[p.id]?.form === p.form)) out.push(componentPiece('quenelle', 'ice-cream', 1, 'beside'));
       out.push(componentPiece('smear', sauce ?? 'caramel', 1, 'beside'));
       if (b >= 1) out.push(componentPiece('tuile', 'pastry', 1, 'beside'));
       if (b === 2) out.push(componentGarnish('gel', gelFamily, 7), componentGarnish('microherb', 'leaf', 5));
@@ -1498,7 +1517,9 @@ function capLoose(slots: Slots, kind: ConstructionKind): void {
   if (plannedLoose(slots, kind) === 0) return;
   const loosePiles = () => [...(looseCut(slots.hero) ? [slots.hero] : []), ...[...slots.support, ...slots.accent].filter(looseCut)];
   while (new Set(loosePiles().map((p) => p.id)).size >= 3) {
-    const last = [...slots.accent, ...slots.support].filter(looseCut).pop()!;
+    // (R13 follow-up, item 2: a meat shown on a plated dessert stays on the plate; another goes first.)
+    const loose = [...slots.accent, ...slots.support].filter(looseCut);
+    const last = loose.filter((p) => !(slots.layout.id === 'plated-dessert' && PLATED_MEAT[p.id]?.form === p.form)).pop() ?? loose.pop()!;
     for (const list of [slots.support, slots.accent]) if (list.includes(last)) list.splice(list.indexOf(last), 1);
     if (!slots.support.concat(slots.accent).some((p) => p.id === last.id)) slots.inBase.push(last.id);
   }
