@@ -426,6 +426,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
   if (baseKind === 'leaves') baseR = Math.min(R * 0.85, Math.max(5, extent + 1.5));
   if (idea.ware === 'glass') (baseAt = glassAt), (baseR = 3.6);
   if (idea.ware === 'deep') (baseAt = [0, 0]), (baseR = 4.6 * 1.36);
+  // (R13 follow-up, item 3: a rice pudding fills its bowl, a creamy mound to the bowl's wall, never a thin
+  // smear under the fruit; on a plate it is a clear mound the fruit sits on.)
+  if (ricePudding(idea)) idea.ware === 'bowl' ? ((baseAt = [0, 0]), (baseR = R * 0.9)) : (baseR = Math.max(baseR, Math.min(R * 0.62, 6)));
 
   // Herbs from the idea (the builder adds its own garnish layer over and round the food too).
   const herbs: [number, number][] = [];
@@ -457,6 +460,11 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
 }
 
 /** R11 Group 2 (B2): a potato mash swoosh carrying a fillet on top (the fillet lies along it). */
+/** A rice pudding (a dessert bowl on a creamy rice base), R13 follow-up item 3. */
+export function ricePudding(idea: Pick<DishIdea, 'layout' | 'base'>): boolean {
+  return idea.layout === 'dessert-bowl' && idea.base === 'mash:risotto';
+}
+
 export function riderOnMash(idea: DishIdea): boolean {
   const hero = readPart(idea.big);
   return hero.form === 'mash' && hero.ingredient === 'potato' && idea.medium.some((text) => readPart(text).form === 'fillet');

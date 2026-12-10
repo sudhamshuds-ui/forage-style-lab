@@ -19,7 +19,7 @@ import { SLICE_FORMS, WARE_PLAN, elementInfo, footprint, readPart, varySlices, t
 import { planFor, effectiveIdea, tracedParts, TRACES } from './traces';
 import { refFamilies, refRoom } from './refLook';
 import { layoutById } from './layouts';
-import { PLATFORM_FORMS, riderOnMash } from './layoutPlan';
+import { PLATFORM_FORMS, ricePudding, riderOnMash } from './layoutPlan';
 import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
 import { BUILT_FORMS, HOLDING } from './construction';
@@ -1052,7 +1052,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         floor: w.floor,
         // (R12 part 2d: a risotto is mounded in its bowl, about 1.3 cm higher in the middle, its grains
         // showing in the surface: never a flat pale pool.)
-        bumps: idea.layout === 'risotto' ? (x, z, rn) => 1.3 * (1 - rn * rn) + 0.07 * Math.abs(Math.sin(x * 10.7 + 1) * Math.sin(z * 12.3 + 2)) + 0.05 * Math.sin(x * 2.3 - z * 1.9) : kind === 'mash' ? (x, z) => 0.12 * Math.abs(Math.sin(x * 3.1 + 1) * Math.sin(z * 2.9 + 2)) : undefined,
+        // (R13 follow-up, item 3: a rice pudding is mounded the same way, a creamy heap filling the bowl.)
+        bumps: idea.layout === 'risotto' || ricePudding(idea) ? (x, z, rn) => (ricePudding(idea) ? 2 : 1.3) * (1 - rn * rn) + 0.07 * Math.abs(Math.sin(x * 10.7 + 1) * Math.sin(z * 12.3 + 2)) + 0.05 * Math.sin(x * 2.3 - z * 1.9) : kind === 'mash' ? (x, z) => 0.12 * Math.abs(Math.sin(x * 3.1 + 1) * Math.sin(z * 2.9 + 2)) : undefined,
         rings: 36,
         segments: 110,
       });
