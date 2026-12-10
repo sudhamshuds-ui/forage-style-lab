@@ -321,7 +321,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     // (a tart's ice cream sits next to the slice).
     // (R8: a sliced steak is fanned over the sauce beside the mash, never perched on top of it.)
     // (R12 part 2d: on a pancake stack the steak lies on top, cut to the caps, never beside it over the rim.)
-    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || (part.form === 'steak' && hero.form !== 'pancake');
+    // (R13 follow-up, item 4: on toast too, the seared steak's slices lie on the toasts like a salmon's
+    // ribbons, never stood at the board's back edge.)
+    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || (part.form === 'steak' && hero.form !== 'pancake' && hero.form !== 'toast');
     // (R11 Group 2, B2: so is a fried egg on a dish with no platform for it: laid over the hero, never off the ware.)
     const laidOver = idea.ware !== 'glass' && (part.ingredient === 'tuile' || (part.form === 'egg' && !platform));
     if (laidOver) {

@@ -1793,12 +1793,16 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   if (layout.id === 'toast-board' && slots.hero.form === 'toast') {
     const area = (p: Piece) => {
       const info = elementInfo(p.id, p.form);
-      return (info.shape === 'rect' ? info.w! * info.h! : Math.PI * (info.r ?? 2) ** 2) * p.count;
+      const one = info.shape === 'rect' ? info.w! * info.h! : Math.PI * (info.r ?? 2) ** 2;
+      // (R13 follow-up, item 4: a seared steak on toast is cut to its toast, a quarter of it each.)
+      return (p.id === 'steak' && p.form === 'steak' ? Math.min(one, 8 * 11 * 0.25) : one) * p.count;
     };
     const tops = [...slots.support, ...slots.accent].filter((p) => !isComponent(p.id));
     const room = (n: number) => n * 8 * 11 * 0.5;
     const need = () => tops.reduce((sum, p) => sum + area(p), 0);
     if (need() > room(slots.hero.count) && slots.hero.count < 3) slots.hero.count = Math.min(3, Math.max(slots.hero.count, Math.ceil(need() / room(1))));
+    // (R13 follow-up, item 4: a seared steak on toast is sliced across every toast, a portion on each.)
+    for (const p of tops) if (p.id === 'steak' && p.form === 'steak') p.count = Math.max(p.count, slots.hero.count);
     for (let guard = 0; guard < 12 && need() > room(slots.hero.count); guard++) {
       // (Pepper stays two strips at least: one strip reads as a stray, the P2 fix list.)
       const most = tops.filter((p) => p.count > (p.id === 'pepper' ? 2 : 1)).sort((a, b) => area(b) - area(a))[0];
