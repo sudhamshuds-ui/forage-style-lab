@@ -19,9 +19,8 @@ import { TRAITS } from '../../ingredients/traits';
  */
 // TODO(R11 Group 2, B3): raise to 0.8 once B3's constructions (wraps, skewers, stuffed, stacks, pressed
 // mash, tossed salads, soups) are in. "Built" now means visibly built (visiblyBuilt below): B2 measures
-// 73 of 146 (50%) on this sweep, most loose pieces 4. R13 part 4 (variety) spreads desserts over
-// puddings and plated desserts (tart was 90%), which have no base and so are not built: 42% here.
-const BUILT_SHARE = 0.4;
+// 73 of 146 (50%) on this sweep, most loose pieces 4.
+const BUILT_SHARE = 0.5;
 const COOKS = 160;
 
 describe('construction QA (built dishes, few loose pieces)', () => {

@@ -194,7 +194,11 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
     (meat && id === 'gratin-dish') ||
     (has('chicken') && id === 'tartare-crudo') ||
     (meat && course === 'snack' && id === 'pancake-stack') ||
-    (ids.filter((m) => PROTEIN_MEAT.includes(m)).length > 1 && id === 'risotto');
+    (ids.filter((m) => PROTEIN_MEAT.includes(m)).length > 1 && id === 'risotto') ||
+    // (R13 follow-up: nor a pudding hiding a meat as a brittle. A meat shows on a plated dessert beside
+    // a fruit or a cheese; with neither, a table that brings eggs or milk makes their batter or custard,
+    // pancakes or a custard tart, built dishes.)
+    (meat && course === 'dessert' && (id === 'dessert-bowl' || (id === 'plated-dessert' && (has('eggs') || has('milk')) && !ids.some((m) => PLATE_PARTNER.includes(m)))));
   const kept = out.filter((id) => !hidden(id));
   const scored = (kept.length ? kept : out).map((id, i) => ({ id, s: score(id, i) }));
   return scored.sort((a, b) => b.s - a.s).map((x) => x.id);
@@ -204,6 +208,8 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
 const TIE_BREAK = 2.2;
 
 const PROTEIN_MEAT = ['steak', 'salmon', 'chicken'];
+/** What a meat sits beside on a plated dessert (R13 follow-up): a fruit or a cheese. */
+const PLATE_PARTNER = ['apple', 'pear', 'peach', 'strawberry', 'blueberries', 'grapes', 'orange', 'lemon', 'lime', 'watermelon', 'cheese', 'avocado'];
 
 /**
  * R13: an ingredient's leaning toward each archetype, by course (round 12 Part 4): milk and eggs a
@@ -240,7 +246,7 @@ function affinity(id: string, layout: LayoutId, course: Course): number {
           avocado: { 'dessert-bowl': 2 },
           potato: { 'plated-dessert': 1.5, 'pancake-stack': 1 },
           ...Object.fromEntries(PROTEIN_MEAT.map((m) => [m, { 'plated-dessert': 4, 'pancake-stack': -2, tart: -5 }])),
-          ...Object.fromEntries(['tomato', 'pepper', 'onion', 'garlic', 'spinach', 'romaine', 'cabbage', 'broccoli', 'mushroom'].map((m) => [m, { 'plated-dessert': 1.5, 'pancake-stack': 1, 'dessert-bowl': 1, tart: -1 }])),
+          ...Object.fromEntries(['tomato', 'pepper', 'onion', 'garlic', 'spinach', 'romaine', 'cabbage', 'broccoli', 'mushroom'].map((m) => [m, { 'plated-dessert': 0.5, 'pancake-stack': 1, 'dessert-bowl': 1, tart: -1 }])),
         }
       : course === 'snack'
         ? {
@@ -312,6 +318,9 @@ function extraCandidates(ids: string[], course: Course, taste: string): LayoutId
   if (course === 'drink') return out;
   if (course === 'dessert') {
     if (has('rice')) return out;
+    // (R13 follow-up: a table with nothing sweet and no meat to show stays a vehicle dessert, a tart or
+    // pancakes carrying it made sweet, built dishes; never a broccoli syrup pudding.)
+    if (!ids.some((id) => SWEET_OK_TASTE(id) || PROTEIN_MEAT.includes(id))) return out;
     out.push('plated-dessert', 'dessert-bowl', 'pancake-stack');
     if (ids.some((id) => TART_FILLING.includes(id) || PROTEIN_MEAT.includes(id) || id === 'eggs')) out.push('tart');
     return out;

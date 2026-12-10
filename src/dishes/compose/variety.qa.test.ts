@@ -86,8 +86,10 @@ const LIMITS: Record<string, { titles: number; top: number; top10: number; arch:
   'Main 100': { titles: 0.57, top: 0.026, top10: 0.09, arch: 0.83 },
   // Dessert: three times the distinct titles (82), no title over 3% (7.6%), the ten commonest under 30%
   // (59%), tart under 55% (90%). (Tarts and pancakes lead, being built dishes; see construction.qa.)
-  'Dessert 0': { titles: 0.4, top: 0.027, top10: 0.2, arch: 0.35, most: ['tart', 0.32] },
-  'Dessert 100': { titles: 0.6, top: 0.015, top10: 0.1, arch: 0.4, most: ['tart', 0.2] },
+  // (R13 follow-up: a table with nothing sweet is a tart or pancakes again, built dishes, for the built
+  // share (construction.qa); still well inside the brief's limits: 376 titles, tart 31%.)
+  'Dessert 0': { titles: 0.385, top: 0.027, top10: 0.21, arch: 0.39, most: ['tart', 0.32] },
+  'Dessert 100': { titles: 0.6, top: 0.015, top10: 0.11, arch: 0.4, most: ['tart', 0.34] },
   // Snack: pancakes under 35% (48%), the ten commonest under 30% (43%).
   'Snack 0': { titles: 0.6, top: 0.025, top10: 0.1, arch: 0.61, most: ['pancake-stack', 0.14] },
   'Snack 100': { titles: 0.58, top: 0.02, top10: 0.12, arch: 0.43, most: ['pancake-stack', 0.32] },
