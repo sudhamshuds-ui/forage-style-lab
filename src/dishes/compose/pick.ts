@@ -185,7 +185,11 @@ export function layoutCandidates(ids: string[], course: Course, taste: string): 
   const key = [...ids].sort().join(',');
   // (R11 B2: a classic first that is a cooked-together construction stays first.)
   const together = cookedTogether(ids, course, taste);
-  const score = (id: LayoutId, i: number) => (id === classic[0] && together.includes(id) ? 10 : 0) + (classic.includes(id) ? (classic.length - classic.indexOf(id)) * 0.6 : 0) - i * 0.001 + ids.reduce((sum, ing) => sum + affinity(ing, id, course), 0) + (BUILT_LEAN[course]?.[id] ?? 0) + (hashText(`${key}|${id}`) % 1000) / 1000 * TIE_BREAK;
+  // (R13 follow-up, item 5: a snack led by a fruit, with no bread and no meat, is pancakes first, the
+  // classic order's own rule for a sweet snack; toast is for what suits it, bread, a meat, a vegetable.)
+  const sweetSnack = course === 'snack' && taste !== 'Savoury' && TART_FILLING.includes(ids[0]) && SWEET_OK_TASTE(ids[0]) && !has('baguette') && !ids.some((id) => PROTEIN_MEAT.includes(id));
+  const lean = (id: LayoutId) => (sweetSnack ? (id === 'pancake-stack' ? 1.5 : id === 'toast-board' ? -1.5 : 0) : 0);
+  const score = (id: LayoutId, i: number) => lean(id) + (id === classic[0] && together.includes(id) ? 10 : 0) + (classic.includes(id) ? (classic.length - classic.indexOf(id)) * 0.6 : 0) - i * 0.001 + ids.reduce((sum, ing) => sum + affinity(ing, id, course), 0) + (BUILT_LEAN[course]?.[id] ?? 0) + (hashText(`${key}|${id}`) % 1000) / 1000 * TIE_BREAK;
   // (A gratin of vegetables hides a meat on the table: never one with steak, salmon or chicken.)
   const meat = ids.some((id) => PROTEIN_MEAT.includes(id));
   // (Nor chicken served raw as a crudo, sweet snack pancakes carrying a meat as a crisp, or one risotto
@@ -258,7 +262,7 @@ function affinity(id: string, layout: LayoutId, course: Course): number {
       : course === 'snack'
         ? {
             baguette: { 'toast-board': 3 },
-            cheese: { 'toast-board': 2, 'gratin-dish': 1 },
+            cheese: { 'toast-board': 2, 'gratin-dish': 1, 'skillet-bake': 1.5 },
             eggs: { 'omelette-plate': 2, 'toast-board': 1 },
             milk: { 'pancake-stack': 2 },
             butter: { 'pancake-stack': 1, 'toast-board': 1 },
@@ -270,9 +274,10 @@ function affinity(id: string, layout: LayoutId, course: Course): number {
             avocado: { 'toast-board': 2.5 },
             tomato: { 'toast-board': 2 },
             mushroom: { 'toast-board': 1.5, 'gratin-dish': 1 },
-            potato: { 'gratin-dish': 2 },
+            potato: { 'gratin-dish': 2.5, 'toast-board': -1 },
             ...Object.fromEntries(PROTEIN_MEAT.map((m) => [m, { 'skewer-platter': 3, 'toast-board': 2.5, 'pancake-stack': -3 }])),
-            ...Object.fromEntries(['pepper', 'onion', 'garlic', 'spinach', 'cabbage', 'broccoli'].map((m) => [m, { 'toast-board': 1, 'pancake-stack': -1 }])),
+            ...Object.fromEntries(['pepper', 'onion', 'garlic'].map((m) => [m, { 'toast-board': 1, 'pancake-stack': -1 }])),
+            ...Object.fromEntries(['spinach', 'cabbage', 'broccoli'].map((m) => [m, { 'toast-board': 0.5, 'gratin-dish': 1, 'skillet-bake': 1, 'pancake-stack': -1 }])),
           }
         : course === 'starter'
           ? {
@@ -333,6 +338,14 @@ function extraCandidates(ids: string[], course: Course, taste: string): LayoutId
     return out;
   }
   if (has('rice') || (has('romaine') && course !== 'main')) return out;
+  // (R13 follow-up, item 5: a snack that does not suit toast bakes instead: a potato gratin, a cheese or
+  // egg skillet with its vegetable. Never with a meat, which would hide in it.)
+  // (Only where everything on the table bakes: no fruit in a potato gratin.)
+  const bakes = ids.every((id) => ['potato', 'onion', 'garlic', 'cheese', 'milk', 'butter', 'eggs', 'mushroom', 'spinach', 'broccoli', 'cabbage', 'tomato', 'pepper', 'baguette'].includes(id));
+  if (course === 'snack' && bakes) {
+    if (has('potato') && !has('eggs')) out.push('gratin-dish');
+    if ((has('cheese') || has('eggs')) && ['tomato', 'pepper', 'mushroom', 'spinach', 'onion', 'broccoli'].some(has)) out.push('skillet-bake');
+  }
   if (course === 'main' && taste !== 'Sweet') {
     const protein = ids.some((id) => PROTEIN_MEAT.includes(id));
     const dairy = ['cheese', 'milk', 'butter'].some(has);

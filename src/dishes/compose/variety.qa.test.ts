@@ -77,7 +77,7 @@ const COURSES: [string, string][] = [['Starter', 'Savoury'], ['Main', 'Savoury']
  * share of distinct titles, the most share for the commonest title, for the ten commonest, and for the
  * commonest archetype; then the brief's own limits for one archetype.
  */
-const LIMITS: Record<string, { titles: number; top: number; top10: number; arch: number; most?: [string, number] }> = {
+const LIMITS: Record<string, { titles: number; top: number; top10: number; arch: number; most?: [string, number]; most2?: [string, number] }> = {
   // Starter: commonest title under 3% (3.7%).
   'Starter 0': { titles: 0.68, top: 0.012, top10: 0.08, arch: 0.3 },
   'Starter 100': { titles: 0.68, top: 0.01, top10: 0.07, arch: 0.56 },
@@ -90,9 +90,11 @@ const LIMITS: Record<string, { titles: number; top: number; top10: number; arch:
   // share (construction.qa); still well inside the brief's limits: 376 titles, tart 31%.)
   'Dessert 0': { titles: 0.385, top: 0.027, top10: 0.21, arch: 0.39, most: ['tart', 0.32] },
   'Dessert 100': { titles: 0.6, top: 0.015, top10: 0.11, arch: 0.4, most: ['tart', 0.34] },
-  // Snack: pancakes under 35% (48%), the ten commonest under 30% (43%).
-  'Snack 0': { titles: 0.6, top: 0.025, top10: 0.1, arch: 0.61, most: ['pancake-stack', 0.14] },
-  'Snack 100': { titles: 0.58, top: 0.02, top10: 0.12, arch: 0.43, most: ['pancake-stack', 0.32] },
+  // Snack: pancakes under 35% (48%), the ten commonest under 30% (43%). R13 follow-up: toast under 40%
+  // at Wild 0 (52%), a snack led by a fruit is pancakes and a potato, cheese or egg one may bake; at
+  // Wild 100 those tables take toast, the other choice.
+  'Snack 0': { titles: 0.585, top: 0.03, top10: 0.14, arch: 0.395, most: ['toast-board', 0.395], most2: ['pancake-stack', 0.25] },
+  'Snack 100': { titles: 0.58, top: 0.02, top10: 0.12, arch: 0.54, most: ['pancake-stack', 0.32] },
 };
 
 describe('variety (R13)', () => {
@@ -108,7 +110,7 @@ describe('variety (R13)', () => {
         expect(v.topTitle[1] / n, report).toBeLessThanOrEqual(limit.top);
         expect(v.top10Share, report).toBeLessThanOrEqual(limit.top10);
         expect(v.archetypes[0][1] / n, report).toBeLessThanOrEqual(limit.arch);
-        if (limit.most) expect((v.archetypes.find(([a]) => a === limit.most![0])?.[1] ?? 0) / n, report).toBeLessThanOrEqual(limit.most[1]);
+        for (const most of [limit.most, limit.most2]) if (most) expect((v.archetypes.find(([a]) => a === most[0])?.[1] ?? 0) / n, report).toBeLessThanOrEqual(most[1]);
         expect(v.proteinUnnamed, report).toEqual([]);
       });
     }
