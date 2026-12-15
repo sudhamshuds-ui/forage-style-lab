@@ -17,8 +17,53 @@ Branch `blender-assets`, started from `fbf6c1c` (the user's choice on 15 Dec 202
 ## Heroes (the priority since 15 Dec; the old groups 3 onward do not run)
 
 <!--HEROES-->
-Done: H1 (burger, eggs-benedict, cake-slice), H2 (burrito-cut, croissant, stuffed-vegetable), H3 (traybake, pancake-stack, fruit-tart).
-Next: H4.
+All 129 heroes are modelled and wired (H1 to H43). Next: nothing left in section 0; see Open.
+
+| Group | Heroes |
+|---|---|
+| H1 | burger, eggs-benedict, cake-slice |
+| H2 | burrito-cut, croissant, stuffed-vegetable |
+| H3 | traybake, pancake-stack, fruit-tart |
+| H4 | taco, sandwich, waffle |
+| H5 | sundae, parfait, baked-fruit |
+| H6 | sushi-roll, dumplings, quiche-pie |
+| H7 | ramen, grain-bowl, soup-bread |
+| H8 | pizza, wrap, kebab |
+| H9 | salad-bowl, omelette, shakshuka |
+| H10 | loaded-potato, caprese-stack, fruit-cheese-board, muffin |
+| H11 | ice-lolly, sorbet-coupe, tempura |
+| H12 | bao, churros, smoothie-bowl |
+| H13 | fruit-platter, pretzel, cinnamon-roll |
+| H14 | hot-dog, fruit-loaf, macarons |
+| H15 | avocado-toast, club-sandwich, ribs |
+| H16 | spring-rolls, tiramisu, fries-cone |
+| H17 | gelato-cone, milkshake, watermelon-wedge |
+| H18 | baklava, bruschetta, nachos |
+| H19 | onion-rings, sashimi, falafel |
+| H20 | eclair, deviled-eggs, soft-egg-soldiers |
+| H21 | mushroom-toast, ravioli, chicken-wings |
+| H22 | roast-chicken, crepes, donut |
+| H23 | scone, pie-slice, charred-broccoli |
+| H24 | toffee-apple, bento, quesadilla |
+| H25 | french-toast, shawarma, coleslaw |
+| H26 | fried-rice, mochi, pavlova |
+| H27 | cheesecake-jar, curry-rice, croque-monsieur |
+| H28 | katsu, cheese-fondue, enchiladas |
+| H29 | granola-bowl, guacamole-chips, samosa |
+| H30 | onigiri, salmon-veg, calzone |
+| H31 | breakfast-plate, bagel-lox, pad-thai |
+| H32 | fish-tacos, panna-cotta, crumble |
+| H33 | gnocchi, pierogi, baked-eggs |
+| H34 | garlic-bread, cabbage-rolls, pot-pie |
+| H35 | chili-bowl, lemon-meringue, fajitas |
+| H36 | ratatouille, biryani, chicken-waffles |
+| H37 | meatballs, lasagne, paella |
+| H38 | poutine, scotch-egg, rice-pudding |
+| H39 | fish-chips, mac-cheese, poke-bowl |
+| H40 | spanakopita, steak-eggs, arancini |
+| H41 | creme-brulee, dosa, rosti-egg |
+| H42 | shepherds-pie, steak-frites, carbonara |
+| H43 | shakshuka-toast, bibimbap |
 <!--/HEROES-->
 
 How a hero is made:
@@ -27,19 +72,142 @@ How a hero is made:
 - Check: `HERO=<id>,<id> npx vitest run src/dishes/compose/hero.qa.test.ts`; without HERO it also runs the variety and construction sweeps with the assets on.
 - Links: `&assets=1&hero=<id>&variant=N` cooks that hero whenever the table can be one (for checking; a normal link lets the picker choose).
 - Screenshots of every round are in the Figma file "Forage", page "Hero dishes (Blender)", one section a round.
-- Photo check: Wikimedia Commons, one search per hero, beside the render.
+- Photo check: not every hero had one. Commons limits how fast photos can be fetched, so about 85 of the 129 were held against a real photo, and the rest were judged from how the dish is known to look. Without a usable photo: bao, churros, pretzel, fruit-loaf, club-sandwich, baklava, nachos, bruschetta, eclair, crepes, ice-lolly, sorbet-coupe, fries-cone, watermelon-wedge, ratatouille, pavlova, cheese-fondue, onigiri, bagel-lox, pad-thai, fish-tacos, fajitas, spanakopita, poutine, scotch-egg, steak-eggs, steak-frites, and some of H1 to H10.
+- `assets.test.ts` and `placed.test.ts` (Groups 1 and 2's pieces) now pick with heroes off, as they check the plated dishes; their limits are as they were.
 
-## Hero decisions
+## Render links
 
-- Order in line (the list gives two rules, 0.2 and 0.6): heroes with two named stars first, then 0.2's order down to baked fruit, then the later one-star heroes (rarest first), then 0.2's broad ones (sandwich to traybake) last.
-- So a strawberry and milk dessert is a sundae before it is a cake slice; `&hero=cake-slice` shows the slice.
-- Wild 70 and up leaves out the first hero and the plated classic behind it, so it is never the classic.
-- A title holds 32 characters and five words (the kitchen's own limit): three long names do not fit, so the stars lead and the caption names every ingredient. Bread that is only the shell (a bun) is named in the caption.
-- An ingredient no slot takes goes beside the hero; a dessert takes only a fruit beside it, and no hero takes two sides.
-- Each hero's file is read when it is first cooked, not all 129 at boot. If it does not load, the table is plated without heroes.
-- Small pieces are thinned to about 1,500 points in a hero (a 2 cm cube had 8,000).
+Local dev server or the preview (the preview's page has no `kitchen.html`: use the part from `?`). Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.
 
-## Skipped
+- burger: `/kitchen.html?table=steak,baguette,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=burger`
+- eggs-benedict: `/kitchen.html?table=eggs,salmon,butter&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=eggs-benedict`
+- cake-slice: `/kitchen.html?table=cheese,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=cake-slice`
+- burrito-cut: `/kitchen.html?table=steak,rice,tomato&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=burrito-cut`
+- croissant: `/kitchen.html?table=apple,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=croissant`
+- stuffed-vegetable: `/kitchen.html?table=mushroom,chicken,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=stuffed-vegetable`
+- traybake: `/kitchen.html?table=potato,onion,broccoli&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=traybake`
+- pancake-stack: `/kitchen.html?table=blueberries,milk,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=pancake-stack`
+- fruit-tart: `/kitchen.html?table=strawberry,blueberries,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=fruit-tart`
+- taco: `/kitchen.html?table=steak,tomato,onion&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=taco`
+- sandwich: `/kitchen.html?table=salmon,avocado,romaine&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=sandwich`
+- waffle: `/kitchen.html?table=strawberry,milk,butter&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=waffle`
+- sundae: `/kitchen.html?table=strawberry,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=sundae`
+- parfait: `/kitchen.html?table=strawberry,milk,baguette&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=parfait`
+- baked-fruit: `/kitchen.html?table=orange,strawberry,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=baked-fruit`
+- sushi-roll: `/kitchen.html?table=salmon,rice,avocado&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=sushi-roll`
+- dumplings: `/kitchen.html?table=chicken,cabbage,eggs&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=dumplings`
+- quiche-pie: `/kitchen.html?table=mushroom,eggs,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=quiche-pie`
+- ramen: `/kitchen.html?table=eggs,mushroom,steak&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=ramen`
+- grain-bowl: `/kitchen.html?table=rice,salmon,avocado&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=grain-bowl`
+- soup-bread: `/kitchen.html?table=tomato,baguette,cheese&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=soup-bread`
+- pizza: `/kitchen.html?table=tomato,cheese,mushroom&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=pizza`
+- wrap: `/kitchen.html?table=chicken,tomato,romaine&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=wrap`
+- kebab: `/kitchen.html?table=steak,pepper,onion&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=kebab`
+- salad-bowl: `/kitchen.html?table=romaine,tomato,chicken&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=salad-bowl`
+- omelette: `/kitchen.html?table=eggs,mushroom,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=omelette`
+- shakshuka: `/kitchen.html?table=eggs,tomato,pepper&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=shakshuka`
+- loaded-potato: `/kitchen.html?table=potato,broccoli,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=loaded-potato`
+- caprese-stack: `/kitchen.html?table=tomato,cheese,spinach&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=caprese-stack`
+- fruit-cheese-board: `/kitchen.html?table=cheese,grapes,baguette&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=fruit-cheese-board`
+- muffin: `/kitchen.html?table=blueberries,milk,butter&course=snack&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=muffin`
+- ice-lolly: `/kitchen.html?table=peach,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=ice-lolly`
+- sorbet-coupe: `/kitchen.html?table=blueberries,orange,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=sorbet-coupe`
+- tempura: `/kitchen.html?table=broccoli,pepper,lemon&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=tempura`
+- bao: `/kitchen.html?table=mushroom,pepper&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bao`
+- churros: `/kitchen.html?table=butter,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=churros`
+- smoothie-bowl: `/kitchen.html?table=blueberries,strawberry,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=smoothie-bowl`
+- fruit-platter: `/kitchen.html?table=orange,grapes,peach&course=snack&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=fruit-platter`
+- pretzel: `/kitchen.html?table=cheese,pepper&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=pretzel`
+- cinnamon-roll: `/kitchen.html?table=milk,peach&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=cinnamon-roll`
+- hot-dog: `/kitchen.html?table=steak,onion,tomato&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=hot-dog`
+- fruit-loaf: `/kitchen.html?table=blueberries,butter,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=fruit-loaf`
+- macarons: `/kitchen.html?table=orange,eggs&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=macarons`
+- avocado-toast: `/kitchen.html?table=avocado,salmon&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=avocado-toast`
+- club-sandwich: `/kitchen.html?table=chicken,tomato,romaine&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=club-sandwich`
+- ribs: `/kitchen.html?table=steak,potato,cabbage&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=ribs`
+- spring-rolls: `/kitchen.html?table=cabbage,pepper,lime&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=spring-rolls`
+- tiramisu: `/kitchen.html?table=cheese,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=tiramisu`
+- fries-cone: `/kitchen.html?table=potato,tomato,cheese&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=fries-cone`
+- gelato-cone: `/kitchen.html?table=milk,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=gelato-cone`
+- milkshake: `/kitchen.html?table=milk,strawberry,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=milkshake`
+- watermelon-wedge: `/kitchen.html?table=watermelon,cheese,spinach&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=watermelon-wedge`
+- baklava: `/kitchen.html?table=butter,apple&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=baklava`
+- bruschetta: `/kitchen.html?table=tomato,cheese,spinach&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bruschetta`
+- nachos: `/kitchen.html?table=cheese,tomato,avocado&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=nachos`
+- onion-rings: `/kitchen.html?table=onion,tomato&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=onion-rings`
+- sashimi: `/kitchen.html?table=salmon,avocado,lemon&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=sashimi`
+- falafel: `/kitchen.html?table=spinach,tomato,milk&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=falafel`
+- eclair: `/kitchen.html?table=milk,eggs,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=eclair`
+- deviled-eggs: `/kitchen.html?table=eggs,avocado&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=deviled-eggs`
+- soft-egg-soldiers: `/kitchen.html?table=eggs,baguette,tomato&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=soft-egg-soldiers`
+- mushroom-toast: `/kitchen.html?table=mushroom,eggs,spinach&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=mushroom-toast`
+- ravioli: `/kitchen.html?table=cheese,tomato,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=ravioli`
+- chicken-wings: `/kitchen.html?table=chicken,cabbage,milk&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=chicken-wings`
+- roast-chicken: `/kitchen.html?table=chicken,potato,lemon&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=roast-chicken`
+- crepes: `/kitchen.html?table=strawberry,milk,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=crepes`
+- donut: `/kitchen.html?table=strawberry,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=donut`
+- scone: `/kitchen.html?table=strawberry,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=scone`
+- pie-slice: `/kitchen.html?table=blueberries,milk,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=pie-slice`
+- charred-broccoli: `/kitchen.html?table=broccoli,cheese,lemon&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=charred-broccoli`
+- toffee-apple: `/kitchen.html?table=apple,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=toffee-apple`
+- bento: `/kitchen.html?table=rice,salmon,broccoli&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bento`
+- quesadilla: `/kitchen.html?table=cheese,chicken,pepper&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=quesadilla`
+- french-toast: `/kitchen.html?table=eggs,baguette,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=french-toast`
+- shawarma: `/kitchen.html?table=chicken,tomato,onion&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=shawarma`
+- coleslaw: `/kitchen.html?table=cabbage,apple,milk&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=coleslaw`
+- fried-rice: `/kitchen.html?table=rice,eggs,pepper&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=fried-rice`
+- mochi: `/kitchen.html?table=rice,strawberry,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=mochi`
+- pavlova: `/kitchen.html?table=eggs,strawberry,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=pavlova`
+- cheesecake-jar: `/kitchen.html?table=cheese,blueberries,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=cheesecake-jar`
+- curry-rice: `/kitchen.html?table=rice,chicken,potato&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=curry-rice`
+- croque-monsieur: `/kitchen.html?table=cheese,chicken,eggs&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=croque-monsieur`
+- katsu: `/kitchen.html?table=chicken,rice,cabbage&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=katsu`
+- cheese-fondue: `/kitchen.html?table=cheese,baguette,apple&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=cheese-fondue`
+- enchiladas: `/kitchen.html?table=tomato,chicken,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=enchiladas`
+- granola-bowl: `/kitchen.html?table=milk,strawberry,peach&course=snack&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=granola-bowl`
+- guacamole-chips: `/kitchen.html?table=avocado,tomato,lime&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=guacamole-chips`
+- samosa: `/kitchen.html?table=potato,spinach,tomato&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=samosa`
+- onigiri: `/kitchen.html?table=rice,salmon,cabbage&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=onigiri`
+- salmon-veg: `/kitchen.html?table=salmon,broccoli,lemon&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=salmon-veg`
+- calzone: `/kitchen.html?table=cheese,tomato,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=calzone`
+- breakfast-plate: `/kitchen.html?table=eggs,tomato,baguette&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=breakfast-plate`
+- bagel-lox: `/kitchen.html?table=salmon,cheese,onion&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bagel-lox`
+- pad-thai: `/kitchen.html?table=rice,chicken,lime&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=pad-thai`
+- fish-tacos: `/kitchen.html?table=salmon,cabbage,lime&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=fish-tacos`
+- panna-cotta: `/kitchen.html?table=milk,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=panna-cotta`
+- crumble: `/kitchen.html?table=apple,butter,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=crumble`
+- gnocchi: `/kitchen.html?table=potato,tomato,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=gnocchi`
+- pierogi: `/kitchen.html?table=potato,onion,milk&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=pierogi`
+- baked-eggs: `/kitchen.html?table=eggs,spinach,cheese&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=baked-eggs`
+- garlic-bread: `/kitchen.html?table=garlic,butter,baguette&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=garlic-bread`
+- cabbage-rolls: `/kitchen.html?table=cabbage,rice,tomato&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=cabbage-rolls`
+- pot-pie: `/kitchen.html?table=chicken,mushroom,milk&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=pot-pie`
+- chili-bowl: `/kitchen.html?table=tomato,steak,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=chili-bowl`
+- lemon-meringue: `/kitchen.html?table=eggs,lemon,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=lemon-meringue`
+- fajitas: `/kitchen.html?table=steak,pepper,onion&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=fajitas`
+- ratatouille: `/kitchen.html?table=tomato,potato,pepper&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=ratatouille`
+- biryani: `/kitchen.html?table=rice,chicken,onion&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=biryani`
+- chicken-waffles: `/kitchen.html?table=chicken,milk,eggs&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=chicken-waffles`
+- meatballs: `/kitchen.html?table=steak,tomato,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=meatballs`
+- lasagne: `/kitchen.html?table=tomato,cheese,steak&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=lasagne`
+- paella: `/kitchen.html?table=rice,salmon,pepper&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=paella`
+- poutine: `/kitchen.html?table=potato,cheese,steak&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=poutine`
+- scotch-egg: `/kitchen.html?table=eggs,steak,tomato&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=scotch-egg`
+- rice-pudding: `/kitchen.html?table=rice,milk,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=rice-pudding`
+- fish-chips: `/kitchen.html?table=salmon,potato,lemon&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=fish-chips`
+- mac-cheese: `/kitchen.html?table=cheese,milk,broccoli&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=mac-cheese`
+- poke-bowl: `/kitchen.html?table=salmon,rice,avocado&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=poke-bowl`
+- spanakopita: `/kitchen.html?table=spinach,cheese&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=spanakopita`
+- steak-eggs: `/kitchen.html?table=steak,eggs,potato&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=steak-eggs`
+- arancini: `/kitchen.html?table=rice,cheese,tomato&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=arancini`
+- creme-brulee: `/kitchen.html?table=eggs,milk,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=creme-brulee`
+- dosa: `/kitchen.html?table=rice,potato,tomato&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=dosa`
+- rosti-egg: `/kitchen.html?table=potato,eggs,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=rosti-egg`
+- shepherds-pie: `/kitchen.html?table=steak,potato,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=shepherds-pie`
+- steak-frites: `/kitchen.html?table=steak,potato,butter&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=steak-frites`
+- carbonara: `/kitchen.html?table=eggs,cheese,chicken&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=carbonara`
+- shakshuka-toast: `/kitchen.html?table=tomato,eggs,spinach&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=shakshuka-toast`
+- bibimbap: `/kitchen.html?table=rice,eggs,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bibimbap`
 
 ## How it works
 
@@ -88,7 +256,9 @@ Looking at shots: `compare.local.html` (kept out of git) showed several dishes s
 
 ## Preview
 
-`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 15 Dec: 572 tests pass, type check and kitchen build clean.
+The heroes are one script each in `assets/heroes/`, read when a dish is first that hero.
+
+`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 15 Dec, all heroes in: 839 tests pass in 46 files, type check and kitchen build clean.
 
 ## Open
 

@@ -93,10 +93,11 @@ describe.each(FOOD_ASSETS)('$id', (family) => {
   });
 });
 
+// (The plated dishes, where these pieces are used: a hero has checks of its own, compose/hero.qa.test.ts.)
 describe('assets on', () => {
   const build = (table: string[], course: string, taste: string) => {
     const choices = { course, taste, wild: 0 } as CookChoices;
-    const dish = composedDish(pickDish(table, choices, cookSeed(table, choices, 0)));
+    const dish = composedDish(pickDish(table, choices, cookSeed(table, choices, 0), { heroes: false }));
     return { title: dish.title, pieces: (dish.entry.form as FormBuilder)({ state: 'whole', seed: 11 }) };
   };
   const points = (made: ReturnType<typeof build>) => made.pieces.map((p) => [p.role, Array.from(p.geometry.getAttribute('position').array)]);
@@ -122,7 +123,7 @@ describe('assets on', () => {
     const worse: string[] = [];
     for (const [table, course, taste, wild] of tables) {
       const choices = { course, taste, wild } as CookChoices;
-      const idea = pickDish(table, choices, cookSeed(table, choices, 0));
+      const idea = pickDish(table, choices, cookSeed(table, choices, 0), { heroes: false });
       const look = (assets: boolean) => {
         setFoodAssets(assets);
         const pieces = (composedDish(idea).entry.form as FormBuilder)({ state: 'whole', seed: 11 });

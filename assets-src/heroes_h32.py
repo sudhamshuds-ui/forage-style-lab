@@ -350,7 +350,7 @@ def ratatouille(h):
 def biryani(h):
     c = chance(6)
     grains = lambda r, hh, z, n, role: (role, many(n, lambda i: (lambda f, a: place(tube([(-0.42, 0, 0), (0, 0, 0.05), (0.42, 0, 0)], 0.13, 4, 5), (r * f * cos(a), r * f * sin(a), z + hh * (1 - f ** 2.4) + 0.14), turn=c.uniform(0, 180), roll=c.uniform(-20, 20)))(math.sqrt((i + 0.5) / n) * 0.96, i * 2.4)))
-    dome = h.part(('grains', rice_dome(7.6, 4.8, 2)), grains(7.4, 4.8, 0, 80, 'grainGold'), grains(7.2, 4.8, 0.02, 44, 'grainRed'))
+    dome = h.part(('yellowRice', rice_dome(7.6, 4.8, 2)), grains(7.4, 4.8, 0, 56, 'grainGold'), grains(7.2, 4.8, 0.02, 34, 'grainRed'), grains(7.0, 4.8, 0.04, 34, 'grains'))
     tops = lambda z, x=0, y=0, k=1.0: [Slot('protein', (x - 0.4, y + 0.4, z), (5.6 * k, 8.4 * k, 2.4), turn=60), Slot('onion', (x + 0.6, y - 2.4 * k, z - 0.6), (7 * k, 4.4 * k, 1.2)), Slot('tomato', (x + 3.0 * k, y + 1.4 * k, z - 0.4), (4.4 * k, 4.4 * k, 1.4)), Slot('yoghurt', (x - 3.4 * k, y - 2.2 * k, z - 0.8), (2.8, 2.8, 2.2))]
     h.variant('v01', [On(h.part(('dish', lathe(PLATE, 22, 56)))), On(dome, (0, 0, 0.6))], tops(5.0))
     pot = h.part(('copper', join(lathe([(0, 0), (5, 0), (8.6, 1.6), (9.8, 4.4), (9.0, 6.8), (8.6, 7.4), (9.4, 7.8), (9.2, 8.0), (8.2, 7.6), (8.5, 6.6), (9.2, 4.4), (8.2, 2.0), (0, 0.6)], 36, 56), *[place(tube([(0, -1.6, 0), (1.5, -1.1, 0.3), (1.5, 1.1, 0.3), (0, 1.6, 0)], 0.36, 12, 8), (s * 9.4, 0, 5.8), turn=0 if s > 0 else 180) for s in (1, -1)])))

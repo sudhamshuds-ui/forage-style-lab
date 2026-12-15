@@ -35,7 +35,7 @@ afterAll(() => {
 describe('assets in their dishes', () => {
   it.each(ASSET_DISHES)('$what: $table $course', ({ table, course, taste, wild, shows }) => {
     const choices = { course, taste, wild } as CookChoices;
-    const idea = pickDish(table, choices, cookSeed(table, choices, 0));
+    const idea = pickDish(table, choices, cookSeed(table, choices, 0), { heroes: false });
     const build = (assets: boolean) => {
       setFoodAssets(assets);
       const dish = composedDish(idea);
