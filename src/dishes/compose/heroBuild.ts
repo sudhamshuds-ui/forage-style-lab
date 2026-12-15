@@ -23,9 +23,9 @@ import { RESTING } from './rest';
  */
 
 /** Shell parts that are food seen in section, not a sauce: they take an ingredient's solid colour. */
-const SEEN = new Set(['core', 'fruitFill']);
+const SEEN = new Set(['core', 'fruitFill', 'inner', 'slawMix']);
 /** And these are ices and sugar shells: clear and bright. */
-const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'shake', 'jelly', 'donutGlaze', 'shell']);
+const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'shake', 'jelly', 'donutGlaze', 'shell', 'mochi']);
 
 /** What a shell part is made from when a table ingredient colours it, and where it is not shown. */
 function shellLooks(idea: DishIdea): Map<string, RoleLook> {
@@ -402,7 +402,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const food = boxOf(body.flatMap((l) => l.pieces));
     const beside: Laid[] = [];
     // (Nor is anything lost in a variant with no place for its slot: it goes beside too.)
-    const homeless = hero.slots.filter((s) => !variant.slots.some((v) => v.name === s.name)).flatMap((s) => heroParts(pick).filter((p) => p.slot === s.name && p.part).map((p) => ({ part: p.part!, id: p.id, count: 2 })));
+    const homeless = hero.slots.filter((s) => !variant.slots.some((v) => v.name === s.name)).flatMap((s) => heroParts(pick).filter((p) => p.slot === s.name && p.part).map((p) => ({ part: p.part!, id: p.id, count: 1 })));
     for (const { id, part, count } of [...pick.sides.map((id) => ({ id, ...sidePart(id) })), ...homeless.filter((h) => !body.some((l) => l.what === h.id))]) {
       const e = yield* element(part, 0);
       const scale = Math.min(1, 7 / e.l);
