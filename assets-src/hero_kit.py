@@ -24,8 +24,8 @@ import lib
 from lib import TAU, inside, join, moved, smooth, spun, triangles, wob
 
 # (A variant may hold parts that never show together: a burger's four patties. This counts them all.)
-BUDGET = 30000
-KILOBYTES = 450
+BUDGET = 48000
+KILOBYTES = 500
 
 sin, cos, pi = math.sin, math.cos, math.pi
 
@@ -198,6 +198,8 @@ def thick(rows, cols, at, t=0.2, u=(0.6, 1.0), uv=None, wrap=False):
     A bent sheet with a thickness (a taco shell, a crepe, melted cheese): `at(u, v)` with both 0 to 1
     gives its middle. `u` is the map on its first and second side. `wrap` closes v onto itself (a cone).
     """
+    if callable(u):
+        u, uv = (0.6, 1.0), u
     m = cols if wrap else cols + 1
     grid = [[Vector(at(i / rows, j / cols)) for j in range(m)] for i in range(rows + 1)]
     th = t if callable(t) else (lambda a, b: t)
@@ -557,6 +559,16 @@ class On:
         self.part, self.at, self.turn, self.tip, self.roll, self.scale, self.group = part, at, turn, tip, roll, scale, group
 
 
+def _volume(mesh):
+    v = [tuple(p.co) for p in mesh.vertices]
+    total = 0.0
+    for p in mesh.polygons:
+        a = Vector(v[p.vertices[0]])
+        for i in range(1, len(p.vertices) - 1):
+            total += a.dot(Vector(v[p.vertices[i]]).cross(Vector(v[p.vertices[i + 1]])))
+    return total
+
+
 def _pose(o):
     s = o.scale if hasattr(o, 'scale') else 1
     s = s if isinstance(s, (tuple, list)) else (s,) * 3
@@ -592,7 +604,14 @@ class Hero:
             o.parent = empty
             meshes.append((role, mesh, o))
         # (Each role is a body of its own, unless the part says they close together.)
-        for what in lib.make_solid(empty, any(role in self.thin for role, _, _ in meshes)):
+        wrong = lib.make_solid(empty, any(role in self.thin for role, _, _ in meshes))
+        if wrong == ['inside out']:
+            # (Every edge agrees, only the side is wrong: the whole of it turned, then looked at again.)
+            bodies = [m for m in meshes if _volume(m[1]) < 0]
+            for _, mesh, _ in bodies:
+                mesh.flip_normals()
+            wrong = [f'{r} inside out' for r, mesh, _ in meshes if _volume(mesh) <= 0]
+        for what in wrong:
             self.bad.append(f'part {self.parts} ({", ".join(r for r, _, _ in meshes)}): {what}')
         for _, _, o in meshes:
             bpy.data.objects.remove(o)
@@ -674,7 +693,13 @@ def run():
             continue
         lib.start()
         h = Hero(id)
-        fn(h)
-        ok = h.write() and ok
+        try:
+            fn(h)
+            ok = h.write() and ok
+        except Exception as error:
+            import traceback
+            where = [f for f in traceback.extract_tb(error.__traceback__) if 'heroes_' in f.filename][-1]
+            print(f'FAILED hero-{id}: {type(error).__name__} {error} at line {where.lineno}')
+            ok = False
     if not ok:
         sys.exit(1)

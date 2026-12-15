@@ -25,7 +25,7 @@ import { RESTING } from './rest';
 /** Shell parts that are food seen in section, not a sauce: they take an ingredient's solid colour. */
 const SEEN = new Set(['core', 'fruitFill']);
 /** And these are ices and sugar shells: clear and bright. */
-const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'jelly', 'donutGlaze', 'shell']);
+const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'shake', 'jelly', 'donutGlaze', 'shell']);
 
 /** What a shell part is made from when a table ingredient colours it, and where it is not shown. */
 function shellLooks(idea: DishIdea): Map<string, RoleLook> {
