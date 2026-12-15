@@ -43,6 +43,8 @@ export interface HeroSlot {
   /** A heap's pieces against their usual size, and how closely they are packed (1 unless said). */
   scale?: number;
   dense?: number;
+  /** Each place takes one ingredient by itself (a bowl's segments), turn about; else they are mixed. */
+  apart?: boolean;
   /** How deep a piece settles into what is under it (cm). */
   sink?: number;
   /** Stays just where the model puts it (a piece standing in a glass, a fan on a tilted face). */

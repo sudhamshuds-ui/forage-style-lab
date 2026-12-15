@@ -1892,6 +1892,10 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57), table);
   // A world dish keeps its real name; its caption still says what is on the plate, and where from.
   const title = world ? world.name : made.title;
+  // (With the heroes on, a plated dish whose name leaves out the table's meat, fish or egg gives way to
+  // a hero, whose name always has it: the second in line, as the first is the classic.)
+  const others = withHeroes && !world ? candidates.filter(isHeroLayout) : [];
+  if (others.length && PROTEINS.includes(table[0]) && !namedIn(title.toLowerCase(), table[0])) return heroIdea((others[1] ?? others[0]).slice(5) as HeroId, table, choices.course.toLowerCase() as Course, choices.taste, seed);
   const said = nameEvery(title, made.description, table, components, slots);
   const description = world ? `${said.replace(/\.$/, '')}, the ${world.cuisine} way.` : said;
   const heroes = [...table, ...table, ...table].slice(0, 3) as [string, string, string];

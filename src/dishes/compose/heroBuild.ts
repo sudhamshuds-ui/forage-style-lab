@@ -249,8 +249,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       const kind = slot.fill ?? 'lay';
       const places = variant.slots.filter((s) => s.name === slot.name);
       if (!ids.length || !places.length || kind === 'tint') return;
-      const parts = heroParts(pick).filter((p) => p.slot === slot.name && (p.part || kind === 'rice' || kind === 'lay'));
-      if (!parts.length) return;
+      const filled = heroParts(pick).filter((p) => p.slot === slot.name && (p.part || kind === 'rice' || kind === 'lay'));
+      if (!filled.length) return;
       if (kind === 'rice') {
         for (const s of places) {
           const geometry = pool({ outline: (a) => 1 / Math.hypot(Math.cos(a) / (s.size.x / 2), Math.sin(a) / (s.size.z / 2)) * (1 + 0.03 * Math.sin(a * 5)), at: [0, 0], depth: 0.5, edge: 0.4, floor: () => 0, bumps: (x, z, rn) => (s.size.y - 0.5) * (1 - rn ** 2.2) + 0.09 * Math.abs(Math.sin(x * 9.7 + 1) * Math.sin(z * 11.3 + 2)), rings: 26, segments: 64 });
@@ -263,6 +263,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       }
       let k = 0;
       for (const [place, s] of places.entries()) {
+        const parts = slot.apart ? [filled[place % filled.length]] : filled;
         const still = slot.fixed || !level(s);
         const sink = slot.sink ?? 0.12;
         const settle = (what: string, pieces: FormPiece[]) => lay(what, still ? pieces : lowered(pieces, dropOnto(pieces, table) + sink), { held: still });
@@ -277,6 +278,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           const tall = Math.min(scale, s.size.y / e.h);
           settle(id, put(e, s.pose, { at: [0, 0, 0], turn: quarter + signed(random) * 0.08, scale: [scale, tall, scale] }));
         } else if (kind === 'leaves') {
+          // (Each leaf a little over the last: set on their tips alone they climbed into a tower.)
+          const before = table.clone();
           const n = slot.n ?? 5;
           const turn0 = random() * 6;
           for (let i = 0; i < n; i++) {
@@ -287,7 +290,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             const length = long * 0.62;
             const scale = length / e.l;
             const r = long / 2 - length / 2;
-            settle(id, put(e, s.pose, { at: [Math.sin(a) * r, 0, Math.cos(a) * r], turn: a, tip: signed(random) * 0.05, roll: signed(random) * 0.12, scale: [scale * 1.15, scale, scale] }));
+            const leaf = put(e, s.pose, { at: [Math.sin(a) * r, 0, Math.cos(a) * r], turn: a, tip: signed(random) * 0.05, roll: signed(random) * 0.12, scale: [scale * 1.15, scale, scale] });
+            lay(id, still ? leaf : lowered(leaf, Math.max(dropOnto(leaf, table) + sink, dropOnto(leaf, before) + sink - i * 0.14)), { held: still });
           }
         } else if (kind === 'heap') {
           const size = (id: string) => slot.size ?? (SMALL[id] ?? 2.2) * (slot.scale ?? 1);

@@ -304,8 +304,9 @@ def coat(profile, reach, t=0.25, seg=48, rows=12, u=(0.2, 0.9), shape=None, bead
         r, z, nr, nz = at(f * reach(a))
         th = -0.06 if inner else t * (1 + bead * math.exp(-((f - 0.9) / 0.08) ** 2)) * (1 if f < 1 else 0.35)
         s = shape(a) if shape else 1.0
-        r = max(0.0, r + nr * th) if i else 0.0
-        return (r * s * cos(a), r * s * sin(a), z + nz * th)
+        # (The thickness stays in cm however the shape stretches the body.)
+        r = max(0.0, r * s + nr * th) if i else 0.0
+        return (r * cos(a), r * sin(a), z + nz * th)
 
     return spun(2 * rows + 1, seg, point, lambda k, a: (u[0] + (u[1] - u[0]) * (k if k <= rows else 2 * rows + 1 - k) / rows, a / TAU))
 
@@ -444,6 +445,59 @@ def layer(profile, z0, z1, wave=0.12, seed=1.0, inset_=0.2, seg=40, rings=3):
     prof = [(0, z1)] + [(at(z1) * f, z1) for f in (0.4, 0.75)] + [(at(z1 - 0.02), z1 - 0.02), (at((z0 + z1) / 2), (z0 + z1) / 2), (at(z0 + 0.02), z0 + 0.02), (at(z0) * 0.6, z0), (0, z0)]
     part = lathe(prof, seg=seg, smoothly=False, uv=lambda t, a, r, z: 0.35 if r < at(z1) * 0.8 else 0.75)
     return bent(part, lambda x, y, z: (x, y, z + wave * wob(x * 0.9, y * 0.9, 0, seed + (3 if z > (z0 + z1) / 2 else 0))))
+
+
+def hoop(r, z, w=0.3, h=0.3, seg=44, shape=None, u=0.4):
+    """A closed ring lying flat: a cut rim, a donut, an onion ring."""
+    return hoop_of([(r + w * cos(t), z + h * sin(t)) for t in np.linspace(0, TAU, 10, endpoint=False)], seg, shape, u)
+
+
+def hoop_of(section, seg=44, shape=None, u=0.9, uv=None, bump=None):
+    """A closed section of (radius, height) points run all the way round."""
+    n = len(section)
+    points, uvs = [], []
+    for i in range(seg):
+        a = TAU * i / seg
+        k = shape(a) if shape else 1.0
+        for j, (r, z) in enumerate(section):
+            x, y = r * k * cos(a), r * k * sin(a)
+            if bump:
+                d = bump(x, y, z)
+                x, y, z = x + cos(a) * d * 0.5, y + sin(a) * d * 0.5, z + d * 0.5
+            points.append((x, y, z))
+            uvs.append((uv(j / n, a) if uv else u, a / TAU))
+    faces = [(i * n + j, ((i + 1) % seg) * n + j, ((i + 1) % seg) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(seg) for j in range(n)]
+    return points, faces, uvs
+
+
+def bowl(r=9.0, h=6.5, foot=4.2, wall=0.45, seg=56, shape=None):
+    """A deep round bowl on a low foot."""
+    return lathe([(0, 0.35), (foot * 0.8, 0.35), (foot * 0.86, 0), (foot, 0), (foot * 1.04, 0.5), (r * 0.72, h * 0.22), (r * 0.94, h * 0.6), (r, h - 0.1), (r - wall * 0.4, h + 0.06), (r - wall, h - 0.1),
+                  (r * 0.94 - wall, h * 0.6), (r * 0.7 - wall * 0.6, h * 0.22 + wall), (foot * 0.6, 0.9), (0, 0.85)], 40, seg, shape=shape)
+
+
+def level(r, z, deep=0.5, seg=44, dome=0.0, ripple=0.0, seed=1.0, u=(0.3, 0.9)):
+    """The surface of something filling a bowl, its edge tucked under."""
+    rows = [(f * r, z + dome * (1 - f * f)) for f in (0, 0.2, 0.4, 0.6, 0.8, 0.94)] + [(r, z - 0.08), (r * 0.97, z - deep), (r * 0.5, z - deep), (0, z - deep)]
+    part = lathe(rows, seg=seg, smoothly=False, uv=lambda t, a, rr, zz: u[0] + (u[1] - u[0]) * min(1, rr / r))
+    return bent(part, lambda x, y, zz: (x, y, zz + (ripple * wob(x * 0.9, y * 0.9, 0, seed) * smooth(r, r * 0.8, math.hypot(x, y)) if zz > z - 0.1 else 0)))
+
+
+def noodles(r, z, strands=18, w=0.2, seed=1.0, flat=1.0, n=24, heaped=0.8):
+    """A tangle of noodles: strands swept round and across, rising to the middle."""
+    c = chance(seed)
+    out = []
+    for i in range(strands):
+        a0, turn = c.uniform(0, TAU), c.choice([-1, 1]) * c.uniform(1.6, 4.2)
+        r0, r1 = r * c.uniform(0.25, 0.95), r * c.uniform(0.25, 0.95)
+        ph = c.uniform(0, 6)
+        pts = []
+        for t in np.linspace(0, 1, 16):
+            rr = (r0 + (r1 - r0) * t) * (1 + 0.1 * sin(t * 9 + ph))
+            a = a0 + turn * t
+            pts.append((rr * cos(a), rr * sin(a), z + heaped * (1 - (rr / r) ** 2) + 0.16 * sin(t * 14 + ph) + 0.22 * (i / strands)))
+        out.append(tube(pts, w, n, 5, flat=flat, ends=0))
+    return join(*out)
 
 
 def bar(x0, y0, x1, y1, w, h):
