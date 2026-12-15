@@ -403,7 +403,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const beside: Laid[] = [];
     // (Nor is anything lost in a variant with no place for its slot: it goes beside too.)
     const homeless = hero.slots.filter((s) => !variant.slots.some((v) => v.name === s.name)).flatMap((s) => heroParts(pick).filter((p) => p.slot === s.name && p.part).map((p) => ({ part: p.part!, id: p.id, count: 1 })));
-    for (const { id, part, count } of [...pick.sides.map((id) => ({ id, ...sidePart(id) })), ...homeless.filter((h) => !body.some((l) => l.what === h.id))]) {
+    for (const { id, part, count } of [...pick.sides.map((id) => ({ id, ...sidePart(id) })), ...homeless.filter((h) => !body.some((l) => l.what === h.id) && !heroParts(pick).some((p) => p.id === h.id && !p.part))]) {
       const e = yield* element(part, 0);
       const scale = Math.min(1, 7 / e.l);
       const [l, w] = [e.l * scale, e.w * scale];

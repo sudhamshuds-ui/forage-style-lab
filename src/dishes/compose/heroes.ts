@@ -239,7 +239,24 @@ export function heroCandidates(ids: string[], course: string, taste: string): He
 }
 
 /** World dishes that are a hero (asset list, 0.5): they keep their name and take its shell. */
-const WORLD_HEROES: Record<string, HeroId> = {};
+const WORLD_HEROES: Record<string, HeroId> = {
+  'shakshouka': 'shakshuka', 'turkish-menemen': 'shakshuka', 'croque-monsieur': 'croque-monsieur', 'quiche-lorraine': 'quiche-pie',
+  'banh-mi-op-la': 'sandwich', 'okonomiyaki': 'rosti-egg', 'chicken-biryani': 'biryani', 'bibimbap': 'bibimbap',
+  'kimchi-bokkeumbap': 'fried-rice', 'yangzhou-fried-rice': 'fried-rice', 'egg-fried-rice': 'fried-rice', 'thai-khao-pad': 'fried-rice',
+  'filipino-sinangag': 'fried-rice', 'mexican-guacamole': 'guacamole-chips', 'steak-fajitas': 'fajitas', 'italian-caprese': 'caprese-stack',
+  'bruschetta-pomodoro': 'bruschetta', 'garlic-bread': 'garlic-bread', 'sicilian-arancini': 'arancini', 'panna-cotta': 'panna-cotta',
+  'steak-frites': 'steak-frites', 'tarte-tatin': 'fruit-tart', 'apple-galette-normande': 'fruit-tart', 'tarte-au-citron': 'fruit-tart',
+  'tarte-bourdaloue': 'fruit-tart', 'chilled-blueberry-tart': 'fruit-tart', 'strawberry-tart': 'fruit-tart', 'peach-tart': 'fruit-tart',
+  'crepes-suzette': 'crepes', 'creme-brulee': 'creme-brulee', 'pain-perdu': 'french-toast', 'grape-cheese-board': 'fruit-cheese-board',
+  'florentine-omelette': 'omelette', 'french-mushroom-omelette': 'omelette', 'tortilla-espanola': 'omelette', 'broccoli-masala-omelette': 'omelette',
+  'basque-cheesecake': 'cake-slice', 'blueberry-lemon-cake': 'cake-slice', 'valencian-paella': 'paella', 'greek-spanakopita': 'spanakopita',
+  'hawaiian-salmon-poke': 'poke-bowl', 'polish-golabki': 'cabbage-rolls', 'swiss-fondue': 'cheese-fondue', 'british-apple-crumble': 'crumble',
+  'mushroom-toast': 'mushroom-toast', 'caesar-salad': 'salad-bowl', 'chicken-caesar-salad': 'salad-bowl', 'blueberry-pancakes': 'pancake-stack',
+  'peach-pancakes': 'pancake-stack', 'strawberry-pancakes': 'pancake-stack', 'apple-pancakes': 'pancake-stack', 'avocado-egg-toast': 'avocado-toast',
+  'salmon-avocado-toast': 'avocado-toast', 'roasted-broccoli-lemon': 'charred-broccoli', 'indian-rice-kheer': 'rice-pudding', 'roz-bel-laban': 'rice-pudding',
+  'turkish-sutlac': 'rice-pudding', 'shish-taouk': 'kebab', 'chicken-yakitori': 'kebab', 'steak-mushroom-skewer': 'kebab',
+  'joojeh-kabab': 'kebab', 'salmon-grape-skewer': 'kebab', 'grape-yogurt-bowl': 'granola-bowl',
+};
 
 /** The hero a world dish is served as, when the table fills it; undefined with the assets off. */
 export function worldHero(world: string, ids: string[], choices: { course: string }): HeroId | undefined {
