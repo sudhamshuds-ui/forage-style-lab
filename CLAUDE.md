@@ -186,7 +186,9 @@ keep code readable with friendly comments.
   shader (the registry's `skin`, `src/shading/effects/skinTexture.ts`), never geometry. Small
   parts (stem, calyx, leaf) keep a quiet highlight: one main highlight per object.
   Randomness is seeded from the id. Blender only after two honest
-  tries with the kit, and only after asking.
+  tries with the kit, and only after asking. **Except** (the user, 2026-12-15): the forms the kit
+  is bad at (cut mushroom, leaf beds, noodles, the cut-shape kit, drips and swirls) are modelled in
+  Blender through Blender MCP on the user's Mac, after an import step: `docs/blender/plan.md`.
 - **Card framing** (board 06): the subject fills a centred square about 70% of the card
   width and touches the floor about 74% down (`src/scene/framing.ts`). Measured from the framing camera
   (8.6 units); the view itself starts further back, at 10.2 (`START_DISTANCE` in `stage.ts`, the
