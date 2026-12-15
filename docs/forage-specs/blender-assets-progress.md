@@ -77,7 +77,7 @@ How a hero is made:
 
 ## Render links
 
-Local dev server or the preview (the preview's page has no `kitchen.html`: use the part from `?`). Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.
+For the local dev server. On the published preview the host drops everything after `?`, and `#key=value` too: there, add `#heroes` to the page's link to turn the heroes on, or `#hero-<id>` (`#hero-burger`) to open that hero's link below. Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.
 
 - burger: `/kitchen.html?table=steak,baguette,cheese&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=burger`
 - eggs-benedict: `/kitchen.html?table=eggs,salmon,butter&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=eggs-benedict`

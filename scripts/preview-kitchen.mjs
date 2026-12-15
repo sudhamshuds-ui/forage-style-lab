@@ -14,13 +14,21 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--con
 rmSync(join(out, 'page'), { recursive: true, force: true });
 mkdirSync(join(out, 'page', 'assets'), { recursive: true });
 
+// The artifact host passes only a plain `#name` to the page, never `?table=...`: so `#heroes` turns the
+// Blender assets on, and `#hero-burger` opens that hero's own test link (the list in the progress file).
+// A name is turned into the page's own address before the kitchen reads it; any other is left alone.
+const links = Object.fromEntries(
+  [...readFileSync('docs/forage-specs/blender-assets-progress.md', 'utf8').matchAll(/^- ([a-z-]+): `\/kitchen\.html\?([^`]+)`/gm)].map(([, id, query]) => [id, query.replace('&shot=1', '')]),
+);
+const named = `(() => { const links = ${JSON.stringify(links)}; const name = location.hash.slice(1); const query = name === 'heroes' ? 'assets=1' : links[name.replace(/^hero-/, '')]; if (/^hero(es$|-)/.test(name) && query) history.replaceState(null, '', location.pathname + '?' + query); })();`;
+
 let page = readFileSync(join(built, 'kitchen.html'), 'utf8');
 const script = page.match(/src="\.\/assets\/([^"]+\.js)"/)[1];
 const loader = readdirSync(join(built, 'assets')).find((name) => /^GLTFLoader.*\.js$/.test(name));
 const styles = page.match(/<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+\.css)"[^>]*>/);
 page = page
   .replace(styles[0], () => `<style>${readFileSync(join(built, 'assets', styles[1]), 'utf8')}</style>`)
-  .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, '<script>window.forageFood = "assets/food.js"; window.forageHeroes = "assets/heroes/";</script>\n    <script type="module" src="./assets/app.js"></script>');
+  .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, () => `<script>${named} window.forageFood = "assets/food.js"; window.forageHeroes = "assets/heroes/";</script>\n    <script type="module" src="./assets/app.js"></script>`);
 writeFileSync(join(out, 'page', 'index.html'), page);
 // (The two scripts name each other: both get plain names, so a new preview replaces the last one's files.)
 const renamed = (name) => readFileSync(join(built, 'assets', name), 'utf8').replaceAll(script, 'app.js').replaceAll(loader, 'gltf.js');
