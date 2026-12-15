@@ -6,11 +6,11 @@ import { readPart } from './layout';
 
 /** A hero as a dish idea: its words, its parts, and what the checks read. No 3D here. */
 
-type Words = Pick<HeroSpec, 'name' | 'say' | 'slots' | 'into' | 'carrier'> & { sweet: boolean };
+type Words = Pick<HeroSpec, 'name' | 'short' | 'say' | 'slots' | 'into' | 'carrier'> & { sweet: boolean };
 /** The hero's name and sentence for what is in it. */
 function wordsFor(hero: HeroSpec, pick: HeroPick, table: string[]): Words {
   const other = Object.entries(hero.as ?? {}).find(([what]) => what.split(' ').some((w) => !!pick.fills[w]?.length || table.includes(w)));
-  return { ...hero, ...other?.[1], sweet: heroSweet(hero, pick.fills) };
+  return { ...hero, ...(other ? { short: undefined, ...other[1] } : {}), sweet: heroSweet(hero, pick.fills) };
 }
 
 const listOf = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
@@ -36,7 +36,7 @@ function heroTitle(hero: Words, pick: HeroPick, table: string[]): string {
   const late = (id: string) => SUBTLE.includes(id) || id === 'rice';
   const names = [...inside.filter((id) => !late(id)), ...inside.filter(late)].filter((id) => !said(id)).map(noun);
   const fits = (t: string) => t.length <= TITLE_MAX && t.split(/\s+/).length <= 5;
-  const short = hero.name.split(' ').slice(-1)[0];
+  const short = hero.short ?? hero.name.split(' ').slice(-1)[0];
   const stars = inside.filter((id) => !said(id) && !SUBTLE.includes(id) && id !== 'baguette').map(noun);
   const tries = [
     `${listOf(names)} ${hero.name}`,

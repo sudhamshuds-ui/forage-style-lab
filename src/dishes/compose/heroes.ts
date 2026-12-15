@@ -63,6 +63,8 @@ export interface HeroSpec {
   group: number;
   /** What it is called, after its ingredients ("burger"), and its sentence; `{}` is what is in it. */
   name: string;
+  /** A shorter name for a long list of ingredients (its last word unless said). */
+  short?: string;
   say: string;
   courses: string;
   /** How many star ingredients its name promises by themselves (0.6): 2 comes first. */
