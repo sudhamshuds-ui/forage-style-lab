@@ -284,7 +284,7 @@ def donut(h):
     one = h.part(('donutDough', dough), ('donutGlaze', glz()), ('sprinkle', sprinkles))
     two = h.part(('donutDough', dough), ('donutGlaze2', glz()), ('sprinkle', sprinkles))
     fr = lambda x, y, z, w=3.4: [Slot('fruit', (x, y, z), (w, w, 1.4))]
-    h.variant('v01', [On(one, (0, 0, 0), turn=20, tip=0)], fr(-0.4, -3.4, 3.1, 4.0) + FRUIT(6.8, -3.0)[:0] + [Slot('beside', (7.0, -2.8, 0), (4.4, 4.4, 1.8))])
+    h.variant('v01', [On(two, (0.6, 3.6, 0), turn=70), On(one, (0, -1.8, 3.9), turn=8, tip=50)], fr(0.6, 5.2, 3.1, 3.6) + [Slot('beside', (7.6, -2.8, 0), (4.4, 4.4, 1.8))])
     h.variant('v02', [On(one, (-0.2, 0.2, 0)), On(two, (0.3, -0.1, 3.0), turn=70), On(one, (0, 0.2, 6.0), turn=140)], fr(0, -3.2, 9.1) + [Slot('beside', (7.4, -2.8, 0), (4.4, 4.4, 1.8))])
     def bite(part):
         p, f, u = part
@@ -417,18 +417,18 @@ def toffee_apple(h):
 @hero
 def bento(h):
     def box(a, b, hh, walls):
-        out = lathe([(0, 0), (0.6, 0), (0.96, 0), (0.985, 0.25), (1.0, hh), (0.99, hh + 0.14), (0.965, hh), (0.95, 0.75), (0.9, 0.6), (0, 0.6)], seg=80, shape=boxy(a, b, 14), smoothly=False)
-        return h.part(('boxOut', out), ('boxIn', join(*[bar(x0, y0, x1, y1, 0.4, hh - 0.35) for x0, y0, x1, y1 in walls], place(slab(oval(a * 0.94, b * 0.94, 64, 14), 0.2, 0.08, side=0.6, rings=2), (0, 0, 0.52)))))
+        out = lathe([(0, 0), (0.6, 0), (0.96, 0), (0.985, 0.25), (1.0, hh), (0.99, hh + 0.14), (0.965, hh), (0.95, 1.3), (0.9, 1.15), (0, 1.15)], seg=80, shape=boxy(a, b, 14), smoothly=False)
+        return h.part(('boxOut', out), ('boxIn', join(*[bar(x0, y0, x1, y1, 0.4, hh - 0.35) for x0, y0, x1, y1 in walls], place(slab(oval(a * 0.94, b * 0.94, 64, 14), 0.2, 0.08, side=0.6, rings=2), (0, 0, 1.08)))))
     rice_ = lambda a, b: h.part(('grains', slab(oval(a, b, 48, 7), 2.5, 0.7, (0.4, 0.6), 0.8, rings=9, top=lambda x, y: 0.5 * (1 - (x / a) ** 2) * (1 - (y / b) ** 2) + 0.07 * abs(sin(x * 8.3) * sin(y * 9.1)))), ('sesame', many(16, lambda i: place(blob(0.12, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (a * 0.55 * math.sqrt(i / 16) * cos(i * 2.4), b * 0.55 * math.sqrt(i / 16) * sin(i * 2.4), 3.02), turn=i * 40))))
     roll = h.part(('omelette', join(*[place(slab(oval(1.5, 1.1, 32, 5), 1.5, 0.25, (0.4, 0.6), 0.7, rings=4, top=lambda x, y: 0.1 * sin(math.hypot(x, y * 1.3) * 8)), (x, 0, 1.15), tip=62) for x in (-1.9, 1.5)])))
-    at = lambda n, x, y, w, d, z=0.75: Slot(n, (x, y, z), (w, d, 2.4))
-    A, B, H = 10.4, 7.4, 4.0
-    h.variant('v01', [On(box(A, B, H, [(0.6, -7.0, 0.6, 7.0), (-9.9, 0.2, 0.4, 0.2), (0.8, 0.8, 9.9, 0.8)])), On(rice_(4.5, 3.1), (-4.7, -3.4, 0.7)), On(roll, (-5.0, 3.6, 0.6), group='egg')], [at('main', 5.3, -3.2, 8.4, 6.4, 1.0), at('veg', 3.2, 4.0, 4.4, 5.0), at('veg', 7.6, 4.0, 4.0, 5.0), at('fruit', -5.0, 3.8, 8.0, 5.2)])
-    h.variant('v02', [On(box(A, B, H, [(-2.6, -7.0, -2.6, 7.0), (4.2, -7.0, 4.2, 7.0)])), On(rice_(3.4, 6.2), (-6.3, 0, 0.7)), On(roll, (7.2, 4.2, 0.6), turn=90, scale=0.9, group='egg')], [at('main', 0.8, 0.4, 5.8, 10.0, 1.0), at('veg', 7.2, -0.4, 4.8, 4.4), at('veg', 7.2, 3.6, 4.6, 4.2), at('fruit', 7.2, -4.6, 4.8, 4.0)])
-    rnd = lathe([(0, 0), (6, 0), (9.0, 0), (9.2, 0.3), (9.4, 4.0), (9.3, 4.15), (9.05, 4.0), (8.9, 0.8), (8.5, 0.6), (0, 0.6)], seg=60, smoothly=False)
-    h.variant('v03', [On(h.part(('boxOut', rnd), ('boxIn', join(bar(-8.9, 0, 8.9, 0, 0.4, 3.6), bar(0.2, 0, 0.2, 8.8, 0.4, 3.62), place(slab(oval(8.8, count=48), 0.2, 0.08, side=0.6, rings=2), (0, 0, 0.52)))))), On(rice_(3.2, 3.2), (-4.0, 3.6, 0.7)), On(roll, (-4.6, -3.2, 0.6), group='egg')], [at('main', 2.2, -4.2, 8.4, 6.2, 1.0), at('veg', 3.2, 2.6, 4.6, 4.2), at('veg', 4.8, 5.4, 4.2, 3.6), at('fruit', -5.0, -3.6, 5.4, 4.4)])
-    low = box(A * 0.86, B * 0.9, 3.4, [(0, -6.4, 0, 6.4)])
-    h.variant('v04', [On(low, (-5.8, 3.0, 0)), On(low, (5.8, -2.6, 0), turn=8), On(rice_(3.6, 5.2), (-10.2, 3.0, 0.6)), On(roll, (1.8, -3.2, 0.5), turn=98, group='egg')], [at('main', -1.8, 3.2, 6.6, 9.6, 1.0), at('veg', 9.6, -4.4, 5.8, 4.6), at('veg', 9.6, 0.2, 5.8, 4.6), at('fruit', 1.8, -2.2, 5.4, 8)])
+    at = lambda n, x, y, w, d, z=1.3: Slot(n, (x, y, z), (w, d, 2.4))
+    A, B, H = 10.4, 7.4, 2.9
+    h.variant('v01', [On(box(A, B, H, [(0.6, -7.0, 0.6, 7.0), (-9.9, 0.2, 0.4, 0.2), (0.8, 0.8, 9.9, 0.8)])), On(rice_(4.5, 3.1), (-4.7, -3.4, 1.2)), On(roll, (-5.0, 3.6, 1.1), group='egg')], [at('main', 5.3, -3.2, 8.4, 6.4, 1.5), at('veg', 3.2, 4.0, 4.4, 5.0), at('veg', 7.6, 4.0, 4.0, 5.0), at('fruit', -5.0, 3.8, 8.0, 5.2)])
+    h.variant('v02', [On(box(A, B, H, [(-2.6, -7.0, -2.6, 7.0), (4.2, -7.0, 4.2, 7.0)])), On(rice_(3.4, 6.2), (-6.3, 0, 1.2)), On(roll, (7.2, 4.2, 1.1), turn=90, scale=0.9, group='egg')], [at('main', 0.8, 0.4, 5.8, 10.0, 1.5), at('veg', 7.2, -0.4, 4.8, 4.4), at('veg', 7.2, 3.6, 4.6, 4.2), at('fruit', 7.2, -4.6, 4.8, 4.0)])
+    rnd = lathe([(0, 0), (6, 0), (9.0, 0), (9.2, 0.3), (9.4, 2.9), (9.3, 3.05), (9.05, 2.9), (8.9, 1.35), (8.5, 1.15), (0, 1.15)], seg=60, smoothly=False)
+    h.variant('v03', [On(h.part(('boxOut', rnd), ('boxIn', join(bar(-8.9, 0, 8.9, 0, 0.4, 2.6), bar(0.2, 0, 0.2, 8.8, 0.4, 2.62), place(slab(oval(8.8, count=48), 0.2, 0.08, side=0.6, rings=2), (0, 0, 1.08)))))), On(rice_(3.2, 3.2), (-4.0, 3.6, 1.2)), On(roll, (-4.6, -3.2, 1.1), group='egg')], [at('main', 2.2, -4.2, 8.4, 6.2, 1.5), at('veg', 3.2, 2.6, 4.6, 4.2), at('veg', 4.8, 5.4, 4.2, 3.6), at('fruit', -5.0, -3.6, 5.4, 4.4)])
+    low = box(A * 0.86, B * 0.9, 2.7, [(0, -6.4, 0, 6.4)])
+    h.variant('v04', [On(low, (-5.8, 3.0, 0)), On(low, (5.8, -2.6, 0), turn=8), On(rice_(3.6, 5.2), (-10.2, 3.0, 1.2)), On(roll, (1.8, -3.2, 1.1), turn=98, group='egg')], [at('main', -1.8, 3.2, 6.6, 9.6, 1.5), at('veg', 9.6, -4.4, 5.8, 4.6), at('veg', 9.6, 0.2, 5.8, 4.6), at('fruit', 1.8, -2.2, 5.4, 8)])
 
 
 @hero

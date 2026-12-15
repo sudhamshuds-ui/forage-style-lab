@@ -450,7 +450,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const bodyPieces = body.filter((l) => !apart.has(l)).flatMap((l) => l.pieces);
     const down = dropOnto(bodyPieces, ground);
     lowered(bodyPieces, down);
-    for (const l of apart) lowered(l.pieces, dropOnto(l.pieces, ground) + 0.02);
+    for (const l of apart) lowered(l.pieces, dropOnto(l.pieces, ground) + 0.01);
     for (const l of beside) lowered(l.pieces, dropOnto(l.pieces, ground) + 0.06);
 
     // Herbs last, on the food.
