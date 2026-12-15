@@ -29,6 +29,7 @@ import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
 import { dishHerb, foodAssetsOn, foodGarnish, foodHerb } from '../assets/foodAssets';
 import { heroLooks, heroSteps } from './heroBuild';
+import { heroById } from './heroes';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
 /**
@@ -2312,7 +2313,7 @@ export function composedDish(idea: DishIdea): Dish {
     shadowTint: 1,
     contactsFromFeet: true,
     // Bowls and glasses stand tall on a narrow foot: a higher light keeps their shadow under them.
-    lightLift: ['deep', 'bowl', 'glass'].includes(idea.ware) ? 0.75 : idea.ware === 'board' ? 0 : 0.3,
+    lightLift: ['deep', 'bowl', 'glass'].includes(idea.ware) || (idea.hero && heroById(idea.hero.id).tall) ? 0.75 : idea.ware === 'board' ? 0 : 0.3,
     room: refRoom(idea.id) ?? ROOM[heroIngredient] ?? 'lavender',
   };
   // The seed the subject builds its one member with (subject.ts: the entry's id).

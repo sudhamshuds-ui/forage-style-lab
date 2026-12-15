@@ -111,4 +111,96 @@ export const HEROES: HeroSpec[] = [
       { name: 'cream', from: 'milk' },
     ],
   },
+  // ---- H4 ----
+  {
+    id: 'taco', group: 4, name: 'tacos', say: 'Folded shells full of {}.', into: 'the shells', courses: 'main snack', tables: 256, ware: 'board', carrier: 'baguette', min: 2, variants: 4, herbs: 6,
+    slots: [
+      { name: 'filling', from: 'steak chicken salmon mushroom potato eggs pepper broccoli cabbage', need: true, max: 2, fill: 'heap', tint: 'core', scale: 0.68, dense: 1.5, sink: 0.35, cut: { salmon: 'flake', cabbage: 'leaf' } },
+      { name: 'topping', from: 'tomato onion avocado cheese spinach romaine pepper cabbage', need: true, max: 2, fill: 'heap', scale: 0.66, dense: 1.3, sink: 0.35, cut: { spinach: 'leaf' } },
+    ],
+  },
+  {
+    id: 'sandwich', group: 4, name: 'sandwich', say: 'Toasted bread, cut to show {}.', into: 'the sandwich', courses: 'main snack starter', tables: 607, ware: 'board', carrier: 'baguette', variants: 4, cut: ['v01', 'v03', 'v04'], herbs: 0,
+    slots: [
+      { name: 'filling', from: 'steak chicken salmon eggs mushroom avocado tomato pepper onion', max: 2, tint: 'core', cut: { mushroom: 'slice', eggs: 'half' } },
+      { name: 'cheese', from: 'cheese', fill: 'tint', words: { cheese: 'melted cheese' } },
+      { name: 'leaf', from: 'spinach romaine cabbage', fill: 'leaves' },
+      { name: 'upper', from: 'tomato avocado onion pepper mushroom steak chicken salmon eggs', again: true, cut: { mushroom: 'slice', eggs: 'half' } },
+    ],
+    also: (ids) => has(ids, 'steak chicken salmon eggs mushroom avocado tomato pepper onion cheese'),
+    press: 0.55,
+    stack: ['leaf', '~core', '~melt', '~melt2', 'filling', '~mid', 'upper', '~top', '~bars', '~picks'],
+    when: { melt: 'cheese', core: 'steak chicken salmon eggs mushroom potato' },
+  },
+  {
+    id: 'waffle', group: 4, name: 'waffle', say: 'A crisp, deep-welled waffle with {}.', into: 'the batter', courses: 'snack dessert', tables: 140, sweet: 'either', ware: 'plate', variants: 4, herbs: 0,
+    slots: [
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap' },
+      { name: 'savoury', from: 'chicken cheese', max: 2, cut: { cheese: 'slice', chicken: 'drumstick' } },
+      { name: 'butter', from: 'butter', fill: 'tint', words: { butter: 'a melting pat of butter' } },
+      { name: 'cream', from: 'milk' },
+    ],
+    also: (ids) => has(ids, 'milk eggs butter') && (has(ids, FRUITS) || has(ids, 'chicken cheese')),
+    when: { butterPat: 'butter' },
+  },
+  // ---- H5 ----
+  {
+    id: 'sundae', group: 5, name: 'sundae', say: 'Scooped high with sauce running down: {}.', into: 'the ice cream', courses: 'dessert', tables: 37, sweet: true, ware: 'plate', tall: true, variants: 4, min: 2,
+    slots: [
+      { name: 'scoop', from: 'milk', need: true, fill: 'tint', words: { milk: 'sweet milk ice cream' } },
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', n: 5, tint: 'sauce scoop2' },
+      { name: 'rim', from: 'strawberry orange lemon lime apple pear peach watermelon', again: true, fixed: true, sink: 0 },
+      { name: 'sauce', from: 'butter', fill: 'tint', tint: 'sauce', words: { butter: 'butter caramel' } },
+    ],
+    looks: { sauce: { family: 'caramel' } },
+  },
+  {
+    id: 'parfait', group: 5, name: 'parfait', say: 'Layered in a glass: {}.', into: 'the cream', courses: 'dessert snack', tables: 32, sweet: true, ware: 'plate', tall: true, variants: 4, min: 2,
+    slots: [
+      { name: 'cream', from: 'milk', need: true, fill: 'tint', words: { milk: 'whipped milk cream' } },
+      { name: 'fruit', from: 'fruit', need: true, max: 2, fill: 'heap', tint: 'fruitFill' },
+      { name: 'band', from: 'fruit', again: true, max: 2, fill: 'ring', size: 1.9, fixed: true, sink: 0 },
+      { name: 'crumb', from: 'baguette butter', fill: 'tint', words: { baguette: 'toasted bread crumbs', butter: 'a butter crumble' } },
+    ],
+    when: { biscuit: 'crumb', cream2: '!crumb' },
+  },
+  {
+    id: 'baked-fruit', group: 5, name: 'baked fruit', say: 'Baked soft in its own caramel: {}.', into: 'the filling', courses: 'dessert', tables: 292, sweet: true, ware: 'plate', carrier: 'baguette', variants: 4,
+    slots: [
+      { name: 'fruit', from: 'apple pear peach orange', need: true, fill: 'tint', words: { apple: 'whole apple', pear: 'whole pears', peach: 'peach halves', orange: 'orange halves' } },
+      { name: 'filling', from: 'butter cheese strawberry blueberries grapes lemon lime apple pear peach orange', fill: 'heap', n: 3, size: 1.5, max: 2 },
+      { name: 'cream', from: 'milk' },
+    ],
+    only: { apple: ['v01'], pear: ['v02'], peach: ['v03'], orange: ['v04'] },
+    as: { apple: { name: 'baked apple', say: 'Baked soft in its own caramel: {}.' }, pear: { name: 'baked pears', say: 'Baked soft in their own caramel: {}.' }, peach: { name: 'baked peaches', say: 'Baked soft in their own caramel: {}.' }, orange: { name: 'baked oranges', say: 'Baked soft in their own caramel: {}.' } },
+  },
+  // ---- H6 ----
+  {
+    id: 'sushi-roll', group: 6, name: 'sushi rolls', say: 'Rolled in seaweed and rice, cut to show {}.', courses: 'starter main snack', tables: 42, ware: 'slate', variants: 4, herbs: 0,
+    slots: [
+      { name: 'rice', from: 'rice', need: true, fill: 'tint', words: { rice: 'seasoned rice' } },
+      { name: 'filling', from: 'salmon avocado eggs steak chicken pepper spinach mushroom cabbage onion romaine tomato broccoli', need: true, max: 2, fill: 'heap', n: 3, size: 1.25, fixed: true, cut: { onion: 'ring', pepper: 'cube', spinach: 'leaf', mushroom: 'slice', eggs: 'cube' } },
+      { name: 'over', from: 'salmon avocado eggs steak chicken pepper mushroom spinach cabbage onion romaine tomato broccoli', again: true, max: 2, sink: 0.35, cut: { salmon: 'slice', mushroom: 'slice', eggs: 'half' } },
+    ],
+  },
+  {
+    id: 'dumplings', group: 6, name: 'dumplings', say: 'Pleated and seared, with a dipping sauce, filled with {}.', into: 'the dough', courses: 'starter main snack', tables: 129, ware: 'plate', carrier: 'butter milk eggs baguette', variants: 4, herbs: 6,
+    slots: [
+      { name: 'filling', from: 'steak chicken salmon mushroom cabbage spinach onion cheese garlic', need: true, max: 2, fill: 'heap', tint: 'core', scale: 0.75, cut: { salmon: 'flake', steak: 'mince', chicken: 'mince' } },
+      { name: 'extra', from: 'lemon lime tomato pepper broccoli romaine', fill: 'heap', n: 2 },
+    ],
+    also: (ids) => has(ids, 'butter milk eggs baguette'),
+  },
+  {
+    id: 'quiche-pie', group: 6, name: 'quiche', say: 'A deep, fluted slice set with {}.', into: 'the custard and pastry', courses: 'main starter snack dessert', tables: 148, sweet: 'either', ware: 'plate', carrier: 'butter eggs milk', variants: 4, herbs: 0,
+    slots: [
+      { name: 'filling', from: 'cheese mushroom spinach broccoli onion tomato pepper potato steak chicken salmon garlic cabbage', max: 2, fill: 'heap', scale: 0.75, cut: { salmon: 'flake' } },
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'tint', tint: 'fruitFill', words: { strawberry: 'baked strawberries', blueberries: 'baked blueberries', apple: 'baked apple', pear: 'baked pear', peach: 'baked peach', orange: 'baked orange', grapes: 'baked grapes', lemon: 'lemon curd', lime: 'lime curd', watermelon: 'baked watermelon' } },
+      { name: 'inside', from: 'mushroom spinach broccoli onion tomato pepper potato steak chicken salmon apple pear peach strawberry blueberries grapes orange', again: true, max: 2, fixed: true, sink: 0, cut: { steak: 'cube', chicken: 'cube', salmon: 'cube', potato: 'cube', broccoli: 'half', mushroom: 'slice', spinach: 'leaf', tomato: 'cube', strawberry: 'half', peach: 'cube', pear: 'cube', apple: 'cube', orange: 'cube' } },
+      { name: 'cream', from: 'milk' },
+    ],
+    also: (ids) => has(ids, 'eggs milk butter'),
+    only: { fruit: ['v02', 'v03'], '': ['v01', 'v04'] },
+    as: { fruit: { name: 'pie slice', say: 'A deep slice of fruit pie with {}.' } },
+  },
 ];

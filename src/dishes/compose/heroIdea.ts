@@ -6,7 +6,7 @@ import { readPart } from './layout';
 
 /** A hero as a dish idea: its words, its parts, and what the checks read. No 3D here. */
 
-type Words = Pick<HeroSpec, 'name' | 'say' | 'slots' | 'into'> & { sweet: boolean };
+type Words = Pick<HeroSpec, 'name' | 'say' | 'slots' | 'into' | 'carrier'> & { sweet: boolean };
 /** The hero's name and sentence for what is in it. */
 function wordsFor(hero: HeroSpec, pick: HeroPick, table: string[]): Words {
   const other = Object.entries(hero.as ?? {}).find(([what]) => what.split(' ').some((w) => !!pick.fills[w]?.length || table.includes(w)));
@@ -33,7 +33,8 @@ function heroTitle(hero: Words, pick: HeroPick, table: string[]): string {
   const inside = [...new Set([...Object.values(pick.fills).flat(), ...pick.sides, ...pick.tints.filter((id) => id !== 'baguette')])].filter((id) => table.includes(id));
   // What the name already says is not said twice ("Onion rings", "Caramel apple").
   const said = (id: string) => hero.name.toLowerCase().includes(noun(id).replace(/y$/, 'i')) || hero.name.toLowerCase().includes(noun(id));
-  const names = inside.filter((id) => !said(id)).map(noun);
+  const late = (id: string) => SUBTLE.includes(id) || id === 'rice';
+  const names = [...inside.filter((id) => !late(id)), ...inside.filter(late)].filter((id) => !said(id)).map(noun);
   const fits = (t: string) => t.length <= TITLE_MAX && t.split(/\s+/).length <= 5;
   const short = hero.name.split(' ').slice(-1)[0];
   const stars = inside.filter((id) => !said(id) && !SUBTLE.includes(id) && id !== 'baguette').map(noun);
@@ -81,7 +82,7 @@ function heroCaption(hero: Words, pick: HeroPick): string {
     named.add(id);
   }
   // What the shell itself is made of is said apart ("Butter and egg go into the batter.").
-  const baked = pick.tints.filter((id) => !named.has(id) && (hero.sweet || id === 'baguette'));
+  const baked = pick.tints.filter((id) => !named.has(id) && (hero.sweet || id === 'baguette' || hero.carrier?.split(' ').includes(id)));
   for (const id of pick.tints) if (!named.has(id) && !baked.includes(id)) phrases.push(TINTED[id]?.[0] ?? noun(id));
   const made = baked.length ? ` ${cap(listOf(baked.map(noun)))} ${baked.length > 1 ? 'go' : 'goes'} into ${hero.into ?? (hero.sweet ? 'the batter' : 'its crust')}.` : '';
   const main = phrases.length ? hero.say.replace('{}', listOf(phrases)) : hero.say.replace(/,? (with|under|over|and) \{\}/, '').replace('{}', 'nothing but itself');

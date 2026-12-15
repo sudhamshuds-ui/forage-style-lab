@@ -405,6 +405,53 @@ def swirl(r=1.3, h=2.0, turns=2.5, seg=10, n=46):
     return join(tube(path, lambda t: r * 0.48 * (1 - t) ** 0.6 + 0.06, n, seg), place(blob(r * 0.95, rough=0, rows=7, stretch=(1, 1, h / r * 0.7)), (0, 0, r * 0.5)))
 
 
+SLICE = [(-4.5, -4.4), (4.5, -4.4), (4.45, 1.8), (5.0, 3.0), (4.2, 4.9), (0, 5.3), (-4.2, 4.9), (-5.0, 3.0), (-4.45, 1.8)]
+
+
+def slice_shape(k=1.0, count=52):
+    """The outline of a slice of tin bread."""
+    return [(x * k, y * k) for x, y in rounded(SLICE, [0.8, 0.8, 0.6, 1.2, 1.6, 2, 1.6, 1.2, 0.6], count)]
+
+
+def bread(outline, t=1.35, crust='loaf', face='breadCut', seed=1.0, toasted=0.0):
+    """A slice of bread: its crust round the edge, its crumb on both faces."""
+    rough = lambda s: (lambda x, y: 0.05 * wob(x * 2.2, y * 2.2, 0, s))
+    inner = [(x * 0.955, y * 0.955) for x, y in outline]
+    return (crust, slab(outline, t, 0.28, (0.9, 0.9), 1.0, rings=1)), (face, join(place(slab(inner, 0.2, 0.09, (0.25 + toasted, 0.6 + toasted), 0.7, rings=4, top=rough(seed)), (0, 0, t - 0.12)), place(slab(inner, 0.2, 0.09, (0.25, 0.6), 0.7, rings=1), (0, 0, -0.08))))
+
+
+def scoop(r=2.6, seed=1.0):
+    """A ball of ice cream: dragged ridges, a ruffled skirt where the spoon let go."""
+    def bump(x, y, z):
+        a = math.atan2(y, x)
+        low = smooth(-0.15 * r, -0.5 * r, z - r * 0.85)
+        return 0.06 * r * wob(x * 1.1, y * 1.1, z * 2.6, seed) + 0.03 * r * sin(z * 9 / r + 2 * wob(x, y, 0, seed)) + low * 0.07 * r * sin(a * 9 + seed * 3)
+    return lathe([(0, 1.86 * r), (0.5 * r, 1.74 * r), (0.9 * r, 1.25 * r), (1.0 * r, 0.8 * r), (0.97 * r, 0.42 * r), (1.12 * r, 0.22 * r), (1.02 * r, 0.04 * r), (0.6 * r, 0), (0, 0)], 22, 34, bump=bump)
+
+
+def tumbler(profile, t=0.16, seg=40, shape=None):
+    """A glass from its outside profile (bottom to top), its inside `t` in from it."""
+    line = soft(profile, 26)
+    inner = [(max(0.0, r - t), z + (t * 1.6 if i == 0 else 0)) for i, (r, z) in enumerate(line)]
+    return lathe([(0, line[0][1])] + line + [(line[-1][0] - t * 0.5, line[-1][1] + t * 0.4)] + inner[::-1] + [(0, line[0][1] + t * 1.6)], seg=seg, shape=shape, smoothly=False)
+
+
+def layer(profile, z0, z1, wave=0.12, seed=1.0, inset_=0.2, seg=40, rings=3):
+    """A layer in a glass between two heights, following its outside profile, its faces uneven."""
+    line = soft(profile, 60)
+    rs, zs = [p[0] for p in line], [p[1] for p in line]
+    at = lambda z: float(np.interp(z, zs, rs)) - inset_
+    prof = [(0, z1)] + [(at(z1) * f, z1) for f in (0.4, 0.75)] + [(at(z1 - 0.02), z1 - 0.02), (at((z0 + z1) / 2), (z0 + z1) / 2), (at(z0 + 0.02), z0 + 0.02), (at(z0) * 0.6, z0), (0, z0)]
+    part = lathe(prof, seg=seg, smoothly=False, uv=lambda t, a, r, z: 0.35 if r < at(z1) * 0.8 else 0.75)
+    return bent(part, lambda x, y, z: (x, y, z + wave * wob(x * 0.9, y * 0.9, 0, seed + (3 if z > (z0 + z1) / 2 else 0))))
+
+
+def bar(x0, y0, x1, y1, w, h):
+    """A soft-edged bar lying from one point to another."""
+    d = math.hypot(x1 - x0, y1 - y0)
+    return place(slab(rounded([(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], w * 0.3, 14), h, min(w, h) * 0.3, (0.7, 0.9), 0.95, rings=1), ((x0 + x1) / 2, (y0 + y1) / 2, 0), turn=math.degrees(math.atan2(y1 - y0, x1 - x0)) - 90)
+
+
 def place(part, at=(0, 0, 0), turn=0, tip=0, roll=0, scale=1):
     """A part moved: tipped about X, rolled about Y, then turned about Z (degrees)."""
     s = scale if isinstance(scale, (tuple, list)) else (scale,) * 3

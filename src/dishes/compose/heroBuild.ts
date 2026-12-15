@@ -208,6 +208,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const laid: Laid[] = [];
     const table = new Table(() => 0);
     const lay = (what: string, pieces: FormPiece[], o: { side?: boolean; held?: boolean } = {}) => {
+      // (Beside the shell a piece lies on the ware, never in it: the shell would stand on its toes.)
+      if (pieces.length) lowered(pieces, Math.min(0, boxOf(pieces).y0));
       table.add(pieces);
       laid.push({ what, pieces, ...o });
     };
@@ -357,7 +359,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     for (const name of order) {
       if (name.startsWith('~')) {
         const pieces = shell(name.slice(1));
-        if (pieces.length) lay(`${pick.id} ${name.slice(1)}`, lowered(pieces, dropOnto(solid(pieces), table) + 0.25));
+        if (pieces.length) lay(`${pick.id} ${name.slice(1)}`, lowered(pieces, dropOnto(solid(pieces), table) + (hero.press ?? 0.25)));
       } else yield* fill(hero.slots.find((s) => s.name === name)!);
       yield;
     }
@@ -434,9 +436,12 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     yield;
     // The hero is one body: it comes down as a whole until its lowest point is on the ware.
     const ground = new Table(floor);
-    const bodyPieces = body.flatMap((l) => l.pieces);
+    // (What only lies beside the shell comes down by itself: a plate rises toward its rim.)
+    const apart = new Set(hero.cut?.includes(pick.variant) ? [] : body.filter((l) => !l.held && !/ shell$/.test(l.what) && !l.what.startsWith(`${pick.id} `) && boxOf(l.pieces).y0 < 0.03));
+    const bodyPieces = body.filter((l) => !apart.has(l)).flatMap((l) => l.pieces);
     const down = dropOnto(bodyPieces, ground);
     lowered(bodyPieces, down);
+    for (const l of apart) lowered(l.pieces, dropOnto(l.pieces, ground) + 0.02);
     for (const l of beside) lowered(l.pieces, dropOnto(l.pieces, ground) + 0.06);
 
     // Herbs last, on the food.
@@ -484,7 +489,7 @@ function heroReport(idea: DishIdea, body: Laid[], beside: Laid[], floor: (x: num
       if (l.held) continue;
       const under = new Table(floor);
       under.add([...body, ...beside].filter((o) => o !== l).flatMap((o) => o.pieces.filter((p) => boxOf([p]).y0 < boxOf(l.pieces).y0 + 0.01 || !l.side)));
-      const gap = dropOnto(solid(l.pieces), under);
+      const gap = l.what.endsWith(' shell') ? dropOnto(l.pieces, under) : dropOnto(solid(l.pieces), under);
       if (gap > 0.1) hovering.push(`${l.what} (${gap.toFixed(2)} cm)`);
     }
     if (wareR !== undefined && Number.isFinite(wareR))

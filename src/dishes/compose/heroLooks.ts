@@ -26,7 +26,7 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   crumbs: { family: 'fries', skin: { ...FLESH_SKIN, pale: '#f9d084', green: roastHex(0.5), seared: 0.5 } },
   sponge: { family: 'custard', skin: { ...FLESH_SKIN, pale: '#fff0bf', green: '#f0c46a' } },
   biscuit: { family: 'oven-baked', skin: { ...FLESH_SKIN, pale: '#e2a552', green: roastHex(0.6) } },
-  dough: soft('rice', 0.2),
+  dough: { family: 'cream', skin: { ...FLESH_SKIN, pale: '#fff8e6', green: '#f6dfae' } },
   doughPale: { family: 'crumb', skin: { ...FLESH_SKIN, pale: '#fffaf0', green: '#f7e7c4' } },
   // Dairy, sauces and fillings.
   cream: soft('cream', 0.2),
@@ -61,6 +61,15 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   avocadoSkin: plain('avocado'),
   avocadoFlesh: { family: 'avocado-flesh', skin: { ...FLESH_SKIN, pale: '#f8ee7a', green: '#8cae3c' } },
   stem: plain('stalk'),
+  scoop: { family: 'vanilla-ice', skin: { ...SAUCE_SKIN, amount: 0.15 } },
+  waffle: baked('#ffd88a', roastHex(0.35), 0.35),
+  gratin: baked('#ffe08a', roastHex(0.4), 0.8),
+  doughRaw: soft('rice', 0.2),
+  bakedApple: { family: 'red', skin: { ...FLESH_SKIN, pale: '#e8823a', green: '#b02a20', seared: 0.5 }, glossy: true },
+  bakedPear: { family: 'pear-flesh', skin: { ...FLESH_SKIN, pale: '#ffe49a', green: '#e0a83c', seared: 0.45 }, glossy: true },
+  bakedPeach: { family: 'peach-flesh', skin: { ...FLESH_SKIN, pale: '#f2703a', green: '#ffa24a', seared: 0.45 }, glossy: true },
+  orangeSkin: { family: 'orange', skin: { kind: 'pores', size_mm: 1.6, amount: 0.6 } },
+  orangeFlesh: { family: 'orange-flesh', skin: { ...FLESH_SKIN, pale: '#ffc65a', green: '#f08a1e' }, glossy: true },
   // Eggs.
   eggWhite: { family: 'albumen', skin: { ...SAUCE_SKIN, amount: 0.25 }, glossy: true },
   eggYolk: { family: 'yolk', skin: { ...SAUCE_SKIN, amount: 0.2 }, glossy: true },
@@ -81,7 +90,7 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   riceCut: { family: 'cooked-rice', skin: { kind: 'rice', size_mm: 4.5, amount: 0.9 } },
   yellowRice: { family: 'rice-gold', skin: { kind: 'rice', size_mm: 5.5, amount: 0.9 } },
   noodles: { family: 'custard', skin: { ...SAUCE_SKIN, amount: 0.25 }, glossy: true },
-  nori: plain('spinach'),
+  nori: plain('avocado'),
   greens: { family: 'leaf', skin: NO_SKIN },
   herbRoll: { family: 'cabbage', skin: { ...FLESH_SKIN, pale: '#e8f0b0', green: '#8fbf52' } },
   // Dishes, tools, paper.

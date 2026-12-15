@@ -82,6 +82,10 @@ export interface HeroSpec {
   stack?: string[];
   /** Shell parts (a role or a group) only there when one of these slots or ids is (`!x`: is not). */
   when?: Record<string, string>;
+  /** How far a part that closes over the filling presses into it (0.25 cm unless said). */
+  press?: number;
+  /** Stands tall (a glass): lit from higher, so its shadow stays under it. */
+  tall?: boolean;
   /** Changes to a shell part's look (heroLooks.ts has each role's own). */
   looks?: Record<string, Partial<RoleLook>>;
   /** Variants cut through the middle and opened to the camera, the layers showing. */
