@@ -500,6 +500,28 @@ def noodles(r, z, strands=18, w=0.2, seed=1.0, flat=1.0, n=24, heaped=0.8):
     return join(*out)
 
 
+def cup(r=2.7, h=1.9, role='dish'):
+    """A small dipping dish and what is in it: roles `dish` and `dip`."""
+    return (role, vessel(r, h, 0.3, 0.35, foot=r * 0.68, round_=0.8, seg=34)), ('dip', level(r - 0.34, h - 0.4, 0.5, 30, ripple=0.04))
+
+
+def foot(r=3.3, stem=0.5, z=2.6):
+    """A glass's foot and stem, solid."""
+    return lathe([(0, z + 0.3), (stem * 1.6, z + 0.1), (stem, z * 0.7), (stem * 1.1, 0.9), (r * 0.55, 0.45), (r, 0.22), (r, 0.0), (r * 0.5, 0.02), (0, 0.05)], 20, 32)
+
+
+def cone(r=2.7, h=9.5, t=0.24, seg=36, waffle_=True):
+    """A waffle cone, its point down at z = 0, open at the top."""
+    grid_ = (lambda x, y, z: 0.09 * (max(0, cos(math.atan2(y, x) * 9 + z * 2.2)) ** 6 + max(0, cos(math.atan2(y, x) * 9 - z * 2.2)) ** 6)) if waffle_ else None
+    return lathe([(0, 0), (0.32, 0.12), (r * 0.5, h * 0.46), (r, h), (r - t * 0.5, h + 0.1), (r - t, h - 0.05), (r * 0.5 - t, h * 0.5), (0, h * 0.2)], 40, seg, bump=grid_, smoothly=False)
+
+
+def fry(L=6.5, w=0.62, seed=1):
+    c = chance(seed)
+    b = c.uniform(-0.35, 0.35)
+    return tube([(0, -L / 2, 0), (b, 0, 0.1 * b), (0, L / 2, 0)], w * 0.72, 8, 8, section=lambda t, a: 1 / (abs(cos(a)) ** 5 + abs(sin(a)) ** 5) ** 0.2, ends=0.15)
+
+
 def bar(x0, y0, x1, y1, w, h):
     """A soft-edged bar lying from one point to another."""
     d = math.hypot(x1 - x0, y1 - y0)

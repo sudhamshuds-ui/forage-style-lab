@@ -6,10 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hero_kit import *
 
 
-def foot(r=3.3, stem=0.5, z=2.6):
-    """A glass's foot and stem, solid."""
-    return lathe([(0, z + 0.3), (stem * 1.6, z + 0.1), (stem, z * 0.7), (stem * 1.1, 0.9), (r * 0.55, 0.45), (r, 0.22), (r, 0.0), (r * 0.5, 0.02), (0, 0.05)], 20, 32)
-
 
 def runs(r, z, seed, deep=2.4):
     return coat([(0, z), (r * 0.5, z - 0.12 * r), (r * 0.88, z - 0.55 * r), (r * 1.02, z - 1.05 * r), (r * 0.98, z - 1.6 * r)], drips(r * 0.95, deep, seed, 5), 0.2, 44, 12)

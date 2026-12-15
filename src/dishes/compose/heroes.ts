@@ -311,3 +311,9 @@ export const SOLID: Record<string, FamilyId> = {
   broccoli: 'green', cheese: 'cheese', rice: 'cooked-rice', tomato: 'tomato-sauce', pepper: 'pepper-flesh', onion: 'onion-flesh', garlic: 'garlic-roast', apple: 'apple-flesh', pear: 'pear-flesh', peach: 'peach-flesh', strawberry: 'berry-jam',
   blueberries: 'drink-purple', orange: 'orange-flesh', lemon: 'lemon-flesh', lime: 'lime-flesh', grapes: 'grape-flesh', watermelon: 'melon', milk: 'cream', butter: 'custard', baguette: 'crumb',
 };
+
+/** The clear, bright colour of an ice, a smoothie or a sugar shell made with a fruit. */
+export const BRIGHT: Record<string, FamilyId> = {
+  strawberry: 'drink-pink', blueberries: 'drink-purple', apple: 'drink-green', pear: 'drink-pale', peach: 'drink-orange', orange: 'drink-orange', grapes: 'drink-purple', lemon: 'lemon-flesh', lime: 'drink-green', watermelon: 'drink-pink',
+  milk: 'cream', butter: 'caramel', cheese: 'cream', tomato: 'drink-red', eggs: 'custard', rice: 'cream',
+};

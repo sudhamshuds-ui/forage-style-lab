@@ -333,4 +333,85 @@ export const HEROES: HeroSpec[] = [
     ],
     also: (ids) => has(ids, 'butter milk eggs'),
   },
+  // ---- H11 ----
+  {
+    id: 'ice-lolly', group: 11, name: 'ice lolly', say: 'Frozen on a stick: {}.', into: 'the ice', courses: 'dessert snack', tables: 599, sweet: true, ware: 'slate', tall: true, variants: 4,
+    slots: [
+      { name: 'fruit', from: 'fruit', need: true, max: 3, fixed: true, sink: 0, tint: 'lolly', cut: { strawberry: 'half', apple: 'slice', watermelon: 'cube' } },
+      { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'a band of sweet milk cream' } },
+    ],
+    when: { lollyCream: 'milk' },
+  },
+  {
+    id: 'sorbet-coupe', group: 11, name: 'sorbet', say: 'Cold scoops of {}, served in a coupe.', into: 'the sorbet', courses: 'dessert', tables: 599, sweet: true, ware: 'plate', tall: true, variants: 4, herbs: 2,
+    slots: [
+      { name: 'fruit', from: 'fruit', need: true, max: 2, fill: 'heap', n: 3, scale: 0.8, tint: 'sorbet' },
+      { name: 'rim', from: 'orange lemon lime strawberry apple pear peach watermelon', again: true, fixed: true, sink: 0 },
+      { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'whipped milk cream' } },
+    ],
+    when: { cream: 'milk' },
+  },
+  {
+    id: 'tempura', group: 11, name: 'tempura', say: 'Fried in a lacy, crisp batter with a dip: {}.', into: 'the batter', courses: 'starter main snack', tables: 409, ware: 'plate', carrier: 'eggs', variants: 4, herbs: 0,
+    slots: [
+      { name: 'piece', from: 'broccoli pepper potato mushroom salmon onion', need: true, max: 3, sink: 0.1, cut: { mushroom: 'half', onion: 'wedge', salmon: 'slice', pepper: 'strip' } },
+      { name: 'lemon', from: 'lemon lime', cut: { lemon: 'wedge', lime: 'wedge' } },
+    ],
+    looks: { dip: { family: 'jus' } },
+  },
+  // ---- H12 ----
+  {
+    id: 'bao', group: 12, name: 'bao buns', say: 'Soft steamed buns folded round {}.', into: 'the dough', courses: 'starter snack main', tables: 280, ware: 'plate', carrier: 'milk butter', variants: 4, herbs: 6,
+    slots: [
+      { name: 'filling', from: 'steak chicken salmon mushroom', need: true, max: 2, fill: 'heap', tint: 'core', scale: 0.75, dense: 1.4, sink: 0.3, cut: { salmon: 'flake' } },
+      { name: 'pickle', from: 'cabbage onion pepper avocado spinach romaine tomato', max: 2, fill: 'heap', scale: 0.72, dense: 1.3, sink: 0.3 },
+    ],
+  },
+  {
+    id: 'churros', group: 12, name: 'churros', say: 'Ridged, golden and sugared, with {}.', into: 'the dough', courses: 'snack dessert', tables: 223, sweet: true, ware: 'plate', carrier: 'butter eggs milk', variants: 4,
+    slots: [
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', tint: 'dip' },
+      { name: 'dip', from: 'butter milk', fill: 'tint', tint: 'dip', words: { butter: 'a butter caramel dip', milk: 'a sweet milk dip' } },
+    ],
+    also: (ids) => has(ids, 'butter eggs milk'),
+    min: 0,
+    looks: { dip: { family: 'caramel' } },
+  },
+  {
+    id: 'smoothie-bowl', group: 12, name: 'smoothie bowl', say: 'Thick and cold under rows of {}.', into: 'the smoothie', courses: 'snack dessert', tables: 192, sweet: true, ware: 'own', variants: 4,
+    slots: [
+      { name: 'row', from: 'fruit', need: true, max: 3, fill: 'fan', apart: true, tint: 'smoothie' },
+      { name: 'milk', from: 'milk', fill: 'tint', words: { milk: 'a swirl of milk' } },
+      { name: 'round', from: 'fruit', again: true, max: 3, fill: 'ring' },
+      { name: 'heap', from: 'fruit', again: true, max: 3, fill: 'heap' },
+    ],
+    also: (ids) => has(ids, FRUITS, 2) || ids.includes('milk'),
+    when: { cream: 'milk' },
+  },
+  // ---- H13 ----
+  {
+    id: 'fruit-platter', group: 13, name: 'fruit platter', say: 'Cut and laid in generous heaps: {}.', into: 'the dip', courses: 'starter snack dessert', tables: 163, sweet: true, ware: 'own', variants: 4,
+    slots: [
+      { name: 'section', from: 'fruit', need: true, max: 3, fill: 'heap', apart: true, dense: 1.6, tint: 'core', cut: { watermelon: 'wedge', orange: 'wedge', peach: 'wedge' } },
+      { name: 'dip', from: 'milk cheese', fill: 'tint', tint: 'dip', words: { milk: 'a sweet milk dip', cheese: 'a whipped cheese dip' } },
+    ],
+    also: (ids) => has(ids, FRUITS, 2),
+    when: { dip: 'dip', dish2: 'dip' },
+  },
+  {
+    id: 'pretzel', group: 13, name: 'soft pretzel', say: 'Knotted, glossy and salted, with {}.', into: 'the dough', courses: 'snack starter', tables: 159, ware: 'board', carrier: 'baguette eggs', variants: 4, herbs: 0,
+    slots: [
+      { name: 'dip', from: 'cheese butter milk', need: true, fill: 'tint', tint: 'dip', words: { cheese: 'a warm cheese dip', butter: 'a melted butter dip', milk: 'a creamy milk dip' } },
+      { name: 'side', from: 'onion pepper tomato potato broccoli mushroom', fill: 'heap' },
+    ],
+    also: (ids) => has(ids, 'cheese butter'),
+    looks: { dip: { family: 'cheese-sauce' } },
+  },
+  {
+    id: 'cinnamon-roll', group: 13, name: 'cinnamon roll', say: 'A soft spiral bun under white icing, with {}.', into: 'the dough', courses: 'snack dessert', tables: 158, sweet: true, ware: 'plate', carrier: 'butter milk eggs baguette', variants: 4, min: 0,
+    slots: [
+      { name: 'fruit', from: 'apple pear peach orange strawberry blueberries grapes lemon lime', max: 2, fill: 'heap', scale: 0.85 },
+    ],
+    also: (ids) => has(ids, 'butter milk'),
+  },
 ];

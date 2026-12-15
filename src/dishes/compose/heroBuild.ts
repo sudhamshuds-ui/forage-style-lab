@@ -9,7 +9,7 @@ import { dishHerb, foodHerb, heroVariants, type HeroSlotPlace } from '../assets/
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
-import { SOLID, TINT, heroById, sidePart, type HeroSlot } from './heroes';
+import { BRIGHT, SOLID, TINT, heroById, sidePart, type HeroSlot } from './heroes';
 import { heroParts } from './heroIdea';
 import { CUT_FACE, HERO_LOOKS } from './heroLooks';
 import { readPart } from './layout';
@@ -24,6 +24,8 @@ import { RESTING } from './rest';
 
 /** Shell parts that are food seen in section, not a sauce: they take an ingredient's solid colour. */
 const SEEN = new Set(['core', 'fruitFill']);
+/** And these are ices and sugar shells: clear and bright. */
+const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'jelly', 'donutGlaze', 'shell']);
 
 /** What a shell part is made from when a table ingredient colours it, and where it is not shown. */
 function shellLooks(idea: DishIdea): Map<string, RoleLook> {
@@ -44,7 +46,7 @@ function shellLooks(idea: DishIdea): Map<string, RoleLook> {
       const ids = pick.fills[slot.name];
       if (!ids?.length) continue;
       const id = ids[role === base ? 0 : (Number(role.slice(base.length)) - 1) % ids.length];
-      const colour = (SEEN.has(base) ? SOLID : TINT)[id];
+      const colour = (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
       if (colour) (look.family = colour), (tinted = true);
     }
     out.set(role, { ...look, role });
@@ -270,11 +272,14 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         const across = s.size.x > s.size.z * 1.05;
         const [long, wide] = across ? [s.size.x, s.size.z] : [s.size.z, s.size.x];
         const quarter = across ? Math.PI / 2 : 0;
+        // (A slice is never blown up past its true size to fill a place; round berries are never a fan.)
+        const real = 1.2;
+        const loose = kind === 'heap' || ((kind === 'fan' || kind === 'row') && parts.every((p) => ['blueberries', 'grapes'].includes(p.id)));
         if (kind === 'lay') {
           const { id, part } = parts[place % parts.length];
           if (!part) continue;
           const e = yield* element(part, k++);
-          const scale = Math.min(long / e.l, wide / e.w, slot.size ? slot.size / e.l : Infinity);
+          const scale = Math.min(long / e.l, wide / e.w, slot.size ? slot.size / e.l : real * 1.1);
           const tall = Math.min(scale, s.size.y / e.h);
           settle(id, put(e, s.pose, { at: [0, 0, 0], turn: quarter + signed(random) * 0.08, scale: [scale, tall, scale] }));
         } else if (kind === 'leaves') {
@@ -293,7 +298,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             const leaf = put(e, s.pose, { at: [Math.sin(a) * r, 0, Math.cos(a) * r], turn: a, tip: signed(random) * 0.05, roll: signed(random) * 0.12, scale: [scale * 1.15, scale, scale] });
             lay(id, still ? leaf : lowered(leaf, Math.max(dropOnto(leaf, table) + sink, dropOnto(leaf, before) + sink - i * 0.14)), { held: still });
           }
-        } else if (kind === 'heap') {
+        } else if (loose) {
           const size = (id: string) => slot.size ?? (SMALL[id] ?? 2.2) * (slot.scale ?? 1);
           const mean = parts.reduce((sum, p) => sum + size(p.id), 0) / parts.length;
           const n = slot.n ?? Math.max(3, Math.min(16, Math.round((long * wide * 0.95 * (slot.dense ?? 1)) / mean ** 2)));
@@ -335,7 +340,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           const { id: first } = parts[place % parts.length];
           const e0 = yield* element(parts[place % parts.length].part!, k);
           // (Slices lie across the line of the fan: their long side is the slot's width.)
-          const scale0 = Math.min(wide / e0.l, slot.size ? slot.size / e0.l : Infinity);
+          const scale0 = Math.min(wide / e0.l, slot.size ? slot.size / e0.l : real);
           const step = e0.w * scale0 * (kind === 'fan' ? 0.42 : 1.04);
           const n = slot.n ?? Math.max(2, Math.min(9, Math.floor((long - e0.w * scale0) / step) + 1));
           const gap = n > 1 ? Math.min(step * (slot.n ? 9 : 1.25), (long - e0.w * scale0) / (n - 1)) : 0;
@@ -344,7 +349,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           for (let i = 0; i < n; i++) {
             const { id, part } = parts[parts.length > places.length ? i % parts.length : place % parts.length];
             const e = yield* element(part!, k++);
-            const scale = Math.min(wide / e.l, slot.size ? slot.size / e.l : Infinity);
+            const scale = Math.min(wide / e.l, slot.size ? slot.size / e.l : real);
             const along = (i - (n - 1) / 2) * gap;
             const lean = kind === 'fan' && n > 1 ? Math.min(0.5, Math.atan2(e.h * scale * 1.1, gap)) : 0;
             // In the slot's frame the line runs along its long side; a slice's long side lies across it.

@@ -78,6 +78,18 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   rind2: plain('rind'),
   muffinTop: baked('#ffe6a6', roastHex(0.35), 0.5),
   frosting: soft('milk', 0.15),
+  // (Frozen fruit, smoothies, glazes: the ingredient's own colour comes from its slot.)
+  lolly: { family: 'berry-sauce', skin: { ...SAUCE_SKIN, amount: 0.25 }, glossy: true },
+  lollyCream: soft('cream', 0.2),
+  sorbet: soft('drink-pink', 0.25),
+  smoothie: soft('drink-purple', 0.35),
+  tempura: { family: 'fries', skin: { ...FLESH_SKIN, pale: '#ffe9a8', green: roastHex(0.2), seared: 0.35 } },
+  churro: baked('#ffd68a', roastHex(0.45), 0.4),
+  coconut: { family: 'wood', skin: { ...FLESH_SKIN, pale: '#a8683a', green: '#8a4a26' } },
+  pretzel: { ...baked('#f0a850', roastHex(0.8), 0.55), glossy: true },
+  salt: plain('milk'),
+  roll: baked('#ffe3a6', roastHex(0.35), 0.4),
+  cinnamon: soft('caramel', 0.3),
   // Eggs.
   eggWhite: { family: 'albumen', skin: { ...SAUCE_SKIN, amount: 0.25 }, glossy: true },
   eggYolk: { family: 'yolk', skin: { ...SAUCE_SKIN, amount: 0.2 }, glossy: true },
