@@ -138,4 +138,4 @@ new_variant('v07', [('herb', join(
     baton((-0.65, 0.65, 0), -0.35, 0.9), baton((0.7, 0.45, 0), 0.2, 1.1), baton((0.1, 1.0, 0), -1.2, 0.8),
 ))])
 
-check_and_export('herb-garnish', 2500)
+check_and_export('herb-garnish', 2500, thin=('v01', 'v02', 'v03', 'v04', 'v05', 'v06'))

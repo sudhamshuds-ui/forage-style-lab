@@ -9,7 +9,7 @@ import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { FamilyId } from '../../ingredients/families';
 import { salmonFillet } from '../../ingredients/forms/salmon';
 import { mushroomUpright } from '../../ingredients/forms/mushroom';
-import { foodAssetsOn, foodPieces } from '../assets/foodAssets';
+import { assetLooks, foodAssetsOn, foodPieces } from '../assets/foodAssets';
 import { oneBlueberry } from '../../ingredients/forms/blueberries';
 import { buildChicken } from '../../ingredients/forms/chicken';
 import { buildPotato } from '../../ingredients/forms/potato';
@@ -94,6 +94,10 @@ const SEARED: Record<string, number> = {
 
 /** The roles an element needs, decided from the idea alone (the entry lists its parts before building). */
 export function elementLooks(part: Part, seared: boolean): RoleLook[] {
+  return assetLooks(part, codedLooks(part, seared));
+}
+
+function codedLooks(part: Part, seared: boolean): RoleLook[] {
   const { ingredient, form } = part;
   if (isComponent(ingredient)) return componentLooks(ingredient, form as FamilyId);
   const id = `${ingredient}${form[0].toUpperCase()}${form.slice(1)}`;

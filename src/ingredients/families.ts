@@ -143,7 +143,9 @@ export type FamilyId =
   | 'maple'
   | 'drink-gold'
   | 'pastry'
-  | 'ice-cream';
+  | 'ice-cream'
+  | 'vanilla-ice'
+  | 'cooked-mushroom';
 
 export interface ColourFamily {
   name: string;
@@ -771,6 +773,18 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   'ice-cream': {
     name: 'Ice cream',
     colours: { lit: '#fff8e2', base: '#f6dfa6', shadow: '#a998c8', glow: '#f7cf8a', highlight: '#ffffff' },
+    rooms: [],
+  },
+  // Cooked mushroom skin (the Blender mushrooms): a light golden-brown, warm in the shade, never orange or plum.
+  'cooked-mushroom': {
+    name: 'Cooked mushroom',
+    colours: { lit: '#ecc898', base: '#c8935e', shadow: '#8a5a3a', glow: '#dfa66c', highlight: '#fff0da' },
+    rooms: [],
+  },
+  // Vanilla ice cream (the Blender scoops): one calm, matte cream, a warm buttery shade, never lilac.
+  'vanilla-ice': {
+    name: 'Vanilla ice cream',
+    colours: { lit: '#fffbee', base: '#f9ebcb', shadow: '#d3b48c', glow: '#fbe9c0', highlight: '#ffffff' },
     rooms: [],
   },
   // Cooked rice in a dish: warmer than the pantry's raw white, ivory with a golden glow, a lilac

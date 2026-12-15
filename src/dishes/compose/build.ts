@@ -23,7 +23,7 @@ import { PLATFORM_FORMS, ricePudding, riderOnMash } from './layoutPlan';
 import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
 import { BUILT_FORMS, HOLDING } from './construction';
-import { RESTING_STATS, bowlWall, restFood, restMeasure, type RestReport } from './rest';
+import { RESTING, RESTING_STATS, bowlWall, restFood, restMeasure, type RestReport } from './rest';
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
@@ -754,6 +754,49 @@ export interface LayoutReport {
   tipped?: string[];
   /** R11 Group 2 (B1): table ingredients' cut pieces lying loose straight on the ware or its sauce, beside the hero. */
   loosePieces?: string[];
+  /** The Blender asset pieces as they ended up (only while RESTING.measure is on). */
+  assets?: AssetRest[];
+}
+
+/** How one asset piece lies after the resting pass. */
+export interface AssetRest {
+  /** `family/variant`, and the part it stands for. */
+  asset: string;
+  part: string;
+  /** Its lowest point over what is under it (cm); below zero it is in it. */
+  gap: number;
+  /** How deep its lowest point is in the ground: the ware, its sauce, a bed (cm). */
+  sunk: number;
+  /** The most of its own box inside another food piece's box (0 to 1), and which. */
+  overlap: number;
+  by: string;
+  /** How deep its shape is really inside another piece (cm): two boxes can cross with air between the shapes. */
+  inside: number;
+  /** Its longest side (cm). */
+  long: number;
+}
+
+function assetRest(pieces: FormPiece[], part: string, gap: number, inside: number, ground: Table, others: { pieces: FormPiece[]; part: string }[]): AssetRest {
+  const box = boundsOf(pieces);
+  const size = box.getSize(new Vector3());
+  let sunk = -Infinity;
+  for (const p of pieces) {
+    const pos = p.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) sunk = Math.max(sunk, ground.height(pos.getX(i), pos.getZ(i)) - pos.getY(i));
+  }
+  let overlap = 0;
+  let by = '';
+  for (const o of others) {
+    const theirs = boundsOf(o.pieces);
+    // (What it lies on, an omelette, a toast, a tart, is no neighbour it runs into.)
+    if (box.min.y > (theirs.min.y + theirs.max.y) / 2) continue;
+    const s = box.clone().intersect(theirs);
+    if (s.isEmpty()) continue;
+    const v = s.getSize(new Vector3());
+    const share = (v.x * v.y * v.z) / Math.max(1e-6, size.x * size.y * size.z);
+    if (share > overlap) (overlap = share), (by = o.part);
+  }
+  return { asset: pieces[0].asset!, part, gap, sunk, overlap, by, inside, long: Math.max(size.x, size.y, size.z) };
 }
 
 export interface Cohesion {
@@ -1966,6 +2009,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       const crispAlone = served ? [] : food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile' && liftAbove(f, groundOnly) < 0.15 && (nearestPair(f, food.filter((g) => g !== f && !SAUCE_PARTS.has(placedOf.get(g)?.part.ingredient ?? '')))?.gap ?? 9) > 0.3).map((f) => `tuile:${placedOf.get(f)!.part.form}`);
       loosePieces.push(...crispAlone);
       LAST_QA.set(idea.id, {
+        assets: RESTING.measure ? food.flatMap((f, i) => (f[0]?.asset ? [assetRest(f, restLabel(i), support.gaps[i], support.depths[i], groundOnly, food.flatMap((g, j) => (j === i ? [] : [{ pieces: g, part: restLabel(j) }])))] : [])) : undefined,
         restBefore: rested.before,
         rest: rested.after,
         restSideways: rested.sideways,
@@ -2029,6 +2073,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       if (bottom + y > surface.height(x, z) + 0.1) garnishHover++;
       if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER && bottom + y > surface.height(x, z) + 0.1) console.log('hover', made[0]?.role, x.toFixed(1), z.toFixed(1), (bottom + y - surface.height(x, z)).toFixed(2));
       parts.push(...out);
+      if (RESTING.measure && made[0]?.asset) LAST_QA.get(idea.id)?.assets?.push(assetRest(out, made[0].role, bottom + y - (restAt(x, z) + 0.03), 0, surface, []));
     };
 
     // (With the Blender assets on, one kind of herb for the whole dish; undefined off, and the coded leaf.)

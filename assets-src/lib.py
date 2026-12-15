@@ -12,6 +12,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector, geometry, noise
@@ -203,14 +204,77 @@ def new_variant(name, meshes, pose=None):
     return empty
 
 
+def whole(objects):
+    """All of a variant's meshes as one body (points in the same place made one), and where each face came from."""
+    bm = bmesh.new()
+    at, source, bad = {}, {}, []
+    for o in objects:
+        mesh = o.data
+        points = []
+        for v in mesh.vertices:
+            key = tuple(round(c * 1e6) for c in v.co)
+            if key not in at:
+                at[key] = bm.verts.new(v.co)
+            points.append(at[key])
+        for polygon in mesh.polygons:
+            corners = []
+            for i in polygon.vertices:
+                if points[i] not in corners:
+                    corners.append(points[i])
+            # (A pole's flat faces have no area: the loader drops them too.)
+            if len(corners) < 3:
+                continue
+            try:
+                source[bm.faces.new(corners)] = (o, polygon.index)
+            except ValueError:
+                bad.append('two faces in the same place')
+    bm.normal_update()
+    return bm, source, bad
+
+
+def make_solid(empty, thin):
+    """
+    Turn every face outward, the cap's skin and the knife's faces as one closed body (each mesh alone
+    is an open shell, and they were wound against each other). Returns what is still wrong: an open or
+    crossed edge, two neighbours wound the same way, a body inside out. `thin` leaves stay open.
+    """
+    objects = list(empty.children)
+    if not thin:
+        bm, source, _ = whole(objects)
+        was = {f: f.normal.copy() for f in bm.faces}
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.normal_update()
+        for f, (o, i) in source.items():
+            if f.normal.dot(was[f]) < 0:
+                o.data.polygons[i].flip()
+        bm.free()
+        for o in objects:
+            o.data.update()
+    bm, _, bad = whole(objects)
+    open_edges = sum(len(e.link_faces) == 1 for e in bm.edges)
+    crossed = sum(len(e.link_faces) > 2 for e in bm.edges)
+    same = sum(len(e.link_loops) == 2 and e.link_loops[0].vert == e.link_loops[1].vert for e in bm.edges)
+    if open_edges and not thin:
+        bad.append(f'{open_edges} open edges')
+    if crossed:
+        bad.append(f'{crossed} edges with more than two faces')
+    if same:
+        bad.append(f'{same} edges wound the same way twice')
+    if not thin and bm.calc_volume(signed=True) <= 0:
+        bad.append('inside out')
+    bm.free()
+    return bad
+
+
 def triangles(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
-def check_and_export(family, budget, kilobytes=300):
-    """Check every variant, write the GLB, then (with `-- --sheet file.png`) draw the family from 3 sides."""
+def check_and_export(family, budget, kilobytes=300, thin=()):
+    """Check every variant (`thin`: open leaf shells, not solid), write the GLB, then (with `-- --sheet file.png`) draw the family from 3 sides."""
     bad = []
     for name, empty, size in VARIANTS:
+        bad += [f'{name}: {what}' for what in make_solid(empty, name in thin)]
         tris = sum(triangles(o) for o in empty.children)
         print(f'{family} {name}: {tris} triangles, {size.y:.2f} x {size.x:.2f} x {size.z:.2f} cm (l x w x h), {", ".join(o["role"] for o in empty.children)}')
         if tris > budget:

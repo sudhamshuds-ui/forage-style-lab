@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3, type Mesh, type Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
+import type { RoleLook } from '../compose/elements';
 import { FOOD_ASSETS, type AssetFamily, type AssetForm } from './manifest';
 
 /**
@@ -182,15 +183,22 @@ export function foodPieces(part: { ingredient: string; form: string; count?: num
   const scale = form.scale ?? 1;
   const pose = new Matrix4().makeRotationY(((spin * 2 - 1) * form.turn * Math.PI) / 180).scale(new Vector3(scale, scale, scale));
   const number = form.ownNumber ? Math.floor(spin * 97) * 10 : 0;
-  const thin = entry.family.id === 'herb-garnish';
+  const thin = entry.family.thin?.includes(chosen);
   return meshes.map(({ name, geometry }) => {
     const copy = geometry.clone().applyMatrix4(pose);
     if (number) {
       const own = copy.getAttribute('ownPos');
       for (let i = 0; i < own.count; i++) own.setY(i, own.getY(i) + number);
     }
-    return { role: roleOf(name), geometry: copy, ...(thin ? { doubleSided: true } : {}) };
+    return { role: roleOf(name), geometry: copy, asset: `${entry.family.id}/${chosen}`, ...(thin ? { doubleSided: true } : {}) };
   });
+}
+
+/** A part's looks with its asset's own changes, when the asset will be used; else as they are. */
+export function assetLooks(part: { ingredient: string; form: string }, looks: RoleLook[]): RoleLook[] {
+  const entry = on ? BY_FORM.get(`${part.ingredient}:${part.form}`) : undefined;
+  if (!entry?.form.looks || entry.family.status !== 'ready' || !loaded.has(entry.family.id)) return looks;
+  return looks.map((look, i) => ({ ...look, ...entry.form.looks![i] }));
 }
 
 /** The herb a dish is finished with: one kind over the whole dish, as a cook would (never seven at once). */

@@ -38,5 +38,15 @@
  "36 mushroom Starter 100": "gen-mushroom-cixb0v 2062a370ce40993d",
  "37 pear,cheese Main 100": "gen-cheese-pear-5r1uhp 3d2ca0105132d5ca",
  "38 lemon,spinach,onion Dessert 100": "gen-lemon-onion-spinach-68b1pn 87c8d3a22bc06515",
- "39 cabbage Snack 100": "gen-cabbage-1mf9fg9 fb74bb9517ef2236"
+ "39 cabbage Snack 100": "gen-cabbage-1mf9fg9 fb74bb9517ef2236",
+ "asset eggs,mushroom Main 0": "gen-eggs-mushroom-1xi1w8w fe02129bd9eb000f",
+ "asset mushroom,spinach Snack 0": "gen-mushroom-spinach-16k9jv5 986c662c49243c44",
+ "asset mushroom,orange Starter 100": "gen-mushroom-orange-ppn902 c9a21f995c1271cd",
+ "asset mushroom Starter 0": "gen-mushroom-cixb0v cc81191fd039c810",
+ "asset mushroom,romaine Main 0": "gen-mushroom-romaine-a71jnh 73d2634151488483",
+ "asset steak,mushroom Starter 0": "gen-mushroom-steak-f5eqii dcb37ca7c266bd3b",
+ "asset pear Dessert 0": "gen-pear-1inxp13 8a68386cdf0c9a48",
+ "asset apple Dessert 0": "gen-apple-1gxbu4t 6b644b7aefc78a1b",
+ "asset lime,peach Dessert 0": "gen-lime-peach-1ubsq6k 90f0def73ea188c0",
+ "asset salmon,lemon Main 0": "gen-lemon-salmon-co0vkn 7d08a647865ae7a5"
 }

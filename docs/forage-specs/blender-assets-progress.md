@@ -8,7 +8,7 @@ Branch `blender-assets`, started from `fbf6c1c` (the user's choice on 15 Dec 202
 |---|---|---|---|---|---|
 | 1 | herb-garnish | 7 | 160 to 922 | 93 KB | the garnish layer's herbs and chives |
 | 1 | scoop-set | 5 | 2,112 to 2,496 | 270 KB | quenelle:ice-cream, quenelle:custard |
-| 1 | mushroom-cut | 8 | 960 to 1,408 | 233 KB | mushroom:slice (v01 v02 v03 v07), mushroom:half (v04 v05 v06); v08, the whole button, is kept for later |
+| 1 | mushroom-cut | 9 | 1,020 to 1,424 | 279 KB | mushroom:slice (v01 v02 v03 v07), mushroom:half (v04 v09); v05 (half face down), v06 (quarter) and v08 (whole button) are kept for later |
 
 ## Next
 
@@ -27,10 +27,34 @@ Group 2: tuile-crisp, cream-set, sauce-marks, garnish-micro.
 - One kind of herb per dish (mint for sweet dishes), seeded, plated at about 60% of true size.
 - The two-scoop pair is used only when the dish has one scoop.
 - Scoops are plated at 94%, so they do not crowd a tart.
-- A mushroom half or quarter lies on its cap and the end of its stem. Level, it read as a cup.
+- A mushroom half lies level on its cap's back (pressed a little flat there), cut face up. v05 and v06 can turn a plain back to the camera, so no dish uses them.
+- Colours that change with an asset live in its manifest entry (`looks`), so the coded dish keeps its own: cooked mushrooms are light brown (`cooked-mushroom`), scoops a calm matte vanilla (`vanilla-ice`).
 - A mushroom's gill line is drawn by the cut face's map (uv.x near 1), not by a new role.
 
+## Rules for every family
+
+- Every variant's lowest point is at y = 0 and its middle at x = 0, z = 0, so turning and scaling it about the origin keeps it on its base. `new_variant` in lib.py does this; the tests check it.
+- Every variant is one closed body with its faces outward. The exporter (`make_solid`) turns them and stops on any open, crossed or same-way edge, or a negative volume. Only open leaf shells are let off, listed as `thin` in the script and the manifest.
+- The mesh with the most points must be one piece. The resting system (rest.ts) takes it as the body: the first mushroom slices had more points in their two cut faces than in their skin, so each slice settled as two bodies. That was the placement fault; the coded and asset halves always had the same `EntryRule`.
+- `placed.test.ts` limits: no more than 0.05 cm of air under a piece, no more than 0.16 cm into its plate or sauce (the layout sets every piece 0.12 cm in), not inside a neighbour. Stews are let off the depth.
+
+## Recognition check
+
+| Family | Photo seen | Cue | Visible on the plate |
+|---|---|---|---|
+| mushroom-cut | yes, Wikimedia Commons "mushroom slices agaricus" | cap and stem outline, dark gills, brown skin ring | yes |
+| scoop-set | yes, Wikimedia Commons "Vanilla ice cream" | ridged matte ball on a rolled lip | yes |
+| herb-garnish | not redone: the user said the herbs look right | leaf shapes | yes |
+
+Shots (local dev server, add or drop `&assets=1`):
+- `/kitchen.html?table=eggs,mushroom&course=main&taste=savoury&wild=0&seed=0&shot=1`
+- `/kitchen.html?table=mushroom&course=starter&taste=savoury&wild=0&seed=0&shot=1`
+- `/kitchen.html?table=steak,mushroom&course=starter&taste=savoury&wild=0&seed=0&shot=1`
+- `/kitchen.html?table=pear&course=dessert&taste=sweet&wild=0&seed=0&shot=1`
+
 ## Open
+
+- The review's `blender-g1-solid.test.ts` and the asset list with "Recognition cue" lines were on another machine (`/workspace`). `solid.test.ts` was written from the description; the cues came from the list's "Real world" lines.
 
 - Blender was driven from the command line: the Blender MCP was not connected to that session.
 - Node is in `~/.local/node/bin` on the user's Mac, not on the PATH.

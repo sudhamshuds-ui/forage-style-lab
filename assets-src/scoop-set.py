@@ -12,11 +12,12 @@ start()
 END = 124  # how far round the ball goes before the skirt takes over (degrees from the top)
 
 
-def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24, lean=0.0):
+def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24, lean=0.0, ridge=0.045):
     """A scoop: a ball pressed a little flat, over the ragged skirt the scoop's edge left behind."""
     sink = height - R * 0.93
     body = 17
-    foot = [(0.91, 0.74), (0.98, 0.7), (1.035, 0.5), (1.03, 0.2), (0.94, 0.03), (0.6, 0.0)]
+    # The rolled lip: a fat rounded bead pressed out round the foot.
+    foot = [(0.93, 0.8), (1.02, 0.78), (1.08, 0.55), (1.07, 0.24), (0.96, 0.04), (0.6, 0.0)]
 
     def base(k, a):
         c, s = math.cos(a), math.sin(a)
@@ -32,8 +33,8 @@ def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24
                 g = wob(x * 2.7, y * 2.7, z * 3.2, seed + 5)
                 # Torn ridges (folded noise) and scooped-out dimples.
                 n += crag * smooth(-0.1, 0.35, k / body) * (0.6 * (0.45 - abs(f)) + 0.3 * (0.4 - abs(g)) - 0.75 * smooth(0.35, 0.8, f))
-            # Drag lines where the scoop turned, round the upper half.
-            n += 0.02 * math.sin(z * 9 + 1.3 * math.sin(a * 2 + seed)) * smooth(0.15, 0.6, k / body)
+            # The scoop's drag: fine ridges running one way over the dome, as its edge shaved it.
+            n += ridge * math.sin(8.5 * (z * 0.8 + y * 0.6) + 0.8 * wob(x * 0.7, y * 0.7, z * 0.7, seed + 8)) * smooth(0.05, 0.3, k / body)
             if groove:
                 n -= 0.26 * groove(a, phi)
             d = max(0.0, 1 + n / R)
@@ -64,7 +65,7 @@ def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24
 new_variant('v01', [('scoop', ball(1.98, 3.75, 1.0))])
 
 # v02 Craggy: torn and lumpy, the skirt broken.
-new_variant('v02', [('scoop', ball(1.95, 3.7, 2.3, crag=0.42, skirt=1.1, segments=52))])
+new_variant('v02', [('scoop', ball(1.95, 3.7, 2.3, crag=0.22, skirt=0.8, segments=52, ridge=0.03))])
 
 
 # v03 The quenelle: a spooned oval with three faces and two soft points.
