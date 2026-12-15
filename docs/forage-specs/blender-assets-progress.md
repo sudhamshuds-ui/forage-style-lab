@@ -63,12 +63,15 @@ Shots (local dev server, add or drop `&assets=1`):
 
 Looking at shots: `compare.local.html` (kept out of git) showed several dishes side by side; headless Chrome with a throwaway profile took the pictures once every dish reported it was cooked.
 
+## Preview
+
+`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 15 Dec: 572 tests pass, type check and kitchen build clean.
+
 ## Open
 
 - The review's `blender-g1-solid.test.ts` and the asset list with "Recognition cue" lines were on another machine (`/workspace`). `solid.test.ts` was written from the description; the cues came from the list's "Real world" lines.
 
 - Blender was driven from the command line: the Blender MCP was not connected to that session.
 - Node is in `~/.local/node/bin` on the user's Mac, not on the PATH.
-- Not done yet: the full test suites, the preview update, the Notion log (all at the end of the session, see the prompt).
-- The preview must carry the GLBs (inlined or beside it): not looked into yet.
+- Still weak: the round puree's swirl is faint from the low camera; the ripple scoop's groove is faint.
 - For the user to measure: load time, frame time and first Cook with `&assets=1`.

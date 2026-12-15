@@ -133,6 +133,13 @@ export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer
 export function preloadFoodAssets(): Promise<void> {
   preloading ??= (async () => {
     const files: Record<string, ArrayBuffer> = {};
+    // (The published preview carries the files as text in a script of its own, scripts/preview-kitchen.mjs.)
+    const packed = (window as { forageFood?: string }).forageFood;
+    if (packed) {
+      const { default: text } = (await import(/* @vite-ignore */ new URL(packed, document.baseURI).href).catch((error) => (console.warn('Food assets did not load:', error), { default: {} }))) as { default: Record<string, string> };
+      for (const [file, base64] of Object.entries(text)) files[file] = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
+      return registerFoodAssets(files).catch((error) => console.warn('Food assets left out:', error));
+    }
     await Promise.all(
       FOOD_ASSETS.filter((family) => family.status === 'ready').map(async ({ file }) => {
         try {
