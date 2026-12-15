@@ -48,5 +48,16 @@
  "asset pear Dessert 0": "gen-pear-1inxp13 8a68386cdf0c9a48",
  "asset apple Dessert 0": "gen-apple-1gxbu4t 6b644b7aefc78a1b",
  "asset lime,peach Dessert 0": "gen-lime-peach-1ubsq6k 90f0def73ea188c0",
- "asset salmon,lemon Main 0": "gen-lemon-salmon-co0vkn 7d08a647865ae7a5"
+ "asset salmon,lemon Main 0": "gen-lemon-salmon-co0vkn 7d08a647865ae7a5",
+ "asset potato Main 100": "gen-potato-9z0isc 07ccb72eebbcbcc7",
+ "asset cheese,potato Dessert 100": "gen-cheese-potato-1cwsgws ec908daac4a6b312",
+ "asset chicken,orange Dessert 0": "gen-chicken-orange-u2540x 66fbd250888ac592",
+ "asset lime,pear Dessert 0": "gen-lime-pear-1tsbdzb 07eb9abe819e45f1",
+ "asset blueberries,potato Snack 0": "gen-blueberries-potato-12glqn4 1673a8eb5d038186",
+ "asset apple Starter 0": "gen-apple-1a7f3hj b6951864e94ee3e4",
+ "asset mushroom,onion Dessert 0": "gen-mushroom-onion-1j5opcv a61398bf401fadd5",
+ "asset lime,milk Main 100": "gen-lime-milk-phtivw 429c3d7762fecf62",
+ "asset pepper,tomato Main 100": "gen-pepper-tomato-3id7qi 352713778c478369",
+ "asset garlic,onion Main 0": "gen-garlic-onion-12fth5l 1db892d99aab240b",
+ "asset orange,rice Main 0": "gen-orange-rice-1ob1el5 6d4732cfd032c399"
 }

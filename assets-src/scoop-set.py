@@ -95,22 +95,6 @@ def quenelle(length, width, height):
     return spun(rows, segments, point, lambda k, a: (0.45 + 0.35 * smooth(0.6, 1, abs(math.cos(math.pi * k / rows))), 0))
 
 
-def flat_foot(part, share):
-    """Press the underside flat, as a spooned shape sits on the plate."""
-    points, faces, uvs = part
-    zs = [p[2] for p in points]
-    floor = min(zs) + (max(zs) - min(zs)) * share
-    return [(p[0], p[1], floor + (p[2] - floor) * 0.12 if p[2] < floor else p[2]) for p in points], faces, uvs
-
-
-def fitted(part, length, width, height):
-    """Scaled to its size in cm."""
-    points, faces, uvs = part
-    spans = [max(p[i] for p in points) - min(p[i] for p in points) for i in range(3)]
-    k = (width / spans[0], length / spans[1], height / spans[2])
-    return [(p[0] * k[0], p[1] * k[1], p[2] * k[2]) for p in points], faces, uvs
-
-
 new_variant('v03', [('scoop', fitted(flat_foot(quenelle(6.3, 3.1, 3.0), 0.1), 6.2, 3.2, 2.9))])
 
 

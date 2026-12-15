@@ -9,10 +9,14 @@ Branch `blender-assets`, started from `fbf6c1c` (the user's choice on 15 Dec 202
 | 1 | herb-garnish | 7 | 160 to 922 | 93 KB | the garnish layer's herbs and chives |
 | 1 | scoop-set | 5 | 2,112 to 2,496 | 270 KB | quenelle:ice-cream, quenelle:custard |
 | 1 | mushroom-cut | 9 | 1,020 to 1,424 | 279 KB | mushroom:slice (v01 v02 v03 v07), mushroom:half (v04 v09); v05 (half face down), v06 (quarter) and v08 (whole button) are kept for later |
+| 2 | tuile-crisp | 8 | 470 to 1,628 | 202 KB | tuile:pastry (v01 v02 v03 v06 v07), tuile:caramel (v04 v05); v08, the spun nest, is kept for later |
+| 2 | cream-set | 5 | 1,464 to 2,496 | 241 KB | whip:cream (v01 to v04); v05, the piped line, is kept for later (the same part caps a drink) |
+| 2 | sauce-marks | 8 | 840 to 2,176 | 289 KB | smear:* (v01 to v04), puree:* (v06 v07); v05, a drizzle, and v08, a splatter, are kept for later (the words say "a swipe of sauce") |
+| 2 | garnish-micro | 8 | 110 to 672 | 86 KB | the garnish layer's oil drops, gels, microherbs and rings |
 
 ## Next
 
-Group 2: tuile-crisp, cream-set, sauce-marks, garnish-micro.
+Group 3: toast-bread, pancake-crepe, tart-shells, dessert-fillings.
 
 ## How it works
 
@@ -36,6 +40,7 @@ Group 2: tuile-crisp, cream-set, sauce-marks, garnish-micro.
 - Every variant's lowest point is at y = 0 and its middle at x = 0, z = 0, so turning and scaling it about the origin keeps it on its base. `new_variant` in lib.py does this; the tests check it.
 - Every variant is one closed body with its faces outward. The exporter (`make_solid`) turns them and stops on any open, crossed or same-way edge, or a negative volume. Only open leaf shells are let off, listed as `thin` in the script and the manifest.
 - The mesh with the most points must be one piece. The resting system (rest.ts) takes it as the body: the first mushroom slices had more points in their two cut faces than in their skin, so each slice settled as two bodies. That was the placement fault; the coded and asset halves always had the same `EntryRule`.
+- An asset may never rest worse than the coded piece it replaces: `placed.test.ts` builds each dish both ways (`dishes.ts` has the list; add one or more per new family) and compares. Some coded tuiles already tip over an edge; that is the layout's, not the asset's.
 - `placed.test.ts` limits: no more than 0.05 cm of air under a piece, no more than 0.16 cm into its plate or sauce (the layout sets every piece 0.12 cm in), not inside a neighbour. Stews are let off the depth.
 
 ## Recognition check
@@ -44,6 +49,10 @@ Group 2: tuile-crisp, cream-set, sauce-marks, garnish-micro.
 |---|---|---|---|
 | mushroom-cut | yes, Wikimedia Commons "mushroom slices agaricus" | cap and stem outline, dark gills, brown skin ring | yes |
 | scoop-set | yes, Wikimedia Commons "Vanilla ice cream" | ridged matte ball on a rolled lip | yes |
+| tuile-crisp | yes, image search "almond tuile curled lace cookie brittle shard" | holes with browned edges, the curl, the cigar's spiral end, glassy amber brittle | yes |
+| cream-set | yes, image search "whipped cream piped rosette dollop" | winding star ridges, a falling peak | yes |
+| sauce-marks | yes, image search "sauce plating techniques swoosh smear dots brush" | fat start and long tail, brush streaks, a drop with smaller ones after it | yes; the round puree's swirl is faint from the low camera |
+| garnish-micro | yes, image search "micro cress pea tendril garnish" | pairs of round leaves on a thin stem, beads in threes | yes, small |
 | herb-garnish | not redone: the user said the herbs look right | leaf shapes | yes |
 
 Shots (local dev server, add or drop `&assets=1`):
@@ -51,6 +60,8 @@ Shots (local dev server, add or drop `&assets=1`):
 - `/kitchen.html?table=mushroom&course=starter&taste=savoury&wild=0&seed=0&shot=1`
 - `/kitchen.html?table=steak,mushroom&course=starter&taste=savoury&wild=0&seed=0&shot=1`
 - `/kitchen.html?table=pear&course=dessert&taste=sweet&wild=0&seed=0&shot=1`
+
+Looking at shots: `compare.local.html` (kept out of git) showed several dishes side by side; headless Chrome with a throwaway profile took the pictures once every dish reported it was cooked.
 
 ## Open
 

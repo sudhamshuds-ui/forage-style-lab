@@ -36,28 +36,36 @@ describe('assets in their dishes', () => {
   it.each(ASSET_DISHES)('$what: $table $course', ({ table, course, taste, wild, shows }) => {
     const choices = { course, taste, wild } as CookChoices;
     const idea = pickDish(table, choices, cookSeed(table, choices, 0));
-    const dish = composedDish(idea);
-    (dish.entry.form as FormBuilder)({ state: 'whole', seed: seedFromId(dish.entry.spec.id) >>> 0 });
-    const qa = LAST_QA.get(idea.id)!;
+    const build = (assets: boolean) => {
+      setFoodAssets(assets);
+      const dish = composedDish(idea);
+      (dish.entry.form as FormBuilder)({ state: 'whole', seed: seedFromId(dish.entry.spec.id) >>> 0 });
+      return { dish, qa: LAST_QA.get(idea.id)! };
+    };
+    // (The same dish with its coded pieces: an asset may never rest worse than the piece it stands for.)
+    const coded = build(false).qa;
+    const { dish, qa } = build(true);
     const pieces = qa.assets ?? [];
     const stew = idea.base.startsWith('soup:') || idea.ware === 'bowl';
     expect(pieces.filter((p) => p.asset.startsWith(shows)).length, `${shows} in ${dish.title}`).toBeGreaterThan(0);
     const wrong = pieces.flatMap((p) => {
       const [id, name] = p.asset.split('/');
       const want = Math.max(...FOOD_ASSETS.find((family) => family.id === id)!.sizeCm[name]);
-      const herb = id === 'herb-garnish';
+      const herb = id === 'herb-garnish' || id === 'garnish-micro';
       return [
         p.gap > TOUCH ? `${p.gap.toFixed(2)} cm in the air` : '',
         // (In a stew the pieces lie in the sauce; a herb is measured against the top of whatever it fell on.)
         !stew && !herb && p.sunk > SET_DOWN ? `${p.sunk.toFixed(2)} cm into its plate or sauce` : '',
         !stew && p.gap < -2 * SET_DOWN ? `${(-p.gap).toFixed(2)} cm into what it lies on` : '',
-        p.overlap > 0.2 && p.inside > 0.15 ? `${Math.round(p.overlap * 100)}% inside ${p.by}, ${p.inside.toFixed(2)} cm deep` : '',
+        p.overlap > 0.2 && p.inside > Math.max(0.15, coded.deepest) ? `${Math.round(p.overlap * 100)}% inside ${p.by}, ${p.inside.toFixed(2)} cm deep` : '',
         // (A herb is plated at about 60%, its smallest flecks at a third.)
         p.long > want * 1.5 || p.long < want * (herb ? 0.2 : stew ? 0.4 : 0.5) ? `${p.long.toFixed(1)} cm long, modelled ${want}` : '',
       ].filter(Boolean).map((what) => `${p.asset} (${p.part}): ${what}`);
     });
     expect(wrong, wrong.join('\n')).toEqual([]);
-    const labels = (qa.rest?.labels ?? []).filter((l) => pieces.some((p) => l.startsWith(p.part)));
+    const kind = (label: string) => label.replace(/ [\d.]+ cm.*| \d+%.*/, '');
+    const known = (coded.rest?.labels ?? []).map(kind);
+    const labels = (qa.rest?.labels ?? []).filter((l) => pieces.some((p) => l.startsWith(p.part)) && !known.includes(kind(l)));
     expect(labels, labels.join('\n')).toEqual([]);
   }, 120000);
 });

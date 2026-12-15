@@ -152,6 +152,9 @@ export function preloadFoodAssets(): Promise<void> {
 const BY_FORM = new Map<string, { family: AssetFamily; form: AssetForm }>();
 for (const family of FOOD_ASSETS) for (const [key, form] of Object.entries(family.forms)) BY_FORM.set(key, { family, form });
 
+/** A part's entry: its own, or its kind's (`smear:*`). */
+const entryOf = (part: { ingredient: string; form: string }) => BY_FORM.get(`${part.ingredient}:${part.form}`) ?? BY_FORM.get(`${part.ingredient}:*`);
+
 /**
  * The pieces for a part, or undefined to build its coded form (assets off, none for this part, not
  * ready, or not matching the roles the dish paints). `roles` are the part's own, from `elementLooks`.
@@ -159,7 +162,7 @@ for (const family of FOOD_ASSETS) for (const [key, form] of Object.entries(famil
  */
 export function foodPieces(part: { ingredient: string; form: string; count?: number }, random: () => number, roles: string[]): FormPiece[] | undefined {
   if (!on) return undefined;
-  const entry = BY_FORM.get(`${part.ingredient}:${part.form}`);
+  const entry = entryOf(part);
   if (!entry || entry.family.status !== 'ready') return undefined;
   const { form } = entry;
   const variants = loaded.get(entry.family.id);
@@ -196,7 +199,7 @@ export function foodPieces(part: { ingredient: string; form: string; count?: num
 
 /** A part's looks with its asset's own changes, when the asset will be used; else as they are. */
 export function assetLooks(part: { ingredient: string; form: string }, looks: RoleLook[]): RoleLook[] {
-  const entry = on ? BY_FORM.get(`${part.ingredient}:${part.form}`) : undefined;
+  const entry = on ? entryOf(part) : undefined;
   if (!entry?.form.looks || entry.family.status !== 'ready' || !loaded.has(entry.family.id)) return looks;
   return looks.map((look, i) => ({ ...look, ...entry.form.looks![i] }));
 }
@@ -206,6 +209,11 @@ export function dishHerb(seed: number, sweet: boolean): string {
   if (sweet) return 'mint';
   const kinds = ['basil', 'parsley', 'thyme', 'dill', 'basil', 'parsley'];
   return kinds[((seed ^ (seed >>> 9)) >>> 0) % kinds.length];
+}
+
+/** One dot, gel bead, microherb or ring for the garnish layer, or undefined to use the coded one. */
+export function foodGarnish(kind: string, role: string, random: () => number): FormPiece[] | undefined {
+  return foodPieces({ ingredient: 'garnish', form: kind }, random, [role]);
 }
 
 /** One herb bit for the garnish layer, or undefined to use the coded leaf. */

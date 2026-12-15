@@ -73,14 +73,15 @@ describe.each(FOOD_ASSETS)('$id', (family) => {
 
   it('gives every form the roles the dish paints, at the size table length', () => {
     for (const [key, form] of Object.entries(family.forms)) {
-      const [ingredient, kind] = key.split(':');
+      const [ingredient, kind] = key.replace('*', 'caramel').split(':');
+      const bit = ingredient === 'herb' || ingredient === 'garnish';
       const part = { ingredient, form: kind, count: 1 };
-      const roles = ingredient === 'herb' ? ['herb'] : elementLooks(part as never, false).map((look) => look.role);
+      const roles = bit ? [ingredient] : elementLooks(part as never, false).map((look) => look.role);
       form.variants.forEach((name) => {
         setFoodAssets(true, Number(name.slice(1)));
         const pieces = foodPieces(part, seededRandom(5), roles);
         expect(pieces?.map((p) => p.role).sort(), `${key} ${name}`).toEqual([...roles].sort());
-        const length = ingredient === 'herb' ? undefined : trueLength(ingredient, kind);
+        const length = bit ? undefined : trueLength(ingredient, kind);
         if (length === undefined) return;
         const box = new Box3();
         for (const p of makeElement(part as never, seededRandom(5), 5)) (p.geometry.computeBoundingBox(), box.union(p.geometry.boundingBox!));

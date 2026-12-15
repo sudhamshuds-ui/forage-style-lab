@@ -163,6 +163,119 @@ def to_line(p, line, closed=False):
     return best
 
 
+def plate(outline, holes, step, place, thick, band, bulge=0.03):
+    """
+    A thin solid sheet with holes (a lacy biscuit): a flat 2D shape filled on both sides, its edges
+    walled and a little rounded. `place(x, y, up)` puts a flat point on the bent sheet, `up` cm off
+    its middle; `band(x, y, d)` is its map, d the distance to the nearest edge.
+    """
+    loops = [outline] + holes
+    flat, edges = [], []
+    for loop in loops:
+        base = len(flat)
+        flat += loop
+        edges += [(base + i, base + (i + 1) % len(loop)) for i in range(len(loop))]
+    xs, ys = [p[0] for p in outline], [p[1] for p in outline]
+    edge = lambda p: min(to_line(p, loop, True) for loop in loops)
+    within = lambda p: inside(p, outline) and not any(inside(p, h) for h in holes)
+    row, y = 0, min(ys) + step / 2
+    while y < max(ys):
+        x = min(xs) + (row % 2) * step / 2
+        while x < max(xs):
+            if within((x, y)) and edge((x, y)) > step * 0.42:
+                flat.append((x, y))
+            x += step
+        y += step * 0.87
+        row += 1
+    out, _, faces, *_ = geometry.delaunay_2d_cdt([Vector(p) for p in flat], edges, [], 0, 1e-6)
+    out = [tuple(p) for p in out]
+    tris = [f for f in faces if within((sum(out[i][0] for i in f) / 3, sum(out[i][1] for i in f) / 3))]
+    used = sorted({i for f in tris for i in f})
+    number = {i: k for k, i in enumerate(used)}
+    n = len(used)
+    half = lambda p: (thick(*p) if callable(thick) else thick) / 2
+    points, uvs = [], []
+    for side in (1, -1):
+        for i in used:
+            d = edge(out[i])
+            points.append(place(out[i][0], out[i][1], side * half(out[i]) * (0.72 + 0.28 * smooth(0, 0.12, d))))
+            uvs.append((band(out[i][0], out[i][1], d), 0))
+    quads = [tuple(number[i] for i in f) for f in tris] + [tuple(n + number[i] for i in f[::-1]) for f in tris]
+    # The walls: every edge only one triangle has, with a middle ring pushed out a hair.
+    count = {}
+    for f in tris:
+        for p, q in zip(f, f[1:] + f[:1]):
+            count[(p, q)] = count.get((q, p), 0) == 0
+            if (q, p) in count:
+                count[(q, p)] = False
+                count[(p, q)] = False
+    walls = [e for e, alone in count.items() if alone]
+    middle = {}
+    for p, q in walls:
+        for i, j in ((p, p), (q, q)):
+            if i not in middle:
+                near = [e for e in walls if i in e]
+                nx = sum(out[e[1]][1] - out[e[0]][1] for e in near)
+                ny = -sum(out[e[1]][0] - out[e[0]][0] for e in near)
+                d = math.hypot(nx, ny) or 1
+                side = 1 if not within((out[i][0] + nx / d * 0.01, out[i][1] + ny / d * 0.01)) else -1
+                middle[i] = len(points)
+                points.append(place(out[i][0] + side * nx / d * bulge, out[i][1] + side * ny / d * bulge, 0))
+                uvs.append((band(out[i][0], out[i][1], 0), 0))
+    for p, q in walls:
+        a, b = number[p], number[q]
+        quads += [(a, middle[p], middle[q], b), (middle[p], n + a, n + b, middle[q])]
+    return points, quads, uvs
+
+
+def mark(rows, segments, spine, width, height, map_x, wobble=0.0, seed=1.0):
+    """
+    A low mark of sauce along `spine(t)` (x, y): flat underneath, `width(t)` to each side, its top
+    `height(t, s)` with s from -1 to 1 across. Both ends close to a point.
+    """
+    def at(k, a):
+        t = 0.5 - 0.5 * math.cos(math.pi * k / rows)
+        x, y = spine(t)
+        x2, y2 = spine(min(1, t + 0.01))
+        x1, y1 = spine(max(0, t - 0.01))
+        d = math.hypot(x2 - x1, y2 - y1) or 1
+        nx, ny = -(y2 - y1) / d, (x2 - x1) / d
+        s = math.cos(a)
+        w = 0 if k in (0, rows) else width(t) * (1 + wobble * wob(t * 9, 3 if s > 0 else -3, 0, seed) * abs(s))
+        z = 0 if k in (0, rows) or math.sin(a) <= 1e-6 else max(0.0, height(t, s)) * min(1, math.sin(a) * 1.6)
+        return (x + nx * w * s, y + ny * w * s, z), t, s
+
+    return spun(rows, segments, lambda k, a: at(k, a)[0], lambda k, a: (map_x(at(k, a)[1], at(k, a)[2]), 0))
+
+
+def drop(x, y, r, h, rows=5, segments=14, seed=1.0, deep=0.35):
+    """A drop: a low dome, flat underneath, a little uneven."""
+    def point(k, a):
+        if k == rows + 1:
+            return (x, y, 0)
+        f = math.sin(math.pi / 2 * k / rows) if k else 0
+        rr = r * f * (1 + 0.05 * math.cos(2 * a + seed) + 0.03 * math.cos(3 * a + seed * 2))
+        return (x + rr * math.cos(a), y + rr * math.sin(a), h * (1 - f * f) ** 0.5 if k < rows else 0)
+
+    return spun(rows + 1, segments, point, lambda k, a: (deep + (0.95 - deep) * min(1, k / rows) ** 2, 0))
+
+
+def fitted(part, length, width, height):
+    """Scaled to its size in cm."""
+    points, faces, uvs = part
+    spans = [max(p[i] for p in points) - min(p[i] for p in points) for i in range(3)]
+    k = (width / spans[0], length / spans[1], height / spans[2])
+    return [(p[0] * k[0], p[1] * k[1], p[2] * k[2]) for p in points], faces, uvs
+
+
+def flat_foot(part, share):
+    """Press the underside flat, as a spooned shape sits on the plate."""
+    points, faces, uvs = part
+    zs = [p[2] for p in points]
+    floor = min(zs) + (max(zs) - min(zs)) * share
+    return [(p[0], p[1], floor + (p[2] - floor) * 0.12 if p[2] < floor else p[2]) for p in points], faces, uvs
+
+
 # ---------- variants ----------
 
 VARIANTS = []

@@ -27,7 +27,7 @@ import { RESTING, RESTING_STATS, bowlWall, restFood, restMeasure, type RestRepor
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
-import { dishHerb, foodAssetsOn, foodHerb } from '../assets/foodAssets';
+import { dishHerb, foodAssetsOn, foodGarnish, foodHerb } from '../assets/foodAssets';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
 /**
@@ -2171,7 +2171,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             for (let i = 0; i < Math.max(5, c.count); i++) {
               const a = i === 0 ? 0 : ((i - 1) / Math.max(1, Math.max(5, c.count) - 1)) * Math.PI * 2;
               const d = i === 0 ? 0 : 0.75 + random() * 0.2;
-              const bead = posed([dot('gel', c.role, random)], { scale: 1.35 });
+              const bead = posed(foodGarnish('bead', c.role, random) ?? [dot('gel', c.role, random)], { scale: 1.35 });
               placeOn(bead, spot[0] + Math.cos(a) * d, spot[1] + Math.sin(a) * d, { turn: random() * Math.PI * 2 });
             }
             continue;
@@ -2181,7 +2181,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const at = pick();
           if (!at) break;
           count1(at[0], at[1]);
-          const made = c.kind === 'microherb' ? microherb(c.role, random) : c.kind === 'ring' ? [garnishRing(c.role, random)] : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)];
+          const made = foodGarnish(c.kind, c.role, random) ?? (c.kind === 'microherb' ? microherb(c.role, random) : c.kind === 'ring' ? [garnishRing(c.role, random)] : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)]);
           placeOn(made, at[0], at[1], { turn: random() * Math.PI * 2 });
         }
       }
