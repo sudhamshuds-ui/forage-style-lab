@@ -28,6 +28,7 @@ import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
 import { dishHerb, foodAssetsOn, foodGarnish, foodHerb } from '../assets/foodAssets';
+import { heroLooks, heroSteps } from './heroBuild';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
 /**
@@ -50,6 +51,7 @@ function isCooked(idea: DishIdea): boolean {
 const BAKE_LAYER: Record<string, FamilyId> = { potato: 'potato-flesh', broccoli: 'green-gravy', spinach: 'green-gravy', cabbage: 'cabbage-flesh', mushroom: 'roast-mushroom', tomato: 'tomato-sauce' };
 
 export function dishLooks(original: DishIdea): RoleLook[] {
+  if (original.hero) return heroLooks(original);
   const idea = effectiveIdea(original);
   const seared = isCooked(idea);
   const looks: RoleLook[] = [];
@@ -187,7 +189,7 @@ function fitWare(idea: DishIdea, composed: ComposedPlan): WareFit | undefined {
   return { at: c, r: R, hx: R, hz: R };
 }
 
-function makeWare(idea: DishIdea, seed: number, fit?: WareFit): { pieces: FormPiece[]; floor: (x: number, z: number) => number; rice?: ReturnType<typeof riceBowlParts>; soup?: { level: number; radius: number; under: (x: number, z: number) => number } } {
+export function makeWare(idea: DishIdea, seed: number, fit?: WareFit): { pieces: FormPiece[]; floor: (x: number, z: number) => number; rice?: ReturnType<typeof riceBowlParts>; soup?: { level: number; radius: number; under: (x: number, z: number) => number } } {
   switch (idea.ware) {
     case 'plate':
     case 'slate': {
@@ -1037,6 +1039,7 @@ export function composedBuilder(original: DishIdea): FormBuilder {
  * the painted transition keeps playing. `budgetMs` is how long each slice may run (Infinity: in one go).
  */
 export function composedSteps(original: DishIdea): (seed: number, budgetMs: number) => Generator<void, FormPiece[]> {
+  if (original.hero) return heroSteps(original);
   return function* (seed, budgetMs) {
     const inSlices = <T>(build: (random: () => number) => T, random: () => number): Generator<void, T> =>
       sliced(build, random, () => budgetMs);

@@ -1,0 +1,518 @@
+"""
+The kit for the hero dishes (docs/forage-specs/blender-asset-list.md, section 0): a burger, a cake
+slice, a pan. Same frame as lib.py: CENTIMETRES, Z up, the long side along Y, the front toward -Y.
+
+A hero is one GLB, `hero-<id>.glb`: one empty per variant (v01, v02, ...), and in each
+  - shell meshes named by role (`bun`, `cream`), the same mesh reused wherever it repeats;
+  - `group~role` for a shell part that comes down on whatever was filled in under it (a bun's top);
+  - `slot_<name>_<n>` empties: where an ingredient goes, its facing, and its size in cm as its scale.
+
+Run some:   blender -b --factory-startup -P assets-src/heroes_h01.py -- [--only burger] [--sheet folder]
+Every shell part is checked as a solid (lib.py's make_solid) before it is written.
+"""
+import math
+import os
+import random as _random
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lib
+from lib import TAU, inside, join, moved, smooth, spun, triangles, wob
+
+# (A variant may hold parts that never show together: a burger's four patties. This counts them all.)
+BUDGET = 30000
+KILOBYTES = 420
+
+sin, cos, pi = math.sin, math.cos, math.pi
+
+
+# ---------- lines ----------
+
+def soft(points, n):
+    """`n`+1 points evenly along a smooth line through `points` (2D or 3D); its ends stay put."""
+    p = [np.array(q, dtype=float) for q in points]
+    if len(p) == 2:
+        dense = [p[0] + (p[1] - p[0]) * t for t in np.linspace(0, 1, 40)]
+    else:
+        ext = [2 * p[0] - p[1]] + p + [2 * p[-1] - p[-2]]
+        dense = []
+        for i in range(1, len(ext) - 2):
+            a, b, c, d = ext[i - 1:i + 3]
+            for t in np.linspace(0, 1, 24, endpoint=False):
+                dense.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        dense.append(p[-1])
+    return even(dense, n)
+
+
+def even(points, n):
+    """`n`+1 points evenly along a line of points."""
+    p = np.array(points, dtype=float)
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    at = np.linspace(0, s[-1], n + 1)
+    return [tuple(float(np.interp(x, s, p[:, k])) for k in range(p.shape[1])) for x in at]
+
+
+def rounded(poly, r, count=48):
+    """A closed 2D polygon with its corners rounded by `r`, as `count` points evenly round it."""
+    n = len(poly)
+    line = []
+    rr = r if isinstance(r, (list, tuple)) else [r] * n
+    for i in range(n):
+        a, b, c = (np.array(poly[k % n], dtype=float) for k in (i - 1, i, i + 1))
+        u, v = (a - b), (c - b)
+        lu, lv = np.linalg.norm(u), np.linalg.norm(v)
+        d = min(rr[i], lu * 0.49, lv * 0.49)
+        p, q = b + u / lu * d, b + v / lv * d
+        for t in np.linspace(0, 1, 9):
+            line.append((1 - t) ** 2 * p + 2 * t * (1 - t) * b + t * t * q)
+    line.append(line[0])
+    return even(line, count)[:-1]
+
+
+def oval(a, b=None, count=40, power=2.0, rough=0.0, seed=1.0):
+    """An oval or a rounded box (a high `power`), `a` and `b` its half sides along x and y."""
+    b = a if b is None else b
+    line = []
+    for i in range(count * 4 + 1):
+        t = TAU * i / (count * 4)
+        c, s = cos(t), sin(t)
+        k = 1 / (abs(c) ** power + abs(s) ** power) ** (1 / power) * (1 + rough * wob(c * 1.6, s * 1.6, 0, seed))
+        line.append((c * k * a, s * k * b))
+    line[-1] = line[0]
+    return even(line, count)[:-1]
+
+
+def sector(radius, angle, count=48, corner=0.35, start=None):
+    """A wedge of a round (a cake slice): its tip toward -Y, its back an arc."""
+    half = angle / 2
+    arc = [(radius * sin(t), radius * cos(t)) for t in np.linspace(half, -half, 9)]
+    poly = [(0, 0)] + arc
+    r = [corner] + [corner] + [0.01] * 7 + [corner]
+    pts = rounded(poly, r, count)
+    return [(x, y - radius / 2) for x, y in pts]
+
+
+# ---------- shapes: each gives (points, faces, uvs), closed ----------
+
+def lathe(profile, n=None, seg=36, u=1.0, shape=None, bump=None, uv=None, smoothly=True):
+    """
+    Spun round the upright axis from a profile of (radius, height), the first and last on the axis.
+    `shape(a)` stretches the radius by angle (a fluted case, a square dish); `bump(x, y, z)` moves
+    each point out from the axis line; `u` is the map (or `uv(t, a, r, z)`).
+    """
+    line = soft(profile, n or 22) if smoothly else (even(profile, n) if n else [tuple(map(float, p)) for p in profile])
+    last = len(line) - 1
+
+    def point(k, a):
+        r, z = line[k]
+        r = 0.0 if k in (0, last) else max(0.0, r)
+        s = shape(a) if shape and r else 1.0
+        x, y = r * s * cos(a), r * s * sin(a)
+        if bump and r:
+            d = bump(x, y, z)
+            x, y, z = x + cos(a) * d * 0.6, y + sin(a) * d * 0.6, z + d * 0.6
+        return (x, y, z)
+
+    return spun(last, seg, point, (lambda k, a: (uv(k / last, a, line[k][0], line[k][1]), a / TAU)) if uv else (lambda k, a: (u, a / TAU)))
+
+
+def slab(outline, h, edge=0.2, face=(0.15, 0.6), side=1.0, top=None, bottom=None, rings=4, bow=0.0, uv=None):
+    """
+    A flat shape (seen from above) with a soft edge, `h` thick, its underside at z = 0: a slice of
+    bread, a board, a layer of cake. The outline is any shape its middle can see all of. `face` is the
+    map from the middle of a face to its rim, `side` the map round the edge. `top(x, y)` raises the top.
+    """
+    cx = sum(p[0] for p in outline) / len(outline)
+    cy = sum(p[1] for p in outline) / len(outline)
+    edge = min(edge, h * 0.49)
+    rows = [(0.0, h, 0, face[0])]
+    for i in range(1, rings + 1):
+        f = i / (rings + 0.6)
+        rows.append((f, h, 0, face[0] + (face[1] - face[0]) * f))
+    for t in (0.0, 0.35, 0.7, 1.0):
+        rows.append((1, h - edge * (1 - cos(t * pi / 2)), edge * (1 - sin(t * pi / 2)), side if t > 0.2 else face[1]))
+    if h > edge * 3.2:
+        rows.append((1, h / 2, -bow, side))
+    low = [(f, h - z if z != h else 0.0, d, u) for f, z, d, u in rows[:-1 if h > edge * 3.2 else None]]
+    rows += low[::-1]
+    n = len(outline)
+
+    def point(k, a):
+        f, z, d, _ = rows[k]
+        x, y = outline[round(a / TAU * n) % n]
+        x, y = x - cx, y - cy
+        l = math.hypot(x, y) or 1
+        s = f * max(0.0, 1 - d / l)
+        x, y = cx + x * s, cy + y * s
+        up = smooth(0, h, z)
+        z = z + (top(x, y) * up if top else 0) + (bottom(x, y) * (1 - up) if bottom else 0)
+        return (x, y, z)
+
+    return spun(len(rows) - 1, n, point, lambda k, a: (uv(*point(k, a), rows[k][3]) if uv else rows[k][3], a / TAU))
+
+
+def tube(path, r, n=24, seg=10, u=1.0, section=None, flat=1.0, uv=None, ends=1.0, smoothly=True):
+    """
+    A round body along a line (a sausage, a chip, a noodle), its ends rounded. `r` a number or r(t);
+    `section(t, a)` shapes it round; `flat` squashes it upright; `ends` how round the ends are (0 blunt).
+    """
+    line = [Vector(p) for p in (soft(path, n) if smoothly else even(path, n))]
+    length = sum((b - a).length for a, b in zip(line, line[1:]))
+    rr = r if callable(r) else (lambda t: r)
+    side = None
+    frames = []
+    for i in range(n + 1):
+        along = (line[min(i + 1, n)] - line[max(i - 1, 0)]).normalized()
+        if side is None:
+            side = along.cross(Vector((0, 0, 1)) if abs(along.z) < 0.95 else Vector((0, 1, 0))).normalized()
+        else:
+            side = (side - along * side.dot(along)).normalized()
+        frames.append((along, side, side.cross(along)))
+    # Each end: a pole, then a few rows swelling to the full width.
+    caps = [0.0, 0.5, 0.85, 1.0] if ends else [0.0, 1.0]
+    rows = []
+    for c in caps:
+        rows.append((0, c, -1))
+    rows += [(i, 1.0, 0) for i in range(1, n)]
+    for c in reversed(caps):
+        rows.append((n, c, 1))
+
+    def point(k, a):
+        i, c, e = rows[k]
+        t = i / n
+        along, s, up = frames[i]
+        w = rr(t) * (section(t, a) if section else 1) * c
+        out = rr(t) * ends * 0.75 * (math.sqrt(max(0, 1 - c * c))) * e
+        p = line[i] + along * out + s * (w * cos(a)) + up * (w * sin(a) * flat)
+        return tuple(p)
+
+    return spun(len(rows) - 1, seg, point, lambda k, a: (uv(rows[k][0] / n, a) if uv else u, a / TAU))
+
+
+def thick(rows, cols, at, t=0.2, u=(0.6, 1.0), uv=None, wrap=False):
+    """
+    A bent sheet with a thickness (a taco shell, a crepe, melted cheese): `at(u, v)` with both 0 to 1
+    gives its middle. `u` is the map on its first and second side. `wrap` closes v onto itself (a cone).
+    """
+    m = cols if wrap else cols + 1
+    grid = [[Vector(at(i / rows, j / cols)) for j in range(m)] for i in range(rows + 1)]
+    th = t if callable(t) else (lambda a, b: t)
+
+    def normal(i, j):
+        a = grid[min(i + 1, rows)][j] - grid[max(i - 1, 0)][j]
+        b = (grid[i][(j + 1) % m] - grid[i][j - 1]) if wrap else grid[i][min(j + 1, cols)] - grid[i][max(j - 1, 0)]
+        v = a.cross(b)
+        return v.normalized() if v.length > 1e-9 else Vector((0, 0, 1))
+
+    points, uvs, faces = [], [], []
+    for side in (1, -1):
+        for i in range(rows + 1):
+            for j in range(m):
+                rim = i in (0, rows) or (not wrap and j in (0, cols))
+                d = th(i / rows, j / cols) / 2 * (0.7 if rim else 1)
+                points.append(tuple(grid[i][j] + normal(i, j) * d * side))
+                uvs.append((uv(i / rows, j / cols, side) if uv else u[0 if side > 0 else 1], j / cols))
+    size = (rows + 1) * m
+    cell = lambda i, j: i * m + (j % m)
+    for i in range(rows):
+        for j in range(cols):
+            q = (cell(i, j), cell(i, j + 1), cell(i + 1, j + 1), cell(i + 1, j))
+            faces.append(q)
+            faces.append(tuple(size + k for k in q[::-1]))
+    rim = []
+    if wrap:
+        rim = [[cell(0, j) for j in range(cols)] + [cell(0, 0)], [cell(rows, j) for j in range(cols)] + [cell(rows, 0)]]
+    else:
+        loop = [cell(0, j) for j in range(cols)] + [cell(i, cols) for i in range(rows)] + [cell(rows, j) for j in range(cols, 0, -1)] + [cell(i, 0) for i in range(rows, 0, -1)]
+        rim = [loop + [loop[0]]]
+    for line in rim:
+        for a, b in zip(line, line[1:]):
+            faces.append((a, b, size + b, size + a))
+    return points, faces, uvs
+
+
+def blob(r, seed=1.0, rough=0.12, freq=1.0, rows=9, seg=12, u=1.0, stretch=(1, 1, 1), uv=None, foot=0.0):
+    """A lumpy ball (a fritter, a meatball, a crumb); `foot` presses its underside flat."""
+    def point(k, a):
+        b = pi * k / rows
+        x, y, z = sin(b) * cos(a), sin(b) * sin(a), cos(b)
+        if k in (0, rows):
+            x = y = 0.0
+        d = r * (1 + rough * wob(x * freq * 1.5, y * freq * 1.5, z * freq * 1.5, seed))
+        z = z * d
+        if foot and z < -r * (1 - foot):
+            z = -r * (1 - foot) + (z + r * (1 - foot)) * 0.12
+        return (x * d * stretch[0], y * d * stretch[1], z * stretch[2])
+
+    return spun(rows, seg, point, lambda k, a: (uv(*point(k, a)) if uv else u, a / TAU))
+
+
+def poured(r, over, t=0.28, z=0.0, seg=48, dome=0.0, fall=0.0, u=(0.2, 0.9), rows=6, shape=None):
+    """
+    Something poured over a round top (syrup, hollandaise, icing): a skin `t` thick lying on a top of
+    radius `r` at height `z`, running `over(a)` cm down its side; `fall` how far the side leans out.
+    """
+    def point(k, a):
+        n = rows + 5
+        s = shape(a) if shape else 1.0
+        deep = over(a)
+        inner = k > n
+        i = k if not inner else 2 * n + 1 - k
+        th = t if not inner else 0.0
+        if i == 0:
+            return (0, 0, z + dome + th)
+        if i <= rows:
+            f = i / rows
+            rr, zz = (r - 0.12) * f, z + dome * (1 - f * f) + th
+        else:
+            f = (i - rows) / (n - rows)
+            bead = 1 + 0.35 * sin(min(1, f * 1.1) * pi) * min(1, deep / 1.2)
+            rr, zz = r + fall * f * deep + th * (bead if f < 1 else 0.45), z + th * (1 - smooth(0, 0.4, f)) - deep * f
+            if inner:
+                rr -= 0.16
+                zz += 0.05
+        return (rr * s * cos(a), rr * s * sin(a), zz)
+
+    n = rows + 5
+    return spun(2 * n + 1, seg, point, lambda k, a: (u[0] + (u[1] - u[0]) * min(1, (k if k <= n else 2 * n + 1 - k) / n), a / TAU))
+
+
+def coat(profile, reach, t=0.25, seg=48, rows=12, u=(0.2, 0.9), shape=None, bead=0.5, smoothly=True):
+    """
+    Something poured over a round body (icing, syrup, hollandaise): a skin following the body's own
+    profile of (radius, height) from the top of its axis, `reach(a)` cm of it, with a fat lower edge.
+    """
+    line = soft(profile, 80) if smoothly else even(profile, 80)
+    p = np.array(line)
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+
+    def at(s):
+        r, z = float(np.interp(s, along, p[:, 0])), float(np.interp(s, along, p[:, 1]))
+        r2, z2 = float(np.interp(s + 0.05, along, p[:, 0])), float(np.interp(s + 0.05, along, p[:, 1]))
+        r1, z1 = float(np.interp(max(0, s - 0.05), along, p[:, 0])), float(np.interp(max(0, s - 0.05), along, p[:, 1]))
+        d = math.hypot(r2 - r1, z2 - z1) or 1
+        return r, z, -(z2 - z1) / d, (r2 - r1) / d
+
+    def point(k, a):
+        inner = k > rows
+        i = k if not inner else 2 * rows + 1 - k
+        f = i / rows
+        r, z, nr, nz = at(f * reach(a))
+        th = -0.06 if inner else t * (1 + bead * math.exp(-((f - 0.9) / 0.08) ** 2)) * (1 if f < 1 else 0.35)
+        s = shape(a) if shape else 1.0
+        r = max(0.0, r + nr * th) if i else 0.0
+        return (r * s * cos(a), r * s * sin(a), z + nz * th)
+
+    return spun(2 * rows + 1, seg, point, lambda k, a: (u[0] + (u[1] - u[0]) * (k if k <= rows else 2 * rows + 1 - k) / rows, a / TAU))
+
+
+def drips(base, deep, seed=1.0, lobes=7):
+    """How far a pour reaches round its edge: `base` cm, with runs up to `deep` further."""
+    return lambda a: base + deep * max(0.0, 0.5 * sin(a * lobes + seed) + 0.5 * sin(a * (lobes * 0.6 // 1) + seed * 2.3)) ** 1.5
+
+
+def heap(r, h, seed=1.0, rough=0.1, seg=36, rows=10, power=1.6, u=(0.3, 0.9), freq=0.9, shape=None, fine=0.0):
+    """A mound with a flat foot (mash, rice, a filling): `h` high in the middle, lumpy."""
+    def point(k, a):
+        if k == rows + 1:
+            return (0, 0, 0)
+        f = sin(pi / 2 * k / rows)
+        s = (shape(a) if shape else 1) * (1 + rough * 0.6 * wob(cos(a) * 1.3, sin(a) * 1.3, 0, seed))
+        x, y = r * f * s * cos(a), r * f * s * sin(a)
+        z = h * (1 - f ** power) if k < rows else 0
+        if 0 < k < rows or k == 0:
+            z = max(0.02, z + (rough * h * wob(x * freq, y * freq, 3, seed) + fine * wob(x * 4, y * 4, 1, seed)) * (1 - f ** 4))
+        return (x, y, z)
+
+    return spun(rows + 1, seg, point, lambda k, a: (u[0] + (u[1] - u[0]) * min(1, k / rows), a / TAU))
+
+
+def vessel(r, h, wall=0.35, floor=0.4, foot=None, shape=None, seg=48, lip=0.0, round_=0.8, u=1.0, inner=None):
+    """A dish, pan, bowl, cup or jar: an outside wall, a rim, an inside wall and floor."""
+    foot = r * 0.8 if foot is None else foot
+    e = min(round_, h * 0.45)
+    rr = r - wall
+    ri = foot - wall * 0.7
+    profile = [(0, 0), (foot * 0.5, 0), (foot, 0), (foot + (r - foot) * 0.45, e * 0.35), (r, h * 0.6 + e * 0.1), (r + lip, h - 0.08), (r + lip - wall * 0.45, h), (rr + lip * 0.6, h - 0.1),
+               (rr, h * 0.6 + e * 0.1), (ri + (rr - ri) * 0.5, floor + e * 0.4), (ri, floor), (ri * 0.5, floor), (0, floor)]
+    return lathe(profile, seg=seg, shape=shape, u=u, smoothly=False)
+
+
+def straight(r, h, wall=0.3, floor=0.3, shape=None, seg=48, r2=None, u=1.0):
+    """A straight-sided dish (a ramekin, a baking dish, a box): `r2` its rim when it opens out."""
+    R = r2 or r
+    at = lambda z: r + (R - r) * z / h
+    profile = [(0, 0), (r * 0.55, 0), (r - 0.18, 0), (at(0.18), 0.18), (at(h * 0.5), h * 0.5), (at(h) + 0.02, h - 0.1), (at(h) - wall * 0.3, h), (at(h) - wall * 0.8, h - 0.03), (at(h) - wall, h - 0.14),
+               (at(h * 0.5) - wall, h * 0.5), (at(floor) - wall, floor + 0.2), (at(floor) - wall - 0.2, floor), (r * 0.5, floor), (0, floor)]
+    return lathe(profile, seg=seg, shape=shape, u=u, smoothly=False)
+
+
+def boxy(a, b, power=7):
+    """The `shape` that turns a round of radius 1 into a rounded box of half sides a (x) and b (y)."""
+    return lambda t: 1 / (abs(cos(t) / a) ** power + abs(sin(t) / b) ** power) ** (1 / power)
+
+
+def egg_shape(length=5.6, width=4.3, rows=12, seg=18, u=1.0):
+    """An egg lying along Y, its blunt end toward +Y."""
+    def point(k, a):
+        b = pi * k / rows
+        y = cos(b)
+        r = sin(b) * (1 + 0.12 * y) if 0 < k < rows else 0
+        return (r * cos(a) * width / 2, y * length / 2, r * sin(a) * width / 2)
+    return spun(rows, seg, point, lambda k, a: (u, a / TAU))
+
+
+def place(part, at=(0, 0, 0), turn=0, tip=0, roll=0, scale=1):
+    """A part moved: tipped about X, rolled about Y, then turned about Z (degrees)."""
+    s = scale if isinstance(scale, (tuple, list)) else (scale,) * 3
+    m = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(roll), 4, 'Y') @ Matrix.Rotation(math.radians(tip), 4, 'X') @ Matrix.Diagonal((*s, 1))
+    return moved(part, m)
+
+
+def many(count, make):
+    return join(*[make(i) for i in range(count)])
+
+
+def chance(seed):
+    return _random.Random(seed)
+
+
+# ---------- a hero's file ----------
+
+class Slot:
+    def __init__(self, name, at, size, turn=0, tip=0, roll=0):
+        """`size` is (along x, along y, up) in cm; the piece lies on the slot's floor, its long side along Y."""
+        self.name, self.at, self.size, self.turn, self.tip, self.roll = name, at, size, turn, tip, roll
+
+
+class On:
+    """One shell part in a variant: a part made with `Hero.part`, where it goes, and its group (a part that settles)."""
+    def __init__(self, part, at=(0, 0, 0), turn=0, tip=0, roll=0, scale=1, group=''):
+        self.part, self.at, self.turn, self.tip, self.roll, self.scale, self.group = part, at, turn, tip, roll, scale, group
+
+
+def _pose(o):
+    s = o.scale if hasattr(o, 'scale') else 1
+    s = s if isinstance(s, (tuple, list)) else (s,) * 3
+    turn = Matrix.Rotation(math.radians(o.turn), 4, 'Z') @ Matrix.Rotation(math.radians(o.roll), 4, 'Y') @ Matrix.Rotation(math.radians(o.tip), 4, 'X')
+    return Matrix.Translation(o.at) @ turn, s
+
+
+class Hero:
+    def __init__(self, id, thin=()):
+        self.id = id
+        self.thin = thin
+        self.bad = []
+        self.variants = []
+        self.parts = 0
+
+    def part(self, *roles):
+        """A shell part: [(role, shape), ...]. Checked as one closed body, its faces turned outward."""
+        self.parts += 1
+        empty = bpy.data.objects.new(f'part{self.parts}', None)
+        bpy.context.scene.collection.objects.link(empty)
+        meshes = []
+        for role, (points, faces, uvs) in roles:
+            mesh = bpy.data.meshes.new(f'{self.id}_{self.parts}_{role}')
+            mesh.from_pydata([tuple(c / 100 for c in p) for p in points], [], faces)
+            layer = mesh.uv_layers.new(name='UVMap')
+            index = np.empty(len(mesh.loops), dtype=np.int32)
+            mesh.loops.foreach_get('vertex_index', index)
+            layer.data.foreach_set('uv', np.asarray(uvs, dtype=np.float32)[index].ravel())
+            mesh.polygons.foreach_set('use_smooth', [True] * len(mesh.polygons))
+            mesh.validate()
+            o = bpy.data.objects.new(f'check_{role}', mesh)
+            bpy.context.scene.collection.objects.link(o)
+            o.parent = empty
+            meshes.append((role, mesh, o))
+        # (Each role is a body of its own, unless the part says they close together.)
+        for what in lib.make_solid(empty, any(role in self.thin for role, _, _ in meshes)):
+            self.bad.append(f'part {self.parts} ({", ".join(r for r, _, _ in meshes)}): {what}')
+        for _, _, o in meshes:
+            bpy.data.objects.remove(o)
+        bpy.data.objects.remove(empty)
+        return [(role, mesh) for role, mesh, _ in meshes]
+
+    def variant(self, name, shells, slots=(), turn=0):
+        """`turn` turns the whole of it (degrees), so its telling side faces the camera (-Y)."""
+        whole = Matrix.Rotation(math.radians(turn), 4, 'Z')
+        root = bpy.data.objects.new(name, None)
+        bpy.context.scene.collection.objects.link(root)
+        low, high = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+        shells = [s if isinstance(s, On) else On(s) for s in shells]
+        for s in shells:
+            m, k = _pose(s)
+            m = whole @ m
+            for _, mesh in s.part:
+                for v in mesh.vertices:
+                    q = m @ Vector((v.co.x * 100 * k[0], v.co.y * 100 * k[1], v.co.z * 100 * k[2]))
+                    low, high = Vector(map(min, low, q)), Vector(map(max, high, q))
+        shift = Matrix.Translation((-(low.x + high.x) / 200, -(low.y + high.y) / 200, -low.z / 100))
+        tris = 0
+        for s in shells:
+            m, k = _pose(s)
+            m = whole @ m
+            m.translation = m.translation / 100
+            for role, mesh in s.part:
+                o = bpy.data.objects.new(f'{s.group}~{role}' if s.group else role, mesh)
+                o.parent = root
+                o.matrix_local = shift @ m @ Matrix.Diagonal((*k, 1))
+                bpy.context.scene.collection.objects.link(o)
+                tris += sum(len(p.vertices) - 2 for p in mesh.polygons)
+        counts = {}
+        for s in slots:
+            counts[s.name] = counts.get(s.name, 0) + 1
+            o = bpy.data.objects.new(f'slot_{s.name}_{counts[s.name]}', None)
+            m, _ = _pose(s)
+            m = whole @ m
+            m.translation = m.translation / 100
+            o.parent = root
+            o.matrix_local = shift @ m @ Matrix.Diagonal((s.size[0] / 100, s.size[1] / 100, s.size[2] / 100, 1))
+            bpy.context.scene.collection.objects.link(o)
+        size = high - low
+        print(f'hero-{self.id} {name}: {tris} triangles, {size.y:.1f} x {size.x:.1f} x {size.z:.1f} cm (l x w x h), slots {", ".join(f"{k}x{v}" for k, v in counts.items()) or "none"}')
+        if tris > BUDGET:
+            self.bad.append(f'{name} has {tris} triangles, over {BUDGET}')
+        self.variants.append((name, root, size))
+
+    def write(self, sheet=None):
+        path = os.path.abspath(os.path.join(lib.OUT, f'hero-{self.id}.glb'))
+        bpy.ops.object.select_all(action='SELECT')
+        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=False, export_materials='NONE', export_normals=False, export_texcoords=True, use_selection=True, export_animations=False, export_cameras=False, export_lights=False, export_extras=False)
+        size = os.path.getsize(path) / 1024
+        print(f'hero-{self.id}.glb: {size:.0f} KB')
+        if size > KILOBYTES:
+            self.bad.append(f'the file is {size:.0f} KB, over {KILOBYTES}')
+        if self.bad:
+            os.remove(path)
+        for what in self.bad:
+            print(f'FAILED hero-{self.id}: {what}')
+        return not self.bad
+
+
+HEROES = []
+
+
+def hero(fn):
+    HEROES.append(fn)
+    return fn
+
+
+def run():
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    only = argv[argv.index('--only') + 1].split(',') if '--only' in argv else None
+    ok = True
+    for fn in HEROES:
+        id = fn.__name__.replace('_', '-')
+        if only and id not in only:
+            continue
+        lib.start()
+        h = Hero(id)
+        fn(h)
+        ok = h.write() and ok
+    if not ok:
+        sys.exit(1)

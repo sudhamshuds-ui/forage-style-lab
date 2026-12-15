@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, Vector3, type Mesh, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { RoleLook } from '../compose/elements';
@@ -154,6 +154,110 @@ export function preloadFoodAssets(): Promise<void> {
     await registerFoodAssets(files).catch((error) => console.warn('Food assets left out:', error));
   })();
   return preloading;
+}
+
+// ---------- The hero dishes (heroes.ts): one file each, read when a dish first needs it ----------
+
+/** One shell mesh of a hero, as modelled (cm). `group` parts come down on what was filled in under them. */
+export interface HeroShell {
+  role: string;
+  group: string;
+  geometry: BufferGeometry;
+}
+
+/** Where an ingredient goes: its place and facing (cm), and how big it may be (across, up, along). */
+export interface HeroSlotPlace {
+  name: string;
+  pose: Matrix4;
+  size: Vector3;
+}
+
+export interface HeroVariant {
+  shells: HeroShell[];
+  slots: HeroSlotPlace[];
+  triangles: number;
+}
+
+const heroes = new Map<string, Map<string, HeroVariant>>();
+const heroLoads = new Map<string, Promise<boolean>>();
+
+/** A hero's variants, once its file is read. */
+export function heroVariants(id: string): ReadonlyMap<string, HeroVariant> | undefined {
+  return heroes.get(id);
+}
+
+/** Read a hero's file already in memory. */
+export async function registerHero(id: string, bytes: ArrayBuffer): Promise<void> {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { scene } = await new GLTFLoader().parseAsync(bytes, '');
+  scene.updateMatrixWorld(true);
+  const variants = new Map<string, HeroVariant>();
+  for (const root of scene.children) {
+    const out: HeroVariant = { shells: [], slots: [], triangles: 0 };
+    root.traverse((object) => {
+      const name = meshName(object);
+      if ((object as Mesh).isMesh) {
+        const [group, role] = name.includes('~') ? name.split('~') : ['', name];
+        const geometry = kitchenGeometry(object as Mesh, object.matrixWorld);
+        out.shells.push({ role, group, geometry });
+        out.triangles += geometry.getIndex()!.count / 3;
+      } else if (name.startsWith('slot_')) {
+        const at = new Vector3();
+        const turn = new Quaternion();
+        const size = new Vector3();
+        object.matrixWorld.decompose(at, turn, size);
+        out.slots.push({ name: name.slice(5).replace(/_\d+$/, ''), pose: new Matrix4().compose(at.multiplyScalar(100), turn, new Vector3(1, 1, 1)), size: size.multiplyScalar(100) });
+      }
+    });
+    if (!out.shells.length) throw new Error(`hero ${id} ${meshName(root)} is empty`);
+    variants.set(meshName(root), out);
+  }
+  heroes.set(id, variants);
+}
+
+/** Fetch a hero's file once. False when it could not be read (the dish is then picked without heroes). */
+export function loadHero(id: string): Promise<boolean> {
+  if (heroes.has(id)) return Promise.resolve(true);
+  let load = heroLoads.get(id);
+  if (!load) {
+    load = (async () => {
+      try {
+        // (The published preview carries each hero as text in a script of its own.)
+        const packed = (window as { forageHeroes?: string }).forageHeroes;
+        let bytes: ArrayBuffer;
+        if (packed) {
+          const { default: text } = (await import(/* @vite-ignore */ new URL(`${packed}${id}.js`, document.baseURI).href)) as { default: string };
+          bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+        } else {
+          const answer = await fetch(`${import.meta.env.BASE_URL}assets/food/hero-${id}.glb`);
+          if (!answer.ok) throw new Error(String(answer.status));
+          bytes = await answer.arrayBuffer();
+        }
+        await registerHero(id, bytes);
+        return true;
+      } catch (error) {
+        console.warn(`Hero ${id} did not load:`, error);
+        heroLoads.delete(id);
+        return false;
+      }
+    })();
+    heroLoads.set(id, load);
+  }
+  return load;
+}
+
+/** A forced variant (`&variant=N`), for the render checks. */
+export function forcedVariant(): string | undefined {
+  return forced;
+}
+
+/** A forced hero (`&hero=burger`), for the render checks: cooked whenever the table qualifies for it. */
+let heroForced: string | undefined;
+export function setForcedHero(id: string | undefined): void {
+  heroForced = id;
+}
+export function forcedHero(): string | undefined {
+  return on ? heroForced : undefined;
 }
 
 const BY_FORM = new Map<string, { family: AssetFamily; form: AssetForm }>();

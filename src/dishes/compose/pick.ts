@@ -9,7 +9,10 @@ import { BODY, elementInfo } from './layout';
 import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass';
 import { composeLayoutPlan } from './layoutPlan';
 import { NAME_WORDS, WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
-import { layoutById, type LayoutId, type LayoutSpec } from './layouts';
+import { layoutById, type HeroId, type LayoutId, type LayoutSpec } from './layouts';
+import { heroCandidates, isHeroLayout, worldHero } from './heroes';
+import { heroIdea } from './heroIdea';
+import { forcedHero } from '../assets/foodAssets';
 
 /**
  * The Kitchen's Cook (the composable dishes spec, 2026-11-26; reworked by the fix list, 2026-11-25):
@@ -173,6 +176,13 @@ function band(wild: number): 0 | 1 | 2 {
  * except as a drink or a dessert.
  */
 export function layoutCandidates(ids: string[], course: Course, taste: string): LayoutId[] {
+  const plated = platedCandidates(ids, course, taste);
+  // The hero dishes first (a burger, a cake slice), most specific first; none with the Blender assets off.
+  const heroes = heroCandidates(ids, course, taste);
+  return heroes.length ? [...heroes, ...plated] : plated;
+}
+
+function platedCandidates(ids: string[], course: Course, taste: string): LayoutId[] {
   const classic = classicCandidates(ids, course, taste);
   const has = (id: string) => ids.includes(id);
   const out = [...classic];
@@ -448,11 +458,17 @@ export function cookedTogether(ids: string[], course: Course, taste: string): La
  * either of the first two; Unhinged (70 and up) one of the others, never the classic, so Wild 0
  * and Wild 100 always come out as different dishes when the table allows.
  */
-export function pickArchetype(ids: string[], choices: CookChoices, random: () => number): LayoutSpec {
-  const course = choices.course.toLowerCase() as Course;
-  const candidates = layoutCandidates(ids, course, choices.taste);
+export function pickArchetype(ids: string[], choices: CookChoices, random: () => number, candidates = layoutCandidates(ids, choices.course.toLowerCase() as Course, choices.taste)): LayoutSpec {
   const b = band(choices.wild);
   const n = candidates.length;
+  // (Unhinged with heroes about: never the first hero, nor the plated classic behind them, and each
+  // other hero counts twice against a plated dish.)
+  if (b === 2 && isHeroLayout(candidates[0]) && n > 1) {
+    const classic = candidates.find((id) => !isHeroLayout(id));
+    const rest = candidates.slice(1).filter((id) => id !== classic);
+    const pool = (rest.length ? rest : candidates.slice(1)).flatMap((id) => (isHeroLayout(id) ? [id, id] : [id]));
+    return layoutById(pool[Math.floor(random() * pool.length)])!;
+  }
   const index = b === 0 || n === 1 ? 0 : b === 1 ? Math.floor(random() * Math.min(2, n)) : 1 + Math.floor(random() * (n - 1));
   return layoutById(candidates[index])!;
 }
@@ -1709,7 +1725,7 @@ function finishForms(slots: Slots, table: string[], world: WorldDish | undefined
   }
 }
 
-export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number } = {}): DishIdea {
+export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number; heroes?: boolean } = {}): DishIdea {
   const table = [...new Set(ids)].filter((id) => TRAITS[id]).slice(0, 3);
   if (!table.length) table.push('apple');
   const random = seededRandom(seed);
@@ -1725,9 +1741,14 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   // within the sweet rules (they follow the Wild band, which this never raises to Unhinged).
   const varied = attempt % 2 === 1 && choices.wild < 30 ? { ...choices, wild: 45 } : choices;
   // A second press at Classic takes the next archetype in line when there is one.
-  const candidates = layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
-  const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random);
-  const layout = (world && layoutById(world.layout)) || archetype;
+  const withHeroes = options.heroes !== false;
+  const candidates = withHeroes ? layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste) : platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
+  const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random, candidates);
+  // A hero dish (the Blender assets on): a world dish that is one comes in its shell, under its own name.
+  const own = withHeroes && world && !forcedHero() && worldHero(world.id, table, choices);
+  if (own) return heroIdea(own, table, choices.course.toLowerCase() as Course, choices.taste, seed, world);
+  if ((!world || forcedHero()) && isHeroLayout(archetype.id)) return heroIdea(archetype.id.slice(5) as HeroId, table, choices.course.toLowerCase() as Course, choices.taste, seed);
+  const layout = (world && layoutById(world.layout)) || (isHeroLayout(archetype.id) ? layoutById(platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste)[0])! : archetype);
   const slots = assignSlots(table, varied, layout, random);
   // A world dish is rendered from its looks note: the shapes, the base and its colour.
   const look = world ? applyLooks(slots, world, table) : {};

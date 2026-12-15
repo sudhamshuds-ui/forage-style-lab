@@ -33,7 +33,27 @@ export type LayoutId =
   | 'gratin-dish'
   | 'stir-fry'
   | 'risotto'
-  | 'omelette-plate';
+  | 'omelette-plate'
+  // The hero dishes (the Blender assets, off by default): one layout each.
+  | HeroLayoutId;
+
+/** Every hero dish (heroes.ts describes them), in the asset list's order. */
+export const HERO_IDS = [
+  'burger', 'eggs-benedict', 'cake-slice', 'burrito-cut', 'croissant', 'stuffed-vegetable', 'traybake', 'pancake-stack', 'fruit-tart',
+  'taco', 'sandwich', 'waffle', 'sundae', 'parfait', 'baked-fruit', 'sushi-roll', 'dumplings', 'quiche-pie', 'ramen', 'grain-bowl', 'soup-bread',
+  'pizza', 'wrap', 'kebab', 'salad-bowl', 'omelette', 'shakshuka', 'loaded-potato', 'caprese-stack', 'fruit-cheese-board', 'muffin',
+  'ice-lolly', 'sorbet-coupe', 'tempura', 'bao', 'churros', 'smoothie-bowl', 'fruit-platter', 'pretzel', 'cinnamon-roll', 'hot-dog', 'fruit-loaf', 'macarons',
+  'avocado-toast', 'club-sandwich', 'ribs', 'spring-rolls', 'tiramisu', 'fries-cone', 'gelato-cone', 'milkshake', 'watermelon-wedge', 'baklava', 'bruschetta', 'nachos',
+  'onion-rings', 'sashimi', 'falafel', 'eclair', 'deviled-eggs', 'soft-egg-soldiers', 'mushroom-toast', 'ravioli', 'chicken-wings', 'roast-chicken', 'crepes', 'donut',
+  'scone', 'pie-slice', 'charred-broccoli', 'toffee-apple', 'bento', 'quesadilla', 'french-toast', 'shawarma', 'coleslaw', 'fried-rice', 'mochi', 'pavlova',
+  'cheesecake-jar', 'curry-rice', 'croque-monsieur', 'katsu', 'cheese-fondue', 'enchiladas', 'granola-bowl', 'guacamole-chips', 'samosa', 'onigiri', 'salmon-veg', 'calzone',
+  'breakfast-plate', 'bagel-lox', 'pad-thai', 'fish-tacos', 'panna-cotta', 'crumble', 'gnocchi', 'pierogi', 'baked-eggs', 'garlic-bread', 'cabbage-rolls', 'pot-pie',
+  'chili-bowl', 'lemon-meringue', 'fajitas', 'ratatouille', 'biryani', 'chicken-waffles', 'meatballs', 'lasagne', 'paella', 'poutine', 'scotch-egg', 'rice-pudding',
+  'fish-chips', 'mac-cheese', 'poke-bowl', 'spanakopita', 'steak-eggs', 'arancini', 'creme-brulee', 'dosa', 'rosti-egg', 'shepherds-pie', 'steak-frites', 'carbonara',
+  'shakshuka-toast', 'bibimbap',
+] as const;
+export type HeroId = (typeof HERO_IDS)[number];
+export type HeroLayoutId = `hero-${HeroId}`;
 
 /**
  * How the pieces pack round the hero:
@@ -100,6 +120,11 @@ export const LAYOUTS: LayoutSpec[] = [
   { id: 'omelette-plate', courses: ['snack', 'main', 'starter'], ware: 'plate', packing: 'platform', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: true, support: [2, 3], accent: [1, 2], heroShare: 0.6, poolShare: 0 },
 ];
 
+/** A hero's layout: one body on its ware, dressed by its own recipe (heroBuild.ts), never by the planner. */
+const HERO_LAYOUTS = new Map<string, LayoutSpec>(
+  HERO_IDS.map((id) => [`hero-${id}`, { id: `hero-${id}`, courses: [], ware: 'plate', packing: 'platform', wantsUnderPool: false, wantsTopSauce: false, savoryGarnish: false, support: [0, 0], accent: [0, 0], heroShare: 1, poolShare: 0 }]),
+);
+
 export function layoutById(id: LayoutId | undefined): LayoutSpec | undefined {
-  return id ? LAYOUTS.find((l) => l.id === id) : undefined;
+  return id ? LAYOUTS.find((l) => l.id === id) ?? HERO_LAYOUTS.get(id) : undefined;
 }
