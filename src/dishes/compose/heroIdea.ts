@@ -1,16 +1,16 @@
 import type { DishIdea } from '../catalog';
 import type { HeroId } from './layouts';
-import { SUBTLE, heroById, pickHero, sidePart, slotPart, type HeroPick, type HeroSpec } from './heroes';
+import { SUBTLE, heroById, heroSweet, pickHero, sidePart, slotPart, type HeroPick, type HeroSpec } from './heroes';
 import { NOUN, TITLE_MAX, namedIn, piecePhrase } from './pick';
 import { readPart } from './layout';
 
 /** A hero as a dish idea: its words, its parts, and what the checks read. No 3D here. */
 
-type Words = Pick<HeroSpec, 'name' | 'say' | 'sweet' | 'slots' | 'into'>;
+type Words = Pick<HeroSpec, 'name' | 'say' | 'slots' | 'into'> & { sweet: boolean };
 /** The hero's name and sentence for what is in it. */
 function wordsFor(hero: HeroSpec, pick: HeroPick, table: string[]): Words {
   const other = Object.entries(hero.as ?? {}).find(([what]) => what.split(' ').some((w) => !!pick.fills[w]?.length || table.includes(w)));
-  return other ? { ...hero, ...other[1] } : hero;
+  return { ...hero, ...other?.[1], sweet: heroSweet(hero, pick.fills) };
 }
 
 const listOf = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
@@ -120,8 +120,8 @@ export function heroIdea(id: HeroId, table: string[], course: DishIdea['course']
     components: [],
     table,
     blended: inShell,
-    sweet: !!hero.sweet,
-    construction: { kind: 'hero', base: `a ${hero.name} shell`, hero: parts[0]?.part ?? hero.name, binder: 'its filling', finish: hero.sweet ? '' : 'herbs' },
+    sweet: words.sweet,
+    construction: { kind: 'hero', base: `a ${hero.name} shell`, hero: parts[0]?.part ?? hero.name, binder: 'its filling', finish: words.sweet ? '' : 'herbs' },
     world: world ? { id: world.id, cuisine: world.cuisine, region: world.region } : undefined,
     hero: pick,
   };

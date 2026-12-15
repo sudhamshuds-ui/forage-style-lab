@@ -14,9 +14,32 @@ Branch `blender-assets`, started from `fbf6c1c` (the user's choice on 15 Dec 202
 | 2 | sauce-marks | 8 | 840 to 2,176 | 289 KB | smear:* (v01 to v04), puree:* (v06 v07); v05, a drizzle, and v08, a splatter, are kept for later (the words say "a swipe of sauce") |
 | 2 | garnish-micro | 8 | 110 to 672 | 86 KB | the garnish layer's oil drops, gels, microherbs and rings |
 
-## Next
+## Heroes (the priority since 15 Dec; the old groups 3 onward do not run)
 
-Group 3: toast-bread, pancake-crepe, tart-shells, dessert-fillings.
+<!--HEROES-->
+Done: H1 (burger, eggs-benedict, cake-slice), H2 (burrito-cut, croissant, stuffed-vegetable), H3 (traybake, pancake-stack, fruit-tart).
+Next: H4.
+<!--/HEROES-->
+
+How a hero is made:
+- Model: `assets-src/heroes_hNN.py` on `hero_kit.py` (shapes, slots, the solid check). Run `blender -b --factory-startup -P assets-src/heroes_hNN.py -- --only <id>`; it writes `public/assets/food/hero-<id>.glb`, and deletes it when a check fails.
+- Data: one entry in `src/dishes/compose/heroList.ts` (slots, fills, words, variants). Rules and picker: `heroes.ts`. Words: `heroIdea.ts`. Putting it together: `heroBuild.ts`. Shell paint by role: `heroLooks.ts`.
+- Check: `HERO=<id>,<id> npx vitest run src/dishes/compose/hero.qa.test.ts`; without HERO it also runs the variety and construction sweeps with the assets on.
+- Links: `&assets=1&hero=<id>&variant=N` cooks that hero whenever the table can be one (for checking; a normal link lets the picker choose).
+- Screenshots of every round are in the Figma file "Forage", page "Hero dishes (Blender)", one section a round.
+- Photo check: Wikimedia Commons, one search per hero, beside the render.
+
+## Hero decisions
+
+- Order in line (the list gives two rules, 0.2 and 0.6): heroes with two named stars first, then 0.2's order down to baked fruit, then the later one-star heroes (rarest first), then 0.2's broad ones (sandwich to traybake) last.
+- So a strawberry and milk dessert is a sundae before it is a cake slice; `&hero=cake-slice` shows the slice.
+- Wild 70 and up leaves out the first hero and the plated classic behind it, so it is never the classic.
+- A title holds 32 characters and five words (the kitchen's own limit): three long names do not fit, so the stars lead and the caption names every ingredient. Bread that is only the shell (a bun) is named in the caption.
+- An ingredient no slot takes goes beside the hero; a dessert takes only a fruit beside it, and no hero takes two sides.
+- Each hero's file is read when it is first cooked, not all 129 at boot. If it does not load, the table is plated without heroes.
+- Small pieces are thinned to about 1,500 points in a hero (a 2 cm cube had 8,000).
+
+## Skipped
 
 ## How it works
 

@@ -40,6 +40,9 @@ export interface HeroSlot {
   /** Pieces on each place (heap, fan, ring, row), and how long each is (cm). */
   n?: number;
   size?: number;
+  /** A heap's pieces against their usual size, and how closely they are packed (1 unless said). */
+  scale?: number;
+  dense?: number;
   /** How deep a piece settles into what is under it (cm). */
   sink?: number;
   /** Stays just where the model puts it (a piece standing in a glass, a fan on a tilted face). */
@@ -64,7 +67,8 @@ export interface HeroSpec {
   stars?: 1 | 2;
   /** Tables of the 965 that qualify (the asset list's count): fewer is more specific. */
   tables: number;
-  sweet?: boolean;
+  /** A sweet dish; `either`: sweet unless a savoury slot (`filling`, `savoury`) is filled. */
+  sweet?: boolean | 'either';
   /** The ware it stands on; `own`: its own dish straight on the table (a plate under it when it has a side). */
   ware: DishIdea['ware'] | 'own';
   /** Bread, pastry or batter the shell is made of: these ids are used up by it. */
@@ -73,7 +77,7 @@ export interface HeroSpec {
   /** Slots that must be filled, at the least. */
   min?: number;
   /** A further rule, when the slots do not say it all. */
-  also?: (ids: string[]) => boolean;
+  also?: (ids: string[], course?: string) => boolean;
   /** What comes down in turn, bottom to top: slot names and shell groups (`~top`). Others follow. */
   stack?: string[];
   /** Shell parts (a role or a group) only there when one of these slots or ids is (`!x`: is not). */
@@ -123,8 +127,13 @@ export function heroById(id: string): HeroSpec {
   return HEROES.find((h) => h.id === id)!;
 }
 
+/** Whether it comes as a sweet dish. */
+export function heroSweet(hero: HeroSpec, fills: Record<string, string[]>): boolean {
+  return hero.sweet === 'either' ? !fills.filling && !fills.savoury : !!hero.sweet;
+}
+
 /** What goes where, or undefined when the table cannot be this dish. */
-export function assignHero(hero: HeroSpec, ids: string[]): Omit<HeroPick, 'id' | 'variant'> | undefined {
+export function assignHero(hero: HeroSpec, ids: string[], course?: string): Omit<HeroPick, 'id' | 'variant'> | undefined {
   const fills: Record<string, string[]> = {};
   const used = new Set<string>();
   // The slots it cannot be without first, then the rest, each in the asset list's order.
@@ -153,16 +162,18 @@ export function assignHero(hero: HeroSpec, ids: string[]): Omit<HeroPick, 'id' |
   const carrier = hero.carrier?.split(' ') ?? [];
   if (!HERO_CARRIER_SHELLS && carrier.length && !ids.some((id) => carrier.includes(id))) return undefined;
   if (Object.keys(fills).length < (hero.min ?? 1)) return undefined;
-  if (hero.also && !hero.also(ids)) return undefined;
+  if (hero.also && !hero.also(ids, course)) return undefined;
+  const sweet = heroSweet(hero, fills);
+  if (hero.sweet === 'either' && course === 'dessert' && !sweet) return undefined;
   const tints: string[] = [];
   const sides: string[] = [];
   for (const id of ids) {
     if (used.has(id)) continue;
-    if (carrier.includes(id) || SUBTLE.includes(id) || (hero.sweet && BAKED_IN.includes(id))) tints.push(id);
+    if (carrier.includes(id) || SUBTLE.includes(id) || (sweet && BAKED_IN.includes(id))) tints.push(id);
     else sides.push(id);
   }
   // A dessert takes a fruit beside it, never a vegetable or a meat; nothing takes two sides.
-  if (sides.length > 1 || (hero.sweet && sides.some((id) => !FRUIT.includes(id)))) return undefined;
+  if (sides.length > 1 || (sweet && sides.some((id) => !FRUIT.includes(id)))) return undefined;
   return { fills, tints, sides };
 }
 
@@ -209,8 +220,10 @@ export function heroCandidates(ids: string[], course: string, taste: string): He
   for (const hero of RANKED) {
     if (!hero.courses.split(' ').includes(course)) continue;
     // (A snack follows its taste: never a cake for a savoury one.)
-    if (course === 'snack' && ((taste === 'Savoury' && hero.sweet) || (taste === 'Sweet' && !hero.sweet))) continue;
-    if (!assignHero(hero, ids)) continue;
+    const given = assignHero(hero, ids, course);
+    if (!given) continue;
+    const sweet = heroSweet(hero, given.fills);
+    if (course === 'snack' && ((taste === 'Savoury' && sweet) || (taste === 'Sweet' && !sweet))) continue;
     const share = hero.share?.[course] ?? 1;
     (share >= 1 || hash(`${key}|${hero.id}`) % 1000 < share * 1000 ? front : back).push(`hero-${hero.id}`);
   }
@@ -284,4 +297,11 @@ export const TINT: Record<string, FamilyId> = {
   strawberry: 'berry-sauce', blueberries: 'drink-purple', apple: 'drink-gold', pear: 'drink-pale', peach: 'drink-orange', orange: 'drink-orange', grapes: 'drink-purple', lemon: 'lemon-flesh', lime: 'drink-green',
   watermelon: 'drink-pink', tomato: 'tomato-sauce', pepper: 'drink-orange', butter: 'brown-butter', milk: 'cream', cheese: 'cheese-sauce', garlic: 'cream-sauce', eggs: 'custard', spinach: 'green-gravy', broccoli: 'green-gravy',
   avocado: 'avocado-flesh', cabbage: 'cabbage-flesh', romaine: 'green-gravy', potato: 'soup-potato', onion: 'onion-flesh', mushroom: 'jus', steak: 'jus', chicken: 'jus', salmon: 'salmon', rice: 'cooked-rice', baguette: 'crumb', sauce: 'chili-oil',
+};
+
+/** The colour an ingredient gives a filling seen in section (a burrito's, a pie's): solid food, not a sauce. */
+export const SOLID: Record<string, FamilyId> = {
+  steak: 'bone-roast', chicken: 'roast-chicken', salmon: 'cooked-salmon', eggs: 'custard', mushroom: 'cooked-mushroom', potato: 'mash', avocado: 'avocado-flesh', spinach: 'green-gravy', romaine: 'romaine', cabbage: 'cabbage-flesh',
+  broccoli: 'green', cheese: 'cheese', rice: 'cooked-rice', tomato: 'tomato-sauce', pepper: 'pepper-flesh', onion: 'onion-flesh', garlic: 'garlic-roast', apple: 'apple-flesh', pear: 'pear-flesh', peach: 'peach-flesh', strawberry: 'berry-jam',
+  blueberries: 'drink-purple', orange: 'orange-flesh', lemon: 'lemon-flesh', lime: 'lime-flesh', grapes: 'grape-flesh', watermelon: 'melon', milk: 'cream', butter: 'custard', baguette: 'crumb',
 };

@@ -25,7 +25,7 @@ from lib import TAU, inside, join, moved, smooth, spun, triangles, wob
 
 # (A variant may hold parts that never show together: a burger's four patties. This counts them all.)
 BUDGET = 30000
-KILOBYTES = 420
+KILOBYTES = 450
 
 sin, cos, pi = math.sin, math.cos, math.pi
 
@@ -364,6 +364,45 @@ def egg_shape(length=5.6, width=4.3, rows=12, seg=18, u=1.0):
         r = sin(b) * (1 + 0.12 * y) if 0 < k < rows else 0
         return (r * cos(a) * width / 2, y * length / 2, r * sin(a) * width / 2)
     return spun(rows, seg, point, lambda k, a: (u, a / TAU))
+
+
+def pressed(part, lo=-1e9, hi=1e9, keep=0.06):
+    """Pressed flat below `lo` and above `hi` (cut level, as a split bun or a sole)."""
+    points, faces, uvs = part
+    z = lambda v: lo + (v - lo) * keep if v < lo else hi + (v - hi) * keep if v > hi else v
+    return [(p[0], p[1], z(p[2])) for p in points], faces, uvs
+
+
+def bent(part, fn):
+    """Every point moved by `fn(x, y, z)`."""
+    points, faces, uvs = part
+    return [tuple(fn(*p)) for p in points], faces, uvs
+
+
+def fluted(n=26, amount=0.035):
+    return lambda a: 1 + amount * cos(a * n)
+
+
+def both(f, g):
+    return lambda a: f(a) * g(a)
+
+
+def crescent(length=12.0, width=5.0, height=4.0, curve=3.0, steps=7, seg=18, seed=1.0):
+    """A croissant lying on its points' plane: fat in the middle, stepped where each layer of dough ends."""
+    path = [((t - 0.5) * length * (1 - 0.18 * (2 * t - 1) ** 2), curve * (1 - (2 * t - 1) ** 2) - curve / 2, height * 0.46) for t in np.linspace(0, 1, 13)]
+    def r(t):
+        s = abs(2 * t - 1) * steps / 2
+        f = s + 0.5
+        step = f - math.floor(f)
+        return width / 2 * (max(0.0, cos(pi / 2 * abs(2 * t - 1) ** 1.35)) ** 0.75 * 0.96 + 0.1) * (1.07 - 0.17 * step ** 1.5)
+    body = tube(path, r, 62, seg, flat=height / width, ends=0.6, section=lambda t, a: 1 + 0.03 * wob(t * 9, cos(a) * 2, sin(a) * 2, seed))
+    return pressed(body, 0.35)
+
+
+def swirl(r=1.3, h=2.0, turns=2.5, seg=10, n=46):
+    """A piped swirl of cream."""
+    path = [((r * (1 - t) ** 0.8) * cos(TAU * turns * t), (r * (1 - t) ** 0.8) * sin(TAU * turns * t), 0.35 * r + h * t ** 1.15) for t in np.linspace(0, 1, 40)]
+    return join(tube(path, lambda t: r * 0.48 * (1 - t) ** 0.6 + 0.06, n, seg), place(blob(r * 0.95, rough=0, rows=7, stretch=(1, 1, h / r * 0.7)), (0, 0, r * 0.5)))
 
 
 def place(part, at=(0, 0, 0), turn=0, tip=0, roll=0, scale=1):

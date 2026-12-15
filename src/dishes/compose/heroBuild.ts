@@ -1,4 +1,4 @@
-import { Matrix4, Plane, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Plane, Vector3 } from 'three';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import { sliced } from '../../ingredients/forms/kit/slices';
@@ -9,7 +9,7 @@ import { dishHerb, foodHerb, heroVariants, type HeroSlotPlace } from '../assets/
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
-import { TINT, heroById, sidePart, type HeroSlot } from './heroes';
+import { SOLID, TINT, heroById, sidePart, type HeroSlot } from './heroes';
 import { heroParts } from './heroIdea';
 import { CUT_FACE, HERO_LOOKS } from './heroLooks';
 import { readPart } from './layout';
@@ -21,6 +21,9 @@ import { RESTING } from './rest';
  * them (a bun's top) set down on them. Like dressing a template: the frames are placed once, the
  * pictures change. Laid by rule and by a height map, never by physics.
  */
+
+/** Shell parts that are food seen in section, not a sauce: they take an ingredient's solid colour. */
+const SEEN = new Set(['core', 'fruitFill']);
 
 /** What a shell part is made from when a table ingredient colours it, and where it is not shown. */
 function shellLooks(idea: DishIdea): Map<string, RoleLook> {
@@ -34,12 +37,15 @@ function shellLooks(idea: DishIdea): Map<string, RoleLook> {
     // (A numbered part, `glaze2`, is painted like its first and may take a second ingredient's colour.)
     const base = role.replace(/\d+$/, '');
     if (!HERO_LOOKS[role] && HERO_LOOKS[base]) Object.assign(look, HERO_LOOKS[base], hero.looks?.[base], hero.looks?.[role]);
+    let tinted = false;
     for (const slot of hero.slots) {
-      if (!slot.tint?.split(' ').includes(base)) continue;
+      // (The first filled slot that colours it, in the hero's own order.)
+      if (tinted || !slot.tint?.split(' ').includes(base)) continue;
       const ids = pick.fills[slot.name];
       if (!ids?.length) continue;
       const id = ids[role === base ? 0 : (Number(role.slice(base.length)) - 1) % ids.length];
-      if (TINT[id]) look.family = TINT[id];
+      const colour = (SEEN.has(base) ? SOLID : TINT)[id];
+      if (colour) (look.family = colour), (tinted = true);
     }
     out.set(role, { ...look, role });
     const face = hero.cut?.includes(pick.variant) ? CUT_FACE[role] : undefined;
@@ -70,9 +76,9 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   const parts = [...heroParts(pick).flatMap((p) => (p.part ? [p.part] : [])), ...pick.sides.map((id) => sidePart(id).part)];
   // (The shell takes the main highlight: it is what the dish is known by.)
   for (const look of shellLooks(idea).values()) add(look);
-  for (const text of parts) for (const look of elementLooks(readPart(text), !hero.sweet)) add(look);
+  for (const text of parts) for (const look of elementLooks(readPart(text), !idea.sweet)) add(look);
   if (hero.slots.some((s) => s.fill === 'rice' && pick.fills[s.name])) add({ role: 'grains', ...HERO_LOOKS.grains });
-  if ((hero.herbs ?? (hero.sweet ? 0 : 5)) > 0) add({ role: 'herb', family: 'leaf' });
+  if ((hero.herbs ?? (idea.sweet ? 0 : 5)) > 0) add({ role: 'herb', family: 'leaf' });
   if (hero.ware !== 'own' || pick.sides.length) add(PLATE_LOOK[hero.ware === 'own' ? 'plate' : hero.ware]);
   return looks;
 }
@@ -128,6 +134,56 @@ const lowered = (pieces: FormPiece[], by: number): FormPiece[] => {
 /** How long a piece is in a heap or a ring when its slot does not say (cm). */
 const SMALL: Record<string, number> = { blueberries: 1.3, grapes: 1.9, garlic: 1.5, cheese: 1.3, butter: 1.6, strawberry: 2.8, apple: 4, pear: 4.2, peach: 3.8, orange: 3.6, lemon: 3.4, lime: 3.2, watermelon: 2.2, tomato: 1.7, avocado: 1.8, onion: 3.6, pepper: 5, steak: 2.4, chicken: 3.6, salmon: 2.3, mushroom: 3.2, broccoli: 3.4, potato: 2.2, spinach: 4.5, romaine: 5, cabbage: 4.6, milk: 2.8, eggs: 4.6, baguette: 2.2 };
 
+/**
+ * A small piece with fewer points: those in the same small cell become one (a 2 cm cube has 8,000,
+ * and a heap has a dozen cubes). Its shape and its map stay as they are to the eye.
+ */
+function lighter(pieces: FormPiece[], most = 1500): FormPiece[] {
+  return pieces.map((p) => {
+    const g = p.geometry;
+    const pos = g.getAttribute('position');
+    const index = g.getIndex();
+    if (!index || pos.count <= most * 1.5) return p;
+    g.computeBoundingBox();
+    const size = g.boundingBox!.getSize(new Vector3());
+    // (About `most` cells over its skin.)
+    const cell = Math.sqrt((2 * (size.x * size.y + size.y * size.z + size.x * size.z)) / most);
+    const at = new Int32Array(pos.count);
+    const cells = new Map<string, number>();
+    const sums: { name: string; size: number; data: number[] }[] = Object.entries(g.attributes).filter(([name]) => name !== 'normal').map(([name, a]) => ({ name, size: a.itemSize, data: [] }));
+    const n: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const key = `${Math.round(pos.getX(i) / cell)},${Math.round(pos.getY(i) / cell)},${Math.round(pos.getZ(i) / cell)}`;
+      let k = cells.get(key);
+      if (k === undefined) {
+        cells.set(key, (k = n.length));
+        n.push(0);
+        for (const s of sums) for (let j = 0; j < s.size; j++) s.data.push(0);
+      }
+      n[k]++;
+      at[i] = k;
+      for (const s of sums) {
+        const a = g.getAttribute(s.name).array;
+        for (let j = 0; j < s.size; j++) s.data[k * s.size + j] += a[i * s.size + j];
+      }
+    }
+    const faces: number[] = [];
+    const seen = new Set<string>();
+    for (let t = 0; t < index.count; t += 3) {
+      const [a, b, c] = [at[index.getX(t)], at[index.getX(t + 1)], at[index.getX(t + 2)]];
+      if (a === b || b === c || c === a) continue;
+      const key = [a, b, c].sort((x, y) => x - y).join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      faces.push(a, b, c);
+    }
+    const out = new BufferGeometry();
+    for (const s of sums) out.setAttribute(s.name, new BufferAttribute(Float32Array.from(s.data, (v, i) => v / n[Math.floor(i / s.size)]), s.size));
+    out.setIndex(faces);
+    return { ...p, geometry: out };
+  });
+}
+
 /** One food piece as laid, for the checks. */
 interface Laid {
   what: string;
@@ -171,7 +227,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         let b = boxOf(pieces);
         // Its long side along z.
         if (b.x1 - b.x0 > (b.z1 - b.z0) * 1.15) (pieces = posed(pieces, { turn: Math.PI / 2 })), (b = boxOf(pieces));
-        pieces = posed(pieces, { at: [-(b.x0 + b.x1) / 2, -b.y0, -(b.z0 + b.z1) / 2] });
+        pieces = posed(lighter(pieces, b.z1 - b.z0 > 9 ? 4000 : 1500), { at: [-(b.x0 + b.x1) / 2, -b.y0, -(b.z0 + b.z1) / 2] });
         e = { pieces, l: b.z1 - b.z0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
         made.set(key, e);
       }
@@ -191,7 +247,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       const kind = slot.fill ?? 'lay';
       const places = variant.slots.filter((s) => s.name === slot.name);
       if (!ids.length || !places.length || kind === 'tint') return;
-      const parts = heroParts(pick).filter((p) => p.slot === slot.name);
+      const parts = heroParts(pick).filter((p) => p.slot === slot.name && (p.part || kind === 'rice' || kind === 'lay'));
+      if (!parts.length) return;
       if (kind === 'rice') {
         for (const s of places) {
           const geometry = pool({ outline: (a) => 1 / Math.hypot(Math.cos(a) / (s.size.x / 2), Math.sin(a) / (s.size.z / 2)) * (1 + 0.03 * Math.sin(a * 5)), at: [0, 0], depth: 0.5, edge: 0.4, floor: () => 0, bumps: (x, z, rn) => (s.size.y - 0.5) * (1 - rn ** 2.2) + 0.09 * Math.abs(Math.sin(x * 9.7 + 1) * Math.sin(z * 11.3 + 2)), rings: 26, segments: 64 });
@@ -231,9 +288,9 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             settle(id, put(e, s.pose, { at: [Math.sin(a) * r, 0, Math.cos(a) * r], turn: a, tip: signed(random) * 0.05, roll: signed(random) * 0.12, scale: [scale * 1.15, scale, scale] }));
           }
         } else if (kind === 'heap') {
-          const size = (id: string) => slot.size ?? SMALL[id] ?? 2.2;
+          const size = (id: string) => slot.size ?? (SMALL[id] ?? 2.2) * (slot.scale ?? 1);
           const mean = parts.reduce((sum, p) => sum + size(p.id), 0) / parts.length;
-          const n = slot.n ?? Math.max(3, Math.min(16, Math.round((long * wide * 0.95) / mean ** 2)));
+          const n = slot.n ?? Math.max(3, Math.min(16, Math.round((long * wide * 0.95 * (slot.dense ?? 1)) / mean ** 2)));
           // The outer ones first, then the middle: they lie up on each other as a spoonful does, a layer at
           // a time, pressed a little into the one below (set on points alone, they climbed into a tower).
           const before = table.clone();
@@ -253,15 +310,15 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             }
           }
         } else if (kind === 'ring') {
-          const { id } = parts[place % parts.length];
-          const size = slot.size ?? Math.min(SMALL[id] ?? 2.6, long * 0.4);
-          const n = slot.n ?? Math.max(4, Math.round((Math.PI * (long + wide) * 0.5 * 0.72) / size));
+          const sizeOf = (id: string) => slot.size ?? Math.min((SMALL[id] ?? 2.6) * (slot.scale ?? 1), long * 0.4);
+          const size = parts.reduce((sum, p) => sum + sizeOf(p.id), 0) / parts.length;
+          const n = slot.n ?? Math.max(4, Math.round((Math.PI * Math.max(1, (long + wide) * 0.5 - size)) / size));
           const before = table.clone();
           for (let i = 0; i < n; i++) {
             const { id: own, part } = parts[(i + place) % parts.length];
             const e = yield* element(part!, k++);
             const a = (i / n) * Math.PI * 2 + place * 0.5;
-            const scale = size / e.l;
+            const scale = sizeOf(own) / e.l;
             const rx = s.size.x / 2 - size / 2, rz = s.size.z / 2 - size / 2;
             let pieces = put(e, s.pose, { at: [Math.sin(a) * rx, 0, Math.cos(a) * rz], turn: a, roll: n > 5 ? 0.22 : 0, scale });
             if (!still) pieces = lowered(pieces, dropOnto(pieces, before) + sink * 0.4);
@@ -275,7 +332,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           const scale0 = Math.min(wide / e0.l, slot.size ? slot.size / e0.l : Infinity);
           const step = e0.w * scale0 * (kind === 'fan' ? 0.42 : 1.04);
           const n = slot.n ?? Math.max(2, Math.min(9, Math.floor((long - e0.w * scale0) / step) + 1));
-          const gap = n > 1 ? Math.min(step * 1.25, (long - e0.w * scale0) / (n - 1)) : 0;
+          const gap = n > 1 ? Math.min(step * (slot.n ? 9 : 1.25), (long - e0.w * scale0) / (n - 1)) : 0;
           const before = table.clone();
           void first;
           for (let i = 0; i < n; i++) {
@@ -384,12 +441,12 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
 
     // Herbs last, on the food.
     const parts: FormPiece[] = [...body, ...beside].flatMap((l) => l.pieces);
-    const herbs = hero.herbs ?? (hero.sweet ? 0 : 5);
+    const herbs = hero.herbs ?? (idea.sweet ? 0 : 5);
     let hover = 0;
     if (herbs) {
       const top = new Table(floor);
       top.add(parts);
-      const kindOf = dishHerb(seed, !!hero.sweet);
+      const kindOf = dishHerb(seed, !!idea.sweet);
       for (let i = 0, tries = 0; i < herbs && tries < 60; tries++) {
         const x = food.x0 + (0.12 + random() * 0.76) * (food.x1 - food.x0), z = food.z0 + (0.12 + random() * 0.76) * (food.z1 - food.z0);
         if (top.height(x, z) < floor(x, z) + 0.5) continue;
