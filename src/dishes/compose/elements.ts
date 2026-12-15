@@ -9,6 +9,7 @@ import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { FamilyId } from '../../ingredients/families';
 import { salmonFillet } from '../../ingredients/forms/salmon';
 import { mushroomUpright } from '../../ingredients/forms/mushroom';
+import { foodAssetsOn, foodPieces } from '../assets/foodAssets';
 import { oneBlueberry } from '../../ingredients/forms/blueberries';
 import { buildChicken } from '../../ingredients/forms/chicken';
 import { buildPotato } from '../../ingredients/forms/potato';
@@ -1028,6 +1029,11 @@ export function makeElement(part: Part, random: () => number, seed: number): For
 
 function builtElement(part: Part, random: () => number, seed: number): FormPiece[] {
   const { ingredient, form } = part;
+  if (foodAssetsOn()) {
+    // The Blender asset for this part, if it has one; else its coded form below.
+    const asset = foodPieces(part, random, elementLooks(part, false).map((look) => look.role));
+    if (asset) return asset;
+  }
   if (isComponent(ingredient)) return makeComponent(ingredient, form, random);
   const role = elementLooks(part, false)[0].role;
   switch (`${ingredient}:${form}`) {

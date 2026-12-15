@@ -27,6 +27,7 @@ import { RESTING_STATS, bowlWall, restFood, restMeasure, type RestReport } from 
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
+import { dishHerb, foodAssetsOn, foodHerb } from '../assets/foodAssets';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
 /**
@@ -2030,8 +2031,10 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       parts.push(...out);
     };
 
+    // (With the Blender assets on, one kind of herb for the whole dish; undefined off, and the coded leaf.)
+    const herbKind = dishHerb(seed, !!idea.sweet);
     // Herbs last, over everything (never round a glass: they lay on the table as stray dots).
-    for (const [x, z] of idea.ware === 'glass' ? [] : composed.herbs) placeOn([herbLeaf(random)], x, z);
+    for (const [x, z] of idea.ware === 'glass' ? [] : composed.herbs) placeOn(foodHerb(herbKind, random) ?? [herbLeaf(random)], x, z);
 
     // The garnish layer, the last step of every dish (the user, 2026-11-25: "approach dishes in
     // terms of layers ... sprinkle some bits of yellow, golden and white shavings as garnish, then
@@ -2106,7 +2109,10 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const at = pick();
         if (!at) break;
         count1(at[0], at[1]);
-        placeOn([chives ? chive(random) : herbLeaf(random)], at[0], at[1], chives ? { turn: random() * Math.PI * 2 } : { scale: 1.9, turn: random() * Math.PI * 2 });
+        // (A modelled chive piece is six batons in one, so a third as many.)
+        if (chives && foodAssetsOn() && i % 3) continue;
+        const herb = foodHerb(chives ? 'chive' : herbKind, random);
+        placeOn(herb ?? [chives ? chive(random) : herbLeaf(random)], at[0], at[1], chives ? { turn: random() * Math.PI * 2 } : { scale: 1.9, turn: random() * Math.PI * 2 });
       }
       // The library's garnish (the fix list, P1): oil dots and gel beads on the sauce and round the
       // food, microherbs over it.

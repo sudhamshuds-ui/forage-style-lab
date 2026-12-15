@@ -16,6 +16,7 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { composedDish } from '../dishes/compose/build';
+import { foodAssetsOn, preloadFoodAssets, setFoodAssets } from '../dishes/assets/foodAssets';
 import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
@@ -619,6 +620,10 @@ shotCaption.className = 'shot-caption';
 shotWords.append(shotTitle, shotCaption);
 document.querySelector('.kitchen-main')?.append(shotWords);
 const TEST_TOOLS = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, '')).get('test') === '1';
+/** The Blender food assets (?assets=1, off by default); variant=N makes every piece use that variant, for the render checks. */
+const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, ''));
+if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Number(ASSET_LINK.get('variant')) || undefined);
+if (foodAssetsOn()) void preloadFoodAssets();
 
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   testTools: TEST_TOOLS,
@@ -1152,6 +1157,11 @@ async function makeDish(ids: string[], choices: CookChoices, seed: number, attem
   };
   await next();
   stop();
+  // (The assets are read before the dish is planned, so the same link always gives the same dish.)
+  if (foodAssetsOn()) {
+    await preloadFoodAssets();
+    stop();
+  }
   const dish = composedDish(pickDish(ids, choices, seed, { attempt }));
   if (dish.prebuild) {
     const steps = dish.prebuild(SLICE_MS);
