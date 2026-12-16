@@ -2,7 +2,9 @@
  * The locked dishes (docs/forage-specs/golden/manifest.json): the ones the user called finished.
  * Each is cooked again as its board's link cooks it and must be the same to 0.001 cm, piece group by
  * piece group, and in its paint. A dish the user asked one change to leaves out only that group (`free`).
- * WRITE_GOLDEN=1 writes the manifest (done once, from the branch before the final round).
+ * WRITE_GOLDEN=1 adds dishes that are not in the manifest yet (done once a round, from the branch before any
+ * change); it never rewrites one that is. `matte` names the roles that only lost their shine (the polish
+ * round, P5): their paint must be the same in everything else.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
@@ -25,6 +27,7 @@ interface Golden {
   /** Piece groups and roles the user asked to change: left out. */
   free?: string[];
   freePaint?: string[];
+  matte?: string[];
 }
 
 function hash(values: Iterable<number | string>): string {
@@ -65,11 +68,22 @@ beforeAll(async () => {
   RESTING.measure = true;
 }, 60000);
 
+// WRITE_HASHES=<file> writes one hash of every board dish as built (its points and its paint), to tell which rounds a run changed.
+if (process.env.WRITE_HASHES)
+  it('writes the hash of every board dish', () => {
+    const out = Object.fromEntries(boardDishes(read).map((d) => {
+      const { idea, parts, paint } = cookBoard(d);
+      return [d.cell, { title: idea.title, hero: idea.hero ? `${idea.hero.id} ${idea.hero.variant}` : '', built: hash([...points(parts), JSON.stringify(paint)]) }];
+    }));
+    writeFileSync(at(process.env.WRITE_HASHES!), `${JSON.stringify(out, null, 1)}\n`);
+  }, 600000);
+
 describe('golden: the locked dishes', () => {
   const locked = boardDishes(read).filter((d) => d.status.startsWith('LOCK'));
   if (process.env.WRITE_GOLDEN) {
     it('writes the manifest', () => {
-      writeFileSync(at(FILE), `${JSON.stringify(Object.fromEntries(locked.map((d) => [`${d.cell} ${d.dish}`, measure(d)])), null, 1)}\n`);
+      const kept: Record<string, Golden> = JSON.parse(new TextDecoder().decode(read(FILE)));
+      writeFileSync(at(FILE), `${JSON.stringify(Object.fromEntries(locked.map((d) => [`${d.cell} ${d.dish}`, kept[`${d.cell} ${d.dish}`] ?? measure(d)])), null, 1)}\n`);
     }, 600000);
     return;
   }
