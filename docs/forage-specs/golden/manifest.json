@@ -205,7 +205,8 @@
    "plate": "7014a25284808df6"
   },
   "free": [
-   "waffle shell/syrup"
+   "waffle shell/syrup",
+   "waffle pour/syrup"
   ]
  },
  "304:8r2c4 Blueberry, peach and egg waffle": {
@@ -590,6 +591,12 @@
    "cheese",
    "spinach",
    "herbs"
+  ],
+  "freePaint": [
+   "cheeseCrumble",
+   "cheeseGrated",
+   "spinachLeaf",
+   "spinachShred"
   ]
  },
  "304:22r3c4 Strawberry and milk donut": {
@@ -622,7 +629,11 @@
    "strawberry",
    "donut shell/donutDough",
    "donut shell/donutGlaze2",
+   "donut shell/sprinkle",
    "ware"
+  ],
+  "freePaint": [
+   "strawberryHalf"
   ]
  },
  "304:24r1c1 Strawberry and milk donut": {
@@ -655,7 +666,11 @@
    "strawberry",
    "donut shell/donutDough",
    "donut shell/donutGlaze2",
+   "donut shell/sprinkle",
    "ware"
+  ],
+  "freePaint": [
+   "strawberryHalf"
   ]
  },
  "304:24r1c3 Strawberry and milk scones": {
@@ -739,7 +754,8 @@
    "plate": "7014a25284808df6"
   },
   "free": [
-   "panna-cotta shell/coulis"
+   "panna-cotta shell/coulis",
+   "panna-cotta pour/coulis"
   ]
  },
  "304:30r2c3 Butter garlic bread": {

@@ -160,8 +160,8 @@ export function pour(table: Table, o: PourOptions): BufferGeometry {
  * Found by walking the height map out along each angle, so it never floats and never bridges a gap:
  * hollandaise over an egg and its muffin, syrup over a stack, a glaze over a bun.
  */
-export function drape(table: Table, o: { at: [number, number]; reach: (a: number) => number; t?: number; segments?: number; rows?: number; floor?: number }): BufferGeometry {
-  const seg = o.segments ?? 84;
+export function drape(table: Table, o: { at: [number, number]; reach: (a: number) => number; t?: number; segments?: number; rows?: number; floor?: number; wells?: [number, number] }): BufferGeometry {
+  const seg = o.segments ?? 112;
   const rows = o.rows ?? 22;
   const t = o.t ?? 0.22;
   const step = 0.1;
@@ -169,7 +169,7 @@ export function drape(table: Table, o: { at: [number, number]; reach: (a: number
   const ends: number[] = [];
   // (The height at the middle: the mean of a small ring, so one crumb does not lift it.)
   let middle = 0;
-  for (let k = 0; k < 8; k++) middle += table.height(o.at[0] + Math.cos(k) * 0.25, o.at[1] + Math.sin(k) * 0.25) / 8;
+  for (let k = 0; k < 8; k++) middle += Math.max(table.height(o.at[0] + Math.cos(k) * 0.25, o.at[1] + Math.sin(k) * 0.25), o.wells?.[0] ?? -Infinity) / 8;
   for (let j = 0; j < seg; j++) {
     const a = (j / seg) * Math.PI * 2;
     const want = o.reach(a);
@@ -180,7 +180,7 @@ export function drape(table: Table, o: { at: [number, number]; reach: (a: number
       let h = -Infinity;
       // (A thick sauce bridges a crack narrower than itself.)
       for (const d of [-0.12, 0, 0.12]) h = Math.max(h, table.height(o.at[0] + Math.cos(a) * (r + d), o.at[1] + Math.sin(a) * (r + d)));
-      raw.push(Math.max(h, o.floor ?? -Infinity));
+      raw.push(Math.max(h, o.floor ?? -Infinity, o.wells && r < o.wells[1] ? o.wells[0] : -Infinity));
     }
     const line: { r: number; y: number; s: number }[] = [{ r: 0, y: middle, s: 0 }];
     for (let i = 1; i < raw.length; i++) {
@@ -256,11 +256,13 @@ export function tongues(base: number, deep: number, lobes: number, seed: number,
   const list = Array.from({ length: lobes }, (_, k) => {
     const w = Math.abs(Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1;
     const v = Math.abs(Math.sin(seed * 39.346 + k * 11.135) * 24634.6345) % 1;
-    return { a: ((k + 0.25 + w * 0.5) / lobes) * Math.PI * 2, deep: deep * (0.35 + 0.65 * v), wide: (0.15 + 0.09 * w) * width };
+    return { a: ((k + 0.25 + w * 0.5) / lobes) * Math.PI * 2, deep: deep * (0.3 + 0.7 * v), wide: (0.17 + 0.1 * w) * width };
   });
   return (a) => base * (1 + 0.04 * Math.sin(a * 3 + seed)) + list.reduce((s, l) => {
     const d = Math.abs(((((a - l.a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    return Math.max(s, l.deep * Math.exp(-((d / l.wide) ** 2)));
+    // (Round-ended and nearly straight-sided, as a drip is: a bell curve ran to a point, like a star.)
+    const x = d / l.wide;
+    return Math.max(s, x < 1 ? l.deep * (1 - x ** 4) ** 0.8 * (1 - 0.25 * x * x) : 0);
   }, 0);
 }
 

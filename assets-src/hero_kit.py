@@ -614,6 +614,35 @@ def taco_fill(R=5.2, gap=1.15, lean=0.16, over=0.55, seed=2):
     return spun(rows, seg, point, lambda k, a: (0.7 if sin(a) > 0.72 and 2 < k < rows - 2 else 0.2, a / TAU))
 
 
+def glassware(profile, base, t=0.24, shape=None, seg=48, glints=((-2.15, 0.2, 0.12, 0.88), (-1.0, 0.1, 0.3, 0.72))):
+    """
+    Real glass from its outside `profile` (bottom to top): clear walls of true thickness (`glass2`), a
+    thicker foot or base (`glassBase`), a rounded rim (`glassRim2`) and two glints down its side (`glint`).
+    """
+    line = soft(profile, 40)
+    rs, zs = [p[0] for p in line], [p[1] for p in line]
+    r1, z1 = line[-1]
+    at = lambda z: float(np.interp(z, zs, rs))
+    strip = lambda a, w, f0, f1: thick(16, 3, lambda u, v: (lambda z, b: ((at(z) + 0.035) * (shape(b) if shape else 1) * cos(b), (at(z) + 0.035) * (shape(b) if shape else 1) * sin(b), z))(zs[0] + (z1 - zs[0]) * (f0 + (f1 - f0) * u), a + (v - 0.5) * w * (0.3 + 0.7 * sin(pi * (0.06 + 0.88 * u)) ** 0.6)), 0.03, (0.5, 0.5))
+    return ('glass2', tumbler(profile, t, seg, shape)), ('glassBase', base), ('glassRim2', hoop(r1 - t * 0.5, z1 + 0.02, t * 0.62, 0.15, seg + 8, shape)), ('glint', join(*[strip(*g) for g in glints]))
+
+
+def inside_of(profile, t=0.24, gap=0.06):
+    """What `layer` needs to fill a `glassware` glass to its inner wall, never through it."""
+    return t + gap
+
+
+def sunk(r, z=0.0, thick_=0.5):
+    """A glass's heavy round base."""
+    return lathe([(0, z + thick_), (r * 0.9, z + thick_), (r * 0.98, z + thick_ * 0.55), (r * 0.94, z), (r * 0.5, z + 0.02), (0, z + 0.06)], 14, 44)
+
+
+def crumbs(n, r, z, seed=1, size=0.2, dome=0.0):
+    """Nuts, biscuit or sugar bits strewn on a round top."""
+    c = chance(seed)
+    return many(n, lambda i: (lambda f, a: place(blob(size * c.uniform(0.7, 1.3), i, 0.4, rows=4, seg=6), (r * f * cos(a), r * f * sin(a), z + dome * (1 - f * f)), turn=i * 40))(math.sqrt((i + 0.5) / n), i * 2.4 + c.uniform(-0.3, 0.3)))
+
+
 # ---------- a hero's file ----------
 
 class Slot:
@@ -692,14 +721,15 @@ class Hero:
         bpy.data.objects.remove(empty)
         return [(role, mesh) for role, mesh, _ in meshes]
 
-    def variant(self, name, shells, slots=(), turn=0):
-        """`turn` turns the whole of it (degrees), so its telling side faces the camera (-Y)."""
+    def variant(self, name, shells, slots=(), turn=0, like=None):
+        """`turn` turns the whole of it (degrees), so its telling side faces the camera (-Y).
+        `like`: the shells whose box sets its middle, when a part is moved but the rest must stay put."""
         whole = Matrix.Rotation(math.radians(turn), 4, 'Z')
         root = bpy.data.objects.new(name, None)
         bpy.context.scene.collection.objects.link(root)
         low, high = Vector((1e9,) * 3), Vector((-1e9,) * 3)
         shells = [s if isinstance(s, On) else On(s) for s in shells]
-        for s in shells:
+        for s in (like or shells):
             m, k = _pose(s)
             m = whole @ m
             for _, mesh in s.part:

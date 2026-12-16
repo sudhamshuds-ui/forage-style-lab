@@ -83,8 +83,8 @@ How it works now:
 - New slot fields: `mass`, `into` (the model's own `fill` body), `join`, `strew`, `body`. New hero fields: `layers` (contact-plane stack), `pours` (`drape`, `zigzag`, `spiral`, `lines` in `kit/pour.ts`), `seat`, `hide`, `dropped`; a shell group named `side` is set beside the dish.
 - Shots: `kitchen.settled()` in the page tells when a dish has fully settled; reduced motion holds the plate camera.
 
-Done: Step 0, G1 stacks, G2 no cubes (defaults), G3 fillings, G4 vessels (bowls, trays, bento, nachos).
-Next: the rest by family: desserts and glassware (G5, G6), vessels and recognition (G7, G8), salmon and flavour (G9, G10), presentation and drops (G11, G12), then Finish. The Figma boards are pasted once, at the end (the user, 16 Dec).
+Done: Step 0, G1 stacks, G2 no cubes (defaults), G3 fillings, G4 vessels (bowls, trays, bento, nachos), G5 pours, G6 glassware, G10 flavour by colour (cakes, baklava, mochi, milkshake, quiche).
+Next: vessels and recognition (G7, G8), salmon (G9), presentation and drops (G11, G12), the pattern tests (`pattern.qa.test.ts`), then Finish. The Figma boards are pasted once, at the end (the user, 16 Dec).
 
 Decisions:
 - "Strawberry Cream Pancakes" (locked) is the plated stack the user saw; the branch had begun to cook folded crepes for that table, so the world dish no longer takes the hero.

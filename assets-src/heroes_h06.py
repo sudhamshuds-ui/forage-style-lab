@@ -109,8 +109,14 @@ def quiche_pie(h):
     half = A / 2
     side = lambda d, z, name, size: Slot(name, (d * sin(half) - 0.15, -(R / 2) + d * cos(half) - 0.02, z), (size, size, 0.9), turn=90 - math.degrees(half), tip=90)
     cut = [side(d, z, 'inside', 1.9) for d, z in ((4.2, 1.7), (6.2, 1.9), (8.2, 1.6))]
-    h.variant('v01', [On(low), On(egg)], [Slot('filling', (0, 1.6, 3.0), (4.6, 6.2, 1.2))] + cut, turn=-58)
-    fruit = h.part(('fruitFill', place(slab(wedge(R - 0.85), 3.0, 0.35, (0.4, 0.5), 0.5, rings=6, top=lambda x, y: 0.2 * wob(x, y, 0, 6)), (0, 0, 0.5))))
+    # (The final round: what is in it is small, set through the custard and showing at the cut.)
+    body = lambda t, top=None: ('fill', place(slab(wedge(R - 0.84), t, 0.16, side=0.7, rings=3, top=top, uv=lambda x, y, z, u: 0.7 if u > 0.65 and y < R / 2 - 1.2 else 0.2), (0, 0, 0.5)))
+    fill_ = h.part(body(2.5, brown))
+    skin_ = h.part(('gratin', place(slab(wedge(R - 0.95), 0.26, 0.12, (0.4, 0.8), 0.7, rings=7, top=brown), (0, 0.0, 2.98))))
+    h.variant('v01', [On(low), On(fill_), On(skin_)], [Slot('over', (0, 0.8, 3.2), (4.0, 7.4, 1))], turn=-58)
+    c_ = chance(7)
+    lump = lambda i: (lambda s_, d, z: place(blob(c_.uniform(0.5, 0.75), i, 0.1, rows=6, seg=10, stretch=(0.55, 1, 1)), ((d * sin(half) - 0.12) * s_, -(R / 2) + d * cos(half), z), turn=-s_ * math.degrees(half)))(1 if i % 2 else -1, c_.uniform(2.4, R - 1.9), c_.uniform(1.2, 2.9))
+    fruit = h.part(('fruitFill', place(slab(wedge(R - 0.85), 3.0, 0.35, (0.4, 0.5), 0.5, rings=6, top=lambda x, y: 0.2 * wob(x, y, 0, 6)), (0, 0, 0.5))), ('fruitFill2', many(26, lump)))
     strips = []
     for i in range(-3, 4):
         strips.append(((i * 1.75 - 2.6, -7, i * 1.75 + 2.6, 7), 0.0))
@@ -120,7 +126,7 @@ def quiche_pie(h):
         ok = [p for p in pts if inside(p, wedge(R - 0.55))]
         return place(bar(*ok[0], *ok[-1], 0.95, 0.42), (0, 0, dz)) if len(ok) > 8 else None
     lattice = h.part(('pastry', join(*[p for p in (clipped(*s, dz) for s, dz in strips) if p])))
-    h.variant('v02', [On(low), On(fruit), On(lattice, (0, 0, 3.5))], [side(d, z, 'inside', 2.4) for d, z in ((4.4, 2.0), (6.6, 2.1), (8.6, 1.9))] + [Slot('cream', (3.4, -1.6, 0), (3.2, 3.2, 3))], turn=-58)
+    h.variant('v02', [On(low), On(fruit), On(lattice, (0, 0, 3.5))], [Slot('cream', (3.4, -1.6, 0), (3.2, 3.2, 3))], turn=-58)
     r = chance(3)
     bits = []
     while len(bits) < 64:
@@ -128,9 +134,9 @@ def quiche_pie(h):
         if inside((x, y), wedge(R - 1.0)):
             bits.append(place(blob(r.uniform(0.35, 0.62), len(bits), 0.35, rows=4, seg=6), (x, y, r.uniform(3.5, 3.85))))
     crumble = h.part(('crumbs', join(place(slab(wedge(R - 0.9), 0.5, 0.2, (0.8, 0.9), 0.9, rings=4, top=lambda x, y: 0.2 * wob(x * 2, y * 2, 0, 3)), (0, 0, 3.3)), *bits)))
-    h.variant('v03', [On(low), On(fruit), On(crumble)], [side(d, z, 'inside', 2.4) for d, z in ((4.4, 2.0), (6.6, 2.1), (8.6, 1.9))] + [Slot('cream', (3.4, -1.6, 0), (3.2, 3.2, 3))], turn=-58)
-    tall = h.part(('custard', place(slab(wedge(R - 0.85), 3.1, 0.25, (0.35, 0.5), 0.4, rings=6), (0, 0, 0.5))))
-    h.variant('v04', [On(low), On(tall)], [Slot('filling', (0, 1.4, 3.5), (4.6, 6.4, 1.3))] + cut, turn=-58)
+    h.variant('v03', [On(low), On(fruit), On(crumble)], [Slot('cream', (3.4, -1.6, 0), (3.2, 3.2, 3))], turn=-58)
+    tall = h.part(body(3.1))
+    h.variant('v04', [On(low), On(tall)], [Slot('over', (0, 0.8, 3.6), (4.0, 7.4, 1))], turn=-58)
 
 
 run()

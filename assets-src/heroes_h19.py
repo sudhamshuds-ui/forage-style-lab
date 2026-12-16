@@ -61,25 +61,6 @@ def falafel(h):
 
 
 @hero
-def eclair(h):
-    sec = lambda t, a: 1 + 0.03 * cos(a * 5 + t * 3)
-    body = tube([(0, -5.8, 1.5), (0, 0, 1.55), (0, 5.8, 1.5)], lambda t: 1.62 * (1 - 0.06 * (2 * t - 1) ** 6), 26, 20, section=sec, flat=0.95)
-    whole = h.part(('pastry', pressed(body, 0.1)))
-    gl = thick(8, 24, lambda u, v: (lambda a, y: (1.7 * sin(a) * (1 - 0.1 * abs(2 * v - 1) ** 6), y, 1.52 + 1.62 * cos(a) * (1 - 0.14 * abs(2 * v - 1) ** 8)))((u - 0.5) * (2.0 + 0.25 * sin(v * 17)), (v - 0.5) * 12.0), 0.26, (0.5, 0.7))
-    glaze_ = h.part(('glaze', gl))
-    low = h.part(('pastry', pressed(body, 0.1, 1.15)))
-    up = h.part(('pastry', place(pressed(body, 1.3), (0, 0, -1.25))), ('glaze', place(gl, (0, 0, -1.25))))
-    cream_ = h.part(('cream', tube([(0.55 * (1 if i % 2 else -1), -5.2 + i * 0.75, 1.75 + 0.12 * (i % 2)) for i in range(15)], 0.95, 60, 12, section=lambda t, a: 1 + 0.13 * cos(a * 5))))
-    filled_ = lambda x, y, t: [On(low, (x, y, 0), turn=t), On(cream_, (x, y, 0), turn=t), On(up, (x, y, 2.5), turn=t)]
-    plain_ = lambda x, y, t, z=0.0: [On(whole, (x, y, z), turn=t), On(glaze_, (x, y, z), turn=t)]
-    top = lambda x, y, t, z=3.2: [Slot('row', (x, y, z), (2.4, 9.4, 1.2), turn=t)]
-    h.variant('v01', plain_(-4.2, 1.4, 60) + plain_(0.2, 0, 60) + plain_(4.6, -1.4, 60), top(-4.2, 1.4, 60) + top(0.2, 0, 60) + top(4.6, -1.4, 60))
-    h.variant('v02', filled_(0, 0, 66), top(0, 0, 66, 4.5) + FRUIT(5.6, -4.4))
-    h.variant('v03', plain_(-1.8, 1.4, 70) + plain_(1.8, -1.6, 70) + plain_(0, 0, 70, 2.75), top(0, 0, 70, 6.0))
-    h.variant('v04', filled_(-0.6, 1.4, 78), top(-0.6, 1.4, 78, 4.5) + FRUIT(0.4, -4.2, 8, 3.6))
-
-
-@hero
 def deviled_eggs(h):
     ov = lambda a: 1 + 0.24 * max(0, sin(a)) ** 1.4
     white = lathe([(0, 0), (1.0, 0.04), (1.75, 0.75), (1.98, 1.6), (1.9, 1.74), (1.4, 1.68), (1.1, 1.3), (0, 1.1)], 18, 32, shape=ov)
@@ -264,7 +245,8 @@ def donut(h):
     one = h.part(('donutDough', dough), ('donutGlaze', glz()), ('sprinkle', sprinkles))
     two = h.part(('donutDough', dough), ('donutGlaze2', glz()), ('sprinkle', sprinkles))
     fr = lambda x, y, z, w=3.4: [Slot('fruit', (x, y, z), (w, w, 1.4))]
-    h.variant('v01', [On(two, (0.6, 3.6, 0), turn=70), On(one, (0, -1.8, 3.9), turn=8, tip=50)], fr(0.6, 5.2, 3.1, 3.6) + [Slot('beside', (7.6, -2.8, 0), (4.4, 4.4, 1.8))])
+    was = [On(two, (0.6, 3.6, 0), turn=70), On(one, (0, -1.8, 3.9), turn=8, tip=50)]
+    h.variant('v01', [On(two, (8.3, 2.6, 0), turn=70), was[1]], like=was)
     h.variant('v02', [On(one, (-0.2, 0.2, 0)), On(two, (0.3, -0.1, 3.0), turn=70), On(one, (0, 0.2, 6.0), turn=140)], fr(0, -3.2, 9.1) + [Slot('beside', (7.4, -2.8, 0), (4.4, 4.4, 1.8))])
     def bite(part):
         p, f, u = part
@@ -371,27 +353,15 @@ def charred_broccoli(h):
 def toffee_apple(h):
     prof = [(0, 5.9), (0.8, 6.0), (1.5, 6.7), (2.8, 6.9), (3.9, 5.8), (4.1, 4.0), (3.5, 1.9), (2.3, 0.75), (0.9, 0.75), (0, 1.0)]
     lob = lambda a: 1 + 0.025 * cos(a * 5)
-    pool_ = slab(oval(3.4, 3.2, 40, rough=0.1, seed=3), 0.75, 0.3, side=0.7, rings=4)
-    stick = tube([(0, 0, 5.4), (0.1, 0, 9.0), (0.15, 0, 12.6)], 0.36, 12, 10)
-    one = h.part(('shell', join(lathe(prof, 34, 44, shape=lob), pool_)), ('wood', stick))
-    dots = h.part(('nuts', many(40, lambda i: (lambda a, z, r: place(blob(0.24, i, 0.3, rows=4, seg=6), (r * cos(a), r * sin(a), z)))(i * 2.4, 0.9 + 2.4 * (i / 40), float(np.interp(0.9 + 2.4 * (i / 40), [0.75, 1.9, 4.0], [2.5, 3.6, 4.2]))))))
-    fr = [Slot('topping', (7.0, -2.6, 0), (4.4, 4.2, 1.8))]
-    h.variant('v01', [On(one), On(dots)], fr)
-    h.variant('v02', [On(one, (-4.6, 1.2, 0)), On(dots, (-4.6, 1.2, 0)), On(one, (4.4, -0.4, 0), turn=40)], [Slot('topping', (0, -5.0, 0), (4.6, 3.4, 1.8))])
-    def bite(part, grow=0.0):
-        p, f, u = part
-        out = []
-        for x, y, z in p:
-            d = Vector((x - 3.0, y + 3.2, z - 4.4))
-            l = d.length
-            if l < 2.7:
-                x, y, z = tuple(Vector((x, y, z)) + Vector((-0.55, 0.62, 0.05)) * (2.7 - l) * 0.95)
-            out.append((x, y, z))
-        return out, f, u
-    flesh = h.part(('meatPale', place(blob(2.5, 3, 0.05, rows=12, seg=20, stretch=(0.95, 0.6, 0.95)), (1.35, -1.5, 4.35), turn=42)))
-    h.variant('v03', [On(h.part(('shell', join(bite(lathe(prof, 40, 60, shape=lob)), pool_)), ('wood', stick))), On(flesh)], fr)
-    cut_ = h.part(('meatPale', slab(oval(3.4, 3.3, 40), 1.5, 0.3, (0.2, 0.4), 0.5, rings=4)), ('shell', join(hoop_of([(3.3, 0.05), (3.75, 0.1), (3.85, 0.75), (3.75, 1.45), (3.3, 1.5), (3.35, 0.75)], 44), place(slab(oval(3.0, 2.4, 40, rough=0.2, seed=5), 0.3, 0.14, side=0.7, rings=4), (0, 0.6, 1.4)))), ('pips', many(5, lambda i: place(blob(0.22, 1, 0, rows=4, seg=6, stretch=(0.7, 1.3, 0.5)), (0.7 * cos(i * TAU / 5), 0.7 * sin(i * TAU / 5), 1.56), turn=i * 72 - 90))), ('wood', tube([(0, -3.2, 0.75), (0, -7.8, 0.75)], 0.34, 8, 9, smoothly=False)))
-    h.variant('v04', [On(cut_, (-5.6, 1.6, 0), turn=-24), On(cut_, (0, 2.4, 0), turn=0), On(cut_, (5.6, 1.6, 0), turn=24)], [Slot('topping', (0.1, 7.4, 0), (6, 3, 1.8))])
+    line = soft(prof[2:8], 40)
+    at = lambda t: line[int(round(t * (len(line) - 1)))]
+    # Set toffee: thick and even, a skirt where it ran and set, hard bright reflections bent round it.
+    pool_ = slab(oval(3.7, 3.5, 48, rough=0.09, seed=3), 0.6, 0.28, side=0.7, rings=5, top=lambda x, y: 0.25 * smooth(3.2, 2.0, math.hypot(x, y)))
+    shine = lambda a0, w, t0, t1: thick(14, 4, lambda u, v: (lambda p, a: ((p[0] + 0.05) * lob(a) * cos(a), (p[0] + 0.05) * lob(a) * sin(a), p[1] + 0.03))(at(t0 + (t1 - t0) * u), a0 + (v - 0.5) * w * sin(pi * (0.08 + 0.84 * u)) ** 0.5), 0.04, (0.5, 0.5))
+    stick = tube([(0, 0, 5.4), (0.1, 0, 8.4), (0.15, 0, 11.4)], 0.34, 12, 10)
+    one = h.part(('toffeeGlass', join(lathe(prof, 40, 56, shape=lob), pool_)), ('toffeeShine', join(shine(-2.25, 0.34, 0.12, 0.62), shine(-1.78, 0.1, 0.16, 0.5), shine(-0.75, 0.16, 0.34, 0.72))), ('wood', stick))
+    h.variant('v01', [On(one)])
+    h.variant('v02', [On(one, (-4.7, 0.8, 0)), On(one, (4.6, -0.6, 0), turn=12)])
 
 
 run()

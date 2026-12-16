@@ -114,6 +114,8 @@ export interface HeroSpec {
   seat?: boolean;
   /** Shell parts (roles or groups) left out, in these variants or in all (a sauce that is now poured). */
   hide?: Record<string, string[] | true>;
+  /** Shell sauces now poured instead, in these variants: what lies on them stays where it was, they are not drawn. */
+  ghost?: Record<string, string[]>;
   /** Changes to a shell part's look (heroLooks.ts has each role's own). */
   looks?: Record<string, Partial<RoleLook>>;
   /** Variants cut through the middle and opened to the camera, the layers showing. */
@@ -134,8 +136,14 @@ export interface HeroSpec {
 /** A sauce poured over a hero (kit/pour.ts: `drape` and `drizzle`). */
 export interface HeroPour {
   role: string;
-  /** `drape` runs down over what is under it; `zigzag`, `spiral` and `lines` are thin ribbons. */
-  kind: 'drape' | 'zigzag' | 'spiral' | 'lines';
+  /** `drape` runs down over what is under it; `zigzag`, `spiral` and `lines` are thin ribbons; a `pool` lies flat under the food. */
+  kind: 'drape' | 'pool' | 'zigzag' | 'spiral' | 'lines';
+  /** Poured before the toppings went on: only the shell is under it. */
+  under?: boolean;
+  /** Scaled with its slot (6 cm across is its own size): a small roll takes a small pour. */
+  fit?: boolean;
+  /** Wells (a waffle's, a spiral's) are filled up to this height (cm, from the slot) within this far of the middle. */
+  wells?: [number, number];
   /** Poured on each of these: a slot, an ingredient or a shell group (`~egg`); the whole dish unless said. */
   over?: string;
   /** Only there when one of these slots or ids is. */

@@ -15,27 +15,6 @@ def cake(seed, r=6.3, t=1.75):
 
 
 @hero
-def pancake_stack(h):
-    a, b = h.part(*cake(1)), h.part(*cake(3, 6.1, 1.65))
-    pat = h.part(('butterPat', place(bent(slab(oval(1.35, 1.25, 28, 5), 0.75, 0.2, side=0.6), lambda x, y, z: (x, y, z - 0.05 * x)), (0, 0, 0))), ('syrup', place(slab(oval(2.3, 2.1, 36, rough=0.1), 0.18, 0.08, side=0.6), (0, 0, -0.06))))
-    H = lambda n: n * 1.68
-    over = lambda top, deep, seed: coat([(0, top + 0.12), (3, top + 0.1), (5.4, top + 0.0), (6.1, top - 0.35), (6.38, top - 0.9), (6.36, top - 2), (6.36, top - 4.6), (6.36, top - 7)], lambda t: 4.6 + deep * max(0, 0.6 * sin(t * 4 + seed) + 0.55 * sin(t * 7 + seed * 2)) ** 1.3, 0.16, 64, 16, bead=0.9)
-    def stack(n, seed):
-        c = chance(seed)
-        return [On(a if i % 2 == 0 else b, (c.uniform(-0.25, 0.25), c.uniform(-0.25, 0.25), H(i)), turn=c.uniform(0, 360)) for i in range(n)]
-    tops = lambda z: [Slot('fruit', (-1.5, -0.8, z), (6.4, 6.8, 2)), Slot('butter', (2.4, 2.0, z), (2, 2, 1)), Slot('cream', (3.3, -1.3, z), (3, 3, 2.8)), Slot('savoury', (-0.6, -0.4, z), (8.6, 7.6, 2.2))]
-    h.variant('v01', stack(3, 1) + [On(h.part(('syrup', over(H(3), 3.4, 1.0)))), On(pat, (2.4, 2.0, H(3) + 0.3), turn=20)], tops(H(3) + 0.2))
-    h.variant('v02', stack(5, 2) + [On(h.part(('syrup', over(H(5), 4.6, 2.2)))), On(pat, (2.4, 2.0, H(5) + 0.3), turn=50)], tops(H(5) + 0.2))
-    # Shingled: each leaning on the last.
-    lean = [On(a, (-4.6, 0, 0.0), roll=0), On(b, (-0.9, 0.2, 0.95), roll=-13, turn=0), On(a, (2.9, -0.1, 1.5), roll=-16)]
-    pour = h.part(('syrup', place(slab(oval(6.6, 2.3, 48, rough=0.16, seed=3), 0.2, 0.09, side=0.6, rings=6), (0, 0, 0))))
-    h.variant('v03', lean + [On(pour, (-0.6, -0.4, 3.0), roll=-7), On(pat, (-0.3, 0.6, 3.1), roll=-10)], [Slot('fruit', (-5.0, -0.8, 1.9), (6, 7, 2)), Slot('butter', (0, 1, 3), (2, 2, 1)), Slot('cream', (4.2, 1.2, 3.8), (3, 3, 2.6)), Slot('savoury', (-5, -0.6, 1.9), (6, 8, 2))])
-    fold = lambda s: thick(12, 12, lambda u, v: (lambda r, t: (r * sin(t), r * cos(t) - 5.5, 0.35 + 0.28 * sin(v * 3 * pi) * u + 0.2 * wob(u * 3, v * 3, 0, s)))(0.2 + 10.5 * u, (v - 0.5) * 1.15), 0.34, (0.95, 0.6))
-    tri = h.part(('pancakeTop', fold(2)))
-    h.variant('v04', [On(tri, (-3.4, 1.5, 0), turn=38), On(tri, (0.2, 0, 0.55), turn=6), On(tri, (3.8, -1.2, 1.0), turn=-26), On(pat, (0.4, 1.4, 1.7), turn=20)], [Slot('fruit', (0.4, -2.8, 1.5), (8.5, 5, 2)), Slot('butter', (0, 1, 2), (2, 2, 1)), Slot('cream', (4.6, 1.5, 1.8), (3, 3, 2.8)), Slot('savoury', (0.4, -2.4, 1.5), (9, 6, 2))])
-
-
-@hero
 def fruit_tart(h):
     def case(r, hh, n, shape=None, seg=96):
         fl = fluted(n, 0.02)

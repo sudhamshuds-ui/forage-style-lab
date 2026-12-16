@@ -209,6 +209,19 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   straw: plain('red'),
   glass: plain('glass', true),
   ice: plain('ice', true),
+  // (Real glass: clear walls with a breath of aqua, a thicker base, a bright rim and two glints.)
+  glass2: plain('glass-rim', true),
+  glassBase: plain('glass-rim', true),
+  glassRim2: plain('glass', true),
+  glint: plain('glass-glint', true),
+  // (Set toffee: deep amber-red glass.)
+  toffeeGlass: { family: 'lacquer', skin: { ...SAUCE_SKIN, amount: 0.08 }, glossy: true },
+  toffeeShine: plain('glass-glint', true),
+  mochiFill: soft('drink-pink', 0.3),
+  specks: plain('crimson'),
+  swirlCake: { family: 'drink-pink', skin: { ...FLESH_SKIN, pale: '#fff0f0', green: '#f09aa8', amount: 0.5 } },
+  coconutFlake: plain('milk'),
+  chia: plain('ink'),
 };
 
 /** What the knife shows where it goes through a shell part: bread's crumb, pastry's layers; else its own paint. */

@@ -858,6 +858,21 @@ let mode: Mode = 'table';
 let parked: Item[] = [];
 /** The dish, built ahead in the background like the tray's ingredients. */
 let dishItem: Item | null = null;
+/** Shot mode only: a tall dish (a sundae, an ice lolly) is backed off until its top is in the picture. */
+function fitShot(): void {
+  if (!dishItem) return;
+  framed.updateMatrixWorld(true);
+  const points = outlinePoints(dishItem.subject.group, 400, (mesh) => !isProp(mesh)).map((p) => new Vector3().copy(p));
+  if (!points.length) return;
+  const from = stage.camera.position.clone().sub(stage.controls.target);
+  for (let k = 1; k < 1.6 && from.length() * k < 10.8; k += 0.03) {
+    stage.camera.position.copy(stage.controls.target).addScaledVector(from, k);
+    stage.controls.update();
+    stage.camera.updateMatrixWorld();
+    if (Math.max(...points.map((p) => p.clone().project(stage.camera).y)) < 0.97) break;
+  }
+  stage.invalidate();
+}
 
 const pageTitle = document.getElementById('page-title') as HTMLElement;
 const dishText = document.getElementById('dish-text') as HTMLElement;
@@ -1066,7 +1081,10 @@ function cook(choices: CookChoices, fixedAttempt?: number): void {
     () => {
       cooking = false;
       cookPanel.setBusy(false);
-      if (words) return setMode('dish');
+      if (words) {
+        if (SHOT) fitShot();
+        return setMode('dish');
+      }
       parked = [];
       setMode('table');
       cookPanel.showError('That dish did not come together. Try Cook again.');

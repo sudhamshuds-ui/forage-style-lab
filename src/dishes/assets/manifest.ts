@@ -166,6 +166,7 @@ export const FOOD_ASSETS: AssetFamily[] = [
       '*:grain': { variants: ['v15'], roleMap: { bit: 0 }, turn: 180 },
       '*:guac': { variants: ['v16', 'v17'], roleMap: { bit: 0 }, turn: 180 },
       '*:curd': { variants: ['v16', 'v17'], roleMap: { bit: 0 }, turn: 180 },
+      '*:morsel': { variants: ['v16', 'v17'], roleMap: { bit: 0 }, turn: 180 },
       '*:tip': { variants: ['v18', 'v19'], roleMap: { bit: 0 }, turn: 180 },
       '*:sliced': { variants: ['v20', 'v21'], roleMap: { bit: 0 }, turn: 180 },
       '*:flat': { variants: ['v22'], roleMap: { bit: 0 }, turn: 180 },

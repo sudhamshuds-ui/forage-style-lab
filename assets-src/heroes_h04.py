@@ -42,8 +42,8 @@ def waffle(h):
     pat = h.part(('butterPat', bent(slab(oval(1.25, 1.15, 28, 5), 0.7, 0.2, side=0.6), lambda x, y, z: (x, y, z - 0.05 * x))))
     pool_ = lambda r, sy: h.part(('syrup', join(place(slab(oval(r, r * sy, 44, rough=0.14, seed=4), 0.16, 0.07, side=0.6, rings=4), (0, 0, 1.66)), *[tube([(r * 0.8 * cos(a), r * sy * 0.8 * sin(a), 1.74), (e * cos(a), e * sin(a), 1.7), ((e + 0.28) * cos(a), (e + 0.28) * sin(a), 1.2), ((e + 0.3) * cos(a), (e + 0.3) * sin(a), 0.5)], lambda t: 0.3 + 0.12 * t, 12, 8, flat=0.7) for a, e in ((-1.9, R - 0.1), (-0.9, R - 0.1))] if sy == 1 else [place(slab(oval(r * 0.5, r * 0.3, 24, rough=0.2, seed=2), 0.14, 0.06, side=0.6), (2, -2.4, 1.66))])))
     s = lambda x, y, z, k=1.0: [Slot('fruit', (x - 1.2, y - 0.8, z), (7.4 * k, 7.0 * k, 2)), Slot('cream', (x + 3.4, y + 1.2, z), (3.1, 3.1, 2.8)), Slot('savoury', (x - 0.6, y - 0.3, z), (7.5 * k, 8 * k, 2))]
-    h.variant('v01', [On(round_), On(pool_(4.4, 1)), On(pat, (2.2, 2.6, 1.8), turn=20)], s(0, 0, 1.75))
-    h.variant('v02', [On(square), On(pool_(4.2, 0.8)), On(pat, (2.4, 2.2, 1.8), turn=20)], s(0, 0, 1.75), turn=14)
+    h.variant('v01', [On(round_), On(pool_(4.4, 1)), On(pat, (2.2, 2.6, 1.8), turn=20)], s(0, 0, 1.75) + [Slot('pour', (0, 0, 1.75), (6, 6, 1))])
+    h.variant('v02', [On(square), On(pool_(4.2, 0.8)), On(pat, (2.4, 2.2, 1.8), turn=20)], s(0, 0, 1.75) + [Slot('pour', (0, 0, 1.75), (6, 6, 1))], turn=14)
     h.variant('v03', [On(square), On(square, (0.8, 0.5, 1.75), turn=34), On(pool_(4.2, 0.8), (0.8, 0.5, 1.75), turn=34), On(pat, (2.4, 2.4, 3.6), turn=20)], s(0.5, 0.3, 3.5))
     cutter = lambda x, y: math.hypot(x, y) < R - 0.25 and y > 0.2
     halfway = h.part(('waffle', join(grid(cutter, R, 1.8), place(slab(rounded([(R * cos(a), R * sin(a)) for a in np.linspace(0, pi, 24)], 0.3, 56), 1.0, 0.3, (0.6, 0.8), 0.95, rings=2), (0, 0, 0)), tube([((R - 0.15) * cos(a), (R - 0.15) * sin(a), 0.9) for a in np.linspace(0.02, pi - 0.02, 20)], 0.62, 30, 8, flat=1.3))))

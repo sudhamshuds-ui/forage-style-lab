@@ -12,56 +12,6 @@ def runs(r, z, seed, deep=2.4):
 
 
 @hero
-def sundae(h):
-    ball = h.part(('scoop', scoop(2.5, 2)))
-    ball2 = h.part(('scoop2', scoop(2.4, 5)))
-    sauce_ = h.part(('sauce', runs(2.62, 4.75, 1.3)))
-    tulip = [(1.2, 2.8), (2.4, 4.2), (3.1, 6.6), (3.5, 9.2), (4.5, 11.2)]
-    glass_ = h.part(('glass', join(foot(), tumbler(tulip))))
-    inside_ = h.part(('scoop', layer(tulip, 3.3, 7.4, 0.2, 2)), ('sauce', layer(tulip, 7.3, 8.1, 0.2, 3)), ('scoop2', layer(tulip, 8.0, 10.2, 0.25, 5)))
-    crown = h.part(('cream', swirl(1.5, 2.3)))
-    top = lambda x, y, z, r=1.0: [Slot('fruit', (x - 0.2, y - 0.6, z), (5.0 * r, 4.4 * r, 2)), Slot('rim', (x + 3.9, y - 0.9, z - 3.6), (3.8, 3.8, 1), turn=0, tip=78)]
-    h.variant('v01', [On(glass_), On(inside_), On(ball, (-1.7, 0.4, 9.6)), On(ball2, (1.8, -0.3, 9.4)), On(ball, (0, 0.5, 12.4)), On(sauce_, (0, 0.5, 12.4))], top(0, 0.5, 17.0, 0.8))
-    tall = [(1.5, 2.6), (2.3, 4.0), (2.8, 8.0), (3.3, 13.0), (3.7, 14.2)]
-    h.variant('v02', [On(h.part(('glass', join(foot(3.2, 0.6, 2.3), tumbler(tall))))), On(h.part(('scoop', layer(tall, 3.1, 6.2, 0.2, 2)), ('sauce', layer(tall, 6.1, 7.1, 0.2, 4)), ('scoop2', layer(tall, 7.0, 10.0, 0.2, 5)), ('cream', layer(tall, 9.9, 12.4, 0.2, 7)))), On(ball, (0, 0, 11.9)), On(sauce_, (0, 0, 11.9))], top(0, 0, 16.4, 0.8))
-    coupe = [(0.8, 4.3), (3.0, 4.9), (4.9, 6.4), (5.6, 8.2)]
-    h.variant('v03', [On(h.part(('glass', join(foot(3.3, 0.45, 4.2), tumbler(coupe))))), On(ball, (-2.0, 0.7, 5.6)), On(ball2, (2.1, 0.6, 5.6)), On(ball, (0.1, -1.7, 5.8)), On(sauce_, (0.1, -1.7, 5.8)), On(crown, (0.2, 1.0, 9.4))], [Slot('fruit', (0.1, -0.7, 10.2), (5.6, 4.4, 2)), Slot('rim', (4.4, -2.0, 7.4), (3.8, 3.8, 1), turn=10, tip=70)])
-    boat = boxy(1, 0.36, 2.6)
-    dish = h.part(('dish', lathe([(0, 0), (4, 0), (6.4, 0.2), (8.4, 1.6), (9.4, 3.2), (9.3, 3.4), (9.0, 3.2), (8.0, 1.8), (6.0, 0.7), (0, 0.6)], 30, 64, shape=boat)))
-    h.variant('v04', [On(dish), On(ball, (-4.4, 0, 0.9)), On(ball2, (0, 0, 0.8)), On(ball, (4.4, 0, 0.9)), On(sauce_, (-4.4, 0, 0.9)), On(sauce_, (4.4, 0, 0.9), turn=120), On(crown, (0, 0, 5.2))], [Slot('fruit', (0, -1.9, 3.2), (14, 2.6, 2)), Slot('rim', (7.4, -0.4, 3.0), (3.4, 3.4, 1), turn=10, tip=60)])
-
-
-@hero
-def parfait(h):
-    def glassful(profile, floor, bands, stem=None, seed=1):
-        """`bands`: (role, top) from the floor up."""
-        shells = [('glass', join(stem, tumbler(profile)) if stem else tumbler(profile))]
-        z = floor
-        by = {}
-        for i, (role, top) in enumerate(bands):
-            for j, r in enumerate(role.split('|')):
-                by.setdefault(r, []).append(layer(profile, z - 0.06 - j * 0.01, top - j * 0.013, 0.14, seed + i * 2 + j, inset_=0.2 + j * 0.011))
-            z = top
-        return h.part(*shells), h.part(*[(r, join(*ls)) for r, ls in by.items()])
-    ring = lambda x, y, z, r: Slot('band', (x, y, z), (r * 2, r * 2, 1.4))
-    tall = [(2.6, 0.5), (2.75, 3), (3.1, 10), (3.5, 14.5)]
-    crown = h.part(('cream', place(heap(3.0, 1.5, 3, 0.2, 36, 9), (0, 0, 0))))
-    g, f = glassful(tall, 0.85, [('cream', 2.9), ('fruitFill', 4.9), ('biscuit|cream2', 6.1), ('cream', 8.2), ('fruitFill', 10.2), ('cream', 12.9)], lathe([(0, 0.7), (2.5, 0.7), (2.7, 0.5), (2.6, 0), (0, 0)], seg=32, smoothly=False))
-    h.variant('v01', [On(g), On(f), On(crown, (0, 0, 12.7))], [ring(0, 0, 3.2, 2.5), ring(0, 0, 8.5, 2.7), Slot('fruit', (0, 0, 14.0), (4.6, 4.6, 2))])
-    wide = [(3.6, 0.5), (4.0, 2.5), (4.6, 6.5), (4.9, 8.6)]
-    g2, f2 = glassful(wide, 0.85, [('cream', 2.4), ('fruitFill', 3.8), ('biscuit|cream2', 4.8), ('cream', 7.2)], lathe([(0, 0.7), (3.5, 0.7), (3.7, 0.5), (3.6, 0), (0, 0)], seg=32, smoothly=False))
-    h.variant('v02', [On(g2), On(f2), On(crown, (0, 0, 7.0), scale=(1.45, 1.45, 1))], [ring(0, 0, 2.5, 3.7), Slot('fruit', (0, 0, 8.3), (6.8, 6.8, 2))])
-    jar = [(3.5, 0.4), (3.8, 1.2), (3.85, 8.0), (3.3, 9.2), (3.35, 10.6)]
-    g3, f3 = glassful(jar, 0.9, [('cream', 2.8), ('fruitFill', 4.6), ('biscuit|cream2', 5.7), ('cream', 7.6), ('fruitFill', 8.8)], lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False))
-    lid = h.part(('steel', lathe([(0, 0.9), (3.4, 0.9), (3.7, 0.7), (3.7, 0.1), (3.4, 0), (0, 0)], seg=40, smoothly=False)))
-    h.variant('v03', [On(g3), On(f3), On(crown, (0, 0, 8.7), scale=(1.0, 1.0, 1)), On(lid, (6.9, -2.2, 0))], [ring(0, 0, 3.0, 3.4), Slot('fruit', (0, 0, 10.0), (4.8, 4.8, 2))])
-    mini = [(1.9, 0.4), (2.1, 2), (2.5, 6.0), (2.7, 7.4)]
-    g4, f4 = glassful(mini, 0.7, [('cream', 2.1), ('fruitFill', 3.4), ('biscuit|cream2', 4.1), ('cream', 6.2)], lathe([(0, 0.6), (1.85, 0.6), (2.0, 0.4), (1.9, 0), (0, 0)], seg=32, smoothly=False))
-    at = [(-5.4, 0.8), (0, -0.8), (5.4, 0.8)]
-    h.variant('v04', [On(p, (x, y, 0)) for x, y in at for p in (g4, f4)] + [On(crown, (x, y, 6.0), scale=(0.78, 0.78, 0.9)) for x, y in at], [Slot('fruit', (x, y, 7.0), (3.6, 3.6, 2)) for x, y in at])
-
-
-@hero
 def baked_fruit(h):
     wrinkle = lambda x, y, z: 0.09 * sin(math.atan2(y, x) * 11 + z * 0.8) * smooth(6.6, 3, z) + 0.06 * wob(x * 1.5, y * 1.5, z * 1.5, 3)
     puddle = lambda r, seed: ('caramel', slab(oval(r, r * 0.8, 52, rough=0.12, seed=seed), 0.26, 0.12, side=0.8, rings=5))

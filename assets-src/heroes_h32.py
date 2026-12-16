@@ -71,7 +71,7 @@ def panna_cotta(h):
     pool_ = h.part(('coulis', join(slab(oval(7.2, 6.4, 56, rough=0.14, seed=3), 0.26, 0.12, side=0.7, rings=5), place(slab(oval(0.8, 0.7, 20), 0.2, 0.08, side=0.7, rings=2), (7.8, -2.6, 0)))))
     cap = h.part(('coulis', coat([(0, 5.45), (1.8, 5.4), (2.95, 5.05), (3.28, 4.3), (3.8, 2.0), (4.1, 0.4)], drips(2.6, 3.0, 1.4, 6), 0.14, 60, 13)))
     top = lambda x, y, z, w=3.6: [Slot('fruit', (x, y, z), (w, w, 1.6))]
-    h.variant('v01', [On(pool_), On(dome, (0, 0.6, 0.1)), On(cap, (0, 0.6, 0.1))], top(0, 0.5, 5.7) + [Slot('beside', (3.8, -4.0, 0.2), (4.4, 3.2, 1.6))])
+    h.variant('v01', [On(pool_), On(dome, (0, 0.6, 0.1)), On(cap, (0, 0.6, 0.1))], top(0, 0.5, 5.7) + [Slot('beside', (3.8, -4.0, 0.2), (4.4, 3.2, 1.6)), Slot('pour', (0, 0.6, 5.4), (6, 6, 1)), Slot('pool', (0, 0, 0), (14.2, 12.6, 1))])
     tum = [(3.0, 0.5), (3.3, 2), (3.8, 6.6), (4.0, 8.4)]
     h.variant('v02', [On(h.part(('glass', join(lathe([(0, 0.7), (2.9, 0.7), (3.1, 0.4), (2.9, 0), (0, 0)], seg=32, smoothly=False), tumbler(tum))), ('pannacotta', layer(tum, 0.85, 5.6, 0.06, 2)), ('coulis', layer(tum, 5.5, 6.8, 0.1, 3))))], top(0, 0, 6.9, 5.0) + [Slot('beside', (6.6, -2.6, 0), (4, 4, 1.6))])
     sp = [(-5.6, 1.2), (0.2, -0.8), (6.0, 1.2)]
@@ -270,37 +270,18 @@ def lemon_meringue(h):
     wall = thick(8, 34, lambda u, v: (lambda a, o: ((R - 0.45 + o) * sin(a), (R - 0.45 + o) * cos(a) - R / 2, 0.15 + 3.4 * u))((v - 0.5) * A * 0.985, 0.35 * u + (0.5 + flutes(v)) * smooth(0.72, 1, u)), 0.7, (0.9, 1.0))
     crust = h.part(('pastry', join(slab(w(R - 0.35, 0.2), 0.6, 0.22, (0.9, 0.95), 0.6, rings=2), wall)))
     curd = h.part(('lemonCurd', place(slab(w(R - 0.85), 2.5, 0.2, (0.4, 0.5), 0.5, rings=4), (0, 0, 0.5))))
-    def peak(r, hh, seed):
-        s = chance(seed)
-        lean = s.uniform(-0.5, 0.5)
-        body = bent(lathe([(0, hh), (0.12 * r, hh * 0.92), (0.34 * r, hh * 0.66), (0.8 * r, hh * 0.34), (1.0 * r, hh * 0.12), (0.95 * r, 0), (0, 0)], 14, 16, bump=lambda x, y, z: 0.06 * wob(x * 2, y * 2, z * 2, seed)), lambda x, y, z: (x + lean * (z / hh) ** 3, y + 0.2 * (z / hh) ** 3, z))
-        tip = bent(lathe([(0, hh * 1.015), (0.15 * r, hh * 0.93), (0.36 * r, hh * 0.69), (0.3 * r, hh * 0.66), (0, hh * 0.7)], 8, 14), lambda x, y, z: (x + lean * (z / hh) ** 3, y + 0.2 * (z / hh) ** 3, z))
-        return body, tip
-    peaks_ = []
-    for i in range(3):
-        b_, t_ = peak(1.2, 2.7 + 0.3 * i, i + 1)
-        peaks_.append(h.part(('meringue', b_), ('toasted', t_)))
-    def field(inside_, n, z, step=1.75, dx=0, dy=0):
-        out = []
-        for i in range(-n, n + 1):
-            for j in range(-n, n + 1):
-                x, y = (i + 0.5 * (j % 2)) * step, j * step * 0.87
-                if inside_(x, y):
-                    k = len(out)
-                    out.append(On(peaks_[k % 3], (x + dx, y + dy, z), turn=k * 67))
-        return out
-    inw = lambda x, y: inside((x, y), w(R - 1.1))
-    cloud = h.part(('meringue', place(slab(w(R - 0.75), 1.2, 0.45, side=0.6, rings=3), (0, 0, 2.9))))
+    # Meringue spread thick with a spoon: soft waves and curls, toasted along their tops. (No piped cones.)
+    wave_ = lambda x, y, q=0.0: 0.55 * sin(x * 1.5 + 1.1 * sin(y * 0.9 + q)) + 0.42 * sin(y * 1.7 + 0.9 * sin(x * 1.2 + q)) + 0.16 * wob(x * 2, y * 2, 0, 3)
+    def cloud_(outline, t, dome, mid=(0.0, 0.0), reach=5.0, rings=13):
+        top = lambda x, y: dome * max(0.0, 1 - (math.hypot(x - mid[0], y - mid[1]) / reach) ** 2) + 0.62 * wave_(x, y)
+        return ('meringue', slab(outline, t, 0.55, (0.3, 0.35), 0.4, rings=rings, top=top)), ('toasted', many(1, lambda _: bent(slab([(x * 0.9 + mid[0] * 0.1, y * 0.9 + mid[1] * 0.1) for x, y in outline], 0.34, 0.1, (0.6, 0.8), 0.9, rings=rings, top=top), lambda x, y, z: (x, y, t - 0.5 + z + 0.34 * smooth(0.15, 0.8, wave_(x, y))))))
     C = lambda x, y: [Slot('citrus', (x, y, 0), (4.4, 4.4, 2))]
-    h.variant('v01', [On(crust), On(curd), On(cloud)] + field(inw, 5, 3.6), C(4.4, -3.6), turn=-58)
+    pile_ = h.part(*cloud_(sector(R - 0.7, A, 60, 0.4), 1.9, 1.5, (0, 1.4), 5.6))
+    h.variant('v01', [On(crust), On(curd), On(pile_, (0, 0, 2.85))], C(4.6, -4.0), turn=-58)
     ring = fluted(18, 0.02)
     tart = h.part(('pastry', lathe([(0, 0), (2.6, 0), (4.5, 0), (4.6, 0.2), (5.0, 1.6), (5.1, 2.1), (4.8, 2.2), (4.6, 1.6), (4.4, 0.7), (0, 0.6)], seg=72, shape=ring, smoothly=False)), ('lemonCurd', level(4.55, 1.95, 0.6, 36)))
-    inr = lambda q: (lambda x, y: math.hypot(x, y) < q)
-    h.variant('v02', [On(tart, (x, y, 0)) for x, y in ((-5.6, 0.8), (5.4, -0.4))] + field(inr(3.4), 3, 1.9, 1.6, -5.6, 0.8) + field(inr(3.4), 3, 1.9, 1.6, 5.4, -0.4), C(0, -5.6))
-    whole = h.part(('pastry', lathe([(0, 0), (5, 0), (8.2, 0), (8.6, 0.3), (9.3, 2.8), (9.6, 3.4), (9.2, 3.5), (8.8, 2.8), (8.3, 0.8), (0, 0.6)], seg=120, shape=fluted(34, 0.018), smoothly=False)), ('lemonCurd', level(8.7, 3.1, 0.6, 48)))
-    h.variant('v03', [On(whole)] + field(inr(7.2), 5, 3.0, 2.0), C(0, -11.2))
-    jar = [(3.4, 0.4), (3.7, 1.2), (3.75, 7.0), (3.4, 8.0), (3.45, 8.8)]
-    h.variant('v04', [On(h.part(('glass', join(lathe([(0, 0.7), (3.3, 0.7), (3.5, 0.4), (3.2, 0), (0, 0)], seg=32, smoothly=False), tumbler(jar))), ('biscuit', layer(jar, 0.85, 2.4, 0.12, 2)), ('lemonCurd', layer(jar, 2.3, 5.8, 0.12, 3)), ('meringue2', layer(jar, 5.7, 7.6, 0.12, 4)))), *field(inr(2.3), 2, 7.4, 1.5)], C(6.6, -2.4))
+    puff_ = h.part(*cloud_(oval(4.0, 4.0, 56, rough=0.05), 1.3, 1.5, (0, 0), 4.2, 10))
+    h.variant('v02', [On(p_, (x, y, z), turn=x * 9) for x, y in ((-5.6, 0.8), (5.4, -0.4)) for p_, z in ((tart, 0), (puff_, 1.7))], C(0, -5.6))
 
 
 @hero
@@ -367,7 +348,7 @@ def chicken_waffles(h):
     syr = h.part(('syrup', join(place(slab(oval(4.6, 4.0, 44, rough=0.16, seed=4), 0.16, 0.07, side=0.6, rings=4), (0, 0, 1.66)), *[tube([(3.4 * cos(a), 3.2 * sin(a), 1.74), ((R - 0.1) * cos(a), (R - 0.1) * sin(a), 1.7), ((R + 0.2) * cos(a), (R + 0.2) * sin(a), 1.2), ((R + 0.22) * cos(a), (R + 0.22) * sin(a), 0.4)], lambda t: 0.3 + 0.12 * t, 12, 8, flat=0.7) for a in (-1.9, -0.9, -2.7)])))
     glz = h.part(('honey', bent(slab(oval(1.6, 2.4, 36, rough=0.2, seed=6), 0.2, 0.09, side=0.6, rings=5), lambda x, y, z: (x, y, z - 0.16 * x * x - 0.06 * y * y))))
     side = lambda x, y, z=0.0: [Slot('side', (x, y, z), (4.4, 4.4, 2))]
-    h.variant('v01', [On(waf), On(syr), On(leg, (-1.5, 2.2, 3), turn=62, group='a'), On(leg, (1.0, -2.4, 3), turn=70, group='b', scale=0.92)], side(8.8, -3.6))
+    h.variant('v01', [On(waf), On(leg, (-1.5, 2.2, 3), turn=62, group='a'), On(leg, (1.0, -2.4, 3), turn=70, group='b', scale=0.92)], side(8.8, -3.6) + [Slot('pour', (0, -0.6, 1.75), (6, 6, 1))])
     h.variant('v02', [On(waf, (-3.0, 0.8, 0)), On(waf, (3.6, 0, 1.0), roll=-9), On(syr, (-3.0, 0.8, 0)), On(breast, (-3.0, 0.4, 3), turn=60, group='a'), On(leg, (3.8, -0.8, 4), turn=-20, group='b')], side(0.6, -8.8))
     tub = h.part(('paperRed', lathe([(0, 0), (4.4, 0), (4.6, 0.1), (5.7, 5.4), (5.9, 5.6), (5.6, 5.6), (4.3, 0.4), (0, 0.4)], seg=48, smoothly=False)))
     h.variant('v03', [On(tub, (-4.4, 0.6, 0)), On(leg, (-6.0, 1.4, 3.6), turn=30, tip=40), On(leg, (-3.0, 1.2, 3.6), turn=-30, tip=44), On(leg, (-4.4, -1.0, 4.4), turn=170, tip=36), On(waf, (7.0, 0.4, 0)), On(syr, (7.0, 0.4, 0))], side(1.4, -6.8))

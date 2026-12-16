@@ -18,14 +18,14 @@ import type { RoleLook } from './elements';
 export const BIT: Record<string, string> = {
   steak: 'chunk', chicken: 'chunk', salmon: 'flakes', mushroom: 'sliced', eggs: 'curd', tomato: 'dice', onion: 'sliver', pepper: 'sliver', avocado: 'guac', cheese: 'grated',
   spinach: 'shred', romaine: 'shred', cabbage: 'shred', broccoli: 'tip', potato: 'dice', garlic: 'flat', rice: 'grain', baguette: 'dice', butter: 'dice', milk: 'curd', sauce: 'dice',
-  blueberries: 'pearl', grapes: 'pearl', strawberry: 'dice', apple: 'dice', pear: 'dice', peach: 'dice', orange: 'dice', lemon: 'dice', lime: 'dice', watermelon: 'dice',
+  blueberries: 'pearl', grapes: 'pearl', strawberry: 'morsel', apple: 'morsel', pear: 'morsel', peach: 'morsel', orange: 'morsel', lemon: 'morsel', lime: 'morsel', watermelon: 'morsel',
 };
 /** The small piece an ingredient is in a given slot: the slot's own word for it, else its usual one. */
 export const bitForm = (id: string, forms?: Record<string, string>): string => (forms && BIT_FORMS.has(forms[id]) ? forms[id] : BIT[id] ?? 'dice');
 /** Forms only these families have: a part in one of them is a mass, not single pieces. */
-export const BIT_FORMS = new Set(['dice', 'chunk', 'grated', 'shred', 'flakes', 'sliver', 'grain', 'guac', 'curd', 'tip', 'sliced', 'flat', 'pearl', 'puree']);
+export const BIT_FORMS = new Set(['dice', 'chunk', 'grated', 'shred', 'flakes', 'sliver', 'grain', 'guac', 'curd', 'tip', 'sliced', 'flat', 'pearl', 'morsel', 'puree']);
 /** How closely each is scattered (more of a fine shred, fewer of a big chunk), and its size against the model's. */
-const SPREAD: Record<string, [number, number]> = { dice: [1, 1], chunk: [0.75, 1.15], grated: [1.1, 0.95], shred: [0.65, 0.9], flakes: [0.85, 1.1], sliver: [0.75, 1], grain: [1, 0.8], guac: [0.95, 1], curd: [0.9, 1.1], tip: [0.75, 1.05], sliced: [0.7, 1.2], flat: [0.7, 1], pearl: [0.8, 1.1] };
+const SPREAD: Record<string, [number, number]> = { dice: [1, 1], chunk: [0.75, 1.15], grated: [1.1, 0.95], shred: [0.65, 0.9], flakes: [0.85, 1.1], sliver: [0.75, 1], grain: [1, 0.8], guac: [0.95, 1], curd: [0.9, 1.1], tip: [0.75, 1.05], sliced: [0.7, 1.2], flat: [0.7, 1], pearl: [0.8, 1.1], morsel: [0.9, 0.85] };
 
 type Paint = Omit<RoleLook, 'role'>;
 const flesh = (family: FamilyId, pale: string, green: string, seared = 0, glossy = false, amount = 0.9): Paint => ({ family, skin: { ...FLESH_SKIN, pale, green, seared, amount }, glossy });
