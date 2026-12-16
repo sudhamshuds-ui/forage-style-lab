@@ -14,10 +14,11 @@ Photo: Commons "Korean.food-Bibimbap-02".
 
 ## samosa
 
-Photo: Commons "Bangladeshi street food Samosa and Puri" (small in the picture).
+Photos: the user's own (16 Dec 2026), and Commons "Samosa snack", "Samosa (2)", "Samosa and Fried Whole Chilli".
 
-- A bulging three-sided pyramid, blistered (`pastry`)
-- One broken open, the filling showing (`fill`)
+- A plump pouch, not a pyramid: a full belly, a pointed tip leaning a little, fried a warm brown and blistered (`samosaSkin`)
+- One thin overlapped seam from the tip down the front, its edge browned; the base pressed flat, flaring into pointed corners (`pastryDark`)
+- All of them whole, the filling not shown (the user, 17 Dec)
 - A dip (`dip`)
 
 ## croissant
@@ -29,11 +30,17 @@ Photo: Commons "Pain au chocolat" for the lamination only; the crescent from how
 
 ## onigiri
 
-Photo: Commons "Japanese rice balls (onigiri)".
+Photos: Commons "Onigiri 001", "Onigiri 002", "Japanese rice balls (onigiri)".
 
-- A rounded triangle of rice, its grains seen (`grains`)
-- A band of near-black seaweed up its front (`noriDark`)
-- What is in the middle, where one is cut (`fill`)
+- A plump triangle of white rice, fat through the middle, its corners nearly round, its grains seen (`onigiriRice`)
+- A broad band of near-black seaweed over the lower half of its front and under it (`noriDark`)
+- What is in the middle, where one is opened (`fill`)
+
+## full English breakfast
+
+Photos: Commons "Full English breakfast at the Chalet Cafe, Cowfold", "Full-English-North-Wales", "Full English Breakfast - Foodilic".
+
+- The plate covered, each thing against the next: two fried eggs, sausages, beans in their sauce, halved grilled tomato, mushrooms, toast
 
 ## sashimi
 

@@ -14,8 +14,8 @@ export const HERO_CUES: Partial<Record<HeroId, { cue: string; by: string }[]>> =
     { cue: 'an egg in the middle, its yolk whole', by: 'eggYolk' },
   ],
   'samosa': [
-    { cue: 'a bulging three-sided pyramid, blistered', by: 'pastry' },
-    { cue: 'one broken open, the filling showing', by: 'fill' },
+    { cue: 'a plump pouch, its pointed tip leaning, fried brown and blistered', by: 'samosaSkin' },
+    { cue: 'one thin overlapped seam down the front, its edge browned', by: 'pastryDark' },
     { cue: 'a dip', by: 'dip' },
   ],
   'croissant': [
@@ -23,8 +23,8 @@ export const HERO_CUES: Partial<Record<HeroId, { cue: string; by: string }[]>> =
     { cue: 'a Danish holds custard, a split croissant shows its crumb', by: 'custard|pastryCut' },
   ],
   'onigiri': [
-    { cue: 'a rounded triangle of rice, its grains seen', by: 'grains' },
-    { cue: 'a band of near-black seaweed up its front', by: 'noriDark' },
+    { cue: 'a plump triangle of white rice, its corners nearly round, its grains seen', by: 'onigiriRice' },
+    { cue: 'a broad band of near-black seaweed over the lower half of its front and under it', by: 'noriDark' },
     { cue: 'what is in the middle, where one is cut', by: 'fill' },
   ],
   'sashimi': [

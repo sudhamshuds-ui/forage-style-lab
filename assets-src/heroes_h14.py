@@ -7,30 +7,6 @@ from hero_kit import *
 
 
 @hero
-def fruit_loaf(h):
-    tin = lambda k=1.0: [(x * k, y * k) for x, y in rounded([(-3.5, 0), (3.5, 0), (4.1, 5.6), (3.2, 7.4), (0.5, 8.1), (-0.4, 7.7), (-3.2, 7.4), (-4.1, 5.6)], [0.6, 0.6, 1.0, 1.4, 0.6, 0.6, 1.4, 1.0], 56)]
-    crumbly = lambda s: (lambda x, y: 0.07 * wob(x * 2.4, y * 2.4, 0, s))
-    def loaf(L, seed):
-        """Its cut end toward the camera."""
-        body = slab(tin(), L, 0.5, (0.9, 0.9), 1.0, rings=2)
-        face = place(slab(tin(0.94), 0.3, 0.12, (0.3, 0.5), 0.7, rings=7, top=crumbly(seed)), (0, 0, -0.14))
-        stand = lambda p: place(p, (0, 0, 0), tip=90)
-        return h.part(('cake', bent(stand(body), lambda x, y, z: (x, -y, z + 0.16 * wob(x * 0.8, y * 0.5, 0, seed) * smooth(5, 7, z)))), ('sponge', bent(stand(face), lambda x, y, z: (x, y, z))))
-    whole = loaf(9.5, 2)
-    cut_ = h.part(('cake', place(slab(tin(), 1.7, 0.16, (0.9, 0.9), 1.0, rings=1), (0, 0, 0))), ('sponge', join(place(slab(tin(0.95), 0.26, 0.1, (0.3, 0.5), 0.7, rings=7, top=crumbly(4)), (0, 0, 1.56)), place(slab(tin(0.95), 0.2, 0.08, (0.3, 0.5), 0.7, rings=1), (0, 0, -0.06)))))
-    icing = h.part(('icing', thick(12, 18, lambda u, v: (lambda x, y: (x, y, 8.05 - 0.05 * x * x - 1.5 * smooth(2.7, 4.0, abs(x)) - 1.0 * smooth(0.7, 1, u) * max(0, sin(v * 14)) * 0))((u - 0.5) * (6.2 + 1.2 * sin(v * 11)), 0.5 + v * 8.6), 0.3, (0.4, 0.4))))
-    pat = h.part(('butterPat', bent(slab(oval(1.25, 1.1, 28, 5), 0.7, 0.2, side=0.6), lambda x, y, z: (x, y, z - 0.05 * x))))
-    inface = lambda x0, y0, t: [Slot('within', tuple((Matrix.Translation((x0, y0, 0)) @ Matrix.Rotation(math.radians(t), 4, 'Z')) @ Vector((u, 0.1, v))), (1.7, 1.7, 0.8), turn=t, tip=90) for u, v in ((-1.9, 1.6), (0.4, 2.4), (2.1, 3.6), (-1.4, 4.2), (0.8, 5.6), (-0.2, 0.9))]
-    flat = lambda x0, y0, t, z=1.6: [Slot('within', tuple((Matrix.Translation((x0, y0, z)) @ Matrix.Rotation(math.radians(t), 4, 'Z')) @ Vector((u, v, 0))), (1.7, 1.7, 0.8), turn=t) for u, v in ((-1.8, 1.8), (0.6, 3.0), (1.9, 4.6), (-1.2, 5.2), (0.2, 1.2))]
-    h.variant('v01', [On(whole, (-1.0, 1.0, 0), turn=-24), On(icing, (-1.0, 1.0, 0), turn=-24), On(cut_, (-4.6, -6.6, 0), turn=-40), On(cut_, (0.6, -8.6, 0.3), turn=-12, roll=-6), On(pat, (-1.6, -4.8, 1.9), turn=30)], inface(-1.0, 1.0, -24) + flat(0.6, -8.6, -12, 1.9) + [Slot('fruit', (6.8, -3.4, 0), (5, 4.6, 1.8))])
-    h.variant('v02', [On(cut_, (0.15 * i, -3.6 + 0.2 * i, i * 1.72), turn=i * 9 - 12) for i in range(3)] + [On(pat, (0.4, -0.2, 5.2), turn=30)], flat(0.3, -3.2, 6, 5.1) + [Slot('fruit', (7.2, -1.4, 0), (5, 4.6, 1.8))])
-    s = 0.62
-    sp = [(-5.4, 0.6, -20), (0.2, 1.6, -14), (5.6, 0.4, -8)]
-    h.variant('v03', [On(p, (x, y, 0), turn=t, scale=s) for x, y, t in sp for p in (whole, icing)], [Slot('within', (x + dx, y - 0.0, z), (1.2, 1.2, 0.7), turn=t, tip=90) for x, y, t in sp for dx, z in ((-0.9, 1.4), (0.8, 2.2), (0, 3.3))] + [Slot('fruit', (0.2, -4.4, 0), (9, 3.4, 1.8))])
-    h.variant('v04', [On(cut_, (-3.8, -4.0, 0), turn=14), On(cut_, (3.4, -3.4, 0.4), turn=-18, roll=-8), On(pat, (-3.8, 0.2, 1.75), turn=30)], flat(-3.8, -4.0, 14) + [Slot('fruit', (0.4, -6.2, 0), (7, 3.6, 1.8))])
-
-
-@hero
 def macarons(h):
     dome = lambda: lathe([(0, 1.02), (0.9, 0.98), (1.6, 0.78), (2.0, 0.42), (2.02, 0.22), (1.6, 0.12), (0, 0.12)], 10, 30)
     feet = lambda s: hoop_of([(2.06 + 0.16 * cos(t), 0.14 + 0.15 * sin(t)) for t in np.linspace(0, TAU, 6, endpoint=False)], 48, uv=None, u=0.9, bump=lambda x, y, z: 0.22 * wob(x * 4, y * 4, z * 4, s))

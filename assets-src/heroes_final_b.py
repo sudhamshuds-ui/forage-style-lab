@@ -156,18 +156,18 @@ def nachos(h):
         f = lambda x, y: 0.05 * wob(x * 3, y * 3, 0, seed)
         return h.part(('corn', bent(slab(tri, 0.22, 0.09, (0.7, 0.9), 1.0, rings=4, top=f, bottom=f), lambda x, y, z: (x, y, z + curl * (x * x * 0.05 + y * y * 0.03)))))
     chips = [chip(1, 1.0), chip(3, 0.7), chip(6, 1.2)]
-    def pile(rx, ry, z, rise, rings=((0.82, 15), (0.5, 10), (0.2, 5))):
+    def pile(rx, ry, z, rise, rings=((0.8, 14), (0.52, 10), (0.22, 5))):
         """Rings of chips, each leaning on the next like roof tiles, so none goes through another."""
         out, n = [], 0
         for k, (f, count) in enumerate(rings):
             for i in range(count):
                 a = TAU * (i + 0.5 * k) / count
-                out.append(On(chips[n % 3], (rx * f * cos(a), ry * f * sin(a), z + rise * k + 0.75), turn=math.degrees(a) + 90 + (n * 5 % 7 - 3) * 11, roll=21, tip=-13 + 5 * k))
+                out.append(On(chips[n % 3], (rx * f * cos(a), ry * f * sin(a), z + rise * k + 0.95), turn=math.degrees(a) + 90 + (n * 5 % 7 - 3) * 5, roll=9, tip=17 + 5 * k))
                 n += 1
         return out
     on = lambda z, w, d: [Slot('melt', (0, 0, z), (w, d, 1)), Slot('top', (0, -0.3, z), (w * 0.95, d * 0.95, 1.5))]
     bowl_ = h.part(('stone', lathe([(0, 0), (5.4, 0), (6.6, 0.6), (10.0, 2.9), (10.9, 3.9), (10.6, 4.05), (9.6, 3.3), (6.4, 1.2), (0, 0.8)], 26, 56)))
-    h.variant('v01', [On(bowl_)] + pile(8.6, 8.4, 1.5, 0.95), on(4.6, 9.6, 9.0))
+    h.variant('v01', [On(bowl_)] + pile(7.0, 6.8, 2.5, 0.85), on(4.8, 8.8, 8.4))
     tray = h.part(('iron', lathe([(0, 0), (0.6, 0), (0.95, 0), (0.98, 1.6), (1.02, 1.8), (1.01, 1.95), (0.96, 1.75), (0.93, 0.35), (0, 0.3)], seg=72, shape=boxy(12.2, 9.2, 9), smoothly=False)))
     h.variant('v02', [On(tray)] + pile(9.8, 7.0, 0.5, 0.9), on(3.4, 11.0, 8.0))
     skillet = h.part(('iron', join(vessel(11.0, 3.4, 0.5, 0.5, foot=9.8, round_=1.2, seg=56), place(bent(slab(rounded([(-1.1, 0), (1.1, 0), (1.5, 9.4), (-1.5, 9.4)], [0.2, 0.2, 1.4, 1.4], 36), 0.8, 0.3, side=0.8), lambda x, y, z: (x, y, z + 0.8 * smooth(0, 5, y))), (8.6, -6.3, 1.9), turn=-126))))

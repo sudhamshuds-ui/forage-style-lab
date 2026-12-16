@@ -296,7 +296,7 @@ function lowest(l: Laid, floor: (x: number, z: number) => number): number {
 export function restLoose(all: Laid[], floor: (x: number, z: number) => number): void {
   const mine = all.flatMap((l, n) => (l.held || l.mass || l.stacked || l.pieces.some((p) => p.bit || p.asset?.startsWith('hero-')) ? [] : [n]));
   if (!mine.length) return;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 7; pass++) {
     // The two highest things over each cell.
     const cells = new Map<number, [number, number, number, number]>();
     all.forEach((l, n) => {
@@ -311,18 +311,32 @@ export function restLoose(all: Laid[], floor: (x: number, z: number) => number):
     let moved = false;
     for (const n of mine) {
       const gaps: number[] = [];
+      let points = 0;
       for (const { geometry } of all[n].pieces) {
         const pos = geometry.getAttribute('position');
+        points += pos.count;
         for (let i = 0; i < pos.count; i++) {
           const [x, z] = [pos.getX(i), pos.getZ(i)];
           const c = cells.get(Math.floor(x / 0.15) * 100003 + Math.floor(z / 0.15));
-          gaps.push(pos.getY(i) - Math.max(floor(x, z), c ? (c[1] === n ? c[2] : c[0]) : -Infinity));
+          const over = pos.getY(i) - Math.max(floor(x, z), c ? (c[1] === n ? c[2] : c[0]) : -Infinity);
+          // (Well under another's top, it is beside that or beneath its edge, not on it.)
+          if (over > -0.3) gaps.push(over);
+        }
+      }
+      const covered = gaps.length < points * 0.1;
+      if (covered) {
+        // (Covered all over by what lies on it: ask only what is under each of its points.)
+        const under = columns(all.filter((_, m) => m !== n).flatMap((l) => l.pieces), floor);
+        gaps.length = 0;
+        for (const { geometry } of all[n].pieces) {
+          const pos = geometry.getAttribute('position');
+          for (let i = 0; i < pos.count; i += 3) gaps.push(pos.getY(i) - under.under(pos.getY(i) + 0.05).height(pos.getX(i), pos.getZ(i)));
         }
       }
       gaps.sort((a, b) => a - b);
       // (One point beside a cliff reads its top, as if it lay on it: the lowest fiftieth says what it lies on.)
       const most = gaps[Math.floor(gaps.length * 0.02)] ?? 0;
-      const gap = gaps[0] > 0.1 ? gaps[0] : most > 0.22 ? Math.min(most - 0.1, gaps[0] + 0.2, lowest(all[n], floor)) : 0;
+      const gap = Math.min(lowest(all[n], floor), gaps[0] > 0.1 ? gaps[0] : most > 0.22 ? Math.min(most - 0.1, covered ? Infinity : gaps[0] + 0.32) : 0);
       if (gap <= 0.1 || gap > 5) continue;
       for (const { geometry } of all[n].pieces) lower(geometry, gap);
       moved = true;

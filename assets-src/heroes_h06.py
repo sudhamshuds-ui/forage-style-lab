@@ -70,7 +70,35 @@ def quiche_pie(h):
     body = lambda t, top=None: ('fill', place(slab(wedge(R - 0.84), t, 0.16, side=0.7, rings=3, top=top, uv=lambda x, y, z, u: 0.7 if u > 0.65 and y < R / 2 - 1.2 else 0.2), (0, 0, 0.5)))
     fill_ = h.part(body(2.5, brown))
     skin_ = h.part(('gratin', place(slab(wedge(R - 0.95), 0.26, 0.12, (0.4, 0.8), 0.7, rings=7, top=brown), (0, 0.0, 2.98))))
-    h.variant('v01', [On(low), On(fill_), On(skin_)], [Slot('over', (0, 0.8, 3.2), (4.0, 7.4, 1))], turn=-58)
+    # (The polish round: a thick short shell, its base and the cut ends of its wall seen all along; a set custard with
+    # what is in it lying flush in the cut, like terrazzo, never stuck on; the top browned in patches.)
+    def shell(hh):
+        base = slab(wedge(R - 0.3, 0.1), 0.85, 0.2, (0.85, 0.95), 0.85, rings=3, top=lambda x, y: 0.04 * wob(x * 2, y * 2, 0, 1))
+        wall = thick(7, 32, lambda u, v: (lambda a, o: ((R - 0.62 + o) * sin(a), (R - 0.62 + o) * cos(a) - R / 2, 0.15 + hh * u))((v - 0.5) * A * 1.01, 0.3 * u + (0.42 + flutes(v)) * smooth(0.7, 1, u)), lambda u, v: 0.95 + 0.25 * smooth(0.75, 1, u), (0.85, 1.0))
+        # The pastry's edge along both cut sides, a hair proud of the custard.
+        rail = join(*[tube([(s * (d * sin(A / 2) - 0.1), -(R / 2) + d * cos(A / 2), 0.46 + 0.03 * sin(d * 3)) for d in np.linspace(0.8, R - 1.0, 12)], 0.4, 10, 6, flat=1.0, ends=0.5) for s in (1, -1)])
+        return join(base, wall, rail)
+    def within(top_, seed):
+        c2 = chance(seed)
+        long_, small_, spots = [], [], []
+        tries = 0
+        while len(spots) < 30 and tries < 3000:
+            tries += 1
+            s_, d, z = c2.choice([-1, 1]), c2.uniform(1.8, R - 1.9), c2.uniform(1.15, top_ - 0.25)
+            k = c2.uniform(0.28, 0.55)
+            if any(s_ == q[0] and math.hypot(d - q[1], z - q[2]) < k + q[3] + 0.06 for q in spots):
+                continue
+            spots.append((s_, d, z, k))
+            at = (s_ * (d * sin(half) + 0.0), -(R / 2) + d * cos(half), z)
+            ribbon = len(spots) % 2
+            o_ = oval(k * (1.5 if ribbon else 1.0), k * (0.42 if ribbon else 0.8), 9, rough=0.2, seed=tries)
+            (small_ if ribbon else long_).append(place(slab(o_, 0.16, 0.06, (0.5, 0.6), 0.8, rings=1), at, turn=s_ * (90 - math.degrees(half)), tip=90, roll=c2.uniform(0, 180)))
+        return ('bitIn', join(*long_)), ('bitIn2', join(*small_))
+    dip_ = lambda x, y: 0.1 * wob(x * 1.3, y * 1.3, 0, 4)
+    set_ = lambda t: ('custard', place(slab(wedge(R - 0.95), t, 0.16, (0.35, 0.45), 0.3, rings=3, top=dip_), (0, 0, 0.7)))
+    top_ = lambda z: ('quicheTop', place(slab(wedge(R - 1.0), 0.28, 0.12, (0.2, 0.9), 0.8, rings=6, top=dip_, uv=lambda x, y, zz, u: 0.45 + 0.5 * wob(x * 1.1, y * 1.1, 0, 7) + 0.25 * smooth(3.5, 5.5, y)), (0, 0, z)))
+    low2, set2 = h.part(('pastry', shell(3.7))), h.part(set_(2.6), top_(3.22), *within(3.1, 3))
+    h.variant('v01', [On(low2), On(set2)], [Slot('over', (0, 1.6, 3.5), (4.6, 5.8, 1))], turn=-58)
     c_ = chance(7)
     lump = lambda i: (lambda s_, d, z: place(blob(c_.uniform(0.5, 0.75), i, 0.1, rows=6, seg=10, stretch=(0.55, 1, 1)), ((d * sin(half) - 0.12) * s_, -(R / 2) + d * cos(half), z), turn=-s_ * math.degrees(half)))(1 if i % 2 else -1, c_.uniform(2.4, R - 1.9), c_.uniform(1.2, 2.9))
     fruit = h.part(('fruitFill', place(slab(wedge(R - 0.85), 3.0, 0.35, (0.4, 0.5), 0.5, rings=6, top=lambda x, y: 0.2 * wob(x, y, 0, 6)), (0, 0, 0.5))), ('fruitFill2', many(26, lump)))
@@ -92,8 +120,7 @@ def quiche_pie(h):
             bits.append(place(blob(r.uniform(0.35, 0.62), len(bits), 0.35, rows=4, seg=6), (x, y, r.uniform(3.5, 3.85))))
     crumble = h.part(('crumbs', join(place(slab(wedge(R - 0.9), 0.5, 0.2, (0.8, 0.9), 0.9, rings=4, top=lambda x, y: 0.2 * wob(x * 2, y * 2, 0, 3)), (0, 0, 3.3)), *bits)))
     h.variant('v03', [On(low), On(fruit), On(crumble)], [Slot('cream', (3.4, -1.6, 0), (3.2, 3.2, 3))], turn=-58)
-    tall = h.part(body(3.1))
-    h.variant('v04', [On(low), On(tall)], [Slot('over', (0, 0.8, 3.6), (4.0, 7.4, 1))], turn=-58)
+    h.variant('v04', [On(low2, scale=(1, 1, 1.22)), On(set2, scale=(1, 1, 1.22))], [Slot('over', (0, 1.6, 4.3), (4.6, 5.8, 1))], turn=-58)
 
 
 run()

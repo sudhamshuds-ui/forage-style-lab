@@ -111,6 +111,8 @@ Where things are:
 - Gloss (P5): one switch on a dish, `noShine`, on for every dish made with the assets (the shader's `uNoShine`). Glass lost its two white stripes (`glint`), toffee has a painted light shape.
 
 - Forms (P6): no picks, no cheese pull, wraps and lollies lie down, level cheesecake layers, plain samosas. `keptOnly` on a hero keeps a variant for the finished dish only (the macaron tower).
+- Redos (P7): `assets-src/heroes_polish.py` has the onigiri, full breakfast, skewers and loaf; the quiche, omelette (v03, the French fold), fried rice, guacamole, nachos, granola and roast salmon were redone in their own scripts. Samosas were sculpted from the user's photo: all whole, warm brown (their word beats P6's "plain pyramid").
+- Rule from the user (17 Dec): keep the samosa's level of sculpting and reference accuracy for every model.
 
 ## Render links
 

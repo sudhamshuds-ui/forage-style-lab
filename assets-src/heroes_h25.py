@@ -114,10 +114,17 @@ def guacamole_chips(h):
     tri = rounded([(0, -2.9), (2.7, 1.7), (-2.7, 1.7)], 0.5, 28)
     chip = h.part(('corn', bent(slab(tri, 0.26, 0.1, (0.7, 0.9), 1.0, rings=4, top=lambda x, y: 0.05 * wob(x * 3, y * 3, 0, 2), bottom=lambda x, y: 0.05 * wob(x * 3, y * 3, 0, 2)), lambda x, y, z: (x, y, z + x * x * 0.07 + y * y * 0.04))))
     chunky = lambda r, hh, s: ('guac', heap(r, hh, s, 0.34, 48, 12, freq=1.5, fine=0.16))
-    stone_ = h.part(('stone', join(lathe([(0, 1.0), (3, 1.0), (5.0, 1.4), (7.0, 3.4), (7.4, 5.0), (7.0, 5.3), (6.4, 5.0), (5.6, 3.2), (0, 2.4)], 28, 48, bump=lambda x, y, z: 0.1 * wob(x * 2.4, y * 2.4, z * 2.4, 3)), *[place(blob(1.0, i, 0.1, rows=7, seg=12), (4.2 * cos(a), 4.2 * sin(a), 0.9)) for i, a in enumerate((0.5, 2.6, 4.7))])))
+    # (The polish round: one low foot all round, not three legs of which the eye saw one.)
+    stone_ = h.part(('stone', lathe([(0, 0.5), (2.6, 0.5), (2.9, 0.1), (3.5, 0), (3.7, 0.3), (3.5, 0.9), (5.2, 1.5), (7.0, 3.4), (7.4, 5.0), (7.0, 5.3), (6.4, 5.0), (5.6, 3.2), (0, 2.4)], 34, 48, bump=lambda x, y, z: 0.1 * wob(x * 2.4, y * 2.4, z * 2.4, 3) if z > 0.6 else 0)))
     g = h.part(chunky(6.2, 1.9, 2))
     stuck = lambda x, y, z, n=4, r=3.4: [On(chip, (x + r * cos(a), y + r * sin(a), z), turn=math.degrees(a) + 90 + 180, tip=-64) for a in np.linspace(0.5, 2.7, n)]
-    side = lambda x, y, n, t0=0: [On(chip, (x + 1.5 * cos(i * 2.4) * (i / n + 0.5), y + 1.3 * sin(i * 2.4) * (i / n + 0.5), 0.3 + i * 0.36), turn=t0 + i * 57, tip=(i % 3 - 1) * 10) for i in range(n)]
+    # Laid in a curve on the board, each leaning on the one before it, like cards.
+    def side(x, y, n, t0=0):
+        out = []
+        for i in range(n):
+            a = math.radians(-62 + t0 + i * (104 / max(1, n - 1)))
+            out.append(On(chip, (x - 3.4 + 4.6 * cos(a), y + 1.0 + 4.6 * sin(a), 0.34 if i else 0.02), turn=math.degrees(a) + 90, roll=-11 if i else 0))
+        return out
     mx = lambda x, y, z, w: [Slot('mix', (x, y, z), (w, w * 0.9, 1.6))]
     h.variant('v01', [On(stone_), On(g, (0, 0, 4.0))] + stuck(0, 0, 6.4) + side(10.2, -2.4, 8), mx(0, -0.8, 5.4, 7) + [Slot('lime', (8.4, 3.4, 0), (4, 4, 2.4))])
     board = h.part(('wood', slab(oval(13, 8.0, 60, 8), 1.2, 0.35, (0.6, 0.7), 0.8, rings=4)))
@@ -135,7 +142,8 @@ def salmon_veg(h):
     veg = lambda *l: [Slot('veg', (x, y, 0.1), (w, d, 2.4)) for x, y, w, d in l]
     f = lambda x, y, t, z=0.15: Slot('salmon', (x, y, z), (6.2, 13.5, 3.2), turn=t)
     lem = lambda x, y: [Slot('lemon', (x, y, 0.1), (4.2, 4.2, 2.4))]
-    h.variant('v01', [On(jus, (-0.6, 0, 0))], [f(-1.6, 0.6, 64)] + veg((-5.8, -5.0, 6, 4.8), (1.6, -5.4, 6.4, 4.6)) + lem(7.4, -2.4))
+    # (The polish round: a butter sauce spooned over the fillet, rounds of the lemon laid along it, the greens close by with room of their own.)
+    h.variant('v01', [On(jus, (-0.4, -0.4, 0), scale=(1.2, 1.15, 1))], [f(-0.6, 1.6, 64)] + veg((-6.4, -4.2, 6.2, 4.8), (2.2, -5.6, 7.4, 4.4)) + [Slot('onTop', (-0.8, 1.7, 3.4), (8.4, 3.4, 1), turn=-26), Slot('spoon', (-0.8, 1.6, 3), (6, 6, 1), turn=64)])
     flake = h.part(('fish', join(*[place(bent(slab(oval(1.5, 2.4, 30, 2.6), 0.62, 0.26, (0.4, 0.6), 0.7, rings=3), lambda x, y, z: (x, y, z + 0.16 * x * x)), (-4.0 + i * 1.5, 0.2 * sin(i * 2), 0.1 + 0.16 * (i % 2)), turn=70 + 6 * sin(i), roll=-22) for i in range(6)])))
     h.variant('v02', [On(jus, (0, 0, 0)), On(flake, (4.6, -0.6, 0.2), turn=-14)], [f(-3.0, 1.2, 64)] + veg((-5.6, -4.8, 6, 4.8), (2.0, -5.8, 6, 4.0)) + lem(8.4, 3.4))
     h.variant('v03', [On(jus, scale=(1.1, 1.1, 1))], [f(-4.0, 2.2, 52), f(3.4, 1.0, 46)] + veg((-5.6, -5.4, 6, 4.6), (4.8, -6.2, 6, 4.4)) + lem(9.6, -2.8))

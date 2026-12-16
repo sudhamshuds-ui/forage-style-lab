@@ -31,7 +31,7 @@ import { RESTING } from './rest';
  */
 
 /** Shell parts that are food seen in section, not a sauce: they take an ingredient's solid colour. */
-const SEEN = new Set(['core', 'fruitFill', 'inner', 'slawMix']);
+const SEEN = new Set(['core', 'fruitFill', 'inner', 'slawMix', 'skewered', 'bitHalo']);
 /** And these are ices and sugar shells: clear and bright. */
 const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'shake', 'jelly', 'donutGlaze', 'shell', 'mochi', 'mochiFill', 'swirlCake']);
 
@@ -58,7 +58,7 @@ function shellLooks(idea: DishIdea): Map<string, RoleLook> {
       const ids = pick.fills[slot.name];
       if (!ids?.length) continue;
       const id = ids[role === base ? 0 : (Number(role.slice(base.length)) - 1) % ids.length];
-      const colour = base === 'lollyBit' ? (FROZEN[id] ?? SOLID[id]) : (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
+      const colour = base === 'lollyBit' || base === 'bitIn' ? (FROZEN[id] ?? SOLID[id]) : (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
       if (colour) (look.family = colour), (tinted = true);
     }
     out.set(role, { ...look, role });

@@ -23,7 +23,12 @@ def omelette(h):
     cut = h.part(('omelette', slab(wedge, 3.2, 0.5, (0.4, 0.6), 0.5, rings=7, top=lambda x, y: 0.12 * wob(x * 1.2, y * 1.2, 0, 2))), ('gratin', place(slab([(x * 0.97, y * 0.97) for x, y in wedge], 0.24, 0.11, (0.5, 0.8), 0.9, rings=6, top=lambda x, y: 0.12 * wob(x * 1.2, y * 1.2, 0, 2)), (0, 0, 3.1))))
     half = A / 2
     side = lambda d, z, size: Slot('inside', (d * sin(half) - 0.15, -(R / 2) + d * cos(half) - 0.02, z), (size, size, 0.9), turn=90 - math.degrees(half), tip=90)
-    h.variant('v03', [On(cut)], [side(d, z, 2.2) for d, z in ((4.0, 1.5), (6.2, 1.7), (8.6, 1.5))] + [Slot('filling', (0, 1.4, 3.3), (6, 6.4, 1.2))], turn=-52)
+    # (The polish round: the French one. A half moon folded over, plump, pale gold, its lip open a finger's width on
+    # what is in it, and nothing fallen out on the plate.)
+    plump = lambda x, y: 2.3 * max(0.0, 1 - (x / 8.6) ** 2) ** 0.8 * smooth(5.7, 2.6, y) * (0.75 + 0.25 * smooth(-0.4, 1.4, y)) + 0.1 * wob(x * 0.8, y * 0.8, 0, 5)
+    under = h.part(('omelette', slab(moon, 0.8, 0.36, (0.4, 0.7), 0.9, rings=8, top=lambda x, y: 0.1 * wob(x, y, 0, 3) + 0.35 * smooth(6.4, 7.4, y))))
+    over_ = h.part(('omelette', slab([(x * 0.985, y * 0.74) for x, y in moon], 0.9, 0.42, (0.4, 0.8), 1.0, rings=12, top=plump, bottom=lambda x, y: plump(x, y) * 0.92)))
+    h.variant('v03', [On(under, turn=180), On(over_, (0, 0.1, 0.85), turn=180, tip=-3)], [Slot('tucked', (0, -5.5, 0.7), (10.4, 2.0, 0.8)), Slot('scattered', (0.6, -2.2, 4), (6.4, 2.6, 1))])
     cake = [On(cut, (0, 0, 0))]
     whole = h.part(('omelette', slab(rounded([(0, 0)] + [(8.4 * cos(a), 8.4 * sin(a)) for a in np.linspace(0.95, TAU - 0.1, 26)], [0.4, 0.6] + [0.01] * 24 + [0.6], 72), 3.2, 0.6, (0.5, 0.6), 0.7, rings=7, top=lambda x, y: 0.12 * wob(x * 1.2, y * 1.2, 0, 4))), ('gratin', place(slab(rounded([(0, 0)] + [(8.1 * cos(a), 8.1 * sin(a)) for a in np.linspace(0.98, TAU - 0.13, 26)], [0.4, 0.6] + [0.01] * 24 + [0.6], 72), 0.24, 0.11, (0.5, 0.8), 0.9, rings=6, top=lambda x, y: 0.12 * wob(x * 1.2, y * 1.2, 0, 4)), (0, 0, 3.1))))
     h.variant('v04', [On(whole, turn=-68), On(cut, (4.6, -6.6, 0), turn=42, scale=(0.8, 0.76, 1))], [Slot('filling', (-1.4, 1.8, 3.3), (9, 8, 1.2)), Slot('spill', (-5.6, -8.6, 0), (6, 3, 1.4))])

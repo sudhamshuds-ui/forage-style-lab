@@ -46,7 +46,7 @@ def glassful(h, profile, bands, base, floor, seed=1, shape=None):
 def studded(profile, z0, z1, seed=3):
     """A band of fruit in a glass: the kitchen presses the fruit's own small pieces into its side."""
     line = soft(profile, 60)
-    at = lambda z: float(np.interp(z, [p[1] for p in line], [p[0] for p in line])) - IN - 0.34
+    at = lambda z: float(np.interp(z, [p[1] for p in line], [p[0] for p in line])) - IN - 0.62
     return ('fill', bent(lathe([(0, z1), (at(z1) * 0.6, z1), (at(z1), z1 - 0.05), (at((z0 + z1) / 2), (z0 + z1) / 2), (at(z0), z0 + 0.05), (at(z0) * 0.6, z0), (0, z0)], 16, 40, uv=lambda t, a, r, z: 0.7 if r > at(z) * 0.93 else 0.2), lambda x, y, z: (x, y, z + 0.08 * wob(x, y, 0, seed))))
 
 
@@ -154,12 +154,21 @@ def smoothie_bowl(h):
 @hero
 def granola_bowl(h):
     Z = 4.2
-    dish = h.part(('dish', bowl(8.4, 5.4, 3.8, seg=52)))
+    dish = h.part(('dish', bowl(8.4, 5.4, 3.8, seg=43)))  # (A prime number of sides: the camera samples every few points, and on 52 it missed the widest.)
     yog = h.part(('cream', level(7.5, Z, 0.7, dome=0.35, ripple=0.2, seed=2)))
     # Fruit stirred through the yoghurt in a ribbon.
     ripple = h.part(('fruitFill', tube([((1.2 + 5.2 * t) * cos(2.4 + 5.6 * t), (1.2 + 5.2 * t) * sin(2.4 + 5.6 * t) - 0.2, Z + 0.36 - 0.1 * t) for t in np.linspace(0, 1, 34)], lambda t: 0.18 + 0.42 * sin(pi * t) ** 0.7, 60, 9, flat=0.34)))
-    rows = [Slot('fruit', (0, 0.7, Z + 0.3), (11.6, 3.3, 1.5)), Slot('fruit', (0, -2.7, Z + 0.3), (10.6, 3.3, 1.5))]
-    h.variant('v01', [On(dish), On(yog), On(ripple), On(granola_arc(h, 6.7, Z, 56, 4))], rows)
+    # (The polish round: a full bowl. The granola in a thick drift with nuts, coconut and seeds through it, the yoghurt
+    # showing between it and the fruit, honey over the lot.)
+    q = chance(5)
+    def strewn_(n, make, r0, r1, a0, a1, z):
+        return many(n, lambda i: (lambda r, a: place(make(i), (r * cos(a), r * sin(a), z + 0.3 * (1 - (r / 7.5) ** 2) + q.uniform(0, 0.12)), turn=q.uniform(0, 360), tip=q.uniform(-14, 14)))(math.sqrt(q.uniform(r0 ** 2, r1 ** 2)), math.radians(q.uniform(a0, a1))))
+    flake_ = lambda i: bent(slab(oval(0.34, 0.6, 12, rough=0.1, seed=i), 0.06, 0.025, side=0.8, rings=1), lambda x, y, z: (x, y, z + 0.4 * x * x + 0.1 * y * y))
+    almond = lambda i: bent(slab(oval(0.4, 0.66, 14, 1.8), 0.16, 0.07, (0.2, 0.4), 0.95, rings=1), lambda x, y, z: (x, y, z + 0.12 * x * x))
+    seed_ = lambda i: blob(0.11, 1, 0, rows=3, seg=5, stretch=(0.8, 1.3, 0.5))
+    more = h.part(('granola', strewn_(24, lambda i: blob(0.46 + 0.14 * (i % 3), i, 0.4, rows=4, seg=7, stretch=(1.1, 1, 0.8)), 4.4, 6.6, 24, 158, Z + 1.0)), ('almond', strewn_(10, almond, 4.2, 6.6, 20, 160, Z + 1.35)), ('coconutFlake', strewn_(11, flake_, 1.0, 6.4, 0, 360, Z + 0.34)), ('chia', strewn_(27, seed_, 0.5, 6.6, 170, 370, Z + 0.22)))
+    rows = [Slot('fruit', (0, 1.5, Z + 0.3), (11.4, 3.3, 1.5)), Slot('fruit', (0, -2.2, Z + 0.3), (11.2, 3.3, 1.5)), Slot('beside', (0.2, -4.9, Z + 0.3), (6.0, 2.4, 1))]
+    h.variant('v01', [On(dish), On(yog), On(ripple), On(granola_arc(h, 6.7, Z, 56, 4)), On(more)], rows)
     jar = [(3.1, 0.35), (3.4, 1.1), (3.45, 6.4), (3.0, 7.4), (3.05, 8.4)]
     g, f = glassful(h, jar, [('cream', 2.6), ('fruitFill', 3.8), ('granola', 5.0), ('cream', 7.3)], sunk(3.15), 0.8, 2)
     h.variant('v02', [On(g), On(f), On(h.part(('granola', crumbs(16, 2.3, 0, 3, 0.42, 0.3))), (0, 0, 7.5))], [Slot('beside', (0, 0, 8.2), (3.8, 3.8, 1.2))])

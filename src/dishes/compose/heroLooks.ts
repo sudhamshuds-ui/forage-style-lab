@@ -229,6 +229,27 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   coconutFlake: plain('milk'),
   chia: plain('ink'),
   // ---- The polish round ----
+  // (Onigiri: white pressed rice, its grains seen.)
+  onigiriRice: { family: 'rice', skin: { kind: 'rice', size_mm: 4.5, amount: 0.55 } },
+  // (What lies in a slice, flush in its cut: the ingredient's own colour, from its slot.)
+  bitIn: { family: 'sear', skin: { ...FLESH_SKIN, pale: '#ffe9c8', green: '#b98a5a', amount: 0.4 } },
+  bitHalo: { family: 'drink-purple', skin: { ...SAUCE_SKIN, amount: 0.3 } },
+  spongeDeep: { family: 'custard', skin: { ...FLESH_SKIN, pale: '#f2cd7c', green: '#e0b060' } },
+  quicheTop: baked('#ffd86e', roastHex(0.62), 0.45),
+  beanSauce: soft('tomato-sauce', 0.35),
+  bakedBean: { family: 'maple', skin: { ...FLESH_SKIN, pale: '#f2a35c', green: '#c96a34', amount: 0.7 } },
+  tomatoCut: { family: 'tomato-flesh', skin: { ...FLESH_SKIN, pale: '#ff7d52', green: '#c22a1c', seared: 0.35 } },
+  tomatoSeed: soft('drink-orange', 0.3),
+  // (Threaded on a skewer: each takes its ingredient's colour, charred at its corners.)
+  skewered: { family: 'sear', skin: { ...FLESH_SKIN, pale: '#e8a878', green: roastHex(0.85), seared: 0.55, amount: 0.8 } },
+  eggFold: { family: 'yolk', skin: { ...FLESH_SKIN, pale: '#fff6bd', green: '#ffc634', seared: 0.15 } },
+  pea: soft('green', 0.2),
+  carrotBit: soft('orange', 0.2),
+  chiveRing: soft('pale-green', 0.2),
+  almond: baked('#ffe7bd', roastHex(0.5), 0.2),
+  butterSauce: soft('cream-sauce', 0.25),
+  // (A samosa's skin: fried a warm brown, as the pastry is; the user liked it better than gold.)
+  samosaSkin: baked('#ffe9b4', roastHex(0.4), 0.25),
   // (Painted glass: each part's own strength is in heroBuild.ts, PAINTED_GLASS.)
   paintBody: plain('glass-tint'),
   paintFoot: plain('glass-tint'),

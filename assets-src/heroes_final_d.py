@@ -66,60 +66,63 @@ def croissant(h):
 
 @hero
 def samosa(h):
-    # (The polish round: a plain three-sided pyramid, its faces nearly flat, its edges a little round. No crimped fold.)
-    k3 = lambda a: 1 / max(cos(((a + pi / 2) % (TAU / 3)) - pi / 3), 0.5)
-    tri = lambda a: 0.7 * (0.86 * k3(a) + 0.14 * 1.18)
-    prof = [(0, 5.6), (0.3, 5.42), (0.95, 4.55), (1.95, 3.15), (2.95, 1.75), (3.7, 0.7), (3.72, 0.26), (3.2, 0.02), (0, 0)]
-    blister = lambda s: (lambda x, y, z: 0.05 * wob(x * 1.5, y * 1.5, z * 1.5, s) + 0.06 * abs(wob(x * 3.8, y * 3.8, z * 3.8, s + 2)) if z > 0.2 else 0)
-    body = lambda s: lathe(prof, 34, 60, shape=tri, bump=blister(s))
-    a, b = h.part(('pastry', body(1))), h.part(('pastry', body(5)))
-    # Broken open at the front: the filling bulging out of it.
-    def opened(s):
-        p, f, u = lathe(prof, 34, 54, shape=tri, bump=blister(s))
-        out = []
-        for x, y, z in p:
-            lim = -0.5 + 0.22 * sin(x * 3.1 + z) + 0.16 * z
-            out.append((x, lim + (y - lim) * 0.04 if y < lim else y, z))
-        return out, f, u
-    inside_ = bent(blob(1, 4, 0.09, 1.3, rows=16, seg=26, stretch=(2.35, 1.25, 1.75), uv=lambda x, y, z: 0.7 if y < -0.25 else 0.2), lambda x, y, z: (x * (1 - 0.22 * (z + 1.75) / 3.5), y - 0.45, max(0.08, z + 1.85)))
-    broken = h.part(('pastry', opened(3)), ('fill', inside_))
+    """(The polish round, from the user's own photo and Commons "Samosa snack", "Samosa (2)".) A plump pouch, never a
+    pyramid: a pointed tip that leans a little, a full belly, two sharp side folds, one thin overlapped seam from the
+    tip down the front, the base pressed flat and flaring into pointed corners, the skin blistered all over."""
+    H = 6.8
+    wide = lambda z: float(np.interp(z, (0, 0.35, 0.95, 1.8, 3.2, 4.8, 6.0, 6.5, H), (4.45, 4.2, 3.62, 3.38, 2.62, 1.55, 0.72, 0.42, 0.16)))
+    deep = lambda z: float(np.interp(z, (0, 0.5, 0.95, 1.5, 2.4, 3.6, 5.0, 6.1, 6.5, H), (1.0, 1.3, 1.42, 2.1, 2.5, 2.1, 1.2, 0.52, 0.36, 0.14)))
+    lean = lambda z: 0.16 * sin(z * 0.5) - 0.55 * smooth(3.4, H, z)
+    seam = lambda z: lean(z) + 0.5 + 0.28 * sin(z * 0.55 + 0.6) - 0.5 * smooth(4.6, H, z)
+    def pouch(seed, rows=48, seg=84):
+        c = chance(seed)
+        # Blisters: a few big, many small, on both faces.
+        bubbles = [(c.uniform(-3.0, 3.0), c.uniform(0.5, 5.6), side, r * c.uniform(0.75, 1.25)) for r, n in ((0.52, 6), (0.33, 15), (0.23, 20)) for side in (-1, 1) for _ in range(n)]
+        points, uvs = [], []
+        def at(k, a):
+            if k in (0, rows):
+                return ((lean(0), 0, 0.02) if k == 0 else (lean(H), 0, H + 0.05)), (1, 0)
+            z = H * ((k - 1) / (rows - 2)) ** 0.94
+            w, d = wide(z), deep(z)
+            q = abs(cos(a)) ** 0.82
+            side = -1 if sin(a) < 0 else 1
+            x = math.copysign(q, cos(a))
+            y = side * d * (1 - q ** 1.9) * (1 + 0.03 * wob(x * 2, z, side, seed))
+            px = lean(z) + x * w
+            # The corners of the base turn up a little.
+            z += 0.35 * smooth(0.82, 1, q) * smooth(1.0, 0, z)
+            u = 0.62 + 0.3 * smooth(0.9, 0.2, z) + 0.2 * smooth(0.9, 1, q) + 0.14 * smooth(H - 1.0, H, z)
+            lift = 0.0
+            for bx, bz, bs, r in bubbles:
+                if bs == side and abs(px - bx) < r and abs(z - bz) < r:
+                    f = 1 - ((px - bx) ** 2 + (z - bz) ** 2) / (r * r)
+                    if f > 0:
+                        lift = max(lift, r * 0.62 * math.sqrt(f))
+                        u = min(u, 0.42 + 0.3 * (1 - f))
+            if side < 0:
+                # The flap: the left side laid over the right, its edge standing a little proud.
+                e = seam(z) - px
+                if e > 0:
+                    lift += 0.24 * smooth(1.7, 0.1, e) * smooth(0, 0.25, e + 0.25)
+                else:
+                    lift -= 0.1 * smooth(-0.7, 0, e)
+            y += side * lift * smooth(0, 0.12, 1 - q)
+            return (px, y, z), (min(1, u), 0)
+        return spun(rows, seg, lambda k, a: at(k, a)[0], lambda k, a: at(k, a)[1])
+    def edge(seed):
+        """The seam's own edge, thin and browned, from the tip to the base."""
+        line = []
+        for z in np.linspace(H - 0.35, 0.25, 26):
+            q = min(0.98, abs(seam(z) - lean(z)) / wide(z))
+            line.append((seam(z), -deep(z) * (1 - q ** 1.9) - 0.24, z))
+        return tube(line, lambda t: 0.1 + 0.03 * sin(t * 19 + seed), 25, 6, flat=0.8)
+    a = h.part(('samosaSkin', pouch(3)), ('pastryDark', edge(1)))
+    b = h.part(('samosaSkin', pouch(8, rows=40, seg=72)), ('pastryDark', edge(4)))
+    # (All of them whole: the user asked not to see the filling.)
+    c_ = h.part(('samosaSkin', pouch(5, rows=40, seg=72)), ('pastryDark', edge(7)))
     dip = h.part(*cup(2.6, 1.9))
-    h.variant('v01', [On(a, (-5.0, 1.6, 0), turn=14), On(b, (0.6, 3.0, 0), turn=-30), On(broken, (4.6, -1.0, 0), turn=-8), On(dip, (-2.4, -4.4, 0))], [Slot('tuft', (7.4, 4.0, 0), (4.4, 4.2, 1.2))])
-    h.variant('v02', [On(a, (-3.4, 1.8, 0), turn=10), On(broken, (3.2, 0.2, 0), turn=-10), On(dip, (-2.0, -4.6, 0))], [Slot('tuft', (6.6, 4.6, 0), (4.0, 3.8, 1.2))])
-
-
-@hero
-def onigiri(h):
-    grain = grainy_(1, 0.08)
-    tri = rounded([(0, 4.4), (-4.1, -2.9), (4.1, -2.9)], [2.5, 2.3, 2.3], 64)
-    rice = slab(tri, 3.3, 1.25, (0.4, 0.6), 0.8, rings=11, top=lambda x, y: grain(x, y) + 0.22 * (1 - (x * x + y * y) / 18), bottom=lambda x, y: -grain(x, y) - 0.22 * (1 - (x * x + y * y) / 18))
-    up = lambda p: place(p, (0, 1.65, 2.9), tip=90)
-    # The seaweed: one strip, up the front, under, up the back, following the rice.
-    def strip():
-        w = 1.75
-        def at(u, v):
-            x = (v - 0.5) * 2 * w
-            s = u * 8.2 - 4.1
-            zt = 0.22 * (1 - x * x / 18)
-            if abs(s) <= 1.2:
-                return (x, -s * 1.5, 0.015)
-            q = abs(s) - 1.2
-            z = min(q, 2.95)
-            y = 1.8 * smooth(-0.6, 0.9, z) + 0.12 + zt * smooth(0, 1.5, z) if z > 0.02 else 1.1
-            return (x, -math.copysign(max(y, 1.1), s), z + 0.015)
-        return thick(44, 6, at, 0.09, (1, 1))
-    ses = lambda seed: many(14, lambda i: (lambda x, z: place(blob(0.12, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (x, -0.22 - 0.02 * i % 0.04, z), tip=90, turn=i * 47))(1.5 * sin(i * 2.4 + seed) * (0.4 + 0.05 * i), 4.4 + 1.1 * cos(i * 1.9 + seed)))
-    one = h.part(('grains', up(rice)), ('noriDark', strip()), ('sesame', ses(0)))
-    two = h.part(('grains', up(rice)), ('noriDark', strip()), ('paprika', ses(2)))
-    # One cut down its face: what is in the middle of it, flush with the rice.
-    half = slab(tri, 1.9, 0.8, (0.4, 0.6), 0.8, rings=11, top=lambda x, y: grain(x, y) * 0.8, bottom=lambda x, y: -grain(x, y) - 0.2)
-    heart = slab(oval(1.75, 1.35, 34, 2.2), 0.9, 0.3, side=0.2, rings=6, uv=lambda x, y, z, u: 0.7 if z > 0.6 else 0.2, top=lambda x, y: 0.1 * wob(x * 2, y * 2, 0, 3))
-    band = lambda: thick(30, 5, lambda u, v: (lambda x, s: (x, 0.95 - s * 0.95, 0.015) if abs(s) <= 1.0 else (x, 0.95 - math.copysign(1.0 + 0.3 * smooth(0, 1.2, abs(s) - 1), s), min(abs(s) - 1.0, 2.0)))((v - 0.5) * 3.3, u * 6.0 - 3.0), 0.09, (1, 1))
-    cut_ = h.part(('grains', place(half, (0, 1.9, 2.9), tip=90)), ('noriDark', band()), ('fill', place(heart, (0, 0.62, 3.35), tip=90)))
-    soy = h.part(('dish', vessel(2.3, 1.3, 0.28, 0.3, foot=1.6, round_=0.6, seg=34)), ('gravy', level(1.98, 0.95, 0.4, 30)))
-    side = lambda x, y: [Slot('side', (x, y, 0), (4.8, 4.2, 1.5))]
-    h.variant('v01', [On(one, (-6.2, 1.4, 0), turn=10), On(cut_, (0.6, -0.4, 0), turn=2), On(two, (7.0, 1.4, 0), turn=-12), On(soy, (3.4, -5.4, 0))], side(-4.4, -4.8))
-    h.variant('v02', [On(one, (-3.9, 1.2, 0), turn=10), On(cut_, (3.6, -0.4, 0), turn=-8), On(soy, (0.4, -5.0, 0))], side(-6.4, -4.4))
+    h.variant('v01', [On(a, (-5.6, 1.8, 0), turn=12), On(b, (1.0, 3.6, 0), turn=-14, scale=0.94), On(c_, (5.8, -0.8, 0), turn=-10), On(dip, (-1.6, -4.0, 0))], [Slot('tuft', (9.6, 4.4, 0), (4.4, 4.2, 1.2))])
+    h.variant('v02', [On(a, (-4.2, 1.8, 0), turn=10), On(c_, (4.2, 0.2, 0), turn=-10), On(dip, (-0.4, -4.6, 0))], [Slot('tuft', (8.0, 4.8, 0), (4.0, 3.8, 1.2))])
 
 
 def condiments(h, x, y, z=0.0):
@@ -222,9 +225,22 @@ def fried_rice(h):
         return h.part(('yellowRice', join(lathe([(0, hh), (r * 0.4, hh * 0.93), (r * 0.75, hh * 0.6), (r * 0.96, hh * 0.2), (r, 0.1), (r * 0.8, 0), (0, 0)], 26, 46, bump=g), grains)), ('eggBits', many(26, lambda i: (lambda f, a: place(blob(c.uniform(0.28, 0.5), i, 0.35, rows=4, seg=7, stretch=(1.2, 1, 0.6)), (r * f * cos(a), r * f * sin(a), hh * (1 - f ** 2.2) + 0.1)))(math.sqrt((i + 0.5) / 26) * 0.9, i * 2.4 + 1))))
     egg = h.part(*fried(3.2, 2))
     d = dome_(7.2, 2.9, 2)
+    # (The polish round: what is tossed through it. Folds of egg, peas, carrot, rings of spring onion, half sunk in the rice.)
+    q = chance(11)
+    surface = lambda f: float(np.interp(f, (0, 0.4, 0.75, 0.96, 1.0), (2.9, 2.7, 1.74, 0.58, 0.1)))
+    def through(n, make, sink, f1=0.93):
+        def one(i):
+            f, a = math.sqrt(q.uniform(0.02, 1)) * f1, q.uniform(0, TAU)
+            slope = math.degrees(math.atan2(surface(min(1, f + 0.06)) - surface(max(0, f - 0.06)), 0.12 * 7.2))
+            return place(place(make(i), (0, 0, 0), turn=q.uniform(0, 360)), (7.2 * f * cos(a), 7.2 * f * sin(a), surface(f) - sink), turn=math.degrees(a), roll=-slope)
+        return many(n, one)
+    fold = lambda i: thick(5, 2, lambda u, v: ((u - 0.5) * 1.9, (v - 0.5) * 0.95, 0.24 * sin(u * 8 + i) + 0.16), 0.2, (0.3, 0.7))
+    dice = lambda i: slab(rounded([(-0.28, -0.28), (0.28, -0.28), (0.28, 0.28), (-0.28, 0.28)], 0.08, 12), 0.46, 0.09, side=0.9, rings=1)
+    ringlet = lambda i: hoop_of([(0.3 + 0.1 * cos(t), 0.14 + 0.13 * sin(t)) for t in np.linspace(0, TAU, 4, endpoint=False)], 8)
+    tossed = h.part(('eggFold', through(17, fold, 0.02)), ('pea', through(24, lambda i: place(blob(0.29, i, 0.03, rows=4, seg=7), (0, 0, 0.1)), 0.06)), ('carrotBit', through(16, dice, 0.16)), ('chiveRing', through(12, ringlet, 0.0)))
     over = lambda z: [Slot('veg', (0, 0, z), (12.4, 11.6, 1)), Slot('protein', (-3.4, 2.2, z), (4.8, 7.0, 2), turn=70)]
-    h.variant('v01', [On(h.part(('dish', lathe(PLATE, 22, 56)))), On(d, (0, 0, 0.58)), On(egg, (0.6, -0.2, 9), group='egg')], over(3.4))
-    h.variant('v02', [On(h.part(('stone', bowl(9.2, 5.4, 4.6, 0.55)))), On(d, (0, 0, 3.6), scale=(1.12, 1.12, 0.8)), On(egg, (0.6, -0.2, 11), group='egg')], over(6))
+    h.variant('v01', [On(h.part(('dish', lathe(PLATE, 22, 56)))), On(d, (0, 0, 0.58)), On(tossed, (0, 0, 0.58)), On(egg, (0.6, -0.2, 9), group='egg')], over(3.4))
+    h.variant('v02', [On(h.part(('stone', bowl(9.2, 5.4, 4.6, 0.55)))), On(d, (0, 0, 3.6), scale=(1.12, 1.12, 0.8)), On(tossed, (0, 0, 3.66), scale=(1.12, 1.12, 0.8)), On(egg, (0.6, -0.2, 11), group='egg')], over(6))
 
 
 @hero
@@ -416,15 +432,6 @@ def steak_eggs(h):
 
 
 @hero
-def breakfast_plate(h):
-    e = h.part(*fried(3.4, 2))
-    toast_ = h.part(*bread(rounded([(0, 4.2), (-4.2, -2.4), (4.2, -2.4)], [0.6, 0.8, 0.8], 48), 1.3, toasted=0.4))
-    S_ = lambda n, x, y, w, d, t=0, z=2.4: Slot(n, (x, y, 0), (w, d, z), turn=t)
-    h.variant('v01', [On(e, (-1.4, -1.0, 0.02)), On(e, (3.6, 0.8, 0.05), turn=80, scale=0.94), On(toast_, (-6.6, 5.0, 0), turn=24, group='toast')],
-              [S_('tomato', 6.6, 4.8, 5.0, 5.0), S_('mushroom', 5.6, -5.0, 6.4, 5.0, 0, 1.8), S_('meat', -6.4, -2.6, 6.0, 10.0, 22), S_('potato', 0.2, -6.8, 6.0, 4.2, 0, 1.7), S_('leaf', 0.4, 6.0, 6.6, 4.4, 0, 1.6)])
-
-
-@hero
 def fries_cone(h):
     """Fries, never in a cone: loaded in a box, or a heap on the board with their dip."""
     pile = h.part(('fries', fries_pile(4.7, 7.0, 7, 3, 0.66)))
@@ -434,24 +441,6 @@ def fries_cone(h):
     h.variant('v02', [On(pile, (-1.6, 0.4, 0), scale=1.1), On(dip, (6.8, -2.8, 0))], [Slot('topping', (-1.6, 0.4, 6), (7.6, 7.4, 1))])
     wedge_ = h.part(('fries', tube([(0, -3.6, 1.0), (0.5, 0, 1.15), (0, 3.6, 1.0)], lambda t: 1.35 * sin(pi * (0.12 + 0.76 * t)) ** 0.6, 16, 9, section=lambda t, a: 1 + 0.28 * cos(3 * a + 1.5))))
     h.variant('v03', [On(wedge_, (x, y, z), turn=t) for x, y, z, t in ((-4.6, 1.4, 0, 20), (-1.6, 0.6, 0, 40), (1.4, 1.2, 0, 10), (-3.4, -1.6, 0, 70), (0.4, -2.2, 0, 100), (-2.4, 0.8, 1.7, -20), (0.4, 0.2, 1.7, 60), (-1.0, -0.4, 3.2, 20))] + [On(dip, (6.4, -2.0, 0))], [Slot('topping', (-1.2, 0, 4), (7.6, 6, 1))])
-
-
-@hero
-def kebab(h):
-    """Skewers laid close, side by side, everything on them touching; a spoon of sauce over the lot."""
-    stick = h.part(('wood', tube([(0, -10.2, 0), (0, 10.2, 0)], lambda t: 0.15 if t > 0.06 else 0.15 * (0.25 + 12 * t), 14, 7, ends=0.4, smoothly=False)))
-    def skewer(x, y, turn, n=7, z=1.2, gap=2.05):
-        m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, 'Z')
-        return [On(stick, (x, y, z), turn=turn)], [Slot('chunk', tuple(m @ Vector((0, (i - (n - 1) / 2) * gap + 0.6, -1.1))), (3.4, 2.7, 2.5), turn=turn + (i * 37) % 24 - 12) for i in range(n)]
-    def some(*l):
-        out = [skewer(*i) for i in l]
-        return [s for a, _ in out for s in a], [s for _, b in out for s in b]
-    cup_ = h.part(('dish', vessel(2.5, 1.8, 0.3, 0.35, foot=1.7, round_=0.8, seg=36)), ('dip', level(2.15, 1.4, 0.5, 30)))
-    beside = [Slot('leaf', (-8.6, 1.4, 0), (6.4, 6.0, 1.6)), Slot('rice', (-8.4, 1.4, 0), (6.8, 6.4, 2.4))]
-    s, t = some((-2.9, 0, 4), (0.0, 0.3, 0), (2.9, 0, -4))
-    h.variant('v01', s + [On(cup_, (7.2, -4.4, 0))], t + beside + [P(0, 0.4, 4, 6.0, 13)], turn=58)
-    s, t = some((-1.5, 0, 3), (1.5, 0.2, -3))
-    h.variant('v02', s + [On(cup_, (6.0, -4.2, 0))], t + [Slot('leaf', (-6.8, 1.0, 0), (6.4, 6.0, 1.6)), Slot('rice', (-6.6, 1.0, 0), (6.8, 6.4, 2.4)), P(0, 0.4, 4, 3.4, 13)], turn=56)
 
 
 if __name__ == '__main__':

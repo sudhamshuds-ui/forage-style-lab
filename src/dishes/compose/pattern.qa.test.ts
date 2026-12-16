@@ -464,4 +464,23 @@ describe('pattern: the polish round', () => {
       for (const { v, shells } of shellsOf('rosti-egg')) expect(shells.some((s) => s.role === 'fries'), v).toBe(false);
     });
   });
+
+  it('P7: what was redone is there, and the sashimi is never cooked', () => {
+    expect(HEROES.find((h) => h.id === 'sashimi')!.dropped).toBe(true);
+    const cooked = (cell: string) => cookBoard(boardDishes(read).find((b) => b.cell === cell)!);
+    expect(cooked('304:22r1c2').idea.hero?.id).not.toBe('sashimi');
+    const roles = (cell: string) => new Set(cooked(cell).laid.flatMap((l) => l.pieces.map((p) => p.role)));
+    const has = (cell: string, ...want: string[]) => expect(want.filter((r) => !roles(cell).has(r)), cell).toEqual([]);
+    has('304:28r3c3', 'eggYolk', 'sausage', 'bakedBean', 'tomatoShell', 'loaf');
+    has('304:26r1c4', 'eggFold', 'pea', 'carrotBit', 'chiveRing');
+    has('304:10r3c3', 'pastry', 'custard', 'bitIn', 'bitIn2', 'quicheTop');
+    has('304:28r1c4', 'onigiriRice', 'noriDark');
+    has('304:18r1c2', 'bitIn', 'sponge', 'icing');
+    has('304:28r1c3', 'samosaSkin', 'pastryDark');
+    // The mushroom omelette is the folded one, and nothing of it is on the plate.
+    const omelette = cooked('302:3r1c1');
+    expect(omelette.idea.hero?.variant).toBe('v03');
+    const shell = box(omelette.laid[0].pieces);
+    for (const l of omelette.laid.filter((x) => x.what === 'mushroom')) expect(box(l.pieces).min.y, 'a mushroom on the plate').toBeGreaterThan(shell.min.y + 0.2);
+  }, 120000);
 });
