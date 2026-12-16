@@ -45,39 +45,6 @@ def pizza(h):
 
 
 @hero
-def wrap(h):
-    lumpy = lambda a: 1 + 0.03 * sin(a * 3 + 1)
-    # Half a wrap standing on its end, cut on a slant, its spiral to the camera.
-    slant = lambda x, y, z: (x, y, z + (y * 0.62) * smooth(3.0, 7.5, z))
-    def tub(L):
-        return bent(lathe([(0, 0), (2.0, 0.05), (2.75, 0.5), (2.95, 2), (2.95, L - 0.6), (2.9, L), (2.68, L), (2.6, L - 0.5), (2.5, L - 0.9), (1.2, L - 0.9), (0, L - 0.9)], 26, 36, shape=lumpy, bump=lambda x, y, z: 0.05 * wob(x, y, z * 0.6, 2)), slant)
-    L = 8.6
-    shell = h.part(('tortilla', tub(L)))
-    paper = h.part(('paper', bent(lathe([(0, -0.1), (2.2, -0.05), (3.0, 0.45), (3.2, 2), (3.25, 4.4), (3.12, 4.45), (3.0, 2), (2.7, 0.7), (0, 0.2)], 18, 26, shape=lambda a: 1 + 0.03 * sin(a * 8)), lambda x, y, z: (x, y, z + (0.4 * sin(math.atan2(y, x) * 5) if z > 4 else 0)))))
-    face = lambda s: place(slab(oval(2.66, count=36), 0.9, 0.2, (0.3, 0.7), 0.8, rings=7, top=lambda x, y: 0.2 * wob(x * 1.7, y * 1.7, 0, s)), (0, 0, L - 1.25))
-    core = h.part(('core', bent(face(3), slant)))
-    bed = h.part(('grains', bent(face(5), slant)))
-    spiral = h.part(('tortilla', bent(thick(2, 44, lambda u, v: (lambda a, r: (r * cos(a), r * sin(a), L - 1.0 + 0.95 * u))(0.6 + 8.4 * v, 2.6 * (1 - v * 0.78)), 0.16, (0.7, 0.7)), slant)))
-    pick = h.part(('wood', tube([(0, 0, 1.2), (0, 0, 3.4)], 0.1, 6, 6, smoothly=False)), ('greens', place(blob(0.42, 2, 0.05, rows=6, seg=10, stretch=(1, 1, 1.15)), (0, 0, 3.3))))
-    def one(x, y, turn, extra=()):
-        m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(turn), 4, 'Z')
-        tip = 31.8
-        spot = lambda name, u, v, s: Slot(name, tuple(m @ Vector((u, v * cos(math.radians(tip)), L - 0.95 + v * sin(math.radians(tip))))), (s, s, 1.3), turn=turn, tip=tip)
-        return [On(p, (x, y, 0), turn=turn) for p in (shell, paper, core, bed, spiral)] + [On(pick, (x, y, L - 1.2), turn=turn)], [spot('protein', -0.95, -0.7, 2.3), spot('veg', 0.95, -0.5, 2.2), spot('veg', -0.1, 1.15, 2.3), spot('cheese', 0.3, -1.5, 1.6)]
-    s1, t1 = one(-3.5, 0.6, 10)
-    s2, t2 = one(3.5, -0.4, -12)
-    h.variant('v01', s1 + s2, t1 + t2)
-    s3, t3 = one(3.6, 0.8, -10)
-    lying = h.part(('tortilla', place(lathe([(0, 10.5), (1.9, 10.4), (2.75, 9.6), (2.95, 7), (2.95, 2.4), (2.6, 0.5), (1.6, 0), (0, 0)], 22, 34, shape=lumpy), tip=90)))
-    h.variant('v02', s3 + [On(lying, (-4.6, 5.0, 2.95), turn=-14)], t3)
-    s4, t4 = one(4.4, -1.4, -14)
-    h.variant('v03', [On(lying, (-3.0, 6.6, 2.95), turn=-32), On(h.part(('paper', place(lathe([(0, 6.3), (3.05, 6.2), (3.2, 5.6), (3.25, 2.4), (2.9, 0.2), (1.8, -0.2), (0, -0.2)], 18, 26, shape=lambda a: 1 + 0.03 * sin(a * 8)), tip=90))), (-3.0, 6.6, 2.95), turn=-32)] + s4, t4)
-    wheel = h.part(('tortilla', join(hoop(2.72, 1.5, 0.18, 1.5, 40, lumpy), thick(2, 44, lambda u, v: (lambda a, r: (r * cos(a), r * sin(a), 0.1 + 2.95 * u))(0.6 + 8.4 * v, 2.6 * (1 - v * 0.78)), 0.16, (0.7, 0.7)))), ('core', slab(oval(2.66, count=36), 2.8, 0.2, (0.3, 0.7), 0.8, rings=7, top=lambda x, y: 0.15 * wob(x * 1.7, y * 1.7, 0, 4))))
-    spots = [(-5.8, 1.0), (0.2, 1.8), (6.0, 0.6)]
-    h.variant('v04', [On(wheel, (x, y, 0), turn=x * 20) for x, y in spots] + [On(pick, (x, y, 1.4)) for x, y in spots], [Slot(n, (x + dx, y + dy, 2.75), (2.0, 2.0, 1.2)) for x, y in spots for n, dx, dy in (('protein', -0.9, -0.8), ('veg', 1.0, -0.5), ('veg', 0, 1.1), ('cheese', 0.2, -1.6))])
-
-
-@hero
 def kebab(h):
     stick = h.part(('wood', tube([(0, -10.6, 0), (0, 10.6, 0)], lambda t: 0.16 if t > 0.06 else 0.16 * (0.25 + 12 * t), 14, 7, ends=0.4, smoothly=False)))
     ring_ = h.part(('wood', hoop(0.55, 0, 0.12, 0.12, 14)))

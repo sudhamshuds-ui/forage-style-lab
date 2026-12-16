@@ -7,48 +7,6 @@ from hero_kit import *
 
 
 @hero
-def burrito_cut(h):
-    # A half lies on its side, its cut face to the front (-Y) and a little up.
-    lumpy = lambda a: 1 + 0.035 * sin(a * 3 + 1) + 0.02 * cos(a * 5)
-    def half(L, seed):
-        wall = lathe([(0, L), (1.7, L - 0.15), (2.9, L - 1.2), (3.35, L * 0.5), (3.4, 0.4), (3.36, 0.02), (3.1, 0.0), (3.0, 0.5), (2.9, 1.0), (1.5, 1.0), (0, 1.0)], 26, 40, shape=lumpy, bump=lambda x, y, z: 0.08 * wob(x * 0.8, y * 0.8, z * 0.5, seed) + 0.04 * sin(z * 2 + x))
-        return place(wall, (0, 0, 0), tip=-90)
-    tilt = 24
-    def face(a):  # the filling's own face, uneven
-        return place(slab(oval(3.12, count=36), 1.0, 0.25, (0.3, 0.7), 0.8, rings=8, top=lambda x, y: 0.24 * wob(x * 1.6, y * 1.6, 0, a)), (0, 1.05, 0), tip=90)
-    shell = h.part(('tortilla', half(9.0, 2)))
-    bed = h.part(('grains', face(3)))
-    core = h.part(('core', face(6)))
-    swirl_ = h.part(('tortilla', place(tube([(2.6 * cos(a) * (1 - a / 14), 0.28, 2.6 * sin(a) * (1 - a / 14)) for a in np.linspace(2.4, 5.4, 12)], 0.13, 20, 6), (0, 0, 0))))
-    foil = h.part(('foil', place(lathe([(0, 9.35), (1.9, 9.2), (3.1, 8.2), (3.62, 5.6), (3.75, 3.6), (3.55, 3.55), (3.45, 5.6), (2.9, 8.0), (1.7, 8.9), (0, 9.0)], 22, 26, shape=lambda a: 1 + 0.03 * sin(a * 9) + 0.02 * cos(a * 14), bump=lambda x, y, z: 0.1 * wob(x * 2, y * 2, z * 2, 5)), tip=-90)))
-    Z = 3.35
-
-    def one(x, y, turn, lift=tilt):
-        at = (x, y, Z + 0.55)
-        m = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(-lift), 4, 'X')
-        shells = [On(p, at, turn=turn, tip=-lift) for p in (shell, bed, core, swirl_, foil)]
-        def spot(name, u, v, w, l, spin=0):
-            p = m @ Vector((u, -0.02, v))
-            return Slot(name, tuple(p), (w, l, 1.6), turn=turn, tip=90 - lift)
-        slots = [spot('protein', -1.0, -0.6, 3.2, 3.6), spot('tomato', 1.35, 1.2, 2.4, 2.4), spot('leaf', 0.2, 2.0, 4.4, 1.6), spot('cheese', 1.5, -0.9, 2.3, 2.6), spot('extra', -1.1, 1.0, 2.8, 2.2)]
-        return shells, slots
-
-    def pair(a, b):
-        s1, t1 = one(*a)
-        s2, t2 = one(*b)
-        return s1 + s2, t1 + t2
-
-    h.variant('v01', *pair((-4.2, 0, 14), (4.2, 0.4, -14)))
-    h.variant('v02', *pair((-3.9, 0.2, 4), (4.0, -0.6, -6)))
-    # One half leaning on the other.
-    h.variant('v03', *pair((-3.4, 0, 22), (4.9, 1.0, -26)))
-    whole = h.part(('tortilla', place(lathe([(0, 13.5), (1.8, 13.3), (3.0, 12.2), (3.45, 9), (3.5, 6.5), (3.45, 4), (3.0, 1.2), (1.8, 0.2), (0, 0)], 26, 36, shape=lumpy, bump=lambda x, y, z: 0.09 * wob(x * 0.8, y * 0.8, z * 0.5, 4)), tip=-90)))
-    wrap_ = h.part(('foil', place(lathe([(0, 13.8), (2.0, 13.6), (3.3, 12.2), (3.75, 9), (3.85, 7.0), (3.6, 6.95), (3.5, 9), (3.0, 12), (1.8, 13.35), (0, 13.5)], 22, 26, shape=lambda a: 1 + 0.03 * sin(a * 9) + 0.02 * cos(a * 14), bump=lambda x, y, z: 0.1 * wob(x * 2, y * 2, z * 2, 5)), tip=-90)))
-    s, t = one(-1.2, -2.5, 12)
-    h.variant('v04', s + [On(whole, (5.6, -4.0, 3.45), turn=-34), On(wrap_, (5.6, -4.0, 3.45), turn=-34)], t)
-
-
-@hero
 def croissant(h):
     body = crescent(13.5, 5.6, 4.6, 3.2)
     up = h.part(('pastry', body))
@@ -99,10 +57,17 @@ def stuffed_vegetable(h):
             shells += [On(shell, (x, y, 0), turn=t)] + [On(p, (x, y, z), turn=t) for p in m]
             slots.append(Slot('filling', (x, y, z + size[2]), (size[0], size[1], 2), turn=t))
         return shells, slots
-    h.variant('v01', *filled(pepper, [(-4.0, 0, 8), (4.0, -0.4, -10)], heaped(2.95, 4.2, 1.5, 1), 2.1, (4.2, 6.2, 1.0)))
-    h.variant('v02', *filled(tomato, [(-4.1, 0.6, 0), (3.9, -0.9, 40)], heaped(2.75, 2.75, 1.6, 2), 3.7, (3.8, 3.8, 1.0), [On(lid, (-7.6, -2.6, 0.5), turn=15, roll=-38)]))
+    # (The final round: a pepper and a tomato filled to the brim and over, the filling modelled for each.)
+    oval_ = lambda a, b: (lambda t: 1 / math.hypot(cos(t) / a, sin(t) / b))
+    full = lambda shape, hh, seed: ('fill', heap(1, hh, seed, 0.16, 40, 12, 2.2, (0.7, 0.7), 1.2, shape=shape))
+    boat_ = lambda a: 0.87 * boat(a)
+    pfill, tfill = h.part(full(boat_, 1.7, 3)), h.part(full(oval_(2.75, 2.75), 1.8, 5))
+    put_ = lambda shell, f, z, l, size: ([x for x, y, t in l for x in (On(shell, (x, y, 0), turn=t), On(f, (x, y, z), turn=t))], [Slot('crust', (x, y, z + 1), size, turn=t) for x, y, t in l])
+    s, c = put_(pepper, pfill, 2.35, [(-4.0, 0, 8), (4.0, -0.4, -10)], (4.0, 5.8, 1))
+    h.variant('v01', s, c)
+    s, c = put_(tomato, tfill, 3.9, [(-4.1, 0.6, 0), (3.9, -0.9, 40)], (4.2, 4.2, 1))
+    h.variant('v02', [On(lid, (-7.6, -2.6, 0.5), turn=15, roll=-38)] + s, c)
     h.variant('v03', *filled(cap, [(-5.0, 0.6, 0), (5.0, -0.5, 50)], heaped(4.2, 4.2, 1.8, 3), 1.3, (6.0, 6.0, 1.1)))
-    h.variant('v04', *filled(avocado, [(-3.9, 0, 10), (3.9, -0.3, -12)], heaped(1.9, 2.4, 1.2, 4), 2.2, (3.0, 3.8, 0.9)))
 
 
 run()

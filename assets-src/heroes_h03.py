@@ -6,29 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hero_kit import *
 
 
-@hero
-def traybake(h):
-    tray = lambda a, b: h.part(('iron', lathe([(0, 0), (0.5, 0), (0.93, 0), (0.965, 0.6), (0.985, 2.2), (1.02, 2.5), (1.045, 2.42), (1.04, 2.62), (0.98, 2.72), (0.955, 2.3), (0.94, 0.9), (0.91, 0.42), (0.5, 0.4), (0, 0.4)], seg=72, shape=boxy(a, b, 9), smoothly=False)))
-    loop = lambda x: place(tube([(0, -2.2, 0), (1.2, -1.7, 0.25), (1.6, 0, 0.35), (1.2, 1.7, 0.25), (0, 2.2, 0)], 0.28, 18, 8), (x, 0, 2.45), turn=0 if x > 0 else 180)
-    rect = tray(13.2, 8.8)
-    handles = h.part(('iron', join(loop(13.4), loop(-13.4))))
-    def grid(w, d):
-        # Rows along x: the star down the middle, vegetables in four corners, fruit at the ends.
-        return [Slot('protein', (0, 0.2, 0.75), (9.5, 10.5, 2.6), turn=86),
-                Slot('veg', (-w * 0.5, d * 0.40, 0.75), (w * 0.94, d * 0.86, 2)), Slot('veg', (w * 0.5, -d * 0.40, 0.75), (w * 0.94, d * 0.86, 2)),
-                Slot('veg', (w * 0.5, d * 0.40, 0.75), (w * 0.94, d * 0.86, 2)), Slot('veg', (-w * 0.5, -d * 0.40, 0.75), (w * 0.94, d * 0.86, 2)),
-                Slot('fruit', (0, -d * 0.56, 0.75), (w * 0.8, d * 0.5, 2)), Slot('top', (0, 0, 1.5), (w * 1.3, d * 1.2, 1))]
-    h.variant('v01', [On(rect), On(handles)], grid(12, 8))
-    pan = h.part(('iron', vessel(12.2, 3.2, 0.4, 0.45, foot=11, round_=1.4, lip=0.25, seg=56)))
-    h.variant('v02', [On(pan), On(h.part(('iron', join(loop(12.3), loop(-12.3)))))], grid(10, 9.4))
-    paper = lambda u, v: ((u - 0.5) * 29.5, (v - 0.5) * 19.5)
-    sheet_ = thick(22, 16, lambda u, v: (lambda x, y: (x, y, 0.55 + 2.9 * max(smooth(12.0, 14.2, abs(x)), smooth(7.7, 9.4, abs(y))) + 0.16 * wob(x * 0.5, y * 0.5, 0, 3) * (0.3 + smooth(8, 14, abs(x)) + smooth(6, 9, abs(y)))))(*paper(u, v)), 0.12, (0.5, 0.5))
-    h.variant('v03', [On(rect), On(h.part(('paper', sheet_)))], grid(11.6, 7.4))
-    skillet = h.part(('iron', vessel(11.6, 4.0, 0.5, 0.5, foot=10, round_=1.6, seg=56)))
-    handle = h.part(('iron', place(bent(slab(rounded([(-1.1, 0), (1.1, 0), (1.5, 11), (-1.5, 11)], [0.2, 0.2, 1.4, 1.4], 36), 0.8, 0.3, side=0.8), lambda x, y, z: (x, y, z + 0.9 * smooth(0, 5, y))), (9.2, -6.6, 2.3), turn=-126)))
-    h.variant('v04', [On(skillet), On(handle)], grid(9.4, 9.0))
-
-
 def cake(seed, r=6.3, t=1.75):
     """A thick pancake: a pale springy side, golden faces."""
     wav = lambda a: 1 + 0.014 * cos(a * 2 + seed) + 0.014 * cos(a * 3 + seed * 2) + 0.008 * cos(a * 5)

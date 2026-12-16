@@ -7,29 +7,6 @@ from hero_kit import *
 
 
 @hero
-def hot_dog(h):
-    # The bun: a long boat, its lips holding the sausage.
-    def lips(u, v):
-        y = (u - 0.5) * 17.0
-        e = max(0.05, 1 - abs(2 * u - 1) ** 5) ** 0.5
-        a = (v - 0.5) * 2 * 2.35
-        r = 2.35 * e
-        return (r * sin(a) * 1.02, y, 2.3 - r * cos(a) * 0.98 + (0.12 * wob(y * 0.4, a, 0, 2)))
-    bun = h.part(('bun', thick(26, 22, lips, lambda u, v: 1.25 * max(0.35, (1 - abs(2 * u - 1) ** 6)) * (0.75 + 0.25 * sin(pi * v)), lambda u, v, s: 0.3 if s > 0 else 1.0)))
-    sausage = h.part(('sausage', tube([(0.1, -9.4, 3.0), (-0.1, -5, 2.85), (0.1, 0, 2.8), (0, 5, 2.85), (-0.1, 9.4, 3.05)], lambda t: 1.42 * (1 - 0.1 * (2 * t - 1) ** 6), 30, 18, ends=0.9)),
-                     ('sear2', many(5, lambda i: bent(bar(-0.85, -5.6 + i * 2.8, 0.85, -5.0 + i * 2.8, 0.32, 0.1), lambda x, y, z: (x, y, z + 4.17 - 0.36 * x * x)))))
-    zig = [(0.62 * (1 if i % 2 else -1), -7.6 + i * 0.95, 4.42) for i in range(17)]
-    mustard = h.part(('mustard', tube(zig, 0.2, 84, 7)))
-    slots = lambda x=0, y=0, t=0: [Slot('topping', (x, y, 4.1), (2.8, 14.5, 1.5), turn=t)]
-    h.variant('v01', [On(bun), On(sausage), On(mustard, group='mustard')], slots(), turn=62)
-    a, b = math.radians(62), 62
-    h.variant('v02', [On(p, (x, y, 0), turn=62, group=g + s) for x, y, s in ((-1.6, 3.0, ''), (1.6, -3.2, '2')) for p, g in ((bun, ''), (sausage, ''), (mustard, 'mustard')) for g in ([g] if g else [''])] if False else [On(bun, (-1.6, 3.0, 0), turn=62), On(sausage, (-1.6, 3.0, 0), turn=62), On(bun, (1.6, -3.2, 0), turn=62), On(sausage, (1.6, -3.2, 0), turn=62), On(mustard, (-1.6, 3.0, 0), turn=62, group='mustard'), On(mustard, (1.6, -3.2, 0), turn=62, group='mustard2')], slots(-1.6, 3.0, 62) + slots(1.6, -3.2, 62))
-    h.variant('v03', [On(bun), On(sausage), On(mustard, group='mustard')], slots())
-    tray = h.part(('paperRed', lathe([(0, 0), (0.6, 0), (0.86, 0.02), (1.0, 3.0), (1.02, 3.1), (0.98, 3.1), (0.82, 0.26), (0, 0.24)], seg=72, shape=boxy(4.4, 10.4, 9), smoothly=False)))
-    h.variant('v04', [On(tray), On(bun, (0, 0, 0.3)), On(sausage, (0, 0, 0.3)), On(mustard, (0, 0, 0.3), group='mustard')], slots(), turn=58)
-
-
-@hero
 def fruit_loaf(h):
     tin = lambda k=1.0: [(x * k, y * k) for x, y in rounded([(-3.5, 0), (3.5, 0), (4.1, 5.6), (3.2, 7.4), (0.5, 8.1), (-0.4, 7.7), (-3.2, 7.4), (-4.1, 5.6)], [0.6, 0.6, 1.0, 1.4, 0.6, 0.6, 1.4, 1.0], 56)]
     crumbly = lambda s: (lambda x, y: 0.07 * wob(x * 2.4, y * 2.4, 0, s))
@@ -86,34 +63,14 @@ def avocado_toast(h):
         return [On(big, (x, y, 0), turn=t)], ([Slot('avocado', (x, y - 0.4, 1.7), (8.2, 7.6, 1.6), turn=t)] if fan else []) + s
     a, sa = one(0, 0, 8)
     h.variant('v01', a, sa + [Slot('eggspot', (5.8, 0, 0), (1, 1, 1))][:0], turn=0)
-    h.variant('v02', a + [On(mash, (0, 0, 1.65), turn=8), On(flecks, (0, 0, 1.8), group='flecks'), On(egg, (-0.4, 0.6, 2.8), group='egg')], [Slot('avocado', (-0.2, -3.6, 2.0), (7.4, 3.2, 1.6), turn=8), sa[-1]])
-    b, sb = one(-5.6, 0.8, 10)
-    c, sc = one(5.6, -0.8, -8)
-    h.variant('v03', b + c + [On(mash, (5.6, -0.8, 1.65), turn=-8), On(flecks, (5.6, -0.8, 1.8), group='flecks'), On(egg, (5.4, -0.8, 2.8), group='egg')], sb + sc[-1:])
-    h.variant('v04', a + [On(mash, (0, 0, 1.65), turn=8, scale=(1, 1, 0.7)), On(egg, (0.2, 0.4, 2.4), group='egg')], [Slot('avocado', (0, -3.2, 2.4), (7.6, 3.6, 1.6), turn=8), sa[-1]])
-
-
-@hero
-def club_sandwich(h):
-    tri = rounded([(0, 0), (5.2, 5.2), (-5.2, 5.2)], [0.35, 0.5, 0.5], 44)
-    tri = [(x, y - 3.2) for x, y in tri]
-    piece = h.part(*bread(tri, 1.15, toasted=0.35))
-    pick = h.part(('wood', tube([(0, 0, -4.5), (0, 0, 1.6)], 0.1, 6, 6, smoothly=False)), ('greens', place(blob(0.46, 2, 0.05, rows=6, seg=10, stretch=(1, 1, 1.15)), (0, 0, 1.5))))
-    def stacks(spots):
-        shells, slots = [], []
-        for i, (x, y, t) in enumerate(spots):
-            k = str(i + 1)
-            shells += [On(piece, (x, y, 0), turn=t), On(piece, (x, y, 3), turn=t, group='mid' + k), On(piece, (x, y, 6), turn=t, group='top' + k), On(pick, (x, y, 8), turn=t, group='pick' + k)]
-            slots += [Slot('low', (x, y, 1.2), (7.2, 5.0, 1.1), turn=t), Slot('leaf', (x, y, 1.2), (7.6, 7.6, 0.8), turn=t), Slot('high', (x, y, 4.2), (7.2, 5.0, 1.1), turn=t)]
-        return shells, slots
-    s, t = stacks([(-4.6, 2.6, 200), (4.6, 2.8, 165), (-3.0, -3.6, 188), (4.2, -3.4, 172)])
-    h.variant('v01', s, t)
-    s, t = stacks([(-4.0, 0.4, 192), (4.0, -0.4, 170)])
-    h.variant('v02', s, t)
-    s, t = stacks([(-4.4, 1.4, 196), (3.6, 1.0, 168)])
-    h.variant('v03', [x for x in s if not x.group.startswith(('top2', 'pick2'))], t)
-    s, t = stacks([(-5.6, 0.8, 196), (1.4, 0.2, 172)])
-    h.variant('v04', s, t + [Slot('side', (11.2, -0.6, 0), (6.4, 8.0, 3.4))])
+    # (The final round: mashed avocado over the whole slice, then what is strewn on it, then the egg.)
+    white = h.part(('eggWhite', poached(2.8, 2.3, 4)))
+    open_ = lambda x, y, t, k='', egg_=True: ([On(big, (x, y, 0), turn=t)] + ([On(white, (x - 0.2, y + 0.3, 8), turn=t, group='egg' + k)] if egg_ else []), [Slot('mash', (x, y, 1.7), (8.3, 8.3, 1.1), turn=t), Slot('over', (x, y, 2.4), (8.0, 8.0, 1), turn=t)])
+    h.variant('v02', *open_(0, 0, 8))
+    (b, sb), (c, sc) = open_(-5.6, 0.8, 10), open_(5.6, -0.8, -8, '2')
+    h.variant('v03', b + c, sb + sc)
+    (b, sb), (c, sc) = open_(-5.2, 1.6, 22), open_(5.2, -1.6, 4, '2')
+    h.variant('v04', b + c, sb + sc)
 
 
 @hero
@@ -321,34 +278,6 @@ def bruschetta(h):
     s, t = set_((-8.0, 0, 8), (-2.7, 0.2, 2), (2.7, -0.2, -3), (8.0, 0, -9))
     h.variant('v03', [On(board)] + [On(x.part, (x.at[0], x.at[1], 1.2), turn=x.turn) for x in s], [Slot(x.name, (x.at[0], x.at[1], x.at[2] + 1.2), x.size, turn=x.turn) for x in t])
     h.variant('v04', [On(a, (-1.6, 1.0, 0), turn=34), On(b, (3.4, -1.8, 0), turn=70, scale=0.9)], top(-1.6, 1.0, 34) + top(3.4, -1.8, 70))
-
-
-@hero
-def nachos(h):
-    tri = rounded([(0, -2.9), (2.7, 1.7), (-2.7, 1.7)], 0.5, 30)
-    def chip(seed, curl):
-        return h.part(('corn', bent(slab(tri, 0.26, 0.1, (0.7, 0.9), 1.0, rings=4, top=lambda x, y: 0.05 * wob(x * 3, y * 3, 0, seed), bottom=lambda x, y: 0.05 * wob(x * 3, y * 3, 0, seed)), lambda x, y, z: (x, y, z + curl * (x * x * 0.07 + y * y * 0.04)))))
-    chips = [chip(1, 1.0), chip(3, -0.8), chip(6, 0.6)]
-    c = chance(9)
-    def pile(n, rx, ry, hh, z=0.0, steep=34):
-        out = []
-        for i in range(n):
-            f = math.sqrt((i + 0.5) / n)
-            a = i * 2.39996
-            x, y = rx * f * cos(a), ry * f * sin(a)
-            zz = z + hh * (1 - f * f) + c.uniform(0, 0.4)
-            out.append(On(chips[i % 3], (x, y, zz + 1.0), turn=math.degrees(a) + c.uniform(-40, 40), tip=-steep * f + c.uniform(-14, 14), roll=c.uniform(-18, 18)))
-        return out
-    def melt_(rx, ry, hh, z, seed):
-        s = lambda a: 1 / math.hypot(cos(a) / rx, sin(a) / ry) * (1 + 0.16 * sin(a * 5 + seed) + 0.08 * sin(a * 9))
-        return h.part(('melt', coat([(0, hh), (0.35, hh * 0.86), (0.65, hh * 0.55), (0.88, hh * 0.2), (1.0, 0.0)], lambda a: 1.0 + hh * 0.75 + 0.35 * sin(a * 6 + seed), 0.34, 64, 14, shape=s)))
-    tops = lambda z, rx, ry: [Slot('top', (0, -0.6, z + 0.6), (rx * 1.5, ry * 1.5, 1.6)), Slot('dollop', (0.8, 0.6, z + 1.4), (4.6, 4.6, 2.2))]
-    h.variant('v01', pile(34, 9.6, 8.2, 3.6) + [On(melt_(7.6, 6.4, 5.0, 0, 1), (0, 0, 1.7))], tops(5.2, 7.6, 6.4))
-    tray = h.part(('iron', lathe([(0, 0), (0.6, 0), (0.95, 0), (0.98, 1.6), (1.02, 1.8), (1.01, 1.95), (0.96, 1.75), (0.93, 0.35), (0, 0.3)], seg=72, shape=boxy(13.0, 8.8, 9), smoothly=False)))
-    h.variant('v02', [On(tray)] + pile(34, 10.6, 6.8, 1.8, 0.3, 20) + [On(melt_(9.0, 5.6, 3.0, 0, 3), (0, 0, 1.8))], tops(3.4, 9.0, 5.6))
-    skillet = h.part(('iron', join(vessel(11.2, 3.6, 0.5, 0.5, foot=9.8, round_=1.4, seg=56), place(bent(slab(rounded([(-1.1, 0), (1.1, 0), (1.5, 9.4), (-1.5, 9.4)], [0.2, 0.2, 1.4, 1.4], 36), 0.8, 0.3, side=0.8), lambda x, y, z: (x, y, z + 0.8 * smooth(0, 5, y))), (8.8, -6.4, 2.0), turn=-126))))
-    h.variant('v03', [On(skillet)] + pile(32, 8.8, 8.4, 2.4, 0.6, 26) + [On(melt_(7.4, 6.8, 3.8, 0, 5), (0, 0, 2.0))], tops(4.6, 7.4, 6.8))
-    h.variant('v04', pile(24, 7.4, 6.4, 2.8) + [On(melt_(5.8, 5.0, 4.0, 0, 7), (0, 0, 1.6)), On(chips[0], (-0.6, 0.8, 7.2), turn=10, tip=70)], tops(4.4, 5.8, 5.0))
 
 
 run()

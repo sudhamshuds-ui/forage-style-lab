@@ -177,7 +177,16 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   bone: plain('bone'),
   // (Cooked: warm orange-pink flakes, golden where the pan caught it, never raw pink.)
   fish: { family: 'salmon', skin: { ...FLESH_SKIN, pale: '#ffb48a', green: roastHex(0.3), seared: 0.95 } },
+  // (The salmon burger: the beef patty's form in salmon's own colour, flaking, its fat in pale lines.)
+  salmonPatty: { family: 'salmon', skin: { ...FLESH_SKIN, pale: '#ffa878', green: '#f2703e', seared: 0.3 } },
+  salmonLines: plain('cooked-salmon'),
   // Grains, noodles, greens.
+  risotto: { family: 'soup-potato', skin: { kind: 'rice', size_mm: 5, amount: 0.75 }, glossy: true },
+  carrot: plain('orange'),
+  // (Seaweed as it is on sushi: nearly black, a deep green in the light.)
+  noriDark: plain('nori', true),
+  // (A stone pot: dark granite, never blue iron.)
+  granite: { family: 'granite', skin: { ...CERAMIC_SKIN, amount: 0.4, pale: '#6f655f' } },
   grains: { family: 'cooked-rice', skin: { kind: 'rice', size_mm: 5.5, amount: 0.9 } },
   riceCut: { family: 'cooked-rice', skin: { kind: 'rice', size_mm: 4.5, amount: 0.9 } },
   yellowRice: { family: 'rice-gold', skin: { kind: 'rice', size_mm: 5.5, amount: 0.9 } },

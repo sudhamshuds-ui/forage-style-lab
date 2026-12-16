@@ -347,19 +347,6 @@ def ratatouille(h):
 
 
 @hero
-def biryani(h):
-    c = chance(6)
-    grains = lambda r, hh, z, n, role: (role, many(n, lambda i: (lambda f, a: place(tube([(-0.42, 0, 0), (0, 0, 0.05), (0.42, 0, 0)], 0.13, 4, 5), (r * f * cos(a), r * f * sin(a), z + hh * (1 - f ** 2.4) + 0.14), turn=c.uniform(0, 180), roll=c.uniform(-20, 20)))(math.sqrt((i + 0.5) / n) * 0.96, i * 2.4)))
-    dome = h.part(('yellowRice', rice_dome(7.6, 4.8, 2)), grains(7.4, 4.8, 0, 56, 'grainGold'), grains(7.2, 4.8, 0.02, 34, 'grainRed'), grains(7.0, 4.8, 0.04, 34, 'grains'))
-    tops = lambda z, x=0, y=0, k=1.0: [Slot('protein', (x - 0.4, y + 0.4, z), (5.6 * k, 8.4 * k, 2.4), turn=60), Slot('onion', (x + 0.6, y - 2.4 * k, z - 0.6), (7 * k, 4.4 * k, 1.2)), Slot('tomato', (x + 3.0 * k, y + 1.4 * k, z - 0.4), (4.4 * k, 4.4 * k, 1.4)), Slot('yoghurt', (x - 3.4 * k, y - 2.2 * k, z - 0.8), (2.8, 2.8, 2.2))]
-    h.variant('v01', [On(h.part(('dish', lathe(PLATE, 22, 56)))), On(dome, (0, 0, 0.6))], tops(5.0))
-    pot = h.part(('copper', join(lathe([(0, 0), (5, 0), (8.6, 1.6), (9.8, 4.4), (9.0, 6.8), (8.6, 7.4), (9.4, 7.8), (9.2, 8.0), (8.2, 7.6), (8.5, 6.6), (9.2, 4.4), (8.2, 2.0), (0, 0.6)], 36, 56), *[place(tube([(0, -1.6, 0), (1.5, -1.1, 0.3), (1.5, 1.1, 0.3), (0, 1.6, 0)], 0.36, 12, 8), (s * 9.4, 0, 5.8), turn=0 if s > 0 else 180) for s in (1, -1)])))
-    h.variant('v02', [On(pot), On(dome, (0, 0, 5.8), scale=(1.06, 1.06, 0.6))], tops(8.4))
-    h.variant('v03', [On(h.part(('dish', lathe([(0, 0), (6, 0), (8.2, 0.4), (12.0, 1.5), (12.4, 1.8), (12.0, 1.9), (8.2, 0.85), (6, 0.6), (0, 0.6)], 22, 60)))), On(dome, (0, 0, 0.6), scale=(1.2, 1.0, 0.62))], tops(3.4, 0, 0, 1.1))
-    h.variant('v04', [On(h.part(('stone', bowl(9.4, 5.6, 4.6)))), On(dome, (0, 0, 4.2), scale=(1.06, 1.06, 0.72))], tops(7.4))
-
-
-@hero
 def chicken_waffles(h):
     def grid(inside_, r, step, w=0.62, hh=1.75):
         out = []
@@ -567,23 +554,6 @@ def mac_cheese(h):
 
 
 @hero
-def poke_bowl(h):
-    Z = 6.0
-    bed = h.part(('grains', bent(lathe([(0, Z + 0.5), (4, Z + 0.45), (7.2, Z + 0.2), (8.7, Z - 0.1), (8.4, Z - 0.8), (0, Z - 0.8)], 24, 52), lambda x, y, z: (x, y, z + (0.07 * abs(sin(x * 8.1) * sin(y * 9.3)) if z > Z - 0.3 else 0)))))
-    ses = h.part(('sesame', many(34, lambda i: place(blob(0.13, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (7.0 * math.sqrt(i / 34) * cos(i * 2.4), 7.0 * math.sqrt(i / 34) * sin(i * 2.4), Z + 0.56 - 0.4 * (i / 34)), turn=i * 40))))
-    seg = lambda n, r, w, d, z=Z + 0.4, a0=0.4, x0=0, y0=0, names=('veg',): [Slot(names[i % len(names)], (x0 + r * cos(a0 + i * TAU / n), y0 + r * sin(a0 + i * TAU / n), z), (w, d, 2), turn=math.degrees(a0 + i * TAU / n) - 90) for i in range(n)]
-    b = h.part(('dish', bowl(9.8, 7.0, 4.6)))
-    fish = lambda x, y, z, w, d: [Slot('fish', (x, y, z), (w, d, 2.4))]
-    h.variant('v01', [On(b), On(bed), On(ses)], fish(0.4, -4.4, Z + 0.4, 8.0, 5.4) + seg(3, 5.2, 5.4, 5.0, a0=0.2)[:2] + [Slot('veg', (-5.4, 0.4, Z + 0.4), (4.6, 5.2, 2)), Slot('fruit', (0.4, 1.2, Z + 0.8), (3.8, 3.8, 1.8))])
-    h.variant('v02', [On(h.part(('wood', bowl(10.4, 6.6, 5.2, 0.6)))), On(bed, (0, 0, -0.4)), On(ses, (0, 0, -0.4))], fish(0, -0.8, Z + 0.1, 11, 9) + [Slot('veg', (-0.4, 3.2, Z + 0.1), (11, 5.6, 2)), Slot('fruit', (4.6, -2.2, Z + 0.4), (3.8, 3.8, 1.8))])
-    s = 0.72
-    two = [(-7.6, 1.2), (7.6, -0.8)]
-    h.variant('v03', [On(p, (x, y, 0), scale=s) for x, y in two for p in (b, bed, ses)], [z for x, y in two for z in fish(x + 0.2, y - 3.0, (Z + 0.4) * s, 6.2, 4.0) + [Slot('veg', (x - 2.6, y + 2.2, (Z + 0.4) * s), (4.6, 3.8, 1.8)), Slot('veg', (x + 2.8, y + 1.8, (Z + 0.4) * s), (4.2, 3.8, 1.8)), Slot('fruit', (x, y + 0.4, (Z + 0.8) * s), (2.6, 2.6, 1.4))]])
-    wide = h.part(('stone', lathe([(0, 0), (5.4, 0), (6.6, 0.8), (10.0, 4.0), (11.0, 5.0), (10.7, 5.15), (9.6, 4.4), (6.4, 1.6), (0, 1.0)], 26, 56)))
-    h.variant('v04', [On(wide), On(bed, (0, 0, -2.2), scale=(1.06, 1.06, 1)), On(ses, (0, 0, -2.2))], fish(0.2, -4.8, Z - 1.8, 9, 5.4) + seg(5, 5.8, 5.2, 4.8, Z - 1.8, 0.2)[:3] + [Slot('fruit', (0.2, 0.6, Z - 1.4), (4, 4, 1.8))])
-
-
-@hero
 def spanakopita(h):
     c = chance(3)
     def leaves(outline, n, z0, seed, flake=0.12):
@@ -774,36 +744,6 @@ def carbonara(h):
     h.variant('v03', [On(d), On(bed, (0, 0, 2.8), scale=(1.18, 1.18, 1)), On(a, (0, 0, 2.9), scale=(1.04, 1.04, 1)), On(fleck, (0, 0, 3.0)), On(yolk, (0, 0.2, 9), group='yolk')], T(6.2))
     w = h.part(('dish', lathe([(0, 0), (6, 0), (8.2, 0.4), (12.0, 1.5), (12.4, 1.8), (12.0, 1.9), (8.2, 0.85), (6, 0.6), (0, 0.6)], 22, 60)))
     h.variant('v04', [On(w), On(gloss, (0, 0, 0.6), scale=(1.1, 1.0, 1)), On(bed, (0, 0, 0.6), scale=(1.25, 0.95, 0.8)), On(a, (0, 0, 0.7), scale=(1.2, 0.95, 0.85)), On(fleck, (0, 0, 0.5), scale=(1.2, 1, 1)), On(yolk, (0, 0.2, 7), group='yolk')], T(3.6, 1.1))
-
-
-@hero
-def shakshuka_toast(h):
-    big = h.part(*bread(slice_shape(1.06), 1.7, toasted=0.4))
-    red = h.part(('red', place(bent(heap(1, 1.2, 4, 0.36, 52, 11, power=3.2, freq=1.8, fine=0.1, shape=lambda a: 4.5 / (abs(cos(a)) ** 4 + abs(sin(a)) ** 4) ** 0.25 * (1 + 0.04 * sin(a * 5))), lambda x, y, z: (x, y, z - 0.5 * math.exp(-(x * x + y * y) / 4))), (0, 0.2, 1.62))))
-    runs_ = h.part(('red', join(*[tube([(x, -4.0, 2.2), (x, -4.85, 1.9), (x + 0.05, -5.0, 0.9 - 0.3 * abs(sin(x)))], lambda t: 0.36 + 0.08 * t, 10, 7, flat=0.8) for x in (-2.6, 0.4, 2.9)])))
-    e = h.part(*fried_egg(3.1, 5))
-    T = lambda x, y, t, z=2.6: [Slot('tomato', (x - 0.4, y - 2.6, z), (6.4, 3.0, 1.2), turn=t), Slot('side', (x + 0.6, y + 2.8, z), (6.4, 3.0, 1.4), turn=t)]
-    one = lambda x, y, t, k='': [On(big, (x, y, 0), turn=t), On(red, (x, y, 0), turn=t), On(runs_, (x, y, 0), turn=t), On(e, (x, y + 0.2, 6), turn=t, group='egg' + k)]
-    h.variant('v01', one(0, 0, 10), T(0, 0, 10))
-    h.variant('v02', one(-5.8, 0.8, 10) + one(5.8, -0.8, -8, '2'), T(-5.8, 0.8, 10) + T(5.8, -0.8, -8))
-    h.variant('v03', one(-3.4, 0.6, 12) + [On(big, (7.4, 1.8, 0), turn=-20)], T(-3.4, 0.6, 12))
-    board = h.part(('wood', slab(oval(13.2, 7.4, 60, 8), 1.2, 0.35, (0.6, 0.7), 0.8, rings=4)))
-    h.variant('v04', [On(board)] + [On(s.part, (s.at[0], s.at[1], s.at[2] + 1.2), turn=s.turn, group=s.group) for s in one(-6.0, 0.2, 6) + one(6.0, -0.2, -6, '2')], [Slot(s.name, (s.at[0], s.at[1], s.at[2] + 1.2), s.size, turn=s.turn) for s in T(-6.0, 0.2, 6) + T(6.0, -0.2, -6)])
-
-
-@hero
-def bibimbap(h):
-    Z = 6.0
-    bed = h.part(('grains', bent(lathe([(0, Z + 0.5), (4, Z + 0.45), (7.2, Z + 0.2), (8.5, Z - 0.1), (8.2, Z - 0.8), (0, Z - 0.8)], 24, 52), lambda x, y, z: (x, y, z + (0.07 * abs(sin(x * 8.1) * sin(y * 9.3)) if z > Z - 0.3 else 0)))))
-    pot = h.part(('iron', join(lathe([(0, 0), (4.6, 0), (6.4, 0.5), (8.8, 3.0), (9.4, 5.6), (9.5, 7.2), (9.2, 7.4), (8.8, 7.2), (8.7, 5.6), (8.0, 3.2), (6.0, 1.2), (0, 0.9)], 30, 52), *[place(slab(oval(1.2, 1.9, 24, 4), 0.8, 0.3, side=0.8, rings=2), (s * 9.8, 0, 5.8)) for s in (1, -1)])))
-    tray = h.part(('wood', slab(oval(10.6, 10.0, 56, 5), 1.0, 0.3, (0.6, 0.7), 0.8, rings=4)))
-    e = h.part(*fried_egg(3.3, 4))
-    ses = h.part(('sesame', many(16, lambda i: place(blob(0.13, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (1.4 * math.sqrt(i / 16) * cos(i * 2.4) + 1.6, 1.4 * math.sqrt(i / 16) * sin(i * 2.4), 0), turn=i * 40))))
-    seg = lambda z, n=6, r=5.2, w=5.0, d=4.6: [Slot('meat' if i == 4 else 'veg', (r * cos(0.35 + i * TAU / n), r * sin(0.35 + i * TAU / n), z), (w, d, 2), turn=math.degrees(0.35 + i * TAU / n) - 90) for i in range(n)]
-    h.variant('v01', [On(tray), On(pot, (0, 0, 1.0)), On(bed, (0, 0, 1.0)), On(e, (0, 0, 12), group='egg')], seg(Z + 1.4))
-    h.variant('v02', [On(h.part(('dish', bowl(9.6, 7.0, 4.6)))), On(bed), On(e, (0, 0, 11), group='egg')], seg(Z + 0.4))
-    h.variant('v03', [On(pot), On(bed), On(e, (1.0, 0.8, 11), group='egg')], [Slot('veg', (-0.4, -0.4, Z + 0.4), (13, 12, 2)), Slot('meat', (-3.0, -3.0, Z + 0.4), (5.4, 5.0, 2))])
-    h.variant('v04', [On(tray), On(pot, (0, 0, 1.0)), On(bed, (0, 0, 1.0)), On(h.part(('chiliDab', lathe([(0, 1.5), (0.7, 1.3), (1.5, 0.6), (1.6, 0.1), (0, 0)], 12, 24))), (3.0, -1.4, Z + 1.8)), On(e, (-0.6, 0.6, 12), group='egg')], seg(Z + 1.4))
 
 
 run()

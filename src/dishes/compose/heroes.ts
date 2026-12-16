@@ -3,6 +3,7 @@ import { forcedHero, forcedVariant, foodAssetsOn } from '../assets/foodAssets';
 import type { DishIdea } from '../catalog';
 import { HERO_IDS, type HeroId, type HeroLayoutId, type LayoutId } from './layouts';
 import type { RoleLook } from './elements';
+import { bitForm, type MassShape } from './fillings';
 import { HEROES } from './heroList';
 
 /**
@@ -53,6 +54,15 @@ export interface HeroSlot {
   tint?: string;
   /** How an ingredient reads in the caption here, when its piece's own words are wrong ("a seared beef patty"). */
   words?: Record<string, string>;
+  /** The filling's soft body, when not chosen by the slot's shape (fillings.ts), and the role it is painted as. */
+  mass?: MassShape;
+  body?: string;
+  /** A mixed filling inside the model's own cavity: pressed into its `fill` parts. */
+  into?: boolean;
+  /** Laid in with another slot's filling, as one mass (a taco's topping in its filling). */
+  join?: string;
+  /** Small pieces strewn over what is there, with nothing under them (grated cheese). */
+  strew?: boolean;
   /** May be filled by an ingredient another slot already has (the sauce and the topping are both tomato). */
   again?: boolean;
 }
@@ -90,6 +100,20 @@ export interface HeroSpec {
   press?: number;
   /** Stands tall (a glass): lit from higher, so its shadow stays under it. */
   tall?: boolean;
+  /** Never picked (the final round, G12): the user dropped it. Its model is kept. */
+  dropped?: boolean;
+  /**
+   * Built as a stack of flat layers (G1): from the shell's base up, each thing in this order lies on the
+   * one before it, its real thickness high, then the part that closes it. `foot` is how wide the stack
+   * is (cm), `turn` which way a square one lies, `thick` how generous the fillings are. A model with `slot_stack_n` has one stack on each.
+   */
+  layers?: { order: string[]; foot: [number, number]; square?: boolean; turn?: number; thick?: number };
+  /** Sauces poured on the finished dish, following it (G5): laid after all else, or at `^role` in the stack. */
+  pours?: HeroPour[];
+  /** Parts that close over the filling sit on the mean height under them, not on its highest point. */
+  seat?: boolean;
+  /** Shell parts (roles or groups) left out, in these variants or in all (a sauce that is now poured). */
+  hide?: Record<string, string[] | true>;
   /** Changes to a shell part's look (heroLooks.ts has each role's own). */
   looks?: Record<string, Partial<RoleLook>>;
   /** Variants cut through the middle and opened to the camera, the layers showing. */
@@ -105,6 +129,31 @@ export interface HeroSpec {
   herbs?: number;
   /** The most often it may be first choice for a course (0 to 1), where a variety limit asks for less. */
   share?: Record<string, number>;
+}
+
+/** A sauce poured over a hero (kit/pour.ts: `drape` and `drizzle`). */
+export interface HeroPour {
+  role: string;
+  /** `drape` runs down over what is under it; `zigzag`, `spiral` and `lines` are thin ribbons. */
+  kind: 'drape' | 'zigzag' | 'spiral' | 'lines';
+  /** Poured on each of these: a slot, an ingredient or a shell group (`~egg`); the whole dish unless said. */
+  over?: string;
+  /** Only there when one of these slots or ids is. */
+  need?: string;
+  /** Only in these variants. */
+  in?: string[];
+  /** `drape`: how far it runs all round and how much further its tongues go (cm), and how many. */
+  reach?: number;
+  deep?: number;
+  lobes?: number;
+  /** How wide each tongue is, against the usual. */
+  wide?: number;
+  /** A ribbon's width, or a drape's thickness (cm); how many passes; how much of the food it covers (0 to 1). */
+  t?: number;
+  turns?: number;
+  span?: number;
+  /** Off the middle by this much (cm, x and z). */
+  off?: [number, number];
 }
 
 /** What the dish idea carries for a hero. */
@@ -223,10 +272,10 @@ export function heroCandidates(ids: string[], course: string, taste: string): He
   const asked = forcedHero();
   if (asked && (HERO_IDS as readonly string[]).includes(asked)) {
     const hero = HEROES.find((h) => h.id === asked);
-    if (hero && assignHero(hero, ids)) return [`hero-${hero.id}`];
+    if (hero && !hero.dropped && assignHero(hero, ids)) return [`hero-${hero.id}`];
   }
   for (const hero of RANKED) {
-    if (!hero.courses.split(' ').includes(course)) continue;
+    if (hero.dropped || !hero.courses.split(' ').includes(course)) continue;
     // (A snack follows its taste: never a cake for a savoury one.)
     const given = assignHero(hero, ids, course);
     if (!given) continue;
@@ -262,7 +311,7 @@ const WORLD_HEROES: Record<string, HeroId> = {
 export function worldHero(world: string, ids: string[], choices: { course: string }): HeroId | undefined {
   const id = foodAssetsOn() ? WORLD_HEROES[world] : undefined;
   const hero = id && HEROES.find((h) => h.id === id);
-  return hero && hero.courses.split(' ').includes(choices.course.toLowerCase()) && assignHero(hero, ids) ? id : undefined;
+  return hero && !hero.dropped && hero.courses.split(' ').includes(choices.course.toLowerCase()) && assignHero(hero, ids) ? id : undefined;
 }
 
 export function isHeroLayout(id: LayoutId | undefined): id is HeroLayoutId {
@@ -288,32 +337,36 @@ const CUTS: Record<'lay' | 'heap' | 'fan' | 'leaves', Record<string, string>> = 
   lay: {
     steak: 'steak', salmon: 'fillet', chicken: 'slice', mushroom: 'half', eggs: 'egg', tomato: 'wheel', onion: 'ring', pepper: 'strip', avocado: 'slice', cheese: 'slice',
     romaine: 'leaf', spinach: 'leaf', cabbage: 'leaf', broccoli: 'half', potato: 'wedge', garlic: 'chip', apple: 'slice', pear: 'slice', peach: 'slice', strawberry: 'half',
-    orange: 'wheel', lemon: 'wheel', lime: 'wheel', watermelon: 'wedge', grapes: 'berry', blueberries: 'berry', butter: 'cube', baguette: 'toast', milk: 'whip:cream', rice: 'cube', sauce: 'cube',
+    orange: 'wheel', lemon: 'wheel', lime: 'wheel', watermelon: 'wedge', grapes: 'berry', blueberries: 'berry', butter: 'cube', baguette: 'toast', milk: 'whip:cream', rice: 'grain', sauce: 'dice',
   },
   heap: {
-    steak: 'cube', salmon: 'cube', chicken: 'torn', mushroom: 'slice', eggs: 'half', tomato: 'cube', onion: 'ring', pepper: 'strip', avocado: 'cube', cheese: 'crumble',
-    romaine: 'leaf', spinach: 'leaf', cabbage: 'leaf', broccoli: 'half', potato: 'cube', garlic: 'chip', apple: 'wedge', pear: 'slice', peach: 'wedge', strawberry: 'half',
-    orange: 'wedge', lemon: 'wedge', lime: 'wedge', watermelon: 'cube', grapes: 'berry', blueberries: 'berry', butter: 'crumble', baguette: 'cube', milk: 'whip:cream', rice: 'cube', sauce: 'cube',
+    steak: 'chunk', salmon: 'flakes', chicken: 'torn', mushroom: 'slice', eggs: 'half', tomato: 'dice', onion: 'ring', pepper: 'strip', avocado: 'guac', cheese: 'grated',
+    romaine: 'leaf', spinach: 'leaf', cabbage: 'leaf', broccoli: 'half', potato: 'dice', garlic: 'chip', apple: 'wedge', pear: 'slice', peach: 'wedge', strawberry: 'half',
+    orange: 'wedge', lemon: 'wedge', lime: 'wedge', watermelon: 'dice', grapes: 'berry', blueberries: 'berry', butter: 'crumble', baguette: 'dice', milk: 'whip:cream', rice: 'grain', sauce: 'dice',
   },
   fan: {
     steak: 'steak', salmon: 'slice', chicken: 'slice', mushroom: 'slice', eggs: 'half', tomato: 'wheel', onion: 'ring', pepper: 'strip', avocado: 'slice', cheese: 'slice',
     romaine: 'leaf', spinach: 'leaf', cabbage: 'leaf', broccoli: 'half', potato: 'wheel', garlic: 'chip', apple: 'slice', pear: 'slice', peach: 'slice', strawberry: 'half',
-    orange: 'wheel', lemon: 'wheel', lime: 'wheel', watermelon: 'slice', grapes: 'berry', blueberries: 'berry', butter: 'cube', baguette: 'toast', milk: 'whip:cream', rice: 'cube', sauce: 'cube',
+    orange: 'wheel', lemon: 'wheel', lime: 'wheel', watermelon: 'slice', grapes: 'berry', blueberries: 'berry', butter: 'cube', baguette: 'toast', milk: 'whip:cream', rice: 'grain', sauce: 'dice',
   },
   leaves: { romaine: 'leaf', spinach: 'leaf', cabbage: 'leaf' },
 };
+
+/** Whether a slot is a mixed filling of small pieces. */
+export const small = (slot: HeroSlot): boolean => !!(slot.mass || slot.strew || slot.into || slot.join);
 
 /** The part (`ingredient:form`) an ingredient is in a slot; undefined for a tint or a bed of rice. */
 export function slotPart(slot: HeroSlot, id: string): string | undefined {
   const fill = slot.fill ?? 'lay';
   if (fill === 'tint' || fill === 'rice' || slot.cut?.[id] === 'tint') return undefined;
-  const cut = slot.cut?.[id] ?? (CUTS[fill === 'ring' || fill === 'row' ? 'fan' : fill][id] ?? CUTS.lay[id] ?? 'cube');
+  if (small(slot) || slot.cut?.[id] === 'mass') return `${id}:${bitForm(id, slot.cut)}`;
+  const cut = slot.cut?.[id] ?? (CUTS[fill === 'ring' || fill === 'row' ? 'fan' : fill][id] ?? CUTS.lay[id] ?? 'dice');
   return cut.includes(':') ? cut : `${id}:${cut}`;
 }
 
 /** A side beside the hero: two or three pieces of it. */
 export function sidePart(id: string): { part: string; count: number } {
-  const form = { steak: 'steak', salmon: 'fillet', chicken: 'slice', eggs: 'egg', rice: 'cube', strawberry: 'half', watermelon: 'cube', potato: 'wedge', orange: 'wedge', apple: 'wedge', peach: 'wedge', tomato: 'wedge', baguette: 'toast' }[id] ?? CUTS.heap[id] ?? 'cube';
+  const form = { steak: 'steak', salmon: 'flakes', chicken: 'slice', eggs: 'scramble', rice: 'grain', strawberry: 'half', watermelon: 'dice', potato: 'wedge', orange: 'wedge', apple: 'wedge', peach: 'wedge', tomato: 'wedge', baguette: 'toast' }[id] ?? CUTS.heap[id] ?? 'dice';
   return { part: `${id}:${form}`, count: ['steak', 'salmon', 'chicken', 'baguette', 'rice', 'onion', 'eggs'].includes(id) ? 1 : 3 };
 }
 

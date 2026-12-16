@@ -31,7 +31,7 @@
 {"cell": "304:2r2c3", "dish": "Strawberry and milk cake slice", "table": ["strawberry", "milk"], "course": "Dessert", "taste": "Sweet", "hero": "cake-slice", "variant": 1, "status": "GOOD"},
 {"cell": "304:2r2c4", "dish": "Pear and butter cake slice", "table": ["pear", "butter"], "course": "Dessert", "taste": "Sweet", "hero": "cake-slice", "variant": 4, "status": "OKAY"},
 {"cell": "304:2r3c1", "dish": "Blueberry cheesecake", "table": ["cheese", "blueberries"], "course": "Dessert", "taste": "Sweet", "hero": "cake-slice", "variant": null, "status": "GOOD"},
-{"cell": "304:2r3c2", "dish": "Creamy pepper risotto", "table": ["pepper", "rice", "cheese"], "course": "Main", "taste": "Savoury", "hero": null, "variant": null, "status": "REDO"},
+{"cell": "304:2r3c2", "dish": "Creamy pepper risotto", "table": ["pepper", "rice", "cheese"], "course": "Main", "taste": "Savoury", "hero": "risotto", "variant": null, "status": "REDO"},
 {"cell": "304:2r3c3", "dish": "Roast tomato with red onion", "table": ["tomato", "onion", "spinach"], "course": "Main", "taste": "Savoury", "hero": null, "variant": null, "status": "REDO"},
 {"cell": "304:2r3c4", "dish": "Steak, avocado and egg burger", "table": ["steak", "avocado", "eggs"], "course": "Main", "taste": "Savoury", "hero": "burger", "variant": 1, "status": "GOOD"},
 {"cell": "304:4r1c1", "dish": "steak,rice,tomato", "table": ["steak", "rice", "tomato"], "course": "Main", "taste": "Savoury", "hero": "burrito-cut", "variant": 1, "status": "REDO"},

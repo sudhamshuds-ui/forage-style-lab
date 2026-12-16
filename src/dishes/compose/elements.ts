@@ -1,4 +1,5 @@
 import { ROAST, roastHex } from '../../shading/roastRamp';
+import { newFormLooks } from './fillings';
 import { Box3, BufferAttribute, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, Vector2, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { relaxOnSurface, surfaceNets } from '../../ingredients/forms/kit/surfaceNets';
@@ -101,6 +102,8 @@ function codedLooks(part: Part, seared: boolean): RoleLook[] {
   const { ingredient, form } = part;
   if (isComponent(ingredient)) return componentLooks(ingredient, form as FamilyId);
   const id = `${ingredient}${form[0].toUpperCase()}${form.slice(1)}`;
+  const added = newFormLooks(ingredient, form, id);
+  if (added) return added;
   // Chicken is never served raw: seared in a salad or a bowl too (item C).
   const sear = seared || ingredient === 'chicken' ? (SEARED[ingredient] ?? 0) : 0;
   const flesh = FLESH[ingredient];

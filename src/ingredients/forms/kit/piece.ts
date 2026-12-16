@@ -34,6 +34,8 @@ export interface FormPiece {
   shadowBelow?: number;
   /** The Blender asset it came from (`family/variant`), for the checks. */
   asset?: string;
+  /** One small piece of a mixed filling: a cut through the dish leaves it whole, on its own side. */
+  bit?: boolean;
 }
 
 /** Which state to build (`whole`, `half`, ...) and the seed from the ingredient id. */

@@ -263,8 +263,8 @@ export function forcedHero(): string | undefined {
 const BY_FORM = new Map<string, { family: AssetFamily; form: AssetForm }>();
 for (const family of FOOD_ASSETS) for (const [key, form] of Object.entries(family.forms)) BY_FORM.set(key, { family, form });
 
-/** A part's entry: its own, or its kind's (`smear:*`). */
-const entryOf = (part: { ingredient: string; form: string }) => BY_FORM.get(`${part.ingredient}:${part.form}`) ?? BY_FORM.get(`${part.ingredient}:*`);
+/** A part's entry: its own, its kind's (`smear:*`), or its cut's (`*:dice`). */
+const entryOf = (part: { ingredient: string; form: string }) => BY_FORM.get(`${part.ingredient}:${part.form}`) ?? BY_FORM.get(`${part.ingredient}:*`) ?? BY_FORM.get(`*:${part.form}`);
 
 /**
  * The pieces for a part, or undefined to build its coded form (assets off, none for this part, not

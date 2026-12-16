@@ -7,21 +7,6 @@ from hero_kit import *
 
 
 @hero
-def salad_bowl(h):
-    wood = h.part(('wood', bowl(11.0, 7.0, 5.6, 0.6)))
-    dish = h.part(('dish', bowl(10.6, 5.2, 5.0, 0.45)))
-    bed = lambda r, hh, s: h.part(('core', heap(r, hh, s, 0.28, 44, 11, freq=0.8)))
-    base = bed(8.8, 2.6, 2)
-    Z = 4.0
-    over = lambda z, r=1.0: [Slot('leaf', (0, 0, z), (19 * r, 19 * r, 2)), Slot('leaf', (0, 0, z + 1.2), (13 * r, 13 * r, 2)), Slot('pieces', (0.4, -1.4, z + 2.2), (12 * r, 9 * r, 2.4)), Slot('protein', (-2.6 * r, 2.2 * r, z + 2.4), (7.4, 8.4, 2.4), turn=60), Slot('crunch', (2.6, 1.6, z + 2.6), (7 * r, 6 * r, 2))]
-    h.variant('v01', [On(wood), On(base, (0, 0, Z))], over(Z))
-    h.variant('v02', [On(dish), On(base, (0, 0, 2.6), scale=(1.0, 1.0, 0.8))], over(2.6))
-    flat = h.part(('dish', lathe([(0, 0), (6, 0), (8, 0.5), (11.6, 2.4), (11.8, 2.7), (11.4, 2.8), (7.8, 1.3), (5, 0.75), (0, 0.75)], 28, 60)))
-    h.variant('v03', [On(flat), On(base, (0, 0, 0.8), scale=(0.95, 0.95, 1.0))], over(0.8, 0.92))
-    h.variant('v04', [On(dish), On(base, (0, 0, 2.6), scale=(1.0, 1.0, 1.0)), On(h.part(('cream', join(*[tube([(-6 + 12 * t, (-3 + i * 2.0) + 0.9 * sin(t * 8 + i), 5.6 + 1.3 * (1 - ((-6 + 12 * t) / 7) ** 2)) for t in np.linspace(0, 1, 14)], 0.17, 22, 6) for i in range(4)]))), (0, 0, 0.2), group='dressing')], over(2.6))
-
-
-@hero
 def omelette(h):
     soft_ = lambda s: (lambda x, y, z: 0.14 * wob(x * 0.8, y * 0.8, z, s) + 0.05 * wob(x * 2.4, y * 2.4, z * 2, s))
     moon = rounded([(-8.8, -0.2), (8.8, -0.2)] + [(8.9 * cos(a), 7.4 * sin(a)) for a in np.linspace(0.14, pi - 0.14, 14)], 0.5, 64)

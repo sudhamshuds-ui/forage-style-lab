@@ -75,6 +75,22 @@ How a hero is made:
 - Photo check: not every hero had one. Commons limits how fast photos can be fetched, so about 85 of the 129 were held against a real photo, and the rest were judged from how the dish is known to look. Without a usable photo: bao, churros, pretzel, fruit-loaf, club-sandwich, baklava, nachos, bruschetta, eclair, crepes, ice-lolly, sorbet-coupe, fries-cone, watermelon-wedge, ratatouille, pavlova, cheese-fondue, onigiri, bagel-lox, pad-thai, fish-tacos, fajitas, spanakopita, poutine, scotch-egg, steak-eggs, steak-frites, and some of H1 to H10.
 - `assets.test.ts` and `placed.test.ts` (Groups 1 and 2's pieces) now pick with heroes off, as they check the plated dishes; their limits are as they were.
 
+## Final round (G1 to G12, `claude-prompt-blender-final.md`)
+
+How it works now:
+- Board cells and their exact links: `golden/boards.json` (read off the Figma boards' labels). Locked dishes: `golden/manifest.json`, checked by `golden.qa.test.ts` (run after every group).
+- New shared pieces: `fill-bits`, `fill-mass`, `leaf-forms`, `salmon-cut` (GLBs, scripts in `assets-src/`), placed and painted by `compose/fillings.ts`. Hero models redone in `assets-src/heroes_final_*.py`.
+- New slot fields: `mass`, `into` (the model's own `fill` body), `join`, `strew`, `body`. New hero fields: `layers` (contact-plane stack), `pours` (`drape`, `zigzag`, `spiral`, `lines` in `kit/pour.ts`), `seat`, `hide`, `dropped`; a shell group named `side` is set beside the dish.
+- Shots: `kitchen.settled()` in the page tells when a dish has fully settled; reduced motion holds the plate camera.
+
+Done: Step 0, G1 stacks, G2 no cubes (defaults), G3 fillings, G4 vessels (bowls, trays, bento, nachos).
+Next: the rest by family: desserts and glassware (G5, G6), vessels and recognition (G7, G8), salmon and flavour (G9, G10), presentation and drops (G11, G12), then Finish. The Figma boards are pasted once, at the end (the user, 16 Dec).
+
+Decisions:
+- "Strawberry Cream Pancakes" (locked) is the plated stack the user saw; the branch had begun to cook folded crepes for that table, so the world dish no longer takes the hero.
+
+Skipped: nothing yet.
+
 ## Render links
 
 For the local dev server. On the published preview the host drops everything after `?`, and `#key=value` too: there, add `#heroes` to the page's link to turn the heroes on, or `#hero-<id>` (`#hero-burger`) to open that hero's link below. Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.

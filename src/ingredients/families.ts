@@ -145,7 +145,9 @@ export type FamilyId =
   | 'pastry'
   | 'ice-cream'
   | 'vanilla-ice'
-  | 'cooked-mushroom';
+  | 'cooked-mushroom'
+  | 'nori'
+  | 'granite';
 
 export interface ColourFamily {
   name: string;
@@ -999,6 +1001,18 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   'drink-pale': {
     name: 'Pale drink',
     colours: { lit: '#fbf6d2', base: '#eae0a2', shadow: '#9c9aae', glow: '#f4e48c', highlight: '#ffffff' },
+    rooms: [],
+  },
+  // Only for parts: the seaweed round sushi, nearly black, a deep bottle green where it is lit.
+  nori: {
+    name: 'Nori',
+    colours: { lit: '#4c6b58', base: '#1f3a32', shadow: '#151f30', glow: '#3a5c3e', highlight: '#b4c8b8' },
+    rooms: [],
+  },
+  // Only for props: a Korean stone pot, dark warm granite, plum in shadow.
+  granite: {
+    name: 'Granite',
+    colours: { lit: '#8d8079', base: '#554b4b', shadow: '#2c2534', glow: '#7a665c', highlight: '#d8cdc4' },
     rooms: [],
   },
 };

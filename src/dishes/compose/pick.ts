@@ -1291,6 +1291,24 @@ export function piecePhrase(p: Piece): string {
     case 'shaving': return `shaved ${n}`;
     case 'ring': return p.id === 'onion' ? (many ? 'thin rings of red onion' : 'a thin ring of red onion') : `${n} rings`;
     case 'pancake': return 'a stack of pancakes';
+    // (The final round's forms: small pieces in a filling, leaves in a layer or a heap.)
+    case 'dice': return p.id === 'baguette' ? 'golden croutons' : `finely diced ${n}`;
+    case 'chunk': return p.id === 'chicken' ? 'roast chicken pieces' : `browned ${n}`;
+    case 'grated': return `grated ${n}`;
+    case 'shred': case 'tuft': return `shredded ${n}`;
+    case 'flakes': return `${n} flakes`;
+    case 'sliver': return p.id === 'onion' ? 'slivers of red onion' : `${n} slivers`;
+    case 'grain': return 'fluffy rice';
+    case 'guac': return 'chunky smashed avocado';
+    case 'curd': case 'scramble': return p.id === 'eggs' ? 'soft scrambled egg' : `curds of ${n}`;
+    case 'tip': return 'tiny broccoli florets';
+    case 'sliced': return `little ${n} slices`;
+    case 'flat': return 'crisp garlic chips';
+    case 'pearl': return PLURAL[p.id] ?? n;
+    case 'puree': return `${n} puree`;
+    case 'frill': case 'frillsquare': case 'salad': return `${n} leaves`;
+    case 'sheet': return 'a melting slice of cheese';
+    case 'sashimi': case 'nigiri': return `thick slices of raw ${n}`;
     default: return pieceWords(p);
   }
 }

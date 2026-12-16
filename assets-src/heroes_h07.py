@@ -32,22 +32,6 @@ def ramen(h):
 
 
 @hero
-def grain_bowl(h):
-    grain = lambda x, y, z: 0.07 * abs(sin(x * 8.1 + 1) * sin(y * 9.3 + 2))
-    rice = lambda r, z, d: lathe([(0, z + d), (r * 0.4, z + d * 0.95), (r * 0.75, z + d * 0.55), (r * 0.96, z + 0.05), (r, z - 0.2), (r * 0.95, z - 0.7), (r * 0.4, z - 0.7), (0, z - 0.7)], 26, 56, bump=lambda x, y, zz: grain(x, y, zz) if zz > z - 0.1 else 0)
-    Z = 6.5
-    bowls = [h.part(('dish', bowl(10.4, 7.4, 4.8))), h.part(('wood', bowl(11.0, 6.4, 5.4, 0.6))), h.part(('stone', bowl(10.2, 7.4, 6.2, 0.7)))]
-    bed = h.part(('grains', rice(9.3, Z, 0.8)))
-    pot = h.part(('iron', join(straight(8.6, 7.0, 0.6, 0.6, r2=10.0, seg=56), place(tube([(0, -1.8, 0), (1.3, -1.2, 0.1), (1.3, 1.2, 0.1), (0, 1.8, 0)], 0.4, 12, 8), (9.6, 0, 5.8)), place(tube([(0, -1.8, 0), (1.3, -1.2, 0.1), (1.3, 1.2, 0.1), (0, 1.8, 0)], 0.4, 12, 8), (-9.6, 0, 5.8), turn=180))))
-    ring = lambda n, r, size, z=Z + 0.5, a0=0.5: [Slot('seg', (r * cos(a0 + i * TAU / n), r * sin(a0 + i * TAU / n), z), (*size, 2.0), turn=math.degrees(a0 + i * TAU / n) - 90) for i in range(n)]
-    mid = [Slot('egg', (0, 0, Z + 1.0), (8.6, 8.6, 1.6))]
-    h.variant('v01', [On(bowls[0]), On(bed)], [Slot('protein', (3.6, -4.0, Z + 0.4), (5.4, 8.6, 2.2), turn=68)] + ring(5, 5.8, (5.4, 4.8), a0=0.35)[:4] + mid)
-    h.variant('v02', [On(bowls[1], (0, 0, 0.4)), On(bed)], [Slot('protein', (-2.8, -3.6, Z + 0.4), (5.4, 8.6, 2.2), turn=110)] + ring(6, 6.0, (5.0, 4.4), a0=-0.6)[:4] + mid)
-    h.variant('v03', [On(bowls[2], (0, 0, 0.2)), On(bed)], ring(6, 5.6, (5.2, 4.6)) + [Slot('protein', (0, -5.4, Z + 0.4), (5.0, 8.0, 2), turn=90)] + mid)
-    h.variant('v04', [On(pot), On(bed)], ring(6, 5.6, (5.2, 4.6), a0=0.2) + [Slot('protein', (0, -5.4, Z + 0.4), (5.0, 8.0, 2), turn=90)] + mid)
-
-
-@hero
 def soup_bread(h):
     Z = 5.2
     dish = h.part(('dish', bowl(9.2, 6.6, 4.2)))

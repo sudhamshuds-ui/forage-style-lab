@@ -383,7 +383,7 @@ def triangles(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
-def check_and_export(family, budget, kilobytes=300, thin=()):
+def check_and_export(family, budget, kilobytes=300, thin=(), normals=True):
     """Check every variant (`thin`: open leaf shells, not solid), write the GLB, then (with `-- --sheet file.png`) draw the family from 3 sides."""
     bad = []
     for name, empty, size in VARIANTS:
@@ -402,7 +402,7 @@ def check_and_export(family, budget, kilobytes=300, thin=()):
             o.name = o['role']
             del o['role']
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=True, export_materials='NONE', export_normals=True, export_texcoords=True, use_selection=True, export_animations=False, export_cameras=False, export_lights=False, export_extras=False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=True, export_materials='NONE', export_normals=normals, export_texcoords=True, use_selection=True, export_animations=False, export_cameras=False, export_lights=False, export_extras=False)
     size = os.path.getsize(path) / 1024
     print(f'{family}.glb: {size:.0f} KB')
     if size > kilobytes:

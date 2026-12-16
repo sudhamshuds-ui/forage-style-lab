@@ -50,7 +50,7 @@ export const HERO_IDS = [
   'breakfast-plate', 'bagel-lox', 'pad-thai', 'fish-tacos', 'panna-cotta', 'crumble', 'gnocchi', 'pierogi', 'baked-eggs', 'garlic-bread', 'cabbage-rolls', 'pot-pie',
   'chili-bowl', 'lemon-meringue', 'fajitas', 'ratatouille', 'biryani', 'chicken-waffles', 'meatballs', 'lasagne', 'paella', 'poutine', 'scotch-egg', 'rice-pudding',
   'fish-chips', 'mac-cheese', 'poke-bowl', 'spanakopita', 'steak-eggs', 'arancini', 'creme-brulee', 'dosa', 'rosti-egg', 'shepherds-pie', 'steak-frites', 'carbonara',
-  'shakshuka-toast', 'bibimbap',
+  'shakshuka-toast', 'bibimbap', 'risotto',
 ] as const;
 export type HeroId = (typeof HERO_IDS)[number];
 export type HeroLayoutId = `hero-${HeroId}`;

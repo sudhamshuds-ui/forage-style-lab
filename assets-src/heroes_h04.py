@@ -23,53 +23,6 @@ def taco_shell(R=5.2, gap=1.15, lean=0.16, t=0.26, seed=1.0, ruffle=0.12):
 
 
 @hero
-def taco(h):
-    soft_ = h.part(('tortilla', taco_shell()))
-    crisp = h.part(('batter', taco_shell(5.3, 1.35, 0.12, 0.24, 4, 0.04)))
-    core = h.part(('core', tube([(-4.0, 0, 2.2), (-2, 0, 2.0), (0, 0, 1.95), (2, 0, 2.0), (4.0, 0, 2.2)], lambda t: 1.25 * (1 - 0.35 * abs(2 * t - 1) ** 3), 20, 12, flat=1.35, section=lambda t, a: 1 + 0.07 * wob(t * 14, cos(a) * 2, sin(a) * 2, 2))))
-    def one(shell, x, y, turn, tip=0, z=0.0):
-        m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(tip), 4, 'X')
-        put_ = lambda name, p, size: Slot(name, tuple(m @ Vector(p)), size, turn=turn, tip=tip)
-        return [On(shell, (x, y, z), turn=turn, tip=tip), On(core, (x, y, z), turn=turn, tip=tip)], [put_('filling', (0, 0, 3.3), (7.6, 1.7, 1.5)), put_('topping', (0, 0, 4.1), (7.2, 1.8, 1.6))]
-    def several(*list_):
-        shells, slots = [], []
-        for item in list_:
-            a, b = one(*item)
-            shells += a
-            slots += b
-        return shells, slots
-    h.variant('v01', *several((soft_, -3.6, 4.0, 10), (soft_, 0.4, 0, 6), (soft_, 4.0, -4.2, 3)))
-    h.variant('v02', *several((soft_, -2.6, 2.6, 14), (soft_, 2.8, -2.4, 6)))
-    h.variant('v03', *several((soft_, -2.0, 2.9, 12), (soft_, 2.6, -3.2, 16, 62, 2.0)))
-    h.variant('v04', *several((crisp, -3.4, 3.9, 4), (crisp, 0.2, 0, 4), (crisp, 3.8, -3.9, 4)))
-
-
-@hero
-def sandwich(h):
-    turned = [(x * cos(pi / 4) - y * sin(pi / 4), x * sin(pi / 4) + y * cos(pi / 4)) for x, y in slice_shape(1.0)]
-    slice_ = h.part(*bread(turned, 1.3, toasted=0.3))
-    # The grill's bars on a toastie's top.
-    bars = h.part(('pastryDark', many(5, lambda i: bar(-5.2 + abs(i - 2) * 0.9 + (i - 2) * 1.7, -0.2 + (i - 2) * 1.7 - 3.6 + abs(i - 2), 3.6 - abs(i - 2) * 0.9 + (i - 2) * 1.5, 3.6 + (i - 2) * 1.2 - abs(i - 2) * 0.8, 0.55, 0.1))))
-    melt = h.part(('melt', place(thick(14, 14, lambda u, v: (lambda x, y: (x, y, -0.8 * smooth(4.3, 5.8, max(abs(x), abs(y))) * (0.6 + 0.4 * sin(x * 2 + y * 1.4))))((u - 0.5) * 10.6, (v - 0.5) * 10.4), 0.34, (0.4, 0.4)), turn=45)))
-    core = h.part(('core', place(slab([(x * 0.93, y * 0.93) for x, y in turned], 0.7, 0.2, (0.5, 0.7), 0.8, rings=4, top=lambda x, y: 0.14 * wob(x * 1.5, y * 1.5, 0, 2)), (0, 0, 0))))
-    S = lambda z: [Slot('leaf', (0, 0, z), (12.5, 12.5, 1)), Slot('filling', (-2.6, -2.2, z), (5.2, 8.6, 1.5), turn=45), Slot('filling', (2.6, 2.2, z), (5.2, 8.6, 1.5), turn=45)]
-    h.variant('v01', [On(slice_), On(core, (0, 0, 1.3), group='core'), On(melt, (0, 0, 2.6), group='melt'), On(slice_, (0, 0, 3.4), turn=0, group='top'), On(bars, (0, 0, 4.72), group='bars')], S(1.4))
-    open_ = h.part(*bread(slice_shape(1.0), 1.5, toasted=0.35))
-    cheese = h.part(('melt', thick(12, 12, lambda u, v: (lambda x, y: (x, y, -0.9 * smooth(4.0, 5.4, max(abs(x), abs(y) * 0.95)) * (0.5 + 0.5 * sin(x * 2.3 + y)) ** 2))((u - 0.5) * 10.2, (v - 0.5) * 10.4), 0.3, (0.4, 0.4))))
-    h.variant('v02', [On(open_, (-5.2, 0.8, 0), turn=10), On(open_, (5.4, -0.6, 0), turn=-8), On(cheese, (-5.2, 0.8, 1.75), turn=10, group='melt'), On(cheese, (5.4, -0.6, 1.75), turn=-8, group='melt2')],
-              [Slot('leaf', (-5.2, 0.8, 1.5), (10.5, 10.5, 1)), Slot('leaf', (5.4, -0.6, 1.5), (10.5, 10.5, 1)), Slot('filling', (-5.2, 0.8, 1.6), (8.4, 8.6, 1.6), turn=10), Slot('filling', (5.4, -0.6, 1.6), (8.4, 8.6, 1.6), turn=-8)])
-    picks = h.part(('wood', join(*[tube([(x, y, -5.6), (x, y, 1.1)], 0.11, 6, 6, smoothly=False) for x, y in ((-2.3, 1.6), (2.3, 1.6), (-2.3, -1.6), (2.3, -1.6))])))
-    h.variant('v03', [On(slice_), On(core, (0, 0, 1.3), group='core'), On(melt, (0, 0, 2.6), group='melt'), On(slice_, (0, 0, 3.4), group='mid'), On(slice_, (0, 0, 6.2), group='top'), On(picks, (0, 0, 9.0), group='picks')], S(1.4) + [Slot('upper', (0, 0, 4.9), (9, 9, 1.5), turn=45)])
-    # A bar of baguette, split along its length and cut across.
-    half = lambda top: lathe([(0, 2.3), (1.8, 2.15), (2.9, 1.2), (3.05, 0.3), (2.6, 0), (0, 0)] if top else [(0, 1.5), (2.5, 1.5), (3.0, 1.2), (2.9, 0.5), (1.9, 0), (0, 0)], 20, 44, shape=lambda a: 1 / (abs(cos(a)) ** 3 + abs(sin(a) / 2.9) ** 3) ** (1 / 3), bump=(lambda x, y, z: 0.22 * max(0, sin(y * 1.25 + x * 0.5)) ** 3 * smooth(0.9, 2, z)) if top else None)
-    crumb = slab(oval(2.75, 8.2, 44, 3), 0.24, 0.1, (0.25, 0.55), 0.7, rings=3, top=lambda x, y: 0.05 * wob(x * 2, y * 2, 0, 3))
-    low = h.part(('loaf', half(False)), ('breadCut', place(crumb, (0, 0, 1.36))))
-    up = h.part(('loaf', half(True)), ('breadCut', place(crumb, (0, 0, -0.1))))
-    strip = h.part(('melt', thick(6, 18, lambda u, v: (lambda x, y: (x, y, -0.7 * smooth(2.3, 3.4, abs(x)) * (0.6 + 0.4 * sin(y * 1.7))))((u - 0.5) * 7, (v - 0.5) * 15.4), 0.3, (0.4, 0.4))))
-    h.variant('v04', [On(low), On(strip, (0, 0, 2.6), group='melt'), On(up, (0, 0, 3.6), group='top')], [Slot('leaf', (0, -4, 1.6), (7, 7, 1)), Slot('leaf', (0, 4, 1.6), (7, 7, 1)), Slot('filling', (0, -4.0, 1.6), (5.4, 7.8, 1.5)), Slot('filling', (0, 4.0, 1.6), (5.4, 7.8, 1.5))])
-
-
-@hero
 def waffle(h):
     def grid(inside_, r, step, w=0.62, hh=1.75, half=None):
         """A waffle: a thin sheet with a deep lattice on it, held by its rim."""

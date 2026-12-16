@@ -545,6 +545,75 @@ def chance(seed):
     return _random.Random(seed)
 
 
+# ---------- shared by the final round's dishes ----------
+
+def fries_pile(R=4.2, L=6.4, rows=5, seed=1, w=0.62, chunky=1.0):
+    """A heap of fries as they fall: crossed layers, each lying on the last, a few slid down against its foot."""
+    c = chance(seed)
+    out = []
+    for k in range(rows):
+        f = 1 - k / (rows + 0.6)
+        n = max(2, round((2 * R * f * 0.8) / (w * 1.75)))
+        turn = k * 68 + c.uniform(-14, 14)
+        for i in range(n):
+            o = (i - (n - 1) / 2) * w * 1.75 + c.uniform(-0.12, 0.12)
+            t = math.radians(turn)
+            out.append(place(fry(L * c.uniform(0.75, 1.05) * (0.82 + 0.18 * f), w * chunky, seed * 31 + k * 9 + i), (o * cos(t), o * sin(t), w * 0.44 + k * w * 0.82), turn=turn + c.uniform(-9, 9), tip=c.uniform(-2.5, 2.5)))
+    for i in range(6):
+        a = i * 60 + c.uniform(-16, 16)
+        d = R * 0.82
+        out.append(place(fry(L * 0.8, w * chunky, seed * 17 + i), (d * cos(math.radians(a)), d * sin(math.radians(a)), w * 1.5), turn=a + c.choice([-1, 1]) * c.uniform(25, 75), tip=-11))
+    return join(*out)
+
+
+def poached(r=3.0, h=2.45, seed=4):
+    """A poached egg, whole: its white drawn round the yolk, a few folds at its foot."""
+    k = r / 3.0
+    return lathe([(0, h), (1.1 * k, h * 0.94), (2.2 * k, h * 0.71), (2.9 * k, h * 0.38), (3.05 * k, h * 0.14), (2.6 * k, 0), (1.2 * k, 0), (0, 0)], 20, 38, shape=lambda a: 1 + 0.05 * cos(a * 2 + seed) + 0.03 * sin(a * 5 + seed), bump=lambda x, y, z: 0.1 * wob(x, y, z, seed))
+
+
+def fried(r=3.4, seed=2):
+    """A fried egg: roles `eggWhite` and `eggYolk`."""
+    white = slab(oval(r, r * 0.92, 52, 2, 0.14, seed), 0.42, 0.2, (0.3, 0.7), 0.95, rings=9, top=lambda x, y: 0.3 * math.exp(-((x * x + y * y) / 3.2)) + 0.05 * wob(x * 2, y * 2, 0, seed))
+    return ('eggWhite', white), ('eggYolk', place(lathe([(0, 0.95), (0.7, 0.85), (1.2, 0.45), (1.35, 0.1), (1.0, 0), (0, 0)], 14, 24), (0.1, 0, 0.42)))
+
+
+def taco_shell(R=5.2, gap=1.15, lean=0.16, t=0.26, seed=1.0, ruffle=0.12):
+    """A round folded along X, standing on its fold, open at the top."""
+    def at(u, v):
+        x = (u - 0.5) * 2 * R * 0.985
+        w = R * max(0.16, (1 - abs(x / R) ** 2.2)) ** 0.5
+        s = (v - 0.5) * 2 * w
+        b = gap
+        if abs(s) < b * pi / 2:
+            y, z = b * sin(s / b), b * (1 - cos(s / b))
+        else:
+            e = abs(s) - b * pi / 2
+            y, z = math.copysign(b + e * lean, s), b + e * math.sqrt(1 - lean * lean)
+        return (x, y + ruffle * wob(x * 0.8, s * 0.5, 0, seed), z + 0.35 * (x / R) ** 2)
+    return thick(24, 26, at, t, (0.55, 1.0))
+
+
+def taco_fill(R=5.2, gap=1.15, lean=0.16, over=0.55, seed=2):
+    """What fills a taco_shell, up to a little over its lips: shown (map x 0.7) above, hidden (0.2) below."""
+    rows, seg = 30, 20
+    def point(k, a):
+        x = -R * 0.9 + 2 * R * 0.9 * k / rows
+        f = abs(x) / R
+        rim = gap + max(0.0, R * max(0.16, 1 - f ** 2.2) ** 0.5 - gap * pi / 2) * 0.985 + 0.35 * f * f
+        top = rim + over * (1 - f ** 4) - 0.75 * f ** 5
+        low = 0.3 + 0.35 * f * f
+        if k in (0, rows):
+            return (x, 0, (low + min(top, rim)) / 2)
+        e = min(1, 3.2 * min(k, rows - k) / rows + 0.45)
+        mid, half = (top + low) / 2, (top - low) / 2 * e
+        z = mid + half * sin(a)
+        wide = (gap - 0.2 + max(0.0, z - gap) * lean) * (1 if z > gap else math.sqrt(max(0.05, 1 - ((gap - z) / gap) ** 2)))
+        y = min(abs(cos(a)) ** 0.6 * 1.25, 1) * wide * (1 if cos(a) > 0 else -1) * min(1, e + 0.1)
+        return (x, y, z + (0.12 * wob(x * 1.4, y * 2, 0, seed) if sin(a) > 0.3 else 0))
+    return spun(rows, seg, point, lambda k, a: (0.7 if sin(a) > 0.72 and 2 < k < rows - 2 else 0.2, a / TAU))
+
+
 # ---------- a hero's file ----------
 
 class Slot:
@@ -611,6 +680,11 @@ class Hero:
             for _, mesh, _ in bodies:
                 mesh.flip_normals()
             wrong = [f'{r} inside out' for r, mesh, _ in meshes if _volume(mesh) <= 0]
+        if not wrong:
+            # (Together they may come out right while one small body in them is still turned inside out.)
+            for _, mesh, _ in meshes:
+                if _volume(mesh) < 0:
+                    mesh.flip_normals()
         for what in wrong:
             self.bad.append(f'part {self.parts} ({", ".join(r for r, _, _ in meshes)}): {what}')
         for _, _, o in meshes:
