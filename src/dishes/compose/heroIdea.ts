@@ -112,7 +112,7 @@ export function heroIdea(id: HeroId, table: string[], course: DishIdea['course']
     description: world ? `${description.replace(/\.$/, '')}, the ${world.cuisine} way.` : description,
     ware: hero.ware === 'own' ? 'bowl' : hero.ware,
     base: `hero:${id}`,
-    big: parts[0]?.part ?? `${table[0]}:cube`,
+    big: parts[0]?.part ?? `${table[0]}:puree`,
     medium: parts.slice(1).map((p) => p.part!),
     small: sides.map((s) => `${s.part}*${s.count}`),
     layout: `hero-${id}`,

@@ -183,6 +183,10 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   // Grains, noodles, greens.
   risotto: { family: 'soup-potato', skin: { kind: 'rice', size_mm: 5, amount: 0.75 }, glossy: true },
   carrot: plain('orange'),
+  wasabi: plain('pale-green'),
+  ginger: plain('pink-raw'),
+  slateDish: { family: 'slate', skin: { ...CERAMIC_SKIN, pale: '#8fa3c8' } },
+  sesame2: plain('bone'),
   // (Seaweed as it is on sushi: nearly black, a deep green in the light.)
   noriDark: plain('nori', true),
   // (A stone pot: dark granite, never blue iron.)

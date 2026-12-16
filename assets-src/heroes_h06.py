@@ -11,49 +11,6 @@ def grainy(s, k=0.07):
     return lambda x, y: k * abs(sin(x * 8.3 + s) * sin(y * 9.1 + 1.3 * s)) + 0.04 * wob(x * 2, y * 2, 0, s)
 
 
-@hero
-def sushi_roll(h):
-    def round_(r, t, hole, seed):
-        wav = lambda a: 1 + 0.02 * cos(a * 3 + seed)
-        nori = lathe([(r - 0.14, t - 0.06), (r, t), (r + 0.06, t * 0.5), (r, 0), (r - 0.14, 0.06), (r - 0.14, t * 0.5), (r - 0.14, t - 0.06)], seg=40, shape=wav, smoothly=False)
-        return nori
-    def ringed(r, t, w=0.16, seg=44, seed=1):
-        """A nori band: a closed ring."""
-        pts = [(r - w, 0.04), (r, 0), (r + 0.03, t * 0.5), (r, t), (r - w, t - 0.04), (r - w, t * 0.5)]
-        n = len(pts)
-        points = [((1 + 0.02 * cos(3 * a + seed)) * p[0] * cos(a), (1 + 0.02 * cos(3 * a + seed)) * p[0] * sin(a), p[1]) for a in np.linspace(0, TAU, seg, endpoint=False) for p in pts]
-        faces = [(i * n + j, ((i + 1) % seg) * n + j, ((i + 1) % seg) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(seg) for j in range(n)]
-        return points, faces, [(1, 0)] * len(points)
-    def piece(r, t, seed):
-        rice = slab(oval(r - 0.12, count=44), t - 0.04, 0.14, (0.4, 0.6), 0.8, rings=9, top=grainy(seed))
-        return ('nori', ringed(r, t, seed=seed)), ('riceCut', rice)
-    maki = h.part(*piece(1.95, 2.5, 1))
-    big = h.part(*piece(2.6, 2.1, 3))
-    put_ = lambda x, y, z=2.5, tip=0, turn=0: Slot('filling', (x, y, z - 0.42), (1.75, 1.75, 0.95), turn=turn, tip=tip)
-    def rounds(spots, part, t, leaning=()):
-        shells, slots = [], []
-        for x, y in spots:
-            shells.append(On(part, (x, y, 0), turn=(x * 50) % 360))
-            slots.append(put_(x, y, t))
-        for x, y, turn in leaning:
-            # On its edge, its cut face to the camera.
-            m = Matrix.Translation((x, y, 1.9)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(76), 4, 'X') @ Matrix.Translation((0, 0, -t / 2))
-            shells.append(On(part, tuple(m.translation), turn=turn, tip=76))
-            slots.append(Slot('filling', tuple(m @ Vector((0, 0, t - 0.42))), (1.75, 1.75, 0.95), turn=turn, tip=76))
-        return shells, slots
-    h.variant('v01', *rounds([(-6.4, 1.8), (-2.2, 1.2), (2.1, 1.9), (6.3, 1.2)], maki, 2.5, [(-3.6, -3.6, 12), (1.6, -3.4, -10)]))
-    roll = h.part(('nori', place(lathe([(0, 11), (1.75, 11), (1.95, 10.8), (1.97, 5.5), (1.95, 0.2), (1.75, 0), (0, 0)], seg=36, smoothly=False), (0, 0, 0), tip=0)))
-    end = h.part(('riceCut', slab(oval(1.82, count=40), 0.2, 0.08, (0.4, 0.6), 0.8, rings=7, top=grainy(4))))
-    s, t = rounds([(-5.6, -3.2), (-1.4, -3.8)], maki, 2.5, [(3.2, -4.0, -8)])
-    h.variant('v02', s + [On(roll, (-5.6, 1.9, 1.95), turn=-90, tip=90), On(end, (5.35, 1.9, 1.95), turn=90, tip=90)], t)
-    block = h.part(('grains', slab(rounded([(-1.35, -2.9), (1.35, -2.9), (1.35, 2.9), (-1.35, 2.9)], 0.9, 44), 2.1, 0.75, (0.4, 0.6), 0.8, rings=8, top=lambda x, y: 0.25 * (1 - (x / 1.5) ** 2) + grainy(6, 0.05)(x, y))))
-    belt = h.part(('nori', bent(thick(4, 30, lambda u, v: (lambda a: (1.62 * cos(a) * (1 if abs(cos(a)) < 0.8 else 1.0), (u - 0.5) * 0.9, 1.45 + 1.62 * sin(a)))(pi * 1.06 * v - 0.1), 0.1, (1, 1)), lambda x, y, z: (x, y, z))))
-    sp = [(-4.2, 0.4, 12), (0, 0, 8), (4.2, -0.4, 4)]
-    h.variant('v03', [On(block, (x, y, 0), turn=t) for x, y, t in sp], [Slot('over', (x, y, 2.1), (3.3, 6.6, 1.0), turn=t) for x, y, t in sp])
-    s, t = rounds([(-6.0, 1.6), (-0.4, 2.2), (5.2, 1.6)], big, 2.1, [(-3.0, -3.6, 10), (3.0, -3.6, -8)])
-    h.variant('v04', s, [Slot('filling', x.at, (2.7, 2.7, 1.0), turn=x.turn, tip=x.tip) for x in t])
-
-
 def gyoza(L=3.6, seed=1.0):
     """A half moon of dough, plump in front, its seam pleated along the top."""
     def point(k, a):

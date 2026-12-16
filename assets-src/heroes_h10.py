@@ -8,19 +8,26 @@ from hero_kit import *
 
 @hero
 def loaded_potato(h):
-    spud = lambda a: 1 / math.hypot(cos(a) / 6.6, sin(a) / 4.1) * (1 + 0.03 * cos(a * 3 + 1))
-    dimple = lambda x, y, z: 0.12 * wob(x * 0.7, y * 0.7, z * 0.7, 3) - 0.1 * max(0, wob(x * 1.9, y * 1.9, z * 1.9, 5) - 0.6)
-    # The skin: a boat, its lips pushed apart; the fluffy inside heaped between.
-    skin = h.part(('potatoSkin', lathe([(0, 0), (0.55, 0.02), (0.88, 0.9), (1.0, 2.5), (0.94, 3.9), (0.8, 4.6), (0.7, 4.6), (0.74, 3.9), (0.78, 2.6), (0.5, 1.6), (0, 1.6)], 30, 52, shape=spud, bump=dimple)))
-    fluff = h.part(('puree', bent(heap(1, 2.6, 4, 0.3, 48, 11, power=2.2, shape=lambda a: spud(a) * 0.8, freq=1.3, fine=0.12), lambda x, y, z: (x, y, z + 2.6 - 0.8 * math.exp(-(y / 0.7) ** 2) * smooth(6, 3, abs(x))))))
-    pat = h.part(('butterPat', bent(slab(oval(1.15, 1.05, 28, 5), 0.7, 0.2, side=0.6), lambda x, y, z: (x, y, z - 0.05 * x))))
-    melt = h.part(('melt', coat([(0, 5.5), (0.4, 5.3), (0.72, 4.7), (0.95, 4.2), (1.04, 3.2), (1.06, 2.0), (1.0, 0.8)], drips(1.15, 2.1, 1.4, 6), 0.17, 60, 13, shape=spud)))
-    tops = lambda x=0, y=0, k=1.0: [Slot('top', (x - 0.4, y - 0.3, 5.0 * k), (8.6 * k, 4.6 * k, 2))]
-    h.variant('v01', [On(skin), On(fluff), On(melt), On(pat, (1.6, -0.6, 5.1), turn=25, tip=14)], tops())
-    h.variant('v02', [On(p, (x, y, 0), turn=t, scale=(0.82, 0.82, 0.78)) for x, y, t in ((-3.6, 2.6, 14), (3.2, -2.8, 8)) for p in (skin, fluff, melt)] + [On(pat, (-2.6, 2.2, 4.1), turn=25, tip=14), On(pat, (4.2, -3.2, 4.1), turn=-15, tip=14)], [Slot('top', (-4.0, 2.4, 4.0), (7, 3.8, 1.8), turn=14), Slot('top', (2.8, -3.0, 4.0), (7, 3.8, 1.8), turn=8)])
-    h.variant('v03', [On(p, (x, y, 0), turn=t, scale=(0.72, 0.66, 0.6)) for x, y, t in ((-4.2, 2.4, 30), (4.0, 2.4, -20), (0, -2.8, 6)) for p in (skin, fluff, melt)] + [On(pat, (0.6, -3.0, 3.1), turn=25, scale=0.8)], [Slot('top', (x, y, 3.0), (5.8, 3.0, 1.6), turn=t) for x, y, t in ((-4.2, 2.4, 30), (4.0, 2.4, -20), (0, -2.8, 6))])
-    piped = h.part(('puree', many(9, lambda i: place(swirl(1.15, 1.5, 2, 7, 26), (3.9 * math.sqrt(i / 8) * cos(i * 2.4) * 1.15, 2.3 * math.sqrt(i / 8) * sin(i * 2.4), 3.9 + 0.5 * (1 - i / 8))))))
-    h.variant('v04', [On(skin), On(fluff, (0, 0, -0.5)), On(piped), On(pat, (1.0, -2.0, 6.0), turn=25)], [Slot('top', (-0.4, -0.3, 5.6), (8, 4.6, 1.8))])
+    lumps_ = lambda x, y, z: 0.12 * wob(x * 0.7, y * 0.7, z * 0.7, 4) + 0.04 * wob(x * 2.6, y * 2.6, z * 2.6, 2)
+    def split(L, W, H):
+        # The jacket, slit along its top and squeezed: its lips stand apart.
+        def point(k, a):
+            b = pi * k / 22
+            x, y, z = sin(b) * cos(a), cos(b), sin(b) * sin(a)
+            if k in (0, 22):
+                x = z = 0.0
+            X, Y, Z = x * W / 2, y * L / 2, z * H / 2 + H / 2
+            d = lumps_(X, Y, Z)
+            slit = math.exp(-((X / (W * 0.23)) ** 2)) * smooth(1.0, 0.55, abs(y)) * smooth(0.2, 0.8, z)
+            return (X + d * x + slit * 0.0 + math.copysign(0.35, X) * smooth(0.3, 1, z) * smooth(1.0, 0.5, abs(y)) * smooth(0.0, 0.2, abs(x)), Y + d * y, max(0.04, Z + d * z - slit * H * 0.42))
+        return spun(22, 40, point, lambda k, a: (0.95 if abs(cos(a)) > 0.3 or sin(a) < 0 else 0.55, a / TAU))
+    L, W, H = 12.4, 7.6, 5.2
+    skin_ = h.part(('potatoSkin', split(L, W, H)))
+    fluff = h.part(('mash', bent(heap(1, 1.7, 5, 0.3, 48, 12, power=2.0, freq=2.2, fine=0.1, shape=lambda a: 1 / math.hypot(cos(a) / 2.15, sin(a) / 4.5)), lambda x, y, z: (x, y, z + 3.2 + 0.16 * abs(sin(x * 4.2) * sin(y * 3.8))))))
+    pat = h.part(('butterPat', bent(slab(oval(0.95, 0.85, 24, 5), 0.5, 0.16, side=0.6), lambda x, y, z: (x, y, z - 0.04 * x))))
+    on = lambda x, y, t: [Slot('pour', (x, y, 5), (6, 6, 1), turn=t), Slot('top', (x, y, 5), (4.2, 9.0, 1), turn=t)]
+    h.variant('v01', [On(skin_, turn=68), On(fluff, turn=68), On(pat, (0, 0, 9), group='pat')], on(0, 0, 68))
+    h.variant('v02', [x for a, b, t, g in ((-4.2, 1.4, 58, ''), (4.2, -1.4, 66, '2')) for x in (On(skin_, (a, b, 0), turn=t, scale=0.78), On(fluff, (a, b, 0), turn=t, scale=0.78), On(pat, (a, b, 9), group='pat' + g))], [Slot(s_.name, s_.at, (s_.size[0] * 0.78, s_.size[1] * 0.78, 1), turn=s_.turn) for q in ((-4.2, 1.4, 58), (4.2, -1.4, 66)) for s_ in on(*q)])
 
 
 @hero

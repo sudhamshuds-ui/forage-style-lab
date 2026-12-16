@@ -7,30 +7,6 @@ from hero_kit import *
 
 
 @hero
-def croissant(h):
-    body = crescent(13.5, 5.6, 4.6, 3.2)
-    up = h.part(('pastry', body))
-    low = h.part(('pastry', pressed(body, 0.35, 1.7)))
-    face = [(x * 0.9, y * 0.97 + 0.0) for x, y in [(p[0], p[1]) for p in []]] or oval(4.9, 1.75, 44, 2.2)
-    crumb = h.part(('pastryCut', place(bent(slab(face, 0.28, 0.12, (0.3, 0.5), 0.6, rings=5, top=lambda x, y: 0.07 * wob(x * 2, y * 2, 0, 3)), lambda x, y, z: (x, y + 1.35 - 0.1 * x * x, z)), (0, 0, 1.62))))
-    top = h.part(('pastry', place(pressed(body, 1.7), (0, 0, -1.65))))
-    # Danishes: a raised, layered rim round a custard well.
-    lam = lambda x, y, z: 0.05 * sin(z * 9) + 0.05 * wob(x, y, z, 4)
-    square = boxy(1, 1, 3.6)
-    rim = lathe([(0, 0.95), (2.4, 0.95), (2.95, 1.2), (3.35, 2.1), (3.9, 2.35), (4.4, 1.95), (4.55, 1.0), (4.3, 0.25), (3.6, 0), (1.8, 0), (0, 0)], 30, 56, shape=square, bump=lam)
-    danish = h.part(('pastry', rim))
-    custard = h.part(('custard', lathe([(0, 1.95), (1.6, 1.92), (2.9, 1.75), (3.3, 1.45), (2.8, 0.9), (0, 0.9)], 12, 48, shape=square)))
-    pin = both(square, lambda a: 1 + 0.17 * cos(4 * (a - pi / 4)) + 0.08 * sin(4 * a + 0.6))
-    pinwheel = h.part(('pastry', lathe([(0, 1.0), (1.7, 1.0), (2.2, 1.35), (2.9, 2.0), (3.6, 1.9), (4.4, 1.2), (4.6, 0.6), (4.2, 0.1), (2, 0), (0, 0)], 28, 64, shape=pin, bump=lambda x, y, z: lam(x, y, z) + 0.22 * max(0, sin(4 * math.atan2(y, x) + 1.2)) * smooth(1.6, 3, math.hypot(x, y)) * smooth(0.5, 1.4, z))), ('custard', lathe([(0, 1.5), (1.2, 1.45), (2.0, 1.25), (2.2, 1.0), (1.2, 0.9), (0, 0.9)], 10, 36)))
-    ice = many(4, lambda i: tube([(-3.9 + i * 2.2 + 0.25 * sin(t * 9), -3.6 + 7.2 * t, 2.5 - 0.95 * smooth(0.12, 0.3, t) * smooth(0.88, 0.7, t)) for t in np.linspace(0, 1, 16)], 0.16, 22, 6, flat=0.6))
-    drizzle = h.part(('icing', place(ice, turn=24)))
-    h.variant('v01', [On(low), On(crumb), On(top, (0, 0, 4.3), tip=-7, group='top')], [Slot('filling', (0, 0.6, 1.9), (9.5, 5.4, 1.6)), Slot('fruit', (0, 0.6, 1.9), (8.5, 4.6, 1.6)), Slot('cream', (4.6, -2.6, 0), (2.6, 2.6, 2.4))])
-    h.variant('v02', [On(danish), On(custard), On(drizzle)], [Slot('fruit', (0, 0, 1.9), (6.0, 5.4, 1.6)), Slot('cream', (5.9, -2.6, 0), (2.6, 2.6, 2.4))], turn=20)
-    h.variant('v03', [On(pinwheel, (-4.8, 0, 0)), On(pinwheel, (4.8, 0.4, 0), turn=35)], [Slot('fruit', (-4.8, 0, 1.45), (4.4, 4.4, 1.6)), Slot('fruit', (4.8, 0.4, 1.45), (4.4, 4.4, 1.6)), Slot('cream', (0, -4.6, 0), (2.4, 2.4, 2.2))])
-    h.variant('v04', [On(up, (0, 1.6, 0), turn=-8)], [Slot('fruit', (-0.6, -3.6, 0), (8.5, 4.2, 2)), Slot('cream', (5.2, -3.4, 0), (2.6, 2.6, 2.4)), Slot('filling', (-0.6, -3.6, 0), (8.5, 4.2, 2))])
-
-
-@hero
 def stuffed_vegetable(h):
     lobes = lambda a: 1 + 0.07 * cos(a * 4 + 0.4)
     # A pepper lying open: a boat, hollow, with its stem at one end.

@@ -1292,6 +1292,7 @@ export function piecePhrase(p: Piece): string {
     case 'ring': return p.id === 'onion' ? (many ? 'thin rings of red onion' : 'a thin ring of red onion') : `${n} rings`;
     case 'pancake': return 'a stack of pancakes';
     // (The final round's forms: small pieces in a filling, leaves in a layer or a heap.)
+    case 'done': return `sliced ${n}, seared and well rested`;
     case 'dice': return p.id === 'baguette' ? 'golden croutons' : `finely diced ${n}`;
     case 'chunk': return p.id === 'chicken' ? 'roast chicken pieces' : `browned ${n}`;
     case 'grated': return `grated ${n}`;

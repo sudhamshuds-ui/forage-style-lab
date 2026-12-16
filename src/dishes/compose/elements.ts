@@ -1100,6 +1100,7 @@ function builtElement(part: Part, random: () => number, seed: number): FormPiece
       const field = boxField(2, 0.25, 2.5, 0.2);
       return settle([{ role, geometry: cutBody(field, [], { reach: 3, depth: 0.5, rounding: 0 }) }]);
     }
+    case 'steak:done':
     case 'steak:steak':
       return settle(slicedSteak(role, random));
     case 'potato:wedge':

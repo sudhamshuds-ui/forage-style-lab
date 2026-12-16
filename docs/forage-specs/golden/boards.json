@@ -184,7 +184,7 @@
 {"cell": "304:28r1c4", "dish": "Salmon, cabbage and rice onigiri", "table": ["rice", "salmon", "cabbage"], "course": "Snack", "taste": "Savoury", "hero": "onigiri", "variant": 1, "status": "REDO"},
 {"cell": "304:28r2c1", "dish": "Broccoli and lemon roast salmon", "table": ["salmon", "broccoli", "lemon"], "course": "Main", "taste": "Savoury", "hero": "salmon-veg", "variant": 1, "status": "GOOD"},
 {"cell": "304:28r2c2", "dish": "Mushroom, tomato, cheese calzone", "table": ["cheese", "mushroom", "tomato"], "course": "Main", "taste": "Savoury", "hero": "calzone", "variant": 2, "status": "GOOD"},
-{"cell": "304:28r2c3", "dish": "Egg, tomato and bread plate", "table": ["eggs", "tomato", "baguette"], "course": "Main", "taste": "Savoury", "hero": "breakfast-plate", "variant": 1, "status": "REDO"},
+{"cell": "304:28r2c3", "dish": "Egg, tomato and bread plate", "table": ["eggs", "tomato", "baguette"], "course": "Main", "taste": "Savoury", "hero": "shakshuka-toast", "variant": 1, "status": "REDO"},
 {"cell": "304:28r2c4", "dish": "Salmon, onion and cheese bagel", "table": ["salmon", "cheese", "onion"], "course": "Snack", "taste": "Savoury", "hero": "bagel-lox", "variant": 1, "status": "GOOD"},
 {"cell": "304:28r3c1", "dish": "Chicken, lime and rice thai", "table": ["rice", "chicken", "lime"], "course": "Main", "taste": "Savoury", "hero": "pad-thai", "variant": 1, "status": "OKAY"},
 {"cell": "304:28r3c2", "dish": "Spinach, tomato, cheese calzone", "table": ["cheese", "tomato", "spinach"], "course": "Main", "taste": "Savoury", "hero": "calzone", "variant": 4, "status": "GOOD"},

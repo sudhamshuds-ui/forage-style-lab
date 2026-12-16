@@ -73,6 +73,8 @@ export function newFormLooks(ingredient: string, form: string, role: string): Ro
     ];
   const paint = PAINT[ingredient];
   if (!paint) return undefined;
+  // (A steak sliced and cooked through to a warm rose-brown: never raw pink beside an egg.)
+  if (ingredient === 'steak' && form === 'done') return [{ role, family: 'steak-cut', skin: { ...FLESH_SKIN, pale: '#d08f7c', green: roastHex(0.97), seared: 0.6, amount: 1.3 } }];
   if (form === 'sheet') return [{ role, family: 'cheese', skin: { ...SAUCE_SKIN, amount: 0.25 }, glossy: true }];
   if (BIT_FORMS.has(form) || ['frill', 'frillsquare', 'salad', 'tuft', 'scramble'].includes(form)) return [{ role, ...paint }];
   return undefined;

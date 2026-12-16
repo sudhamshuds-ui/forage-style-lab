@@ -119,12 +119,10 @@ def gnocchi(h):
         return out
     tops = lambda z, w, d, y=0: [Slot('leaf', (-1.4, y + 0.8, z), (w, d, 1.2)), Slot('veg', (1.6, y - 1.0, z), (w * 0.8, d * 0.8, 1.4)), Slot('crumble', (0, y, z + 0.4), (w, d, 1.2))]
     h.variant('v01', [On(pan(h, 11.4, 3.6)), On(h.part(('sauce', level(10.4, 1.7, 0.6, 52, ripple=0.08))))] + pile(30, 9.0, 8.8, 1.3, 1.0), tops(3.2, 10, 8.6))
-    pool_ = h.part(('sauce', slab(oval(8.0, 6.6, 54, rough=0.12, seed=2), 0.3, 0.14, side=0.8, rings=6)))
-    h.variant('v02', [On(pool_)] + pile(22, 6.2, 5.0, 0.1, 2.2), tops(3.0, 7, 5.8))
     melt = h.part(('gratin', bent(slab([(x * 1.0, y) for x, y in oval(8.4, 5.2, 56, 6, 0.04, 3)], 0.4, 0.18, (0.4, 0.8), 0.6, rings=9, top=lambda x, y: 0.4 * abs(sin(x * 1.3 + 0.4) * sin(y * 1.4)) + 0.1 * wob(x, y, 0, 3)), lambda x, y, z: (x, y, z))))
-    h.variant('v03', [On(dishbox(h, 9.8, 6.6, 4.2)), On(h.part(('sauce', lathe([(0, 2.4), (0.6, 2.4), (0.97, 2.4), (0.96, 1.6), (0, 1.6)], seg=60, shape=boxy(9.0, 5.8, 7), smoothly=False)))) ] + pile(20, 7.6, 4.4, 1.9, 0.5) + [On(melt, (0, 0, 3.0), scale=(0.72, 0.72, 1))], tops(3.9, 9, 6))
+    h.variant('v02', [On(dishbox(h, 9.8, 6.6, 4.2)), On(h.part(('sauce', lathe([(0, 2.4), (0.6, 2.4), (0.97, 2.4), (0.96, 1.6), (0, 1.6)], seg=60, shape=boxy(9.0, 5.8, 7), smoothly=False)))) ] + pile(20, 7.6, 4.4, 1.9, 0.5) + [On(melt, (0, 0, 3.0), scale=(0.72, 0.72, 1))], tops(3.9, 9, 6))
     bowl_ = h.part(('dish', lathe([(0, 0), (5, 0), (6.4, 0.9), (8.4, 3.0), (10.4, 4.0), (10.6, 4.25), (10.3, 4.3), (8.2, 3.5), (6.8, 1.6), (4, 0.8), (0, 0.8)], 26, 56)), ('sauce', level(7.7, 2.5, 0.6)))
-    h.variant('v04', [On(bowl_)] + pile(20, 6.0, 5.8, 1.9, 1.2), tops(3.8, 7.4, 6.6))
+    h.variant('v03', [On(bowl_)] + pile(20, 6.0, 5.8, 1.9, 1.2), tops(3.8, 7.4, 6.6))
 
 
 @hero
@@ -138,13 +136,10 @@ def pierogi(h):
     a = h.part(('dough', one(1)), sear_)
     b = h.part(('dough', one(4)))
     cut_ = h.part(('dough', bent(one(2), lambda x, y, z: (max(x, 0.1) if x > 0.1 else 0.1 + (x - 0.1) * 0.02, y, z))), ('core', place(slab(oval(1.25, 0.72, 28), 0.4, 0.16, (0.3, 0.6), 0.7, rings=4, top=lambda x, y: 0.14 * wob(x * 3, y * 3, 0, 3)), (0.28, -0.2, 1.15), tip=90, turn=-90)))
-    tops = lambda z=1.4: [Slot('onion', (0, 0.4, z), (8, 5.6, 1.2)), Slot('spill', (0.6, -0.4, z), (8, 5.6, 1.2))]
+    tops = lambda z=1.4, w=11.0, d=8.6: [Slot('onion', (0, 0.2, z), (w, d, 1)), Slot('spill', (0, 0.2, z), (w, d, 1)), Slot('pour', (0, 0.2, z), (w * 0.8, d * 0.7, 1), turn=90)]
     cr = lambda x, y, z=0.0: [Slot('cream', (x, y, z), (3.4, 3.4, 3))]
     h.variant('v01', [On(a, (-4.6, 2.2, 0), turn=20), On(a, (1.2, 3.0, 0), turn=-8), On(a, (-2.6, -2.2, 0), turn=-20), On(a, (4.2, -1.2, 0), turn=26), On(a, (0.0, 0.8, 1.5), turn=8)], tops(2.2) + cr(7.4, -4.4))
-    h.variant('v02', [On(pan(h, 11.4, 3.4))] + [On(a, (6.0 * cos(t), 5.8 * sin(t), 0.5), turn=math.degrees(t) - 90) for t in np.linspace(0.3, 0.3 + TAU, 7)[:-1]] + [On(a, (0, 0, 0.5), turn=10)], tops(2.2) + cr(2.6, 1.4, 2.2))
-    h.variant('v03', [On(a, (-4.4, 2.4, 0), turn=14), On(a, (2.0, 3.0, 0), turn=-10), On(cut_, (-2.6, -3.0, 0), turn=76), On(cut_, (2.6, -2.8, 0), turn=100)], [Slot('onion', (-0.6, 2.6, 1.6), (8, 4, 1.2)), Slot('spill', (0, -6.0, 0), (5.4, 2.8, 1.4))] + cr(7.6, -1.4))
-    bowl_ = h.part(('dish', bowl(8.8, 4.4, 4.2)), ('broth', level(7.8, 2.4, 0.6, ripple=0.04)))
-    h.variant('v04', [On(bowl_)] + [On(b, (x, y, 1.9), turn=t) for x, y, t in ((-3.8, 2.0, 20), (3.6, 2.4, -20), (-2.8, -3.0, -14), (3.4, -2.6, 24))] + [On(b, (0, 0.2, 3.1), turn=4)], tops(4.0) + cr(3.8, -0.6, 4.2))
+    h.variant('v02', [On(pan(h, 11.4, 3.4))] + [On(a, (6.0 * cos(t), 5.8 * sin(t), 0.5), turn=math.degrees(t) - 90) for t in np.linspace(0.3, 0.3 + TAU, 7)[:-1]] + [On(a, (0, 0, 0.5), turn=10)], tops(2.2, 14, 13) + cr(2.6, 1.4, 2.2))
 
 
 @hero
@@ -159,10 +154,9 @@ def baked_eggs(h):
     soldier = h.part(*bread(rounded([(-1.0, -4.0), (1.0, -4.0), (1.0, 4.0), (-1.0, 4.0)], 0.3, 34), 1.3, toasted=0.4))
     h.variant('v01', set_(0, 0), base(0, 0, 3.5, 8.0))
     h.variant('v02', set_(-5.8, 0.6, '', 0.92) + set_(5.8, -0.6, '2', 0.92), base(-5.8, 0.6, 3.2, 7.2) + base(5.8, -0.6, 3.2, 7.2))
-    h.variant('v03', [On(pan(h, 9.8, 3.6)), On(h.part(('cream', level(8.8, 1.8, 0.6, 48, ripple=0.1)))), On(egg, (-3.4, 1.6, 5), group='egg'), On(egg, (3.6, -0.6, 5), turn=70, group='egg2')], base(0, 0.4, 1.8, 14))
     coc = h.part(('pot', join(straight(5.6, 4.8, 0.55, 0.6, r2=6.0, seg=48), *[place(slab(oval(1.2, 1.5, 24, 4), 0.6, 0.25, side=0.8, rings=2), (s * 6.4, 0, 3.6)) for s in (1, -1)])), ('cream', level(5.3, 3.9, 0.5, 44, ripple=0.08)))
     lid = h.part(('pot', lathe([(0, 2.3), (0.7, 2.2), (0.8, 1.7), (0.45, 1.4), (2.8, 1.2), (5.4, 0.7), (6.0, 0.2), (5.6, 0), (0, 0.1)], 20, 44)))
-    h.variant('v04', [On(coc), On(bub(4.6), (0, 0, 3.9)), On(egg, (0, 0, 6), scale=1.1, group='egg'), On(lid, (10.2, 3.2, 3.0), roll=52)], base(0, 0, 3.9, 9))
+    h.variant('v03', [On(coc), On(bub(4.6), (0, 0, 3.9)), On(egg, (0, 0, 6), scale=1.1, group='egg'), On(lid, (10.2, 3.2, 3.0), roll=52)], base(0, 0, 3.9, 9))
 
 
 @hero
@@ -194,72 +188,15 @@ def garlic_bread(h):
 
 
 @hero
-def cabbage_rolls(h):
-    veiny = lambda s: (lambda t, a: 1 + 0.05 * max(0, cos(a * 1 - 1.5 + t)) ** 10 + 0.035 * wob(t * 5, cos(a) * 2, sin(a) * 2, s) + 0.025 * cos(a * 7 + t * 9))
-    def roll(seed):
-        body = tube([(-4.3, 0, 2.0), (0, 0, 2.1), (4.3, 0, 2.0)], lambda t: 2.05 * (1 - 0.12 * (2 * t - 1) ** 4), 24, 24, section=veiny(seed), ends=0.8)
-        flap = thick(5, 12, lambda u, v: (lambda x, a: (x, 2.2 * cos(a), 2.08 + 2.2 * sin(a)))((v - 0.5) * 6.6 * (1 - 0.35 * u), 0.5 + u * 1.5 + 0.06 * sin(v * 14)), 0.16, (0.6, 0.8))
-        return h.part(('leafWrap', pressed(join(body, flap), 0.08)))
-    a, b = roll(1), roll(4)
-    cut_ = h.part(('leafWrap', pressed(place(lathe([(0, 4.6), (1.2, 4.5), (2.0, 3.6), (2.15, 1.0), (2.1, 0.05), (1.9, 0), (1.8, 0.6), (0, 0.6)], 22, 32, shape=lambda t: 1 + 0.03 * cos(t * 5)), (0, 0, 2.1), tip=-90), 0.06)), ('core', place(slab(oval(1.84, count=34), 0.5, 0.16, (0.3, 0.6), 0.8, rings=6, top=lambda x, y: 0.16 * wob(x * 3, y * 3, 0, 3)), (0, 0.5, 2.1), tip=90)))
-    grains_ = h.part(('grains', place(many(26, lambda i: place(tube([(-0.28, 0, 0), (0.28, 0, 0)], 0.13, 3, 5), (1.6 * math.sqrt(i / 26) * cos(i * 2.4), 1.6 * math.sqrt(i / 26) * sin(i * 2.4), 0.62), turn=i * 50)), (0, 0.5, 2.1), tip=90)))
-    pool_ = lambda rx, ry, s=2: h.part(('red', slab(oval(rx, ry, 54, rough=0.12, seed=s), 0.32, 0.14, side=0.8, rings=6)))
-    over = h.part(('red2', bent(slab(oval(2.8, 2.2, 40, rough=0.18, seed=5), 0.3, 0.13, side=0.7, rings=6), lambda x, y, z: (x, y, z - 0.26 * y * y))))
-    melt = h.part(('melt', bent(slab(oval(2.2, 1.6, 36, rough=0.2, seed=8), 0.24, 0.1, (0.4, 0.4), 0.5, rings=5), lambda x, y, z: (x, y, z - 0.26 * y * y))))
-    dress = lambda x, y, t, z=0.0: [On(over, (x, y, z + 4.08), turn=t), On(melt, (x, y, z + 4.32), turn=t)]
-    f = lambda x, y, t: [Slot('filling', tuple(Matrix.Translation((x, y, 2.1)) @ Matrix.Rotation(math.radians(t), 4, 'Z') @ Vector((u, 0.05, v))), (1.4, 1.4, 0.8), turn=t, tip=90) for u, v in ((-0.7, 0.4), (0.75, 0.2), (0, -0.8))]
-    p = pool_(8.4, 6.6)
-    h.variant('v01', [On(p), On(a, (-2.0, 3.0, 0.15), turn=8), On(b, (0.4, -0.8, 0.15), turn=4), On(cut_, (4.6, -5.4, 0.15), turn=-16), On(grains_, (4.6, -5.4, 0.15), turn=-16)] + dress(-2.0, 3.0, 8, 0.15) + dress(0.4, -0.8, 4, 0.15), f(4.6, -5.4, -16))
-    h.variant('v02', [On(p), On(cut_, (-3.6, -2.2, 0.15), turn=14), On(grains_, (-3.6, -2.2, 0.15), turn=14), On(cut_, (2.8, -2.4, 0.15), turn=-10), On(grains_, (2.8, -2.4, 0.15), turn=-10), On(a, (0, 4.4, 0.15), turn=4)] + dress(0, 4.4, 4, 0.15), f(-3.6, -2.2, 14) + f(2.8, -2.4, -10))
-    h.variant('v03', [On(dishbox(h, 10.2, 7.4, 4.0)), On(h.part(('red', lathe([(0, 1.6), (0.6, 1.6), (0.97, 1.6), (0.96, 0.8), (0, 0.8)], seg=60, shape=boxy(9.4, 6.6, 7), smoothly=False))))] + [On((a, b)[(i + j) % 2], (-4.5 + i * 9.0, -3.9 + j * 4.2 - 0.2, 0.6), turn=0, scale=0.94) for i in range(2) for j in range(3)] + [x for i in range(2) for j in range(3) for x in dress(-4.5 + i * 9.0, -4.1 + j * 4.2, 0, 0.45)], [Slot('spill', (0, 0, 4.4), (14, 10, 1.2))])
-    h.variant('v04', [On(pool_(6.6, 5.0, 6)), On(a, (0, 0.4, 0.15), turn=10, scale=1.2), On(over, (0, 0.4, 5.05), turn=10, scale=1.2), On(melt, (0, 0.4, 5.3), turn=10, scale=1.2)], [Slot('spill', (0.2, -3.8, 0.3), (6, 2.6, 1.4))])
-
-
-@hero
 def pot_pie(h):
     crimp = lambda r, z, n=30: many(n, lambda i: place(blob(0.62, i, 0.06, rows=5, seg=8, stretch=(0.75, 1.15, 0.7)), (r * cos(i * TAU / n), r * sin(i * TAU / n), z), turn=i * 360 / n + 30))
     domed = lambda x, y, z: 0.1 * wob(x * 1.0, y * 1.0, z, 3)
     vents = many(5, lambda i: place(blob(0.5, i, 0.05, rows=4, seg=8, stretch=(0.3, 2.0, 0.22)), (2.2 * cos(i * TAU / 5 + 0.3), 2.2 * sin(i * TAU / 5 + 0.3), 6.42), turn=i * 72 + 17 - 90))
     tin = h.part(('dish', straight(7.0, 4.2, 0.4, 0.45, r2=8.2, seg=56)))
     lid = h.part(('pastry', join(lathe([(0, 6.4), (3, 6.25), (6, 5.5), (7.9, 4.5), (8.3, 4.0), (7.6, 3.6), (0, 3.6)], 24, 52, bump=domed), crimp(7.95, 4.3))), ('pastryDark', vents))
-    h.variant('v01', [On(tin), On(lid)], [Slot('spill', (0, -11.2, 0), (6, 2.4, 1.4))])
-    def open_(part):
-        # A wedge taken out at the front: what is in it pulled back from the gap.
-        p, f, u = part
-        out, half = [], math.radians(33)
-        for x, y, z in p:
-            r, a = math.hypot(x, y), math.atan2(x, -y)
-            if abs(a) < half and r > 0.01:
-                a = math.copysign(half + (abs(a) - half) * 0.02, a if a else 1)
-            out.append((r * sin(a), -r * cos(a), z))
-        return out, f, u
-    inner = h.part(('core', open_(lathe([(0, 3.5), (3, 3.5), (6.6, 3.5), (6.9, 3.2), (6.2, 0.5), (0, 0.5)], 18, 66, smoothly=False))))
-    lid2 = h.part(('pastry', open_(lathe([(0, 6.4), (3, 6.25), (6, 5.5), (7.9, 4.5), (8.3, 4.0), (7.6, 3.6), (0, 3.6)], 24, 80, bump=domed))))
-    R, A = 8.0, math.radians(62)
-    w = sector(R, A, 44, 0.3)
-    slice_ = h.part(('core', slab(w, 3.2, 0.25, (0.4, 0.5), 0.5, rings=5, top=lambda x, y: 0.1 * wob(x * 2, y * 2, 0, 3))), ('pastry', join(place(slab([(x * 1.03, y * 1.03) for x, y in w], 0.8, 0.35, (0.85, 0.9), 0.95, rings=7, top=lambda x, y: 1.4 * smooth(4, -3, y) + 0.1 * wob(x, y, 0, 2), bottom=lambda x, y: 1.2 * smooth(4, -3, y)), (0, 0, 3.1)))))
-    puddle = h.part(('sauce', slab(oval(4.6, 3.0, 44, rough=0.16, seed=4), 0.26, 0.12, side=0.8, rings=4)))
-    at = [Slot('inside', (u, -3.6, 3.5), (2.2, 2.2, 1.2)) for u in (-1.0, 1.0)]
-    h.variant('v02', [On(tin), On(inner), On(lid2), On(puddle, (9.4, -8.4, 0)), On(slice_, (9.2, -7.6, 0.1), turn=-64)], [Slot('spill', (6.0, -10.4, 0.1), (4.6, 3.0, 1.4))])
+    h.variant('v01', [On(tin), On(lid)])
     r = h.part(('dish', ramekin(5.4, 4.8)), ('pastry', join(lathe([(0, 7.6), (2.2, 7.4), (4.4, 6.5), (5.7, 5.1), (5.9, 4.5), (5.2, 4.2), (0, 4.2)], 22, 44, bump=domed), crimp(5.6, 4.8, 24))), ('pastryDark', place(vents, (0, 0, 1.0), scale=(0.9, 0.9, 1))))
-    h.variant('v03', [On(r)], [Slot('spill', (6.8, -4.2, 0), (4.4, 4.0, 1.6))])
-    h.variant('v04', [On(r, (-6.2, 1.0, 0), scale=0.94), On(r, (6.0, -0.6, 0), turn=40, scale=0.94)], [Slot('spill', (0, -6.2, 0), (5, 3.0, 1.6))])
-
-
-@hero
-def chili_bowl(h):
-    Z = 5.0
-    bean = lambda r, n, z: many(n, lambda i: place(blob(0.55, i, 0.08, rows=5, seg=8, stretch=(0.8, 1.35, 0.6)), (r * math.sqrt((i + 0.4) / n) * cos(i * 2.4), r * math.sqrt((i + 0.4) / n) * sin(i * 2.4), z), turn=i * 67))
-    chunky = lambda r, z, n: h.part(('red', join(level(r, z, 0.6, 48, dome=0.5, ripple=0.3, seed=3))), ('bean', bean(r * 0.86, n, z + 0.3)))
-    T = lambda z, k=1.0, x=0, y=0: [Slot('meat', (x, y, z), (9 * k, 8.6 * k, 1.6)), Slot('veg', (x + 0.6, y - 1.6 * k, z + 0.1), (8 * k, 6 * k, 1.4)), Slot('top', (x - 0.6 * k, y + 0.6 * k, z + 1.0), (5.4 * k, 5.0 * k, 2.2))]
-    h.variant('v01', [On(h.part(('dish', bowl(9.0, 6.4, 4.2)))), On(chunky(8.0, Z, 20))], T(Z + 0.2))
-    crusty = lambda x, y, z: 0.12 * wob(x * 0.7, y * 0.7, z * 0.7, 3)
-    loaf = h.part(('loaf', lathe([(0, 0), (5, 0), (8.2, 1.2), (9.3, 3.8), (8.4, 6.4), (7.2, 7.3), (6.9, 7.2), (6.5, 6.2), (6.2, 4.6), (0, 4.4)], 24, 44, bump=crusty)), ('breadCut', hoop(6.85, 7.05, 0.5, 0.42)))
-    lid = h.part(('loaf', lathe([(0, 2.6), (3, 2.4), (5.6, 1.4), (6.3, 0.4), (5.8, 0), (0, 0.1)], 18, 44, bump=crusty)), ('breadCut', place(slab(oval(5.6, count=40), 0.24, 0.1, (0.25, 0.6), 0.7, rings=3), (0, 0, -0.1))))
-    h.variant('v02', [On(loaf), On(chunky(6.4, 6.2, 14)), On(lid, (9.8, 3.0, 3.6), turn=-10, roll=56)], T(6.4, 0.75))
-    h.variant('v03', [On(pan(h, 10.6, 4.0)), On(chunky(9.6, 2.6, 24))], T(2.8, 1.1))
-    mug = h.part(('pot', join(straight(5.0, 7.4, 0.5, 0.5, r2=5.6, seg=44), tube([(5.2, 0, 6.2), (7.6, 0, 6.0), (8.0, 0, 4.0), (7.0, 0, 2.2), (5.1, 0, 2.0)], 0.5, 22, 9))))
-    h.variant('v04', [On(mug), On(chunky(5.0, 6.3, 10))], T(6.5, 0.6))
+    h.variant('v02', [On(r, (-6.2, 1.0, 0), scale=0.94), On(r, (6.0, -0.6, 0), turn=40, scale=0.94)])
 
 
 @hero
@@ -289,8 +226,9 @@ def fajitas(h):
     plank = h.part(('wood', join(slab(oval(12.4, 7.6, 60, 5), 1.2, 0.35, (0.6, 0.7), 0.8, rings=4))))
     sizzle = h.part(('iron', lathe([(0, 0), (0.6, 0), (0.92, 0.05), (1.0, 1.2), (1.02, 1.45), (0.98, 1.5), (0.9, 0.5), (0, 0.45)], seg=64, shape=lambda a: 1 / math.hypot(cos(a) / 10.6, sin(a) / 6.2), smoothly=False)))
     fold = h.part(('tortilla', bent(thick(10, 18, lambda u, v: (lambda r, t: (r * cos(t), r * sin(t) * 0.5, 0.3 + 0.25 * sin(t * 2) * u))(0.2 + 4.6 * u, pi * v), 0.3, (0.6, 0.8)), lambda x, y, z: (x, y, z))))
-    stack = lambda x, y, z, t: [On(fold, (x + i * 0.5, y - i * 0.9, z + i * 0.34), turn=t + i * 4) for i in range(4)]
-    strips = lambda z, w, d, x=0, y=0: [Slot('veg', (x, y, z), (w, d, 1.8)), Slot('meat', (x - 0.4, y + 0.2, z + 0.8), (w * 0.72, d * 0.8, 2.2), turn=0)]
+    flat_ = h.part(('tortilla', bent(slab(oval(4.6, 2.5, 48, 2.0), 0.62, 0.22, (0.6, 0.7), 0.8, rings=6, top=lambda x, y: 0.12 * wob(x, y, 0, 3)), lambda x, y, z: (x, y, z))))
+    stack = lambda x, y, z, t: [On(flat_, (x + i * 0.3, y - i * 0.22, z + i * 0.6), turn=t + i * 5) for i in range(3)]
+    strips = lambda z, w, d, x=0, y=0: [Slot('meat', (x - 0.4, y + 0.2, z), (w * 0.78, d * 0.8, 2.0), turn=0), Slot('veg', (x, y, z), (w, d * 0.92, 1))]
     side = lambda x, y, z=0.0: [Slot('side', (x, y, z), (4.6, 4.4, 2))]
     h.variant('v01', [On(plank), On(sizzle, (0, 0, 1.2))] + stack(0.6, -10.6, 0, 0), strips(1.8, 16, 8.4) + side(9.2, -9.4))
     big = h.part(('stone', slab(oval(14.4, 9.0, 64, 5), 0.9, 0.3, (0.6, 0.7), 0.8, rings=4)))
@@ -299,32 +237,6 @@ def fajitas(h):
     h.variant('v03', [On(flat, turn=14)], strips(0.6, 7.2, 9.6) + side(8.8, -4.4))
     tray = h.part(('iron', lathe([(0, 0), (0.6, 0), (0.95, 0), (0.98, 1.4), (1.02, 1.6), (1.01, 1.7), (0.96, 1.55), (0.93, 0.35), (0, 0.3)], seg=72, shape=boxy(13.6, 8.8, 9), smoothly=False)))
     h.variant('v04', [On(tray)] + stack(8.4, 2.8, 0.4, -24), strips(0.5, 13, 11, -4.4, 0) + side(8.6, -3.8, 0.5))
-
-
-@hero
-def ratatouille(h):
-    # The rounds stand leaning on each other, so the slots do too.
-    lean = 58
-    def ring_of(n, R, z, name='spiral', size=4.6, phase=0.0, ry=1.0):
-        out = []
-        for i in range(n):
-            a = TAU * i / n + phase
-            x, y = R * cos(a), R * ry * sin(a)
-            t = math.degrees(math.atan2(R * ry * cos(a), -R * sin(a)))
-            out.append(Slot(name, (x, y, z), (size, size, 0.7), turn=t, roll=-lean))
-        return out
-    sauce_ = lambda s, z: h.part(('red', lathe([(0, z), (0.6, z), (0.97, z), (0.96, z - 0.6), (0, z - 0.6)], seg=60, shape=s, smoothly=False, bump=lambda x, y, zz: 0.08 * wob(x, y, 0, 3))))
-    round_ = h.part(('pot', vessel(10.2, 3.6, 0.5, 0.5, foot=9.0, round_=1.2, seg=56)))
-    h.variant('v01', [On(round_), On(sauce_(lambda a: 9.3, 1.6))], ring_of(18, 7.0, 3.1) + ring_of(10, 3.9, 3.3, phase=0.2) + ring_of(4, 1.2, 3.5, size=3.6) + [Slot('cheese', (0, 0, 5.0), (12, 12, 1))])
-    ov = lambda a: 1 / math.hypot(cos(a) / 11.6, sin(a) / 7.0)
-    oval_ = h.part(('dish', lathe([(0, 0), (0.6, 0), (0.86, 0.05), (0.95, 1.0), (1.0, 3.4), (0.985, 3.55), (0.95, 3.4), (0.9, 1.1), (0.8, 0.5), (0, 0.5)], seg=72, shape=ov, smoothly=False)))
-    rows = [Slot('spiral', (-8.2 + i * 1.16, y, 3.0), (4.6, 4.6, 0.7), turn=0, roll=-lean) for y, n, o in ((3.2, 15, 0), (-3.2, 15, 0)) for i in range(n)]
-    h.variant('v02', [On(oval_), On(sauce_(lambda a: ov(a) * 0.94, 1.5))], [s for s in rows if abs(s.at[0]) < 7.6] + [Slot('spiral', (-9.4 + i * 1.2, 0, 3.3), (4.6, 4.6, 0.7), roll=-lean) for i in range(17)] + [Slot('cheese', (0, 0, 5.0), (15, 8, 1))])
-    pool_ = h.part(('red', slab(oval(8.6, 5.4, 54, rough=0.12, seed=4), 0.34, 0.15, side=0.8, rings=6)))
-    fan = [Slot('spiral', (7.0 * cos(a), 5.2 * sin(a) - 2.4, 2.2), (5.2, 5.2, 0.7), turn=math.degrees(a) - 90 + 180, roll=-lean) for a in np.linspace(pi - 0.35, 0.35, 14)]
-    h.variant('v03', [On(pool_)], fan + [Slot('cheese', (0, 0.6, 4.4), (10, 5, 1))])
-    r = h.part(('dish', ramekin(5.6, 4.4)))
-    h.variant('v04', [On(r), On(sauce_(lambda a: 4.9, 2.6))], ring_of(11, 3.2, 4.0, size=3.8) + ring_of(4, 0.9, 4.2, size=3.0) + [Slot('cheese', (0, 0, 5.4), (6, 6, 1))])
 
 
 @hero
@@ -354,104 +266,6 @@ def chicken_waffles(h):
     h.variant('v03', [On(tub, (-4.4, 0.6, 0)), On(leg, (-6.0, 1.4, 3.6), turn=30, tip=40), On(leg, (-3.0, 1.2, 3.6), turn=-30, tip=44), On(leg, (-4.4, -1.0, 4.4), turn=170, tip=36), On(waf, (7.0, 0.4, 0)), On(syr, (7.0, 0.4, 0))], side(1.4, -6.8))
     s = 0.62
     h.variant('v04', [x for i, (a, b) in enumerate(((-5.2, 0.8), (5.0, -0.6))) for x in (On(waf, (a, b, 0), scale=(s, s, 0.8)), On(breast, (a, b, 2), turn=i * 70 + 20, scale=0.9, group=f'a{i}'), On(waf, (a, b, 6), turn=20, scale=(s, s, 0.8), group=f'b{i}'))], side(0, -6.6))
-
-
-@hero
-def meatballs(h):
-    ball = h.part(('meatball', blob(1.9, 3, 0.1, 1.6, rows=12, seg=20)))
-    ball2 = h.part(('meatball', blob(1.75, 7, 0.1, 1.6, rows=12, seg=20)))
-    coatd = h.part(('red2', coat([(0, 2.05), (1.1, 1.75), (1.8, 0.9), (2.02, 0.0), (1.8, -0.9)], drips(1.7, 2.2, 1.0, 5), 0.16, 30, 9)))
-    nest = h.part(('noodles', noodles(7.8, 0.5, 34, 0.19, 5, n=24, heaped=2.6)))
-    bed = h.part(('noodles', heap(6.8, 2.1, 4, 0.2, 40, 8)))
-    put_ = lambda l: [x for i, (a, b, z) in enumerate(l) for x in (On((ball, ball2)[i % 2], (a, b, z), turn=i * 60), On(coatd, (a, b, z), turn=i * 80))]
-    T = lambda z, w, d: [Slot('cheese', (0, -0.2, z), (w, d, 1)), Slot('leaf', (0.4, 0.4, z), (w * 0.8, d * 0.8, 1))]
-    h.variant('v01', [On(pan(h, 11.0, 4.0)), On(h.part(('red', level(10.0, 2.2, 0.6, 52, ripple=0.14))))] + put_([(6.2 * cos(a), 6.0 * sin(a), 2.6) for a in np.linspace(0.3, 0.3 + TAU, 8)[:-1]] + [(-1.4, 1.2, 2.7), (2.2, -0.8, 2.7), (-0.8, -2.6, 2.6)]), T(4.4, 13, 12))
-    h.variant('v02', [On(h.part(('dish', lathe([(0, 0), (5, 0), (6.4, 0.6), (9.4, 1.8), (11.4, 2.2), (11.6, 2.45), (11.2, 2.5), (9.0, 2.2), (6.6, 1.1), (4, 0.8), (0, 0.8)], 26, 56)))), On(bed, (0, 0, 0.8)), On(nest, (0, 0, 0.9)), On(h.part(('red', bent(slab(oval(5.2, 4.6, 50, rough=0.2, seed=4), 0.5, 0.22, side=0.8, rings=7, top=lambda x, y: 0.14 * wob(x * 1.5, y * 1.5, 0, 2)), lambda x, y, z: (x, y, z - 0.035 * (x * x + y * y))))), (0, 0, 3.8))] + put_([(-2.2, 1.4, 5.4), (2.0, 1.6, 5.3), (0.2, -1.6, 5.4), (0, 0.6, 7.8)]), T(6.4, 8, 7))
-    half = lambda: lathe([(0, 1.5), (0.8, 1.5), (0.98, 1.2), (0.94, 0.5), (0.6, 0), (0, 0)], 18, 60, shape=lambda a: 1 / (abs(cos(a) / 3.2) ** 3 + abs(sin(a) / 8.6) ** 3) ** (1 / 3))
-    low = h.part(('loaf', half()), ('breadCut', lathe([(0, 1.66), (0.8, 1.64), (0.93, 1.5), (0.8, 1.36), (0, 1.36)], 10, 60, shape=lambda a: 1 / (abs(cos(a) / 3.1) ** 3 + abs(sin(a) / 8.4) ** 3) ** (1 / 3))))
-    h.variant('v03', [On(low, turn=66), On(low, (3.4, 2.2, 1.6), turn=66, roll=-58)] + put_([(-5.2 + i * 3.4, -2.2 + i * 1.45 + 0.0, 3.4) for i in range(4)]), [Slot('cheese', (0, 0, 4.8), (13, 4, 1), turn=-24), Slot('leaf', (0, 0, 4.8), (11, 3.6, 1), turn=-24)])
-    cutb = h.part(('meatball', bent(blob(2.2, 4, 0.08, 1.6, rows=14, seg=24), lambda x, y, z: (x, max(y, -0.1) if y > -0.1 else -0.1 + (y + 0.1) * 0.03, z))), ('meatPale', place(slab(oval(1.9, 1.85, 32), 0.2, 0.08, (0.4, 0.7), 0.8, rings=6, top=lambda x, y: 0.08 * wob(x * 4, y * 4, 0, 3)), (0, -0.1, 0), tip=90)))
-    pool_ = h.part(('red', slab(oval(8.0, 6.0, 54, rough=0.12, seed=4), 0.34, 0.15, side=0.8, rings=6)))
-    h.variant('v04', [On(pool_), On(cutb, (-2.6, -2.4, 2.2), turn=10), On(cutb, (2.4, -2.6, 2.2), turn=-12)] + put_([(-4.8, 1.6, 2.0), (-0.6, 2.4, 2.0), (3.8, 1.8, 2.0)]), T(3.8, 10, 5))
-
-
-@hero
-def lasagne(h):
-    sq = lambda k=1.0, s=0: [(x * (1 + 0.012 * sin(i * 1.3 + s)), y * (1 + 0.012 * cos(i * 1.7 + s))) for i, (x, y) in enumerate(oval(5.2 * k, 4.2 * k, 34, 9))]
-    wavy = lambda s: (lambda x, y: 0.12 * sin(x * 1.6 + s) + 0.05 * wob(x * 2, y * 2, 0, s))
-    def stack():
-        sheets, red, white = [], [], []
-        z = 0.0
-        for i in range(4):
-            sheets.append(place(slab(sq(1.015, i), 0.3, 0.12, (0.5, 0.5), 0.6, rings=1, top=wavy(i), bottom=wavy(i)), (0, 0, z)))
-            red.append(place(slab(sq(0.985, i + 3), 0.72, 0.28, (0.5, 0.5), 0.7, rings=1, top=wavy(i), bottom=wavy(i)), (0, 0, z + 0.26)))
-            white.append(place(slab(sq(1.0, i + 6), 0.32, 0.14, (0.5, 0.5), 0.6, rings=1, top=wavy(i), bottom=wavy(i)), (0, 0, z + 0.9)))
-            z += 1.14
-        return join(*sheets), join(*red), join(*white), z
-    sh, rd, wh, z = stack()
-    crust = join(place(slab(sq(1.03, 2), 0.5, 0.22, (0.4, 0.5), 0.5, rings=8, top=lambda x, y: 0.14 * wob(x * 1.1, y * 1.1, 0, 3)), (0, 0, z)), *[tube([(x, -3.9, z + 0.4), (x, -4.36, z + 0.05), (x + 0.05, -4.42, z - 0.9 - 0.5 * abs(sin(x * 2)))], lambda t: 0.36 + 0.1 * t, 10, 7, flat=0.7) for x in (-3.4, -0.8, 1.6, 3.8)])
-    brown = many(12, lambda i: place(blob(0.6, i, 0.3, rows=4, seg=9, stretch=(1.3, 0.9, 0.2)), (3.9 * math.sqrt(i / 12) * cos(i * 2.4), 3.1 * math.sqrt(i / 12) * sin(i * 2.4), z + 0.56), turn=i * 40))
-    one = h.part(('pasta', sh), ('red', rd), ('cream', wh), ('melt', crust), ('gratin', brown))
-    pool_ = lambda rx, ry, s: h.part(('red2', slab(oval(rx, ry, 48, rough=0.16, seed=s), 0.26, 0.12, side=0.8, rings=4)))
-    def face(x, y, t, k=1.0, zz=0.0):
-        m = Matrix.Translation((x, y, zz)) @ Matrix.Rotation(math.radians(t), 4, 'Z')
-        return [Slot('layer', tuple(m @ Vector((u * k, -4.22 * k, v))), (0.95, 0.95, 0.6), turn=t, tip=90) for u, v in ((-3.4, 0.62), (-1.0, 1.78), (1.4, 0.64), (3.2, 2.92), (-2.4, 2.9), (2.6, 1.8), (0.4, 4.04), (-3.6, 4.04))]
-    top = lambda x, y, zz, k=1.0: [Slot('topping', (x, y, zz), (6 * k, 5 * k, 1.2))]
-    h.variant('v01', [On(pool_(7.0, 5.6, 3)), On(one, (0, 0, 0.1), turn=26)], face(0, 0, 26, 1, 0.1) + top(0, 0, 5.2))
-    h.variant('v02', [On(one, (-5.4, 1.6, 0), turn=20, scale=(0.86, 0.86, 1)), On(one, (5.0, -1.2, 0), turn=-16, scale=(0.86, 0.86, 1))], face(-5.4, 1.6, 20, 0.86) + face(5.0, -1.2, -16, 0.86) + top(-5.4, 1.6, 5.1, 0.8) + top(5.0, -1.2, 5.1, 0.8))
-    box = dishbox(h, 11.4, 8.4, 5.2)
-    h.variant('v03', [On(box), On(one, (-5.2, 3.2, 0.5), scale=(0.96, 0.86, 0.86)), On(one, (5.2, 3.2, 0.5), scale=(0.96, 0.86, 0.86)), On(one, (-5.2, -3.9, 0.5), scale=(0.96, 0.8, 0.86)), On(pool_(4.0, 2.6, 5), (5.4, -3.8, 0.5))], top(-5.2, 3.2, 4.9) + top(5.2, 3.2, 4.9) + top(-5.2, -3.9, 4.9))
-    h.variant('v04', [On(pool_(7.6, 6.0, 6)), On(one, (0, 0, 0.1), turn=-30, scale=(1.08, 1.08, 1.05))], face(0, 0, -30, 1.08, 0.1) + top(0, 0, 5.5, 1.1))
-
-
-@hero
-def paella(h):
-    grain = lambda x, y: 0.07 * abs(sin(x * 8.1 + 1) * sin(y * 9.3 + 2)) + 0.12 * wob(x * 0.7, y * 0.7, 0, 3)
-    def wide(shape, hh=3.0):
-        return join(lathe([(0, 0), (0.5, 0), (0.8, 0.1), (0.96, hh * 0.7), (1.0, hh), (0.985, hh + 0.12), (0.955, hh), (0.92, hh * 0.65), (0.78, 0.5), (0, 0.45)], seg=72, shape=shape, smoothly=False))
-    ear = lambda x, y, z, t, k=1.0: place(tube([(0, -2.0, 0), (1.7, -1.4, 0.4), (1.9, 0, 0.5), (1.7, 1.4, 0.4), (0, 2.0, 0)], 0.36, 16, 8), (x, y, z), turn=t, scale=k)
-    R = lambda a: 13.4
-    round_ = h.part(('iron', join(wide(R), ear(12.9, 0, 2.6, 0), ear(-12.9, 0, 2.6, 180))))
-    bed = lambda s, z: h.part(('yellowRice', bent(lathe([(0, z + 0.5), (0.3, z + 0.48), (0.6, z + 0.35), (0.85, z + 0.1), (0.96, z - 0.15), (0.82, z - 0.8), (0, z - 0.8)], 26, 64, shape=s), lambda x, y, zz: (x, y, zz + (grain(x, y) if zz > z - 0.3 else 0)))))
-    rb = bed(lambda a: 12.0, 2.1)
-    def arc(R1, n, z, w, d, name='topping', a0=0.4, ry=1.0):
-        return [Slot(name, (R1 * cos(a0 + i * TAU / n), R1 * ry * sin(a0 + i * TAU / n), z), (w, d, 2), turn=math.degrees(a0 + i * TAU / n) - 90) for i in range(n)]
-    lem = lambda R1, z, ry=1.0: [Slot('lemon', (R1 * cos(a), R1 * ry * sin(a), z), (4.4, 2.8, 2.4), turn=math.degrees(a)) for a in (-2.4, -0.7, 1.0, 2.6)]
-    h.variant('v01', [On(round_), On(rb)], arc(6.4, 7, 2.5, 6.0, 6.2) + lem(11.0, 2.4))
-    ov = lambda a: 1 / math.hypot(cos(a) / 14.6, sin(a) / 8.8)
-    h.variant('v02', [On(h.part(('iron', join(wide(ov), ear(14.2, 0, 2.6, 0), ear(-14.2, 0, 2.6, 180))))), On(bed(lambda a: ov(a) * 0.89, 2.1))], arc(7.4, 6, 2.5, 6.4, 5.4, ry=0.55) + lem(12.4, 2.4, 0.55))
-    sm = lambda a: 8.8
-    h.variant('v03', [On(h.part(('iron', join(wide(sm, 2.8), ear(8.4, 0, 2.4, 0, 0.8), ear(-8.4, 0, 2.4, 180, 0.8))))), On(bed(lambda a: 7.8, 2.0))], arc(3.8, 5, 2.4, 4.8, 4.6) + lem(6.9, 2.3)[:3])
-    def eaten():
-        p, f, u = lathe([(0, 2.6), (0.3, 2.58), (0.6, 2.45), (0.85, 2.2), (0.96, 1.95), (0.82, 1.3), (0, 1.3)], 26, 72, shape=lambda a: 12.0)
-        out = []
-        for x, y, z in p:
-            a, r = math.atan2(y, x), math.hypot(x, y)
-            if -1.5 < a < 0.1 and r > 0.1:
-                a = -1.5 + (a + 1.5) * 0.02 if a < -0.7 else 0.1 + (a - 0.1) * 0.02
-            x, y = r * cos(a), r * sin(a)
-            out.append((x, y, z + (grain(x, y) if z > 1.8 else -0.8)))
-        return out, f, u
-    h.variant('v04', [On(round_), On(h.part(('yellowRice', eaten())))], [s for s in arc(6.4, 7, 2.5, 6.0, 6.2) if not (s.at[0] > 0 and s.at[1] < 0.6)] + lem(11.0, 2.4)[2:] + [Slot('lemon', (5.4, -5.4, 0.5), (4.4, 2.8, 2.4))])
-
-
-@hero
-def poutine(h):
-    sticks = [h.part(('fries', fry(6.8, 0.8, 1))), h.part(('fries', fry(5.8, 0.75, 4))), h.part(('fries', fry(7.4, 0.8, 7)))]
-    curd_ = [h.part(('curd', blob(0.85, i, 0.22, 1.4, rows=7, seg=11, stretch=(1.2, 0.95, 0.8)))) for i in (2, 5)]
-    c = chance(8)
-    def pile(n, rx, ry, z, hh):
-        return [On(sticks[i % 3], (rx * f * cos(a) * 0.8, ry * f * sin(a) * 0.8, z + hh * (1 - f * f) + c.uniform(0, 0.3)), turn=c.uniform(0, 180), tip=c.uniform(-16, 16)) for i, (f, a) in enumerate((math.sqrt((i + 0.5) / n), i * 2.4) for i in range(n))]
-    def curds(n, rx, ry, z, hh):
-        return [On(curd_[i % 2], (rx * f * cos(a), ry * f * sin(a), z + hh * (1 - f * f)), turn=i * 47) for i, (f, a) in enumerate((math.sqrt((i + 0.5) / n), i * 2.4 + 0.5) for i in range(n))]
-    def gravy_(rx, ry, hh, seed):
-        s = lambda a: 1 / math.hypot(cos(a) / rx, sin(a) / ry) * (1 + 0.14 * sin(a * 4 + seed) + 0.08 * sin(a * 9))
-        return h.part(('gravy', coat([(0, hh), (0.35, hh * 0.88), (0.65, hh * 0.56), (0.88, hh * 0.2), (1.0, 0)], lambda a: 0.7 + hh * 0.75 + 0.5 * sin(a * 6 + seed), 0.26, 60, 13, shape=s)))
-    T = lambda z, w: [Slot('topping', (0, -0.4, z), (w, w * 0.8, 1.4)), Slot('gravyBits', (0.6, 0.4, z), (w, w * 0.8, 1.4))]
-    h.variant('v01', [On(h.part(('dish', bowl(9.4, 5.2, 4.4))))] + pile(30, 7.6, 7.4, 3.6, 2.4) + [On(gravy_(5.4, 5.0, 2.6, 1), (0, 0, 5.0))] + curds(18, 6.0, 5.6, 5.3, 2.6), T(7.8, 7))
-    tray = h.part(('paperRed', lathe([(0, 0), (0.6, 0), (0.86, 0.02), (1.0, 3.6), (1.02, 3.7), (0.98, 3.7), (0.82, 0.26), (0, 0.24)], seg=72, shape=boxy(10.4, 7.0, 9), smoothly=False)))
-    h.variant('v02', [On(tray)] + pile(32, 8.4, 5.4, 1.6, 2.4) + [On(gravy_(6.4, 4.2, 2.6, 3), (0, 0, 3.0))] + curds(18, 7.0, 4.4, 3.4, 2.4), T(5.6, 8))
-    h.variant('v03', [On(pan(h, 10.8, 3.6))] + pile(32, 8.6, 8.2, 1.4, 2.2) + [On(gravy_(6.0, 5.6, 2.6, 5), (0, 0, 2.6))] + curds(20, 7.0, 6.6, 3.0, 2.4), T(5.4, 8))
 
 
 @hero
@@ -502,12 +316,8 @@ def fish_chips(h):
     dip = h.part(*cup(2.7, 2.0))
     lem = lambda x, y, z=0.0: [Slot('lemon', (x, y, z), (4, 4, 2.4)), Slot('side', (x - 4.4, y - 0.4, z), (4, 3.6, 1.6))]
     h.variant('v01', heap_(-0.6, 5.0, 18, 6.6) + [On(a, (0, -1.6, 0), turn=8), On(dip, (-7.6, -5.6, 0))], lem(7.4, -5.4))
-    paper = h.part(('paper', bent(lathe([(0, 0), (0.5, 0.1), (2.6, 5.0), (5.0, 10.4), (5.05, 10.6), (4.85, 10.6), (2.4, 5.2), (0, 1.0)], seg=40, smoothly=False), lambda x, y, z: (x, y, z + (0.8 * sin(math.atan2(y, x) * 3) if z > 9 else 0)))))
-    holder = h.part(('steel', join(lathe([(0, 0.4), (4.0, 0.4), (4.2, 0.2), (4.0, 0), (0, 0)], seg=36, smoothly=False), hoop(3.2, 6.0, 0.22, 0.22, 36), *[tube([(3.7 * cos(a), 3.7 * sin(a), 0.2), (3.5 * cos(a), 3.5 * sin(a), 3.0), (3.3 * cos(a), 3.3 * sin(a), 6.0)], 0.18, 8, 7) for a in (0.6, 2.7, 4.8)])))
-    up = [On(sticks[i % 3], (2.6 * f * cos(t), 2.0 + 1.4 * f * sin(t), 11.4), turn=math.degrees(t) + 90, tip=90 + 14 * f) for i, (f, t) in enumerate((math.sqrt((i + 0.4) / 12), i * 2.4) for i in range(12))]
-    h.variant('v02', [On(holder), On(paper, (0, 0, 0.6))] + up + [On(a, (0.2, -1.6, 12.4), turn=10, roll=62, scale=0.72), On(dip, (7.4, -2.4, 0))], lem(-5.6, -3.6))
-    h.variant('v03', heap_(0, 5.2, 18, 6.6) + [On(cut_, (-7.2, -1.8, 0), turn=62), On(cut_, (2.0, -3.4, 0), turn=100), On(dip, (8.4, -2.4, 0))], lem(7.0, 2.4))
-    h.variant('v04', [On(a, (-1.4, 1.8, 0), turn=12), On(b, (1.2, -3.0, 0.2), turn=-4)] + heap_(0.6, 6.8, 14, 6.4, 2.4, 2.0) + [On(dip, (-9.2, -3.8, 0))], lem(9.6, 3.0))
+    sheet = h.part(('paper', slab(rounded([(-10.5, -6.4), (10.5, -7.0), (10.9, 6.6), (-10.2, 7.0)], 0.6, 48), 0.1, 0.04, side=0.5, rings=5, top=lambda x, y: 0.16 * max(0, wob(x * 0.6, y * 0.6, 0, 3)) * smooth(6, 10, abs(x)))))
+    h.variant('v02', [On(sheet), On(h.part(('fries', fries_pile(4.4, 7.0, 5, 6, 0.8))), (3.6, 3.0, 0.12)), On(b, (-1.4, -2.2, 0.12), turn=14), On(dip, (7.8, -4.6, 0.12))], lem(-6.4, 4.4, 0.12))
 
 
 @hero
@@ -568,26 +378,14 @@ def spanakopita(h):
 
 
 @hero
-def steak_eggs(h):
-    e = h.part(*fried_egg(3.6, 2))
-    skillet = pan(h, 11.4, 3.6)
-    st = lambda x, y, z, t, w=8.4, d=13.6: [Slot('steak', (x, y, z), (w, d, 3), turn=t)]
-    sd = lambda x, y, z, w=6.4, d=4.6: [Slot('side', (x, y, z), (w, d, 2.2))]
-    h.variant('v01', [On(skillet), On(e, (3.6, 3.4, 0.5)), On(e, (4.6, -2.6, 0.52), turn=70, scale=0.94)], st(-4.0, 0.6, 0.5, 12) + sd(0.4, -7.2, 0.5))
-    h.variant('v02', [On(e, (4.6, 3.0, 0)), On(e, (6.0, -2.8, 0.02), turn=70, scale=0.94)], st(-3.6, 0.6, 0, 18) + sd(-0.4, -7.4, 0))
-    big = h.part(*bread(slice_shape(1.12), 1.7, toasted=0.4))
-    h.variant('v03', [On(big, (-1.6, 0.6, 0), turn=10), On(e, (-1.4, 0.4, 8), group='egg'), On(e, (8.0, -1.2, 0), turn=60, scale=0.96)], st(-1.6, 0.6, 1.75, 34, 7.4, 10) + sd(4.4, -7.0, 0))
-    h.variant('v04', [On(pan(h, 9.8, 3.4)), On(e, (3.6, -0.6, 0.5), scale=1.08)], st(-3.8, 0.6, 0.5, 6, 6.4, 12.4) + sd(1.6, 5.8, 0.5, 6, 4))
-
-
-@hero
 def arancini(h):
     crumb_ = lambda s: (lambda x, y, z: 0.1 * wob(x * 2.4, y * 2.4, z * 2.4, s) + 0.11 * abs(wob(x * 5, y * 5, z * 5, s + 2)))
     sph = [(0, 5.8), (1.4, 5.5), (2.6, 4.3), (2.95, 2.9), (2.6, 1.4), (1.3, 0.15), (0, 0.05)]
     ball, ball2 = h.part(('crumbs', lathe(sph, 24, 34, bump=crumb_(2)))), h.part(('crumbs', lathe(sph, 24, 34, bump=crumb_(7))))
     half = h.part(('crumbs', lathe([(0, 0), (1.3, 0.1), (2.5, 1.2), (2.95, 2.7), (2.98, 3.0), (2.7, 3.04), (0, 2.8)], 22, 36, bump=lambda x, y, z: crumb_(4)(x, y, z) if z < 2.7 else 0)),
                   ('riceCut', place(slab(oval(2.68, count=40), 0.36, 0.13, (0.4, 0.5), 0.7, rings=7, top=lambda x, y: 0.1 * abs(sin(x * 7.3 + 1) * sin(y * 8.1 + 2)) + 0.06 * wob(x * 2, y * 2, 0, 3)), (0, 0, 2.74))),
-                  ('melt', join(place(blob(1.0, 3, 0.16, rows=6, seg=14, stretch=(1.15, 1.0, 0.4)), (0, 0, 3.1)), tube([(0.2, -0.6, 3.3), (0.3, -1.8, 3.4), (0.35, -2.9, 3.1), (0.4, -3.4, 2.2)], lambda t: 0.36 - 0.14 * t, 12, 8))))
+                  ('melt', join(place(slab(oval(1.55, 1.35, 34, 2, 0.16, 4), 0.5, 0.22, side=0.6, rings=6, top=lambda x, y: 0.22 * wob(x * 1.6, y * 1.6, 0, 3)), (0, 0.1, 2.78)),
+                                *[tube([(x, -0.5, 3.02), (x * 1.1, -1.6, 3.14), (x * 1.25, -2.5, 3.1), (x * 1.3, -2.98, 2.6), (x * 1.35, -3.12 - 0.1 * k, 1.9 - 0.5 * k)], lambda t: 0.42 - 0.2 * t + 0.16 * smooth(0.82, 1, t), 18, 9, flat=0.7) for k, x in enumerate((0.1, -0.62, 0.72))])))
     pool_ = lambda rx, ry, s=3: h.part(('red', slab(oval(rx, ry, 54, rough=0.12, seed=s), 0.34, 0.15, side=0.8, rings=6)))
     opn = lambda x, y, t, z=1.2: On(half, (x, y, z), turn=t, tip=54)
     lf = lambda x, y, z: [Slot('leaf', (x, y, z), (4.4, 3.6, 1.2))]
@@ -626,26 +424,6 @@ def creme_brulee(h):
     h.variant('v03', [On(x_, (x, y, 0), turn=i * 50, scale=0.58) for i, (x, y) in enumerate(sp) for x_ in (p, crk if i == 1 else whole)], B(0.2, -5.6, 0, 7, 3.0))
     wp = h.part(('dish', straight(7.4, 2.6, 0.35, 0.4, shape=lambda a: 1 + 0.012 * cos(a * 44), seg=132, r2=7.9)), ('custard', level(7.2, 1.9, 0.5, 48)))
     h.variant('v04', [On(wp), On(top(7.1, 2.2, True, 5)), On(spoon, (3.4, -2.4, 2.8), turn=-50, tip=20)], B(-2.2, 2.0, 2.5, 4.4, 4.0))
-
-
-@hero
-def dosa(h):
-    spots = lambda u, v, side: 0.7 + 0.3 * wob(u * 9, v * 5, side * 2, 4)
-    def tube_(L=26.0, r=2.6, flat=1.0):
-        return thick(30, 44, lambda u, v: (lambda a, rr, x: (x + 0.35 * sin(v * 9), rr * cos(a), 0.2 + r * flat + rr * flat * sin(a)))(TAU * 1.22 * v - 1.2, r * (1 - 0.16 * v) * (1 + 0.02 * sin(u * 30)), (u - 0.5) * L), 0.16, spots)
-    roll = h.part(('crepe', tube_()))
-    fill_ = h.part(('puree2', tube([(-12.4, 0, 2.4), (-6, 0, 2.5), (0, 0, 2.5), (6, 0, 2.5), (12.6, 0, 2.4)], lambda t: 1.75, 30, 14, section=lambda t, a: 1 + 0.12 * wob(t * 24, cos(a) * 3, sin(a) * 3, 3))))
-    cups = [h.part(*cup(2.5, 1.9)), h.part(('dish2', vessel(2.5, 1.9, 0.3, 0.35, foot=1.7, round_=0.8, seg=34)), ('chutney', level(2.16, 1.5, 0.5, 30, ripple=0.04)))]
-    mouth = lambda x, y, z, t, w=3.4: [Slot('filling', (x, y, z), (w, w, 1.6), turn=t)]
-    h.variant('v01', [On(roll, (0, 1.8, 0), turn=-8), On(fill_, (0, 1.8, 0), turn=-8), On(cups[0], (-5.0, -4.6, 0)), On(cups[1], (1.2, -5.0, 0))], mouth(14.4, -0.6, 0, 0) + [Slot('onion', (14.2, -0.8, 1.2), (3, 3, 1))])
-    R, A = 13.0, math.radians(56)
-    w = sector(R, A, 48, 0.4)
-    tri = h.part(('crepe', join(slab(w, 0.28, 0.1, (0.7, 0.9), 1.0, rings=9, top=lambda x, y: 0.1 * wob(x, y, 0, 2)), place(slab(w, 0.28, 0.1, (0.75, 0.95), 1.0, rings=9, top=lambda x, y: 0.9 * smooth(1.0, 0.3, math.hypot(x / 5.4, (y - 1.0) / 5.2)) + 0.12 * wob(x * 1.4, y * 1.4, 0, 4), bottom=lambda x, y: 0.9 * smooth(1.0, 0.3, math.hypot(x / 5.4, (y - 1.0) / 5.2))), (0, 0, 1.1)))), ('puree2', place(slab([(x * 0.94, y * 0.94) for x, y in w], 1.1, 0.4, side=0.7, rings=5, top=lambda x, y: 0.7 * smooth(1.0, 0.3, math.hypot(x / 5.4, (y - 1.0) / 5.2))), (0, 0, 0.18))))
-    h.variant('v02', [On(tri, (-1.0, 0.8, 0), turn=168), On(cups[0], (7.6, -4.2, 0)), On(cups[1], (9.6, 1.0, 0))], mouth(-5.4, -5.8, 0, 0, 4.4) + [Slot('onion', (-5.2, -6.0, 1.2), (3.6, 3, 1))])
-    con = h.part(('crepe', thick(26, 48, lambda u, v: (lambda a, r: (r * cos(a) * (1 - 0.06 * v), r * sin(a) * (1 - 0.06 * v), 0.1 + 15.5 * u))(TAU * 1.2 * v, 6.6 * (1 - u) ** 0.9 + 0.12), 0.17, spots)))
-    h.variant('v03', [On(con), On(cups[0], (9.4, -2.8, 0)), On(cups[1], (-9.0, -3.2, 0))], mouth(2.0, -8.8, 0, 0, 5.0) + [Slot('onion', (2.0, -8.8, 1.2), (4, 3, 1))])
-    fold = h.part(('crepe', thick(26, 24, lambda u, v: (lambda a, x: (x, 4.2 * cos(a) * (1 if v < 0.5 else 1.0), 1.6 + 1.5 * sin(a) + 0.12 * sin(x * 2)))(pi * (0.62 + 1.1 * v), (u - 0.5) * 21), 0.17, spots)), ('puree2', tube([(-10.0, -0.4, 1.4), (0, -0.5, 1.5), (10.2, -0.4, 1.4)], 1.35, 26, 12, flat=0.8, section=lambda t, a: 1 + 0.12 * wob(t * 24, cos(a) * 3, sin(a) * 3, 5))))
-    h.variant('v04', [On(fold, (0, 1.8, 0.2), turn=-6), On(cups[0], (-4.6, -5.6, 0)), On(cups[1], (1.8, -5.8, 0))], mouth(12.2, -0.8, 0, 0) + [Slot('onion', (2.4, 1.2, 3.2), (9, 2.4, 1))])
 
 
 @hero
@@ -690,41 +468,13 @@ def shepherds_pie(h):
 
 @hero
 def steak_frites(h):
-    sticks = [h.part(('fries', fry(7.4, 0.72, 1))), h.part(('fries', fry(6.4, 0.68, 4))), h.part(('fries', fry(8.0, 0.7, 7)))]
-    c = chance(9)
-    heap_ = lambda x, y, n=24, rx=4.6, ry=4.2, hh=3.2, z=0.5: [On(sticks[i % 3], (x + rx * f * cos(a) * 0.75, y + ry * f * sin(a) * 0.75, z + hh * (1 - f * f)), turn=c.uniform(0, 180), tip=c.uniform(-14, 14)) for i, (f, a) in enumerate((math.sqrt((i + 0.5) / n), i * 2.4) for i in range(n))]
-    pat = h.part(('butterPat', bent(slab(oval(1.25, 1.1, 28, 5), 0.7, 0.2, side=0.6), lambda x, y, z: (x, y, z - 0.05 * x))))
-    jus = h.part(('gravy', slab(oval(6.4, 4.6, 48, rough=0.14, seed=3), 0.22, 0.1, side=0.8, rings=4)))
-    S_ = lambda x, y, t, w=9.0, d=14.6, z=0.12: [Slot('steak', (x, y, z), (w, d, 3), turn=t)]
-    sd = lambda x, y, w=5.4, d=4.6: [Slot('side', (x, y, 0), (w, d, 2))]
-    h.variant('v01', [On(jus, (-4.0, -0.6, 0))] + heap_(5.2, 2.4) + [On(pat, (-4.0, -0.4, 6), turn=20, group='pat')], S_(-4.0, -0.4, 24) + sd(3.8, -5.6))
-    thick_ = h.part(('steakWhole', slab(rounded([(-5.8, -2.6), (-1, -4.0), (5.0, -3.4), (6.6, 0.4), (3.6, 3.8), (-3.4, 3.6), (-6.6, 1.0)], 1.8, 60), 2.3, 0.7, (0.8, 0.9), 0.9, rings=9, top=lambda x, y: 0.18 * wob(x * 0.8, y * 0.8, 0, 2))), ('sear2', many(5, lambda i: bent(bar(-4.6 + i * 1.2, -2.6 + abs(i - 2) * 0.3, -3.0 + i * 1.9, 2.8 - abs(i - 2) * 0.3, 0.42, 0.1), lambda x, y, z: (x, y, z + 2.34 + 0.18 * wob(x * 0.8, y * 0.8, 0, 2))))))
-    h.variant('v02', [On(jus, (-3.6, -0.8, 0)), On(thick_, (-3.6, -0.6, 0.12), turn=16)] + heap_(6.2, 2.6) + [On(pat, (-3.2, -0.4, 6), turn=20, group='pat')], sd(5.0, -5.4))
-    paper = h.part(('paperRed', lathe([(0, 0), (0.5, 0.1), (2.2, 4.8), (3.7, 9.0), (3.75, 9.2), (3.55, 9.2), (2.0, 5.0), (0, 0.9)], seg=40, smoothly=False)))
-    ring_ = h.part(('steel', join(lathe([(0, 0.4), (3.6, 0.4), (3.8, 0.2), (3.6, 0), (0, 0)], seg=36, smoothly=False), hoop(2.65, 5.4, 0.2, 0.2, 36), *[tube([(3.3 * cos(a), 3.3 * sin(a), 0.2), (3.0 * cos(a), 3.0 * sin(a), 3.0), (2.75 * cos(a), 2.75 * sin(a), 5.4)], 0.17, 8, 7) for a in (0.6, 2.7, 4.8)])))
-    up = [On(sticks[i % 3], (7.0 + 2.3 * f * cos(t), 3.0 + 2.3 * f * sin(t), 10.2 + 1.2 * (1 - f)), turn=math.degrees(t) + 90, tip=90 + 15 * f) for i, (f, t) in enumerate((math.sqrt((i + 0.4) / 20), i * 2.4) for i in range(20))]
-    h.variant('v03', [On(jus, (-4.0, -1.0, 0)), On(ring_, (7.0, 3.0, 0)), On(paper, (7.0, 3.0, 0.6))] + up + [On(pat, (-4.0, -0.8, 6), turn=20, group='pat')], S_(-4.0, -0.8, 30) + sd(4.6, -5.6))
-    h.variant('v04', [On(jus, (-4.4, 0.4, 0))] + heap_(5.4, 4.2, 20, 4.2, 3.4, 2.8) + [On(pat, (-4.2, 0.6, 6), turn=20, group='pat')], S_(-4.2, 0.4, 18, 8.4, 13.6) + sd(4.8, -4.8, 7.4, 5.4))
-
-
-@hero
-def carbonara(h):
-    nest = lambda r, n, seed, hh: h.part(('noodles3', noodles(r, 0.5, n, 0.19, seed, n=24, heaped=hh)))
-    a, b = nest(7.0, 26, 3, 2.4), nest(4.4, 16, 8, 1.8)
-    bed = h.part(('noodles3', heap(6.2, 2.0, 4, 0.2, 40, 8)))
-    gloss = h.part(('carbSauce', slab(oval(7.8, 7.2, 52, rough=0.1, seed=4), 0.3, 0.14, side=0.8, rings=5)))
-    yolk = h.part(('eggYolk', lathe([(0, 1.75), (0.8, 1.62), (1.5, 1.0), (1.7, 0.4), (1.3, 0), (0, 0)], 16, 30)))
-    fleck = h.part(('pepperFleck', many(36, lambda i: place(blob(0.1 + 0.04 * (i % 3), i, 0.4, rows=3, seg=5), (5.2 * math.sqrt((i + 1) / 36) * cos(i * 2.4), 5.2 * math.sqrt((i + 1) / 36) * sin(i * 2.4), 3.5 - 2.2 * ((i + 1) / 36) ** 1.2)))))
-    P = h.part(('dish', lathe([(0, 0), (5, 0), (6.4, 0.6), (9.4, 1.8), (11.4, 2.2), (11.6, 2.45), (11.2, 2.5), (9.0, 2.2), (6.6, 1.1), (4, 0.8), (0, 0.8)], 26, 56)))
-    T = lambda z, k=1.0: [Slot('meat', (-0.4, -2.2 * k, z - 0.8), (9 * k, 5 * k, 1.4)), Slot('meat', (0.6, 3.0 * k, z - 0.8), (8 * k, 3.6 * k, 1.4)), Slot('cheese', (0, -0.6, z - 0.4), (9 * k, 8 * k, 1))]
-    h.variant('v01', [On(P), On(gloss, (0, 0, 0.8)), On(bed, (0, 0, 0.8)), On(a, (0, 0, 0.9)), On(b, (0, 0, 2.6)), On(fleck, (0, 0, 1.4)), On(yolk, (0, 0.2, 7), group='yolk')], T(4.6))
-    tw = h.part(('noodles3', join(*[tube([((1.5 + 0.5 * sin(z * 1.1 + k)) * cos(z * 2.2 + k * 2.1), (1.5 + 0.5 * sin(z * 1.1 + k)) * sin(z * 2.2 + k * 2.1), z) for z in np.linspace(0, 7.0, 24)], 0.23, 28, 5, ends=0) for k in np.linspace(0, 3, 8)], place(blob(1.5, 3, 0.1, rows=8, seg=12, stretch=(1, 1, 2.2)), (0, 0, 3.5)))))
-    fork = h.part(('steel', join(*[tube([(x, 0, 1.2), (x, 0, 7.0), (x * 0.9, 0, 8.4)], 0.13, 6, 6, smoothly=False) for x in (-0.66, -0.22, 0.22, 0.66)], place(slab(oval(0.85, 1.2, 24, 3), 0.28, 0.1, side=0.8, rings=2), (0, 0.14, 9.2), tip=90), tube([(0, 0, 10.0), (0, 0.2, 13.5), (0, 0.4, 17.5)], lambda t: 0.26 + 0.2 * t, 10, 8, flat=0.5))))
-    h.variant('v02', [On(P), On(gloss, (0, 0, 0.8)), On(bed, (-2.0, 0.6, 0.8), scale=(0.8, 0.8, 0.8)), On(a, (-2.0, 0.6, 0.9), scale=(0.8, 0.8, 0.9)), On(tw, (4.2, -1.6, 0.9)), On(fork, (4.2, -1.6, 1.0)), On(fleck, (-2.0, 0.6, 0.9), scale=0.8), On(yolk, (-2.2, 0.6, 7), group='yolk')], [Slot('meat', (-2.2, -2.6, 2.4), (7, 4, 1.4)), Slot('cheese', (-2.0, 0, 3.2), (7, 6, 1))])
-    d = h.part(('stone', bowl(9.0, 5.8, 4.4)))
-    h.variant('v03', [On(d), On(bed, (0, 0, 2.8), scale=(1.18, 1.18, 1)), On(a, (0, 0, 2.9), scale=(1.04, 1.04, 1)), On(fleck, (0, 0, 3.0)), On(yolk, (0, 0.2, 9), group='yolk')], T(6.2))
-    w = h.part(('dish', lathe([(0, 0), (6, 0), (8.2, 0.4), (12.0, 1.5), (12.4, 1.8), (12.0, 1.9), (8.2, 0.85), (6, 0.6), (0, 0.6)], 22, 60)))
-    h.variant('v04', [On(w), On(gloss, (0, 0, 0.6), scale=(1.1, 1.0, 1)), On(bed, (0, 0, 0.6), scale=(1.25, 0.95, 0.8)), On(a, (0, 0, 0.7), scale=(1.2, 0.95, 0.85)), On(fleck, (0, 0, 0.5), scale=(1.2, 1, 1)), On(yolk, (0, 0.2, 7), group='yolk')], T(3.6, 1.1))
+    gravy_ = lambda a, b, s_: h.part(('gravy', slab(oval(a, b, 48, rough=0.13, seed=s_), 0.2, 0.09, side=0.8, rings=5)))
+    pile = h.part(('fries', fries_pile(4.0, 6.8, 6, 3)))
+    pile2 = h.part(('fries', fries_pile(4.4, 6.2, 5, 8)))
+    pat = h.part(('butterPat', bent(slab(oval(1.1, 1.0, 24, 5), 0.55, 0.18, side=0.6), lambda x, y, z: (x, y, z - 0.04 * x))))
+    for name, p_, (px, py), t in (('v01', pile, (6.0, 3.4), 24), ('v02', pile2, (-5.6, 4.0), -30), ('v03', pile2, (6.2, 2.0), 40)):
+        sx, sy = (-3.0, -1.6) if px > 0 else (3.0, -1.6)
+        h.variant(name, [On(gravy_(6.2, 4.2, 4), (sx, sy, 0), turn=t), On(p_, (px, py, 0)), On(pat, (sx, sy, 6), group='pat')], [Slot('steak', (sx, sy, 0.12), (8.2, 12.6, 2.8), turn=t + 52), Slot('side', (-px * 0.9, 5.0, 0), (5.4, 4.2, 1.8))])
 
 
 run()

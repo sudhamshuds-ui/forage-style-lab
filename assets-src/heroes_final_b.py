@@ -126,14 +126,14 @@ def traybake(h):
     tray = lambda a, b: lathe([(0, 0), (0.5, 0), (0.93, 0), (0.965, 0.6), (0.985, 2.2), (1.02, 2.5), (1.045, 2.42), (1.04, 2.62), (0.98, 2.72), (0.955, 2.3), (0.94, 0.9), (0.91, 0.42), (0.5, 0.4), (0, 0.4)], seg=72, shape=boxy(a, b, 9), smoothly=False)
     loop = lambda x: place(tube([(0, -2.0, 0), (1.1, -1.5, 0.2), (1.4, 0, 0.3), (1.1, 1.5, 0.2), (0, 2.0, 0)], 0.28, 18, 8), (x, 0, 2.45), turn=0 if x > 0 else 180)
     rect = h.part(('iron', join(tray(11.0, 7.8), loop(11.2), loop(-11.2))))
-    on = lambda w, d, z: [Slot('bed', (0, 0, 0.42), (w, d, z)), Slot('star', (-3.4, 1.0, z), (6.6, 10.0, 2.6), turn=62), Slot('star', (3.6, -0.8, z), (6.6, 10.0, 2.6), turn=112), Slot('star', (0.4, 2.8, z), (6.6, 9.0, 2.6), turn=88),
+    on = lambda w, d, z: [Slot('bed', (0, 0, 0.42), (w, d, z)), Slot('star', (-3.4, 1.0, z), (5.6, 8.6, 2.6), turn=62), Slot('star', (3.6, -0.8, z), (5.6, 8.6, 2.6), turn=112), Slot('star', (0.4, 2.8, z), (5.2, 8.0, 2.6), turn=88),
                           Slot('citrus', (-5.6, -3.4, z), (4.6, 4.6, 0.9)), Slot('citrus', (0.4, -4.2, z), (4.6, 4.6, 0.9)), Slot('citrus', (6.4, 2.8, z), (4.6, 4.6, 0.9)), Slot('top', (0, 0, z), (w * 0.9, d * 0.9, 1))]
     h.variant('v01', [On(rect)], on(19.0, 12.8, 1.9))
     paper = lambda u, v: ((u - 0.5) * 24.4, (v - 0.5) * 17.8)
     sheet_ = thick(22, 16, lambda u, v: (lambda x, y: (x * (1 - 0.03 * smooth(8, 12, abs(x))), y, 0.52 + 2.6 * max(smooth(9.9, 11.4, abs(x)), smooth(6.8, 8.2, abs(y))) + 0.14 * wob(x * 0.5, y * 0.5, 0, 3) * (smooth(8, 11, abs(x)) + smooth(6, 8, abs(y)))))(*paper(u, v)), 0.1, (0.5, 0.5))
     h.variant('v02', [On(rect), On(h.part(('paper', sheet_)))], on(18.0, 11.8, 1.9))
     white = h.part(('dish', join(lathe([(0, 0), (0.55, 0), (0.88, 0), (0.94, 0.4), (1.0, 3.2), (0.985, 3.34), (0.95, 3.2), (0.9, 0.9), (0.85, 0.5), (0, 0.5)], seg=80, shape=boxy(10.4, 7.6, 8), smoothly=False), *[place(slab(oval(1.2, 3.0, 32, 4), 0.6, 0.25, side=0.8, rings=2), (s * 10.9, 0, 2.4)) for s in (1, -1)])))
-    h.variant('v03', [On(white)], on(17.4, 12.2, 2.4))
+    h.variant('v03', [On(white)], on(16.2, 10.8, 2.3))
 
 
 @hero
@@ -146,8 +146,8 @@ def bento(h):
         return h.part(('grains', slab(oval(a, b, 48, 8), 2.0, 0.6, (0.4, 0.6), 0.8, rings=9, top=top)), ('sesame', many(18, lambda i: (lambda x, y: place(blob(0.12, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (x, y, 2.02 + top(x, y)), turn=i * 40))(a * 0.6 * math.sqrt(i / 18) * cos(i * 2.4), b * 0.6 * math.sqrt(i / 18) * sin(i * 2.4)))))
     F = 0.7
     # Three compartments, and three things to fill them: never an empty one.
-    h.variant('v01', [On(box(10.0, 7.0, 2.9, [(-0.4, -6.6, -0.4, 6.6), (-0.2, 0, 9.5, 0)])), On(rice_(4.45, 6.1), (-5.0, 0, F))], [Slot('main', (4.55, -3.2, F), (8.2, 5.3, 2.4)), Slot('veg', (4.55, 3.2, F), (8.2, 5.3, 2.4))])
-    h.variant('v02', [On(box(10.0, 7.0, 2.9, [(-3.3, -6.6, -3.3, 6.6), (3.3, -6.6, 3.3, 6.6)])), On(rice_(2.95, 6.1), (0, 0, F))], [Slot('main', (-6.4, 0, F), (5.0, 11.4, 2.4)), Slot('veg', (6.4, 0, F), (5.0, 11.4, 2.4))])
+    h.variant('v01', [On(box(10.0, 7.0, 2.9, [(-0.4, -6.6, -0.4, 6.6), (-0.2, 0, 9.5, 0)])), On(rice_(4.45, 6.1), (-5.0, 0, F))], [Slot('main', (4.55, -3.2, F), (7.8, 4.9, 2.4)), Slot('veg', (4.55, 3.2, F), (7.8, 4.9, 2.4))])
+    h.variant('v02', [On(box(10.0, 7.0, 2.9, [(-3.3, -6.6, -3.3, 6.6), (3.3, -6.6, 3.3, 6.6)])), On(rice_(2.95, 6.1), (0, 0, F))], [Slot('main', (-6.4, 0, F), (4.7, 11.0, 2.4)), Slot('veg', (6.4, 0, F), (4.7, 11.0, 2.4))])
 
 
 @hero

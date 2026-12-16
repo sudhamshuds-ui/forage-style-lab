@@ -94,12 +94,16 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   // (The shell takes the main highlight: it is what the dish is known by.)
   for (const look of shellLooks(idea).values()) add(look);
   for (const text of parts) for (const look of elementLooks(readPart(text), !idea.sweet)) add(look);
-  for (const slot of hero.slots) if (slot.body && bySlot.get(slot.name) && pick.fills[slot.name]?.length) add({ role: slot.body, ...HERO_LOOKS[slot.body] });
+  for (const slot of hero.slots) if (slot.body && bySlot.get(slot.name) && filling(idea, slot).length) add({ role: slot.body, ...HERO_LOOKS[slot.body] });
+  // (What a variant has no place for goes beside the dish, in its own small pieces.)
+  const here = new Set(heroParts(pick).filter((p) => bySlot.get(p.slot)).map((p) => p.id));
+  for (const slot of hero.slots) if (!bySlot.get(slot.name)) for (const id of mixed(slot, pick.fills[slot.name] ?? [])) if (!here.has(id)) for (const look of elementLooks({ ingredient: id, form: bitForm(id), count: 1 }, !idea.sweet)) add(look);
+  for (const id of pick.sides) if (BIT_FORMS.has(sidePart(id).part.split(':')[1])) for (const look of elementLooks({ ingredient: id, form: bitForm(id), count: 1 }, !idea.sweet)) add(look);
   // (A mixed filling takes the small cut of what is usually laid whole.)
   for (const slot of hero.slots) if (bySlot.get(slot.name)) for (const id of mixed(slot, pick.fills[slot.name] ?? [])) for (const look of elementLooks({ ingredient: id, form: bitForm(id, slot.cut), count: 1 }, !idea.sweet)) add(look);
   if (hero.slots.some((s) => s.fill === 'rice' && pick.fills[s.name])) add({ role: 'grains', ...HERO_LOOKS.grains });
   if ((hero.herbs ?? (idea.sweet ? 0 : 5)) > 0) add({ role: 'herb', family: 'leaf' });
-  if (hero.ware !== 'own' || pick.sides.length) add(PLATE_LOOK[hero.ware === 'own' ? 'plate' : hero.ware]);
+  if (hero.ware !== 'own' && !hero.bare?.includes(pick.variant)) add(PLATE_LOOK[hero.ware]);
   return looks;
 }
 
@@ -698,7 +702,9 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           if (pos.getY(i) < 0.6) foot = Math.max(foot, r);
         }
       }
-    const kind = hero.ware === 'own' ? (pick.sides.length ? 'plate' : undefined) : hero.ware;
+    const alone = hero.ware === 'own' || hero.bare?.includes(pick.variant);
+    // (A pan never stands on a plate: what goes with it lies beside it on the table.)
+    const kind = alone ? undefined : (hero.ware as DishIdea['ware']);
     let floor: (x: number, z: number) => number = () => 0;
     let ware: FormPiece[] = [];
     let wareR = Infinity;

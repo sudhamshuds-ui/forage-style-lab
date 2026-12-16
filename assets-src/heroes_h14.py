@@ -90,10 +90,12 @@ def ribs(h):
         return h.part(('ribs', tube([(0, -3.0, 1.1), (0.15, 0, 1.25), (0, 3.2, 1.1)], lambda t: 1.15 + 0.14 * sin(t * 7 + seed), 16, 16, section=lambda t, a: 1 + 0.1 * wob(t * 5, cos(a) * 2, sin(a) * 2, seed), flat=1.05)), ('bone', tube([(0, -5.0, 1.0), (0, 0, 1.1), (0, 5.0, 1.0)], lambda t: 0.44 + 0.16 * abs(2 * t - 1) ** 4, 8, 9)))
     cuts = [single(1), single(4)]
     side = lambda x, y, w=7.4, d=6.0: [Slot('side', (x, y, 0), (w, d, 3))]
-    h.variant('v01', [On(long_, (0, 1.8, 0), turn=6)], side(-5.6, -6.4) + side(5.0, -5.6))
-    h.variant('v02', [On(cuts[i % 2], (x, y, z), turn=t) for i, (x, y, z, t) in enumerate(((-4.8, 0, 0, 14), (-2.0, 0.3, 0, 8), (0.8, 0, 0, 2), (3.6, 0.3, 0, -6), (-3.2, 0.2, 2.2, 18), (-0.4, 0, 2.2, 4), (2.0, 0.2, 2.2, -8), (-0.8, 0, 4.3, 70)))], side(8.6, -1.6, 6, 7))
-    h.variant('v03', [On(short, (-2.6, 1.0, 0), turn=10)] + [On(cuts[0], (5.0, 0.6, 0), turn=-18), On(cuts[1], (7.8, 0.2, 0), turn=-26)], side(-1.8, -6.6, 8.6, 5))
-    h.variant('v04', [On(short, (-5.0, 1.4, 0), turn=12), On(short, (3.8, 1.0, 0.0), turn=-6)], side(-1.0, -6.6, 10, 5))
+    pile = h.part(('fries', fries_pile(3.6, 6.0, 5, 6)))
+    pot_ = h.part(('dish', vessel(2.5, 1.9, 0.3, 0.35, foot=1.7, round_=0.8, seg=34)), ('gravy', level(2.15, 1.5, 0.5, 30)))
+    sesame_ = h.part(('sesame2', many(46, lambda i: place(blob(0.13, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (-9 + 18 * ((i * 0.618) % 1), -2.9 + 5.8 * ((i * 0.382) % 1), 0), turn=i * 47))))
+    glaze_at = [Slot('pour', (-6.4 + i * 4.2, 1.6 - i * 0.1, 4), (6, 6, 1)) for i in range(4)]
+    h.variant('v01', [On(long_, (0, 1.8, 0), turn=6), On(pile, (-5.4, -7.0, 0), group='chips'), On(pot_, (9.2, -5.6, 0))], [Slot('tuft', (2.6, -6.6, 0), (6.4, 5.4, 1.6))] + glaze_at)
+    h.variant('v02', [On(short, (-4.6, 1.8, 0), turn=12), On(short, (4.4, 1.2, 0), turn=-8), On(pile, (-5.2, -6.6, 0), group='chips'), On(pot_, (8.6, -5.6, 0))], [Slot('tuft', (2.2, -6.4, 0), (6.0, 5.0, 1.6)), Slot('pour', (-4.6, 1.8, 4), (6, 6, 1)), Slot('pour', (4.4, 1.2, 4), (6, 6, 1))])
 
 
 @hero
@@ -103,21 +105,19 @@ def spring_rolls(h):
     # Cut on the slant: hollow, the filling showing.
     def cut_():
         L = 6.4
-        s = lambda p: bent(p, lambda x, y, z: (x, y, z - 0.75 * x * smooth(L * 0.45, L, z)))
-        wall = s(lathe([(0, 0), (1.0, 0.05), (1.36, 0.4), (1.4, L * 0.5), (1.38, L), (1.2, L), (1.14, L - 0.5), (0, L - 0.5)], 18, 28))
-        fill_ = s(place(slab(oval(1.16, count=28), 0.6, 0.15, (0.3, 0.7), 0.8, rings=5, top=lambda x, y: 0.16 * wob(x * 3, y * 3, 0, 3)), (0, 0, L - 0.85)))
+        q = lambda p: bent(p, lambda x, y, z: (x, y, z - 0.75 * x * smooth(L * 0.45, L, z)))
+        wall = q(lathe([(0, 0), (1.0, 0.05), (1.36, 0.4), (1.4, L * 0.5), (1.38, L), (1.2, L), (1.14, L - 0.5), (0, L - 0.5)], 18, 28))
+        fill_ = q(place(slab(oval(1.15, count=28), 0.8, 0.15, side=0.2, rings=5, uv=lambda x, y, z, u: 0.7 if z > 0.5 else 0.2, top=lambda x, y: 0.1 * wob(x * 3, y * 3, 0, 3)), (0, 0, L - 0.85)))
         lie = lambda p: place(p, (0, 0, 1.4), tip=90)
-        return h.part(('wrapper', lie(wall)), ('core', lie(fill_)))
+        return h.part(('wrapper', lie(wall)), ('fill', lie(fill_)))
     half = cut_()
-    def face(x, y, t):
-        m = Matrix.Translation((x, y, 1.4)) @ Matrix.Rotation(math.radians(t), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X')
-        return [Slot('filling', tuple(m @ Vector((u, v, 6.1 - 0.75 * u))), (1.0, 1.0, 0.6), turn=t, tip=90) for u, v in ((-0.45, 0.35), (0.45, 0.2), (0, -0.5))]
+    face = lambda x, y, t: []
+    tuft_ = lambda x, y, w=5.0: [Slot('tuft', (x, y, 0), (w, w * 0.85, 1.5))]
     dip = h.part(*cup(2.8, 2.0))
     end = lambda x, y: [Slot('lime', (x, y, 0), (3.2, 4.0, 2.4), turn=30)]
-    h.variant('v01', [On(roll, (-4.6, 1.2, 0), turn=20), On(roll, (-1.4, 0.8, 0), turn=14), On(half, (2.2, 2.6, 0), turn=10), On(dip, (6.4, -2.8, 0))], face(2.2, 2.6, 10) + end(6.4, 2.6))
-    h.variant('v02', [On(roll, (x, y, z), turn=t) for x, y, z, t in ((-3.2, 0, 0, 90), (-3.2, 2.9, 0, 88), (-3.2, 5.8, 0, 92), (-3.0, 1.5, 2.4, 90), (-3.0, 4.4, 2.4, 87))] + [On(half, (-0.6, -3.4, 0), turn=-40), On(dip, (6.4, -1.0, 0))], face(-0.6, -3.4, -40) + end(6.2, 3.8))
-    h.variant('v03', [On(half, (-4.2, 3.0, 0), turn=16), On(half, (-0.4, 3.0, 0), turn=2), On(half, (3.4, 2.6, 0), turn=-12), On(dip, (7.2, -3.0, 0))], face(-4.2, 3.0, 16) + face(-0.4, 3.0, 2) + face(3.4, 2.6, -12) + end(-7.2, -2.6))
-    h.variant('v04', [On(roll, (6.0 * sin(math.radians(a)), 6.0 * cos(math.radians(a)) - 4.6, 0), turn=-a) for a in (-62, -32, -2)] + [On(half, (6.0 * sin(math.radians(a)) * 1.0, 6.4 * cos(math.radians(a)) - 2.6, 0), turn=-a) for a in (30,)] + [On(dip, (0.4, -5.6, 0))], face(6.0 * sin(math.radians(30)), 6.4 * cos(math.radians(30)) - 2.6, -30) + end(-5.2, -5.6))
+    h.variant('v01', [On(roll, (-4.6, 1.2, 0), turn=20), On(roll, (-1.4, 0.8, 0), turn=14), On(half, (2.2, 2.6, 0), turn=10), On(dip, (6.4, -2.8, 0))], end(6.6, 2.2) + tuft_(-5.6, -5.0))
+    h.variant('v02', [On(roll, (x, y, z), turn=t) for x, y, z, t in ((-3.2, 0, 0, 90), (-3.2, 2.9, 0, 88), (-3.2, 5.8, 0, 92), (-3.0, 1.5, 2.4, 90), (-3.0, 4.4, 2.4, 87))] + [On(half, (-0.6, -3.4, 0), turn=-40), On(dip, (6.4, -1.0, 0))], end(6.2, 3.8) + tuft_(-6.4, -4.0))
+    h.variant('v03', [On(half, (-4.2, 3.0, 0), turn=16), On(half, (-0.4, 3.0, 0), turn=2), On(half, (3.4, 2.6, 0), turn=-12), On(dip, (7.2, -3.0, 0))], end(-7.2, -2.6) + tuft_(0.6, -5.0))
 
 
 @hero
@@ -129,33 +129,13 @@ def tiramisu(h):
     dust = h.part(('cocoa', slab(sq(1.0), 0.22, 0.1, (0.5, 0.6), 0.8, rings=9, top=lambda x, y: 0.06 * wob(x * 3, y * 3, 0, 5) + 0.16 * abs(sin(x * 1.9)) ** 0.6)))
     slice_ = lambda x, y, t: [On(sponge_, (x, y, 0), turn=t), On(cream_, (x, y, 1.25), turn=t), On(sponge_, (x, y, 2.4), turn=t), On(cream_, (x, y, 3.65), turn=t), On(dust, (x, y, 4.8), turn=t)]
     top = lambda x, y, k=1.0: [Slot('fruit', (x, y, 5.1), (4.2 * k, 3.6 * k, 1.6))]
-    h.variant('v01', slice_(0, 0, 28), top(0.3, 0.2))
+    ros = h.part(('cream', swirl(0.75, 1.0)), ('cocoa', crumbs(6, 0.6, 0.9, 3, 0.1, 0.3)))
+    curl_ = h.part(('cocoa', join(*[place(thick(5, 8, lambda u, v: (0.36 * cos(v * 7), (u - 0.5) * 1.6, 0.36 + 0.36 * sin(v * 7)), 0.09, (0.5, 0.8)), (0.5 * cos(i * 2), 0.5 * sin(i * 2), 0.05 * i), turn=i * 62) for i in range(3)])))
+    h.variant('v01', slice_(0, 0, 28) + [On(ros, (3.2 * cos(math.radians(28)) * a - 2.4 * sin(math.radians(28)) * b, 3.2 * sin(math.radians(28)) * a + 2.4 * cos(math.radians(28)) * b, 5.02)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [On(curl_, (1.0, 1.4, 5.05))], top(0.0, -0.4, 0.8))
     prof = [(3.2, 0.5), (3.5, 2), (3.9, 6.4), (4.1, 8.2)]
     h.variant('v02', [On(h.part(('glass', join(lathe([(0, 0.7), (3.1, 0.7), (3.3, 0.4), (3.1, 0), (0, 0)], seg=32, smoothly=False), tumbler(prof))), ('soaked', join(layer(prof, 0.85, 2.2, 0.12, 1), layer(prof, 3.9, 5.2, 0.12, 4))), ('cream', join(layer(prof, 2.1, 4.0, 0.12, 2), layer(prof, 5.1, 7.4, 0.12, 5))), ('cocoa', layer(prof, 7.3, 7.65, 0.1, 6))))], [Slot('fruit', (0, 0, 7.7), (4.6, 4.6, 1.6))])
     h.variant('v03', [On(s.part, (s.at[0], s.at[1], s.at[2]), turn=s.turn, scale=(0.8, 1.02, 1.12)) for s in slice_(0, 0, -24)], [Slot('fruit', (0, 0, 5.7), (3.8, 3.8, 1.6))])
     h.variant('v04', slice_(-4.4, 1.4, 20) + slice_(4.8, -1.2, -14), top(-4.2, 1.4, 0.8) + top(4.9, -1.2, 0.8))
-
-
-@hero
-def fries_cone(h):
-    sticks = [h.part(('fries', fry(7.4, 0.72, 1))), h.part(('fries', fry(6.6, 0.66, 4))), h.part(('fries', fry(8.0, 0.7, 7)))]
-    paper = h.part(('paperRed', lathe([(0, 0), (0.5, 0.1), (2.2, 4.8), (3.9, 9.6), (3.95, 9.8), (3.75, 9.8), (2.0, 5.0), (0, 0.9)], seg=40, smoothly=False)))
-    ring_ = h.part(('steel', join(lathe([(0, 0.4), (3.6, 0.4), (3.8, 0.2), (3.6, 0), (0, 0)], seg=36, smoothly=False), hoop(2.75, 5.8, 0.2, 0.2, 36), *[tube([(3.3 * cos(a), 3.3 * sin(a), 0.2), (3.1 * cos(a), 3.1 * sin(a), 3.0), (2.85 * cos(a), 2.85 * sin(a), 5.8)], 0.17, 8, 7) for a in (0.6, 2.7, 4.8)])))
-    c = chance(6)
-    def bunch(x, y, z, r, n, up):
-        out = []
-        for i in range(n):
-            rr, a = r * math.sqrt((i + 0.4) / n), i * 2.4
-            out.append(On(sticks[i % 3], (x + rr * cos(a), y + rr * sin(a), z + up * (1 - rr / r * 0.5) + c.uniform(-0.7, 0.7)), turn=math.degrees(a) + 90 + c.uniform(-20, 20), tip=90 + 17 * rr / r + c.uniform(0, 4)))
-        return out
-    dip = h.part(*cup(2.8, 2.0))
-    over = lambda x, y, z: [Slot('topping', (x, y, z), (5.0, 5.0, 1.4))]
-    h.variant('v01', [On(ring_), On(paper, (0, 0, 0.6))] + bunch(0, 0, 10.6, 2.5, 22, 1.8) + [On(dip, (6.6, -2.6, 0))], over(0, 0, 14.6))
-    basket = h.part(('steel', join(lathe([(0, 0.5), (4.6, 0.5), (5.0, 0.25), (4.6, 0), (0, 0)], seg=40, smoothly=False), hoop(5.6, 5.6, 0.24, 0.24, 44), hoop(5.35, 3.4, 0.14, 0.14, 44), hoop(5.1, 1.6, 0.14, 0.14, 44), *[tube([(4.8 * cos(a), 4.8 * sin(a), 0.3), (5.2 * cos(a), 5.2 * sin(a), 3.0), (5.6 * cos(a), 5.6 * sin(a), 5.6)], 0.13, 6, 6) for a in np.linspace(0, TAU, 17)[:-1]])))
-    h.variant('v02', [On(basket)] + bunch(0, 0, 4.2, 4.0, 28, 1.8) + [On(dip, (9.0, -2.8, 0))], over(0, 0, 8.6))
-    wedge_ = h.part(('fries', tube([(0, -3.6, 1.0), (0.5, 0, 1.15), (0, 3.6, 1.0)], lambda t: 1.35 * sin(pi * (0.12 + 0.76 * t)) ** 0.6, 16, 9, section=lambda t, a: 1 + 0.28 * cos(3 * a + 1.5))))
-    h.variant('v03', [On(wedge_, (x, y, z), turn=t) for x, y, z, t in ((-4.6, 1.4, 0, 20), (-1.6, 0.6, 0, 40), (1.4, 1.2, 0, 10), (-3.4, -1.6, 0, 70), (0.4, -2.2, 0, 100), (-2.4, 0.8, 1.7, -20), (0.4, 0.2, 1.7, 60), (-1.0, -0.4, 3.2, 20))] + [On(dip, (6.4, -2.0, 0))], over(-1, 0, 4.4))
-    h.variant('v04', [On(p, (x, y, z)) for x, y in ((-4.6, 1.0), (4.6, -0.6)) for p, z in ((ring_, 0), (paper, 0.6))] + bunch(-4.6, 1.0, 10.6, 2.4, 15, 1.5) + bunch(4.6, -0.6, 10.6, 2.4, 15, 1.5) + [On(dip, (0.4, -5.6, 0))], over(-4.6, 1.0, 14.2))
 
 
 @hero

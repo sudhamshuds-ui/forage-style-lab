@@ -110,6 +110,8 @@ export interface HeroSpec {
   layers?: { order: string[]; foot: [number, number]; square?: boolean; turn?: number; thick?: number };
   /** Sauces poured on the finished dish, following it (G5): laid after all else, or at `^role` in the stack. */
   pours?: HeroPour[];
+  /** Variants in a vessel of their own (a pan, a ramekin): never on a plate as well. */
+  bare?: string[];
   /** Parts that close over the filling sit on the mean height under them, not on its highest point. */
   seat?: boolean;
   /** Shell parts (roles or groups) left out, in these variants or in all (a sauce that is now poured). */
@@ -374,7 +376,7 @@ export function slotPart(slot: HeroSlot, id: string): string | undefined {
 
 /** A side beside the hero: two or three pieces of it. */
 export function sidePart(id: string): { part: string; count: number } {
-  const form = { steak: 'steak', salmon: 'flakes', chicken: 'slice', eggs: 'scramble', rice: 'grain', strawberry: 'half', watermelon: 'dice', potato: 'wedge', orange: 'wedge', apple: 'wedge', peach: 'wedge', tomato: 'wedge', baguette: 'toast' }[id] ?? CUTS.heap[id] ?? 'dice';
+  const form = { steak: 'steak', salmon: 'flakes', chicken: 'slice', eggs: 'scramble', rice: 'grain', strawberry: 'half', watermelon: 'morsel', potato: 'wedge', orange: 'wedge', apple: 'wedge', peach: 'wedge', tomato: 'wedge', baguette: 'toast' }[id] ?? CUTS.heap[id] ?? 'dice';
   return { part: `${id}:${form}`, count: ['steak', 'salmon', 'chicken', 'baguette', 'rice', 'onion', 'eggs'].includes(id) ? 1 : 3 };
 }
 
