@@ -86,6 +86,7 @@ export const HEROES: HeroSpec[] = [
     ],
     only: { pepper: ['v01'], tomato: ['v02'], mushroom: ['v03'] },
     as: { pepper: { name: 'stuffed peppers', say: 'Pepper halves, heaped with {}.' }, tomato: { name: 'stuffed tomatoes', say: 'Hollowed tomatoes, heaped with {}.' }, mushroom: { name: 'stuffed mushrooms', say: 'Portobello caps, heaped with {}.' } },
+    also: (ids) => ids.length >= 2,
     when: { melt: 'cheese', crumbs: 'baguette' },
   },
   // ---- H3 ----
@@ -246,7 +247,7 @@ export const HEROES: HeroSpec[] = [
     stack: ['mix', 'protein', 'egg'],
   },
   {
-    id: 'soup-bread', group: 7, name: 'soup', say: 'A bowl of smooth soup, swirled with cream, with {}.', into: 'the bread beside it', courses: 'starter', tables: 578, ware: 'plate', tall: true, carrier: 'baguette', variants: 4, herbs: 4,
+    id: 'soup-bread', group: 7, name: 'soup', say: 'A bowl of smooth soup, swirled with cream, with {}.', into: 'the bread beside it', courses: 'starter', tables: 578, ware: 'plate', tall: true, carrier: 'baguette', variants: 4, bare: ['v01'], only: { '': ['v01', 'v02', 'v03'] }, herbs: 4,
     slots: [
       { name: 'base', from: 'tomato potato pepper broccoli mushroom onion spinach cabbage avocado', need: true, fill: 'tint', tint: 'broth', words: { tomato: 'ripe tomato', potato: 'silky potato', pepper: 'sweet pepper', broccoli: 'green broccoli', mushroom: 'roast mushroom', onion: 'slow-cooked onion', spinach: 'green spinach', cabbage: 'sweet cabbage', avocado: 'cool avocado' } },
       { name: 'protein', from: 'chicken salmon steak eggs', fill: 'heap', n: 5, scale: 0.8, sink: 0.4, cut: { eggs: 'half' } },
@@ -381,7 +382,7 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'tempura', group: 11, name: 'tempura', say: 'Fried in a lacy, crisp batter with a dip: {}.', into: 'the batter', courses: 'starter main snack', tables: 409, ware: 'plate', carrier: 'eggs', variants: 4, herbs: 0,
     slots: [
-      { name: 'piece', from: 'broccoli pepper potato mushroom salmon onion', need: true, max: 3, sink: 0.1, cut: { mushroom: 'half', onion: 'wedge', salmon: 'slice', pepper: 'strip' } },
+      { name: 'piece', from: 'broccoli pepper potato mushroom salmon onion', need: true, max: 3, sink: 0.9, cut: { mushroom: 'half', onion: 'wedge', salmon: 'slice', pepper: 'strip' } },
       { name: 'lemon', from: 'lemon lime', cut: { lemon: 'wedge', lime: 'wedge' } },
     ],
     looks: { dip: { family: 'jus' } },

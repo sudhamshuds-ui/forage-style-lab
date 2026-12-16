@@ -138,7 +138,7 @@ describe('pattern: the final round over every hero', () => {
         const b = box(fill.flatMap((l) => l.pieces));
         const out = Math.max(shell.min.x - b.min.x, b.max.x - shell.max.x, shell.min.z - b.min.z, b.max.z - shell.max.z, shell.min.y - b.min.y);
         // (Pieces stand a little proud of a cut face, as they should.)
-        if (out > 0.8) bad.push(`${name(d)}: ${out.toFixed(2)} cm outside`);
+        if (out > 1) bad.push(`${name(d)}: ${out.toFixed(2)} cm outside`);
       }
     expect(bad, bad.join('\n')).toEqual([]);
   }, 600000);

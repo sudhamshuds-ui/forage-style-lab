@@ -311,7 +311,7 @@ def calzone(h):
         my, mz = sum(p[0] for p in o) / 48, sum(p[1] for p in o) / 48
         face = [((y - my) * 0.94 + my, (z - mz) * 0.86 + mz + 0.2) for y, z in o]
         f_ = slab(face, 0.6, 0.14, side=0.2, rings=6, uv=lambda x, y, z, u: 0.7 if z > 0.4 else 0.2, top=lambda x, y: 0.1 * wob(x * 2, y * 2, 0, 2))
-        return h.part(('pastry', join(keep(body), *rope(lambda x: x > 0.6))), ('fill', place(f_, (1.3, 0, 0), tip=90, turn=-90)))
+        return h.part(('pastry', join(keep(body), *rope(lambda x: x > 0.6))), ('fill', place(f_, (0.66, 0, 0), tip=90, turn=-90)))
     R_ = halfed()
     h.variant('v01', [On(R_, (-5.2, -2.8, 0), turn=78), On(R_, (4.8, -2.6, 0), turn=101), On(dip, (0, -6.4, 0))])
     h.variant('v02', [On(whole, (0, 0.8, 0), turn=8), On(dip, (6.4, -6.6, 0))])

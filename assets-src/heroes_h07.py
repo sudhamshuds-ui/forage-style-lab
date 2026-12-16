@@ -41,7 +41,10 @@ def soup_bread(h):
     round_ = slice_shape(0.72, 44)
     toast = h.part(*bread(round_, 1.25, toasted=0.3))
     float_ = [Slot('float', (1.2, -2.6, Z), (6.4, 4.0, 1.6)), Slot('protein', (-1.6, 1.0, Z), (6, 5, 1.8)), Slot('garnish', (0.4, 0.2, Z), (4.2, 4.2, 1.6))]
-    h.variant('v01', [On(dish), On(soup), On(oil), On(toast, (12.6, -3.2, 0.1), turn=14, group='bread'), On(toast, (13.0, -0.6, 1.5), turn=34, roll=0, group='bread2')], float_)
+    # (The final round: the bowl and its toast side by side on a board, the bread lying flat on it.)
+    board = h.part(('wood', slab(oval(15.4, 9.4, 64, 7), 1.1, 0.35, (0.6, 0.7), 0.8, rings=5)))
+    up_ = lambda l, x: [On(o.part, (o.at[0] + x, o.at[1], o.at[2] + 1.1), turn=o.turn, group=o.group) for o in l]
+    h.variant('v01', [On(board, (3.6, 0, 0))] + up_([On(dish), On(soup), On(oil)], -1.4) + [On(toast, (12.6, -3.0, 1.1), turn=14, group='bread'), On(toast, (12.8, -2.0, 2.5), turn=38, group='bread2')], [Slot(s_.name, (s_.at[0] - 1.4, s_.at[1], s_.at[2] + 1.1), s_.size) for s_ in float_])
     mug = h.part(('dish', join(straight(4.9, 8.4, 0.45, 0.5, r2=5.2, seg=48), tube([(5.0, 0, 6.8), (7.3, 0, 6.6), (7.8, 0, 4.4), (6.8, 0, 2.4), (4.9, 0, 2.2)], 0.5, 26, 10))))
     h.variant('v02', [On(mug), On(h.part(('broth', level(4.65, 7.2, 0.6, 36)))), On(h.part(curl(2.8, 7.26, 1.6))), On(toast, (-9.0, -2.0, 0.1), turn=-20, group='bread')], [Slot('float', (0.6, -1.2, 7.2), (4, 3, 1.4)), Slot('protein', (-0.6, 0.6, 7.2), (4, 4, 1.6)), Slot('garnish', (0.2, 0, 7.2), (2.8, 2.8, 1.4))])
     crusty = lambda x, y, z: 0.12 * wob(x * 0.7, y * 0.7, z * 0.7, 3)

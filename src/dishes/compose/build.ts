@@ -8,6 +8,7 @@ import { SAUCE_SKIN, CERAMIC_SKIN, FLESH_SKIN } from '../../shading/effects/skin
 import { roastHex } from '../../shading/roastRamp';
 import { withFrame } from '../kit/cut';
 import { Table, clearance, plate, posed } from '../kit/place';
+import { drape, tongues } from '../kit/pour';
 import { drain, sliced } from '../../ingredients/forms/kit/slices';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import { drip, pool, wobble } from '../kit/pool';
@@ -2200,6 +2201,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     const order = new Map(looks.map((l, i) => [l.role, i]));
     // Plates and bowls: a soft contact shadow tight under the ware (R7: no hard, offset disc). Only
     // the ware's lowest centimetre casts; what sits in a bowl casts nothing through it onto the table.
+    if (foodAssetsOn() && idea.world?.id === 'strawberry-pancakes') repour(parts, w.floor);
     const inBowl = idea.ware === 'bowl' || idea.ware === 'deep';
     const finished = [...parts, ...late].map((p) => (inBowl && !['plate', 'bowl'].includes(p.role) ? { ...p, noShadow: true } : p));
     const all = finished.filter((p) => order.has(p.role));
@@ -2209,6 +2211,31 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     PIECE_SHARE.set(idea.id, pieceShare(all));
     return plate(all);
   };
+}
+
+/**
+ * Strawberry pancakes with the Blender assets on (the user kept this dish as it was but for two things):
+ * the syrup follows the stack, over its edge and down in soft runs, and the cream sits beside the
+ * stack, never on its corner. Everything else stays exactly where it was.
+ */
+function repour(parts: FormPiece[], floor: (x: number, z: number) => number): void {
+  const stack = parts.filter((p) => /pancake/i.test(p.role));
+  if (!stack.length) return;
+  const box = new Box3();
+  for (const p of stack) (p.geometry.computeBoundingBox(), box.union(p.geometry.boundingBox!));
+  const top = new Table(floor);
+  top.add(stack);
+  const geometry = withFrame(drape(top, { at: [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2], reach: tongues(3.5, 5.0, 8, 3.7), t: 0.15 }), true);
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === 'syrup') parts.splice(i, 1);
+  parts.push({ role: 'syrup', geometry });
+  const cream = parts.filter((p) => p.role === 'comp_whip_cream');
+  if (!cream.length) return;
+  const c = new Box3();
+  for (const p of cream) (p.geometry.computeBoundingBox(), c.union(p.geometry.boundingBox!));
+  // (In front of the stack and to its right, touching the plate.)
+  const r = (box.max.x - box.min.x) / 2 + (c.max.x - c.min.x) / 2 + 0.15;
+  const [x, z] = [(box.min.x + box.max.x) / 2 + r * Math.cos(0.85), (box.min.z + box.max.z) / 2 + r * Math.sin(0.85)];
+  for (const p of cream) p.geometry.translate(x - (c.min.x + c.max.x) / 2, floor(x, z) + 0.02 - c.min.y, z - (c.min.z + c.max.z) / 2);
 }
 
 /** R12 2f: the hidden settle's CPU time (ms) over the dishes built, for the performance check. */
