@@ -252,7 +252,7 @@ const WORLD_HEROES: Record<string, HeroId> = {
   'basque-cheesecake': 'cake-slice', 'blueberry-lemon-cake': 'cake-slice', 'valencian-paella': 'paella', 'greek-spanakopita': 'spanakopita',
   'hawaiian-salmon-poke': 'poke-bowl', 'polish-golabki': 'cabbage-rolls', 'swiss-fondue': 'cheese-fondue', 'british-apple-crumble': 'crumble',
   'mushroom-toast': 'mushroom-toast', 'caesar-salad': 'salad-bowl', 'chicken-caesar-salad': 'salad-bowl', 'blueberry-pancakes': 'pancake-stack',
-  'peach-pancakes': 'pancake-stack', 'strawberry-pancakes': 'pancake-stack', 'apple-pancakes': 'pancake-stack', 'avocado-egg-toast': 'avocado-toast',
+  'peach-pancakes': 'pancake-stack', 'apple-pancakes': 'pancake-stack', 'avocado-egg-toast': 'avocado-toast',
   'salmon-avocado-toast': 'avocado-toast', 'roasted-broccoli-lemon': 'charred-broccoli', 'indian-rice-kheer': 'rice-pudding', 'roz-bel-laban': 'rice-pudding',
   'turkish-sutlac': 'rice-pudding', 'shish-taouk': 'kebab', 'chicken-yakitori': 'kebab', 'steak-mushroom-skewer': 'kebab',
   'joojeh-kabab': 'kebab', 'salmon-grape-skewer': 'kebab', 'grape-yogurt-bowl': 'granola-bowl',

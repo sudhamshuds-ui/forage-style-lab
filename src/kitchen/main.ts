@@ -1428,6 +1428,8 @@ Object.assign(window, {
     back: backToTable,
     mode: () => mode,
     table: () => staying().map((item) => item.id),
+    /** The dish is on the plate, nothing moves and its last frame was painted in full (for render checks). */
+    settled: () => mode === 'dish' && !moving() && !painter.roughLast,
     /** How many ready-made ingredients are waiting, and how many paint programs exist (for checks). */
     ready: () => [...ready.keys()],
     programs: () => stage.renderer.info.programs?.length ?? 0,

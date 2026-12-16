@@ -187,13 +187,16 @@ function lighter(pieces: FormPiece[], most = 1500): FormPiece[] {
 }
 
 /** One food piece as laid, for the checks. */
-interface Laid {
+export interface Laid {
   what: string;
   pieces: FormPiece[];
   side?: boolean;
   /** Set by the model on a tilted face or inside a glass: held there, not resting. */
   held?: boolean;
 }
+
+/** The pieces of each hero as laid, by dish id: only kept while the tests measure (RESTING.measure). */
+export const HERO_LAID = new Map<string, Laid[]>();
 
 export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => Generator<void, FormPiece[]> {
   return function* (seed, budgetMs) {
@@ -472,6 +475,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     }
 
     LAST_QA.set(idea.id, heroReport(idea, body, beside, floor, at, kind === 'board' ? undefined : wareR, hover, ground));
+    const laidAll = [...body, ...beside];
+    if (RESTING.measure) HERO_LAID.set(idea.id, [...laidAll, { what: 'herbs', pieces: parts.slice(laidAll.flatMap((l) => l.pieces).length) }, { what: 'ware', pieces: ware }]);
     const looks = heroLooks(idea);
     const rank = new Map(looks.map((l, i) => [l.role, i]));
     const finished = [...parts, ...ware].filter((p) => rank.has(p.role));
