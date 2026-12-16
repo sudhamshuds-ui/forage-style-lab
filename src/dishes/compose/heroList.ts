@@ -33,7 +33,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'sauce', from: 'butter milk', fill: 'tint' },
     ],
     layers: { order: ['layer', '~egg'], foot: [7.2, 7.2] },
-    pours: [{ role: 'hollandaise', kind: 'drape', over: '~egg', reach: 3.5, deep: 2.5, lobes: 6, t: 0.24 }],
+    pours: [{ role: 'hollandaise', kind: 'over', form: 'dome', over: '~egg', far: 3.4 }],
   },
   {
     id: 'cake-slice', group: 1, name: 'cake slice', say: 'A tall slice of layered sponge with {}.', courses: 'dessert snack', tables: 215, sweet: true, ware: 'plate', carrier: 'baguette butter milk eggs', variants: 3,
@@ -109,7 +109,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'butter', from: 'butter', fill: 'tint', words: { butter: 'a melting pat of butter' } },
     ],
     also: (ids) => has(ids, 'milk eggs'),
-    pours: [{ role: 'syrup', kind: 'drape', over: 'pour', reach: 4.7, deep: 4.2, lobes: 8, t: 0.17 }],
+    pours: [{ role: 'syrup', kind: 'over', form: 'stack', over: 'pour' }],
     stack: ['^syrup', 'savoury', 'cream', 'fruit', '~pat'],
     when: { butterPat: 'butter' },
   },
@@ -156,7 +156,7 @@ export const HEROES: HeroSpec[] = [
     also: (ids) => has(ids, 'milk eggs butter') && (has(ids, FRUITS) || has(ids, 'chicken cheese')),
     when: { butterPat: 'butter' },
     ghost: { syrup: ['v01', 'v02'] },
-    pours: [{ role: 'syrup', kind: 'drape', over: 'pour', under: true, reach: 3.3, deep: 6.0, lobes: 7, t: 0.12, wells: [-0.11, 6.7], in: ['v01', 'v02'] }],
+    pours: [{ role: 'syrup', kind: 'over', form: 'stack', over: 'pour', under: true, down: 0.6, thick: 0.75, tight: 1.9, wells: [-0.11, 6.7], in: ['v01', 'v02'] }],
     only: { '': ['v01', 'v02', 'v03'] },
   },
   // ---- H5 ----
@@ -164,11 +164,13 @@ export const HEROES: HeroSpec[] = [
     id: 'sundae', group: 5, name: 'sundae', say: 'Scooped high with sauce running down: {}.', into: 'the ice cream', courses: 'dessert', tables: 37, sweet: true, ware: 'plate', tall: true, variants: 3, min: 2,
     slots: [
       { name: 'scoop', from: 'milk', need: true, fill: 'tint', words: { milk: 'sweet milk ice cream' } },
-      { name: 'fruit', from: 'fruit', max: 2, strew: true, n: 8, scale: 1.25, tint: 'sauce scoop2' },
+      { name: 'fruit', from: 'fruit', max: 2, strew: true, n: 4, scale: 1.25, tint: 'sauce scoop2' },
       { name: 'sauce', from: 'butter', fill: 'tint', tint: 'sauce', words: { butter: 'butter caramel' } },
     ],
     looks: { sauce: { family: 'caramel' } },
-    pours: [{ role: 'sauce', kind: 'drape', over: 'pour', reach: 1.5, deep: 2.9, lobes: 6, t: 0.17 }],
+    pours: [{ role: 'sauce', kind: 'over', form: 'scoop', over: 'pour', far: 2.5, least: 1.7, down: 1.25, thick: 1.15 }],
+    // (No nut crumbs: beside the sauce they read as its crumbs.)
+    hide: { biscuit: true },
     stack: ['^sauce', 'fruit'],
   },
   {
@@ -180,7 +182,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'crumb', from: 'baguette butter', fill: 'tint', words: { baguette: 'toasted bread crumbs', butter: 'a butter crumble' } },
     ],
     when: { biscuit: 'crumb', cream2: '!crumb' },
-    pours: [{ role: 'honey', kind: 'drape', over: 'pour', reach: 1.0, deep: 2.2, lobes: 5, t: 0.14 }],
+    pours: [{ role: 'honey', kind: 'over', form: 'scoop', over: 'pour', far: 1.8 }],
     stack: ['^honey', 'fruit'],
   },
   {
@@ -376,7 +378,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'whipped milk cream' } },
     ],
     when: { cream: 'milk' },
-    pours: [{ role: 'honey', kind: 'drape', over: 'pour', reach: 1.0, deep: 2.0, lobes: 5, t: 0.13 }],
+    pours: [{ role: 'honey', kind: 'over', form: 'scoop', over: 'pour', far: 1.8 }],
     stack: ['^honey', 'fruit'],
   },
   {
@@ -439,7 +441,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'fruit', from: 'apple pear peach orange strawberry blueberries grapes lemon lime', max: 2, strew: true, n: 6, scale: 1.15 },
     ],
     also: (ids) => has(ids, 'butter milk'),
-    pours: [{ role: 'icing', kind: 'drape', over: 'pour', reach: 3.9, deep: 2.6, lobes: 9, t: 0.2, fit: true, wells: [0.15, 4.3] }],
+    pours: [{ role: 'icing', kind: 'over', form: 'roll', over: 'pour', fit: true, wells: [0.1, 4.2] }],
     stack: ['^icing', 'fruit'],
   },
   // ---- H14 ----
@@ -482,7 +484,7 @@ export const HEROES: HeroSpec[] = [
     only: { egg: ['v02', 'v03', 'v04'], '': ['v01', 'v02'] },
     when: { egg: 'eggs' },
     seat: true, press: 0.2,
-    pours: [{ role: 'eggYolk', kind: 'drape', over: '~egg', reach: 0.8, deep: 3.3, lobes: 1, wide: 2.6, t: 0.17, need: 'eggs', off: [0, 0.5], in: ['v02', 'v03', 'v04'] }],
+    pours: [{ role: 'eggYolk', kind: 'over', form: 'dome', over: '~egg', far: 2.3, down: 1.1, thick: 0.85, need: 'eggs', in: ['v02', 'v03', 'v04'] }],
     stack: ['avocado', 'mash', 'topping', 'over', '~egg', '~egg2', '^eggYolk'],
   },
   {
@@ -506,7 +508,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'side', from: 'potato', fill: 'tint', words: { potato: 'golden fries' } },
     ],
     when: { chips: 'potato', fries: 'potato' },
-    pours: [{ role: 'glaze', kind: 'drape', over: 'pour', reach: 2.1, deep: 3.0, lobes: 6, t: 0.14 }],
+    pours: [{ role: 'glaze', kind: 'over', form: 'flat', over: 'pour', far: 3.1, down: 1.2 }],
     looks: { glaze: { family: 'maple' } },
   },
   // ---- H16 ----
@@ -545,10 +547,11 @@ export const HEROES: HeroSpec[] = [
     id: 'gelato-cone', group: 17, name: 'gelato cone', say: 'Scooped into a crisp waffle cone: {}.', into: 'the cone', courses: 'dessert snack', tables: 82, sweet: true, ware: 'plate', tall: true, variants: 3,
     slots: [
       { name: 'scoop', from: 'milk', need: true, fill: 'tint', words: { milk: 'sweet milk gelato' } },
-      { name: 'fruit', from: 'fruit', max: 2, strew: true, n: 7, scale: 1.15, tint: 'sauce scoop2' },
+      { name: 'fruit', from: 'fruit', max: 2, strew: true, n: 3, scale: 1.15, tint: 'sauce scoop2' },
     ],
     looks: { sauce: { family: 'caramel' } },
-    pours: [{ role: 'sauce', kind: 'drape', over: 'pour', reach: 1.5, deep: 2.6, lobes: 6, t: 0.17 }],
+    pours: [{ role: 'sauce', kind: 'over', form: 'scoop', over: 'pour', far: 2.4, least: 1.7, down: 1.4, thick: 1.15 }],
+    hide: { nuts: true },
     stack: ['^sauce', 'fruit'],
   },
   {
@@ -648,14 +651,14 @@ export const HEROES: HeroSpec[] = [
   },
   // ---- H21 ----
   {
-    id: 'mushroom-toast', group: 21, name: 'mushroom toast', say: 'Thick toast heaped with {}.', into: 'the toast', courses: 'starter snack', tables: 73, ware: 'board', carrier: 'baguette', variants: 3, herbs: 6, seat: true, press: 0.75,
+    id: 'mushroom-toast', group: 21, name: 'mushroom toast', say: 'Thick toast heaped with {}.', into: 'the toast', courses: 'starter snack', tables: 73, ware: 'board', carrier: 'baguette', variants: 3, herbs: 14, flecks: 26, seat: true, press: 0.75,
     slots: [
       { name: 'mushroom', from: 'mushroom', need: true, mass: 'mound', scale: 1.7, dense: 1.5 },
       { name: 'egg', from: 'eggs', fill: 'tint', words: { eggs: 'a poached egg' } },
       { name: 'leaf', from: 'spinach romaine cabbage', strew: true, n: 16, scale: 1.1 },
       { name: 'spread', from: 'cheese milk butter', fill: 'tint', words: { cheese: 'whipped cheese', milk: 'a milky cream', butter: 'melted butter' } },
     ],
-    pours: [{ role: 'cream', kind: 'drape', over: 'mushroom-toast shell', reach: 3.9, deep: 0.8, lobes: 7, t: 0.16, need: 'spread' }, { role: 'eggYolk', kind: 'drape', over: '~egg', reach: 0.8, deep: 3.3, lobes: 1, wide: 2.6, t: 0.17, need: 'eggs', off: [0, 0.5] }],
+    pours: [{ role: 'cream', kind: 'drape', over: 'mushroom-toast shell', reach: 3.9, deep: 0.8, lobes: 7, t: 0.16, need: 'spread' }, { role: 'eggYolk', kind: 'over', form: 'dome', over: '~egg', far: 2.3, down: 1.1, thick: 0.85, need: 'eggs' }],
     stack: ['^cream', 'mushroom', 'leaf', '~egg', '~egg2', '~egg3', '^eggYolk'],
     when: { egg: 'eggs' },
   },
@@ -767,7 +770,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'butter', from: 'butter', fill: 'tint', words: { butter: 'a melting pat of butter' } },
     ],
     also: (ids) => ids.length >= 2,
-    pours: [{ role: 'syrup', kind: 'drape', over: 'pour', reach: 3.6, deep: 4.2, lobes: 8, t: 0.17 }],
+    pours: [{ role: 'syrup', kind: 'over', form: 'stack', over: 'pour' }],
     stack: ['^syrup', 'cream', 'fruit', '~pat'],
     when: { butterPat: 'butter' },
   },
@@ -816,7 +819,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'fruit', from: 'fruit', need: true, max: 3, fill: 'heap', dense: 1.3, tint: 'coulis' },
       { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'whipped milk cream' } },
     ],
-    pours: [{ role: 'coulis', kind: 'drape', over: 'pour', reach: 4.6, deep: 3.6, lobes: 10, t: 0.17, fit: true }],
+    pours: [{ role: 'coulis', kind: 'over', form: 'stack', over: 'pour', fit: true }],
     stack: ['^coulis', 'fruit'],
   },
   // ---- H27 ----
@@ -995,7 +998,7 @@ export const HEROES: HeroSpec[] = [
     ],
     only: { '': ['v01', 'v02'] },
     ghost: { coulis: ['v01'] },
-    pours: [{ role: 'coulis', kind: 'pool', over: 'pool', under: true, reach: 1, deep: 0.12, t: 0.24, in: ['v01'] }, { role: 'coulis', kind: 'drape', over: 'pour', under: true, reach: 2.6, deep: 3.6, lobes: 7, t: 0.14, in: ['v01'] }],
+    pours: [{ role: 'coulis', kind: 'pool', over: 'pool', under: true, reach: 1, deep: 0.12, t: 0.24, in: ['v01'] }, { role: 'coulis', kind: 'over', form: 'dome', over: 'pour', under: true, down: 1.15, in: ['v01'] }],
   },
   {
     id: 'crumble', group: 32, name: 'crumble', say: 'Baked until the juices bubble under a golden crust, with {}.', into: 'the crumble', courses: 'dessert', tables: 22, sweet: true, ware: 'plate', carrier: 'baguette', variants: 4,
@@ -1124,7 +1127,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'side', from: 'fruit', again: false, fill: 'heap' },
     ],
     only: { '': ['v01', 'v02'] },
-    pours: [{ role: 'syrup', kind: 'drape', over: 'pour', reach: 3.8, deep: 6.0, lobes: 8, t: 0.14, wells: [-0.15, 6.7], in: ['v01'] }],
+    pours: [{ role: 'syrup', kind: 'over', form: 'stack', over: 'pour', down: 0.6, thick: 0.8, tight: 1.5, wells: [-0.15, 6.7], in: ['v01'] }],
     stack: ['^syrup', '~a', '~b'],
     also: (ids) => has(ids, 'milk eggs butter'),
   },
@@ -1136,7 +1139,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'sauce', from: 'tomato', need: true, fill: 'tint', words: { tomato: 'tomato sauce' } },
       { name: 'over', from: 'cheese spinach romaine', max: 2, strew: true, n: 15 },
     ],
-    pours: [{ role: 'red2', kind: 'drape', over: 'pour', reach: 1.6, deep: 1.4, lobes: 5, t: 0.17, in: ['v01'] }, { role: 'red2', kind: 'drape', over: 'pour', reach: 4.2, deep: 4.4, lobes: 8, t: 0.22, in: ['v02'] }],
+    pours: [{ role: 'red2', kind: 'over', form: 'scoop', over: 'pour', far: 2.4, down: 1.6, in: ['v01'] }, { role: 'red2', kind: 'over', form: 'stack', over: 'pour', far: 5.2, least: 3.2, down: 0.8, in: ['v02'] }],
     stack: ['^red2', 'over'],
   },
   {
@@ -1147,7 +1150,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'topping', from: 'steak chicken mushroom spinach onion pepper broccoli potato salmon', strew: true, n: 8, scale: 0.75, tint: 'mince' },
       { name: 'white', from: 'milk butter', fill: 'tint', words: { milk: 'a white milk sauce', butter: 'a white butter sauce' } },
     ],
-    pours: [{ role: 'red2', kind: 'pool', over: 'pool', reach: 1, deep: 0.14, t: 0.22 }, { role: 'red2', kind: 'drape', over: 'pour', reach: 2.4, deep: 4.4, lobes: 6, t: 0.18 }],
+    pours: [{ role: 'red2', kind: 'pool', over: 'pool', reach: 1, deep: 0.14, t: 0.22 }, { role: 'red2', kind: 'over', form: 'flat', over: 'pour', down: 1.7 }],
     stack: ['^red2', 'topping'],
   },
   {

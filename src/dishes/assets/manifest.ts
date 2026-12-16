@@ -148,6 +148,36 @@ export const FOOD_ASSETS: AssetFamily[] = [
       'garnish:ring': { variants: ['v07', 'v08'], roleMap: { bit: 0 }, turn: 180 },
     },
   },
+  // (The polish round, P3: sauce poured over food, laid on it by kit/pourOver.ts.)
+  {
+    id: 'sauce-pour',
+    file: 'sauce-pour.glb',
+    status: 'ready',
+    triangles: 3000,
+    sizeCm: { v01: [6.87, 6.86, 0.54], v02: [6.64, 7.73, 0.54], v03: [11.88, 13.71, 0.52], v04: [14.18, 12.63, 0.52], v05: [8.76, 8.55, 0.58], v06: [8.48, 8.95, 0.58], v07: [8.85, 9.71, 0.65], v08: [6.09, 4.91, 0.46], v09: [4.54, 5.16, 0.45] },
+    forms: {},
+  },
+  // (The polish round, P4: painted glass, three ways, until the user picks one. Read only when asked for, `&glass=A`.)
+  {
+    id: 'glass-paint',
+    file: 'glass-paint.glb',
+    status: 'ready',
+    triangles: 13500,
+    sizeCm: { v01: [8.76, 8.76, 9.49] },
+    forms: {},
+  },
+  // (The polish round, P1 and P7: a pinch of chilli flakes or cracked pepper, curls of lemon zest.)
+  {
+    id: 'garnish-fleck',
+    file: 'garnish-fleck.glb',
+    status: 'ready',
+    triangles: 300,
+    sizeCm: { v01: [0.6, 0.43, 0.09], v02: [0.57, 0.42, 0.09], v03: [0.25, 0.18, 0.18], v04: [0.86, 0.39, 0.22], v05: [0.96, 0.33, 0.21] },
+    forms: {
+      'spice:flake': { variants: ['v01', 'v02', 'v03'], roleMap: { bit: 0 }, turn: 180 },
+      'spice:zest': { variants: ['v04', 'v05'], roleMap: { bit: 0 }, turn: 180 },
+    },
+  },
   // ---- The final round: small pieces, filling masses and leaves, never a big cube ----
   {
     id: 'fill-bits',

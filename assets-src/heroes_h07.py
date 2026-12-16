@@ -27,8 +27,8 @@ def ramen(h):
     slots = [Slot('protein', (3.9, 1.6, Z + 0.4), (5.8, 8.2, 2.2), turn=24), Slot('veg', (-4.0, 2.8, Z + 0.3), (6.0, 5.2, 2)), Slot('veg', (4.6, -4.2, Z + 0.2), (4.4, 3.8, 2)), Slot('veg', (0.2, 5.6, Z + 0.2), (5.4, 3.4, 2))]
     h.variant('v01', [On(deep), On(soup), On(straight_), On(scallion)] + eggs, slots)
     h.variant('v02', [On(deep), On(soup), On(nest), On(scallion)] + eggs, slots)
-    h.variant('v03', [On(iron, (0, 0, 0.4)), On(milky), On(nest), On(scallion), On(nori, (6.6, 3.8, Z + 1.4), turn=-30, tip=52)] + eggs, slots)
-    h.variant('v04', [On(iron, (0, 0, 0.4)), On(nest, (0, 0, -0.3), scale=(1.1, 1.1, 1)), On(nest, (0.3, 0.2, 0.5), turn=100, scale=(0.95, 0.95, 1)), On(scallion, (0, 0, 0.6))] + [On(e.part, (e.at[0], e.at[1], Z + 0.4), turn=e.turn, tip=e.tip, group=e.group) for e in eggs], slots)
+    h.variant('v03', [On(iron, (0, 0, 0.4)), On(milky, scale=(1.05, 1.05, 1)), On(nest), On(scallion), On(nori, (6.6, 3.8, Z + 1.4), turn=-30, tip=52)] + eggs, slots)
+    h.variant('v04', [On(iron, (0, 0, 0.4)), On(soup, scale=(1.05, 1.05, 1)), On(nest, (0, 0, -0.3), scale=(1.1, 1.1, 1)), On(nest, (0.3, 0.2, 0.5), turn=100, scale=(0.95, 0.95, 1)), On(scallion, (0, 0, 0.6))] + [On(e.part, (e.at[0], e.at[1], Z + 0.4), turn=e.turn, tip=e.tip, group=e.group) for e in eggs], slots)
 
 
 @hero

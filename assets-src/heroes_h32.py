@@ -154,7 +154,7 @@ def baked_eggs(h):
     soldier = h.part(*bread(rounded([(-1.0, -4.0), (1.0, -4.0), (1.0, 4.0), (-1.0, 4.0)], 0.3, 34), 1.3, toasted=0.4))
     h.variant('v01', set_(0, 0), base(0, 0, 3.5, 8.0))
     h.variant('v02', set_(-5.8, 0.6, '', 0.92) + set_(5.8, -0.6, '2', 0.92), base(-5.8, 0.6, 3.2, 7.2) + base(5.8, -0.6, 3.2, 7.2))
-    coc = h.part(('pot', join(straight(5.6, 4.8, 0.55, 0.6, r2=6.0, seg=48), *[place(slab(oval(1.2, 1.5, 24, 4), 0.6, 0.25, side=0.8, rings=2), (s * 6.4, 0, 3.6)) for s in (1, -1)])), ('cream', level(5.3, 3.9, 0.5, 44, ripple=0.08)))
+    coc = h.part(('pot', join(straight(5.6, 4.8, 0.55, 0.6, r2=6.0, seg=48), *[place(slab(oval(1.2, 1.5, 24, 4), 0.6, 0.25, side=0.8, rings=2), (s * 6.4, 0, 3.6)) for s in (1, -1)])), ('cream', level(5.6, 3.9, 0.5, 44, ripple=0.08)))
     lid = h.part(('pot', lathe([(0, 2.3), (0.7, 2.2), (0.8, 1.7), (0.45, 1.4), (2.8, 1.2), (5.4, 0.7), (6.0, 0.2), (5.6, 0), (0, 0.1)], 20, 44)))
     h.variant('v03', [On(coc), On(bub(4.6), (0, 0, 3.9)), On(egg, (0, 0, 6), scale=1.1, group='egg'), On(lid, (10.2, 3.2, 3.0), roll=52)], base(0, 0, 3.9, 9))
 
@@ -377,6 +377,22 @@ def spanakopita(h):
     h.variant('v04', [On(a, (-3.6, 2.4, 0), turn=-62), On(a, (4.0, -2.2, 0), turn=-52)], bits(-4.4, -4.6, 0, 4.2))
 
 
+def ooze(lean):
+    down_, out_ = (-sin(math.radians(lean)), -cos(math.radians(lean))), (-cos(math.radians(lean)), sin(math.radians(lean)))
+    def tongue(x, w, far, end):
+        """A flat run of cheese: down the cut face from its middle, over the edge, then out along the plate."""
+        y0, z0 = -3.15, 3.2
+        path = soft([(x * 0.5, 0.9, 3.04), (x * 0.7, -0.4, 3.1), (x * 0.9, -1.8, 3.1), (x, -2.75, 3.12), (x * 1.05, y0, z0)] + [(x * 1.05, y0 + out_[0] * d, z0 + out_[1] * d) for d in (0.45 * far, far)], 26)
+        rows, cols = len(path) - 1, 14
+        def at(u, v):
+            p = np.array(path[min(rows, int(round(u * rows)))])
+            # Wide in the hollow it comes from, narrower over the edge, widest where it settles; its end round.
+            width = w * (1.15 - 0.45 * smooth(0.05, 0.5, u) + end * smooth(0.6, 0.86, u)) * math.sqrt(max(0.02, 1 - max(0, (u - 0.84) / 0.16) ** 2)) * math.sqrt(min(1, u / 0.07 + 0.05))
+            return (p[0] + (v - 0.5) * 2 * width * (1 + 0.1 * wob(u * 5, v, 0, x + 2)), p[1], p[2] + 0.1 * cos((v - 0.5) * pi) + 0.05 * wob(u * 7, v * 3, 0, 5))
+        return thick(rows, cols, at, lambda u, v: 0.16 + 0.34 * math.sqrt(max(0.0, 1 - (2 * v - 1) ** 2)), (0.3, 0.6))
+    return join(tongue(-0.15, 1.3, 1.6, 0.45), tongue(-1.35, 0.5, 0.5, 0.1), place(slab(oval(1.75, 1.35, 36, 2, 0.12, 4), 0.42, 0.2, side=0.5, rings=6, top=lambda x, y: 0.14 * wob(x * 1.4, y * 1.4, 0, 3)), (-0.1, 0.35, 2.8)))
+
+
 @hero
 def arancini(h):
     crumb_ = lambda s: (lambda x, y, z: 0.1 * wob(x * 2.4, y * 2.4, z * 2.4, s) + 0.11 * abs(wob(x * 5, y * 5, z * 5, s + 2)))
@@ -384,8 +400,9 @@ def arancini(h):
     ball, ball2 = h.part(('crumbs', lathe(sph, 24, 34, bump=crumb_(2)))), h.part(('crumbs', lathe(sph, 24, 34, bump=crumb_(7))))
     half = h.part(('crumbs', lathe([(0, 0), (1.3, 0.1), (2.5, 1.2), (2.95, 2.7), (2.98, 3.0), (2.7, 3.04), (0, 2.8)], 22, 36, bump=lambda x, y, z: crumb_(4)(x, y, z) if z < 2.7 else 0)),
                   ('riceCut', place(slab(oval(2.68, count=40), 0.36, 0.13, (0.4, 0.5), 0.7, rings=7, top=lambda x, y: 0.1 * abs(sin(x * 7.3 + 1) * sin(y * 8.1 + 2)) + 0.06 * wob(x * 2, y * 2, 0, 3)), (0, 0, 2.74))),
-                  ('melt', join(place(slab(oval(1.55, 1.35, 34, 2, 0.16, 4), 0.5, 0.22, side=0.6, rings=6, top=lambda x, y: 0.22 * wob(x * 1.6, y * 1.6, 0, 3)), (0, 0.1, 2.78)),
-                                *[tube([(x, -0.5, 3.02), (x * 1.1, -1.6, 3.14), (x * 1.25, -2.5, 3.1), (x * 1.3, -2.98, 2.6), (x * 1.35, -3.12 - 0.1 * k, 1.9 - 0.5 * k)], lambda t: 0.42 - 0.2 * t + 0.16 * smooth(0.82, 1, t), 18, 9, flat=0.7) for k, x in enumerate((0.1, -0.62, 0.72))])))
+                  # (The polish round: the cheese runs out of the middle in one broad tongue, over the crust, and settles in a
+                  # small puddle in front of it; a second, shorter one beside it. `lean` is the half's own tip.)
+                  ('melt', ooze(54)))
     pool_ = lambda rx, ry, s=3: h.part(('red', slab(oval(rx, ry, 54, rough=0.12, seed=s), 0.34, 0.15, side=0.8, rings=6)))
     opn = lambda x, y, t, z=1.2: On(half, (x, y, z), turn=t, tip=54)
     lf = lambda x, y, z: [Slot('leaf', (x, y, z), (4.4, 3.6, 1.2))]

@@ -193,6 +193,18 @@ export class Table {
     return h === undefined ? f : Math.max(h, f);
   }
 
+  /** The highest point of a piece in each cell it covers (kept with it until it moves). */
+  static tops(geometry: BufferGeometry, cell = 0.2): Map<number, number> {
+    return cellsOf(geometry, cell, (q) => Math.floor(q.x / cell) * 100003 + Math.floor(q.z / cell));
+  }
+
+  /** One point of ground: the cell under it is at least this high (the contact check's own samples). */
+  raise(x: number, z: number, y: number): void {
+    const k = this.key(x, z);
+    const h = this.cells.get(k);
+    if (h === undefined || y > h) this.cells.set(k, y);
+  }
+
   /** Add pieces to the table: every triangle is sampled finely, so a big flat face counts too. */
   add(pieces: FormPiece[]): void {
     // (R12 part 1: each piece's own cells are worked out once and kept with its geometry, until it is

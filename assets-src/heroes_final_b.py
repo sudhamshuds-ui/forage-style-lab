@@ -107,7 +107,7 @@ def grain_bowl(h):
     bed = h.part(('grains', rice_bed(9.0, Z)))
     over = [Slot('mix', (0, 0, Z + 0.4), (16.4, 16.0, 1.9)), Slot('protein', (2.4, 2.6, Z + 1.6), (5.4, 8.6, 2.0), turn=62), Slot('egg', (-0.6, -0.8, Z + 2.2), (7.0, 7.0, 1.4))]
     h.variant('v01', [On(bowls[0]), On(bed)], over)
-    h.variant('v02', [On(bowls[1], (0, 0, 0.1)), On(bed)], over)
+    h.variant('v02', [On(bowls[1], (0, 0, 0.1)), On(bed, scale=(1.09, 1.09, 1))], over)
     h.variant('v03', [On(bowls[2], (0, 0, 0.1)), On(bed)], over)
 
 
@@ -118,7 +118,7 @@ def poke_bowl(h):
     ses = h.part(('sesame', SESAME(4.6, Z + 1.75, 24, 0.35)))
     shells = [h.part(('dish', bowl(9.7, 7.0, 4.6))), h.part(('wood', bowl(10.2, 6.6, 5.2, 0.6))), h.part(('stone', bowl(9.7, 7.0, 5.4, 0.6)))]
     for i, b in enumerate(shells):
-        h.variant(f'v0{i + 1}', [On(b), On(bed)], [Slot('mix', (0.0, 0.6, Z + 0.4), (15.4, 14.6, 1.7)), Slot('fish', (0.2, -2.6, Z + 1.6), (9.4, 5.6, 1.2), turn=-6), Slot('fruit', (4.4, 2.8, Z + 1.6), (3.6, 3.6, 1.6))])
+        h.variant(f'v0{i + 1}', [On(b), On(bed, scale=(1.09, 1.09, 1) if i == 1 else 1)], [Slot('mix', (0.0, 0.6, Z + 0.4), (15.4, 14.6, 1.7)), Slot('fish', (0.2, -2.6, Z + 1.6), (9.4, 5.6, 1.2), turn=-6), Slot('fruit', (4.4, 2.8, Z + 1.6), (3.6, 3.6, 1.6))])
 
 
 @hero

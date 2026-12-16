@@ -94,8 +94,8 @@ def ribs(h):
     pot_ = h.part(('dish', vessel(2.5, 1.9, 0.3, 0.35, foot=1.7, round_=0.8, seg=34)), ('gravy', level(2.15, 1.5, 0.5, 30)))
     sesame_ = h.part(('sesame2', many(46, lambda i: place(blob(0.13, 1, 0, rows=3, seg=5, stretch=(0.7, 1.3, 0.5)), (-9 + 18 * ((i * 0.618) % 1), -2.9 + 5.8 * ((i * 0.382) % 1), 0), turn=i * 47))))
     glaze_at = [Slot('pour', (-6.4 + i * 4.2, 1.6 - i * 0.1, 4), (6, 6, 1)) for i in range(4)]
-    h.variant('v01', [On(long_, (0, 1.8, 0), turn=6), On(pile, (-5.4, -7.0, 0), group='chips'), On(pot_, (9.2, -5.6, 0))], [Slot('tuft', (2.6, -6.6, 0), (6.4, 5.4, 1.6))] + glaze_at)
-    h.variant('v02', [On(short, (-4.6, 1.8, 0), turn=12), On(short, (4.4, 1.2, 0), turn=-8), On(pile, (-5.2, -6.6, 0), group='chips'), On(pot_, (8.6, -5.6, 0))], [Slot('tuft', (2.2, -6.4, 0), (6.0, 5.0, 1.6)), Slot('pour', (-4.6, 1.8, 4), (6, 6, 1)), Slot('pour', (4.4, 1.2, 4), (6, 6, 1))])
+    h.variant('v01', [On(long_, (0, 1.8, 0), turn=6), On(pile, (-5.6, -8.9, 0), group='chips'), On(pot_, (9.2, -5.6, 0))], [Slot('tuft', (2.6, -6.6, 0), (6.4, 5.4, 1.6))] + glaze_at)
+    h.variant('v02', [On(short, (-4.6, 1.8, 0), turn=12), On(short, (4.4, 1.2, 0), turn=-8), On(pile, (-5.4, -8.7, 0), group='chips'), On(pot_, (8.6, -5.6, 0))], [Slot('tuft', (2.2, -6.4, 0), (6.0, 5.0, 1.6)), Slot('pour', (-4.6, 1.8, 4), (6, 6, 1)), Slot('pour', (4.4, 1.2, 4), (6, 6, 1))])
 
 
 @hero

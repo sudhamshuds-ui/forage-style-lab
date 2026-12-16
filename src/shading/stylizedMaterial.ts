@@ -204,6 +204,8 @@ export class StylizedLook {
         uSkin: skinUniform(),
         // The roast ramp every browning is made from (R10, roastRamp.ts).
         uRoast: roastUniform(),
+        // No mirrored light on it at all (1), or as ever (0): see effects/highlight.ts.
+        uNoShine: { value: 0 },
         // A sauce drizzled over it (dishes): its colour and how much (see effects/skinTexture.ts).
         uSauce: { value: new Vector4(0, 0, 0, 0) },
         // A printed label's artwork and ink (only label pieces use them).

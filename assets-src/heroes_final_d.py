@@ -251,11 +251,11 @@ def ratatouille(h):
         out = []
         for i in range(n):
             a = TAU * i / n + phase
-            out.append(Slot('spiral', (R * cos(a), R * sin(a), z), (size, size, 0.62), turn=math.degrees(a) + 90, roll=-lean))
+            out.append(Slot('spiral', (R * cos(a), R * sin(a), z), (size, size, 0.56), turn=math.degrees(a) + 90, roll=-lean))
         return out
     flat = h.part(('dish', lathe([(0, 0), (7, 0), (9.6, 0.1), (10.7, 1.4), (11.1, 1.9), (10.7, 2.0), (10.1, 1.5), (9.2, 0.6), (6, 0.55), (0, 0.55)], 26, 60)))
     sauce_ = h.part(('red', lathe([(0, 1.1), (6, 1.1), (8.8, 1.05), (9.4, 0.9), (9.0, 0.5), (0, 0.5)], 18, 56, bump=lambda x, y, z: 0.09 * wob(x, y, 0, 3))))
-    h.variant('v01', [On(flat), On(sauce_)], ring_of(26, 7.3, 1.75, 3.9) + ring_of(16, 4.2, 1.95, 3.8, 0.2) + ring_of(6, 1.5, 2.1, 3.2, 0.4) + [Slot('cheese', (0, 0, 4), (12, 12, 1))])
+    h.variant('v01', [On(flat), On(sauce_)], ring_of(26, 7.4, 1.75, 3.75) + ring_of(16, 4.2, 1.95, 3.6, 0.2) + ring_of(6, 1.75, 2.1, 3.2, 0.4) + [Slot('cheese', (0, 0, 4), (12, 12, 1))])
     ov = lambda a: 1 / (abs(cos(a) / 11.6) ** 5 + abs(sin(a) / 7.4) ** 5) ** 0.2
     box = h.part(('dish', lathe([(0, 0), (0.6, 0), (0.88, 0.05), (0.96, 0.9), (1.0, 2.2), (0.985, 2.35), (0.95, 2.2), (0.9, 0.9), (0.8, 0.5), (0, 0.5)], seg=72, shape=ov, smoothly=False)), ('red', lathe([(0, 1.05), (0.6, 1.05), (0.92, 1.0), (0.9, 0.5), (0, 0.5)], seg=60, shape=ov, smoothly=False)))
     h.variant('v02', [On(box)], [Slot('spiral', (-9.0 + i * 1.06, y, 1.8), (3.9, 3.9, 0.62), roll=-lean) for y in (-4.3, 0, 4.3) for i in range(18)] + [Slot('cheese', (0, 0, 4), (16, 10, 1))])

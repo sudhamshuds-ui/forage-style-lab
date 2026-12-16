@@ -131,15 +131,30 @@ export interface HeroSpec {
   into?: string;
   /** Herb bits over it (5 on a savoury hero, 0 on a sweet one, unless said). */
   herbs?: number;
+  /** Chilli flakes and cracked pepper let fall with the herbs (none unless said). */
+  flecks?: number;
   /** The most often it may be first choice for a course (0 to 1), where a variety limit asks for less. */
   share?: Record<string, number>;
 }
 
+/** The shapes the poured sauce is modelled for: its variants, and their rim (cm), as in assets-src/sauce-pour.py. */
+export const POUR_FORMS = { dome: { variants: ['v01', 'v02'], rim: 2.6 }, stack: { variants: ['v03', 'v04'], rim: 5 }, flat: { variants: ['v05', 'v06'], rim: 4 }, roll: { variants: ['v07'], rim: 3.8 }, scoop: { variants: ['v08', 'v09'], rim: 1.6 } } as const;
+export type PourForm = keyof typeof POUR_FORMS;
+
 /** A sauce poured over a hero (kit/pour.ts: `drape` and `drizzle`). */
 export interface HeroPour {
   role: string;
-  /** `drape` runs down over what is under it; `zigzag`, `spiral` and `lines` are thin ribbons; a `pool` lies flat under the food. */
-  kind: 'drape' | 'pool' | 'zigzag' | 'spiral' | 'lines';
+  /** `over`: the modelled sauce (kit/pourOver.ts), shaped for `form`; `drape` runs down over what is under it; `zigzag`, `spiral` and `lines` are thin ribbons; a `pool` lies flat under the food. */
+  kind: 'over' | 'drape' | 'pool' | 'zigzag' | 'spiral' | 'lines';
+  /** `over`: what it is poured on, the farthest its pool goes (cm), how far down it runs and how thick it is (1 unless said), and its turn (degrees). */
+  form?: PourForm;
+  far?: number;
+  down?: number;
+  thick?: number;
+  turn?: number;
+  /** `over`: the least its pool goes, whatever the food's rim (cm); and how far the pool is drawn in (1 unless said). */
+  least?: number;
+  tight?: number;
   /** Poured before the toppings went on: only the shell is under it. */
   under?: boolean;
   /** Scaled with its slot (6 cm across is its own size): a small roll takes a small pour. */

@@ -9,6 +9,7 @@ import { roastHex } from '../../shading/roastRamp';
 import { withFrame } from '../kit/cut';
 import { Table, clearance, plate, posed } from '../kit/place';
 import { drape, tongues } from '../kit/pour';
+import { pourOver } from '../kit/pourOver';
 import { drain, sliced } from '../../ingredients/forms/kit/slices';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import { drip, pool, wobble } from '../kit/pool';
@@ -28,9 +29,9 @@ import { RESTING, RESTING_STATS, bowlWall, restFood, restMeasure, type RestRepor
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
-import { dishHerb, foodAssetsOn, foodGarnish, foodHerb } from '../assets/foodAssets';
+import { assetVariants, dishHerb, foodAssetsOn, foodGarnish, foodHerb } from '../assets/foodAssets';
 import { heroLooks, heroSteps } from './heroBuild';
-import { heroById } from './heroes';
+import { POUR_FORMS, heroById } from './heroes';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
 /**
@@ -2223,9 +2224,11 @@ function repour(parts: FormPiece[], floor: (x: number, z: number) => number): vo
   if (!stack.length) return;
   const box = new Box3();
   for (const p of stack) (p.geometry.computeBoundingBox(), box.union(p.geometry.boundingBox!));
-  const top = new Table(floor);
+  const top = new Table(floor, 0.12);
   top.add(stack);
-  const geometry = withFrame(drape(top, { at: [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2], reach: tongues(3.5, 5.0, 8, 3.7), t: 0.15 }), true);
+  const shell = assetVariants('sauce-pour')?.get('v03')?.meshes[0].geometry;
+  const at: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+  const geometry = withFrame(shell ? pourOver(top, { shell, rim: POUR_FORMS.stack.rim, at }) : drape(top, { at, reach: tongues(3.5, 5.0, 8, 3.7), t: 0.15 }), true);
   for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === 'syrup') parts.splice(i, 1);
   parts.push({ role: 'syrup', geometry });
   const cream = parts.filter((p) => p.role === 'comp_whip_cream');
@@ -2335,6 +2338,7 @@ export function composedDish(idea: DishIdea): Dish {
     partSkins,
     matte: true,
     glossy: looks.filter((l) => l.glossy).map((l) => l.role),
+    noShine: foodAssetsOn(),
     rimGlints: false,
     // Full coloured shadows, like the pantry's apple and orange (the user, 2026-11-22: vibrant watercolour).
     shadowTint: 1,

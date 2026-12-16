@@ -5,6 +5,7 @@ import { FLESH_SKIN, NO_SKIN, SAUCE_SKIN } from '../../shading/effects/skinTextu
 import { roastHex } from '../../shading/roastRamp';
 import { assetVariants, foodPieces } from '../assets/foodAssets';
 import type { Table } from '../kit/place';
+import { TURNS, scatter, settled } from './scatter';
 import type { RoleLook } from './elements';
 
 /**
@@ -112,6 +113,8 @@ export interface MassOptions {
 export interface MassPart {
   id: string;
   pieces: FormPiece[];
+  /** Let fall over the food, not part of a soft body. */
+  fallen?: boolean;
 }
 
 const bounds = (g: BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!);
@@ -204,7 +207,7 @@ export function massPieces(o: MassOptions): MassPart[] {
 }
 
 /** Small pieces strewn over whatever is there, with nothing under them: grated cheese, garlic chips. */
-export function strewn(o: { size: [number, number]; ids: string[]; random: () => number; pose: Matrix4; on: Table; n?: number; bits?: number; forms?: Record<string, string> }): MassPart[] {
+export function strewn(o: { size: [number, number]; ids: string[]; random: () => number; pose: Matrix4; on: Table; n?: number; bits?: number; forms?: Record<string, string>; food?: () => Table }): MassPart[] {
   const lists = new Map<string, FormPiece[]>();
   const n = o.n ?? Math.round(o.size[0] * o.size[1] * 0.9);
   const p = new Vector3();
@@ -227,3 +230,59 @@ export function strewn(o: { size: [number, number]; ids: string[]; random: () =>
   }
   return [...lists].map(([id, pieces]) => ({ id, pieces }));
 }
+
+/**
+ * The same small pieces let fall instead of laid out (the polish round, P1): uneven, in loose clusters, each
+ * turned its own way and lying on the food or on another piece, never over its edge and never on one point.
+ */
+export function letFall(o: Parameters<typeof strewn>[0]): MassPart[] {
+  const n = o.n ?? Math.round(o.size[0] * o.size[1] * 0.9);
+  const on = o.on.clone();
+  const food = o.food?.();
+  const bits = o.bits ?? 1;
+  const p = new Vector3();
+  const there = (u: number, v: number): [number, number] => {
+    p.set(u * o.size[0], 0, v * o.size[1]).applyMatrix4(o.pose);
+    return [p.x, p.z];
+  };
+  // (Strewn on the food, a piece never falls off it; a place that is the bare ware is strewn as it is.)
+  let over = 0;
+  for (let k = 0; k < 24; k++) {
+    const [a, r] = [k * 2.39996, 0.45 * Math.sqrt((k + 0.5) / 24)];
+    if (on.height(...there(Math.cos(a) * r, Math.sin(a) * r)) > 0.5) over++;
+  }
+  const high = over > 12;
+  const lists = new Map<string, FormPiece[]>();
+  const inverse = o.pose.clone().invert();
+  scatter<{ id: string; pieces: FormPiece[]; form: string }>(n, o.random, {
+    near: [0.45 * bits, 1.3 * bits],
+    tries: 90,
+    placed: ({ pieces }) => on.add(pieces),
+    spot: () => {
+      for (let k = 0; k < 8; k++) {
+        const [a, r] = [o.random() * 6.2832, Math.sqrt(o.random()) * 0.48];
+        const at = there(Math.cos(a) * r, Math.sin(a) * r);
+        if (!high || !food || food.height(...at) > on.height(...at) - 0.15) return at;
+      }
+      return undefined;
+    },
+    lay: (i, at, turn) => {
+      p.set(at[0], 0, at[1]).applyMatrix4(inverse);
+      if (Math.hypot(p.x / o.size[0], p.z / o.size[1]) > 0.5) return undefined;
+      if (high && on.height(...at) < 0.4) return undefined;
+      const id = o.ids[i % o.ids.length];
+      const form = bitForm(id, o.forms);
+      const made = foodPieces({ ingredient: id, form }, o.random, [roleOf(id, form)]);
+      if (!made) return undefined;
+      const k = SPREAD[form][1] * bits * (0.85 + o.random() * 0.3);
+      const lies = settled(made.map((m) => ({ ...m, geometry: m.geometry.applyMatrix4(new Matrix4().compose(new Vector3(at[0], 0, at[1]), new Quaternion().setFromAxisAngle(up2, turn), new Vector3(k, k, k))) })), on, { random: o.random, tilt: 0.2, press: 0.2 * k, food: high ? food : undefined, floor: () => 0 });
+      if (high && lies.on < 0.9) return undefined;
+      for (const q of lies.pieces) TURNS.set(q.geometry, turn);
+      return { done: { id, pieces: lies.pieces, form }, good: Math.min(1, lies.touching / 3) * (lies.slope < 1 ? 1 : 0.6) * (lies.on > 0.85 ? 1 : lies.on * 0.6) };
+    },
+  }).forEach(({ id, pieces, form }) => {
+    lists.set(id, [...(lists.get(id) ?? []), ...pieces.map((q) => ({ role: roleOf(id, form), geometry: q.geometry, bit: true }))]);
+  });
+  return [...lists].map(([id, pieces]) => ({ id, pieces, fallen: true }));
+}
+const up2 = new Vector3(0, 1, 0);

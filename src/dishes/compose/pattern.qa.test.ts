@@ -8,12 +8,18 @@ import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { Box3, Vector3 } from 'three';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seedFromId, seededRandom } from '../../ingredients/forms/kit/random';
-import { heroVariants, setFoodAssets, setForcedHero } from '../assets/foodAssets';
+import { FAMILIES } from '../../ingredients/families';
+import { heroVariants, setFoodAssets, setForcedHero, setGlass } from '../assets/foodAssets';
+import { composedDish } from './build';
+import { HERO_LOOKS } from './heroLooks';
 import { Table } from '../kit/place';
 import { boardDishes, buildIdea, cookBoard, loadAssets } from './boards';
-import type { Laid } from './heroBuild';
+import { contactOf, cover, type Contact } from './contact';
+import { VESSEL, type Laid } from './heroBuild';
 import { HEROES } from './heroList';
 import { assignHero, type HeroSpec } from './heroes';
+import { isKept } from './kept';
+import { TURNS, heaped, spread } from './scatter';
 import { cookSeed, pickDish, type CookChoices } from './pick';
 import { RESTING } from './rest';
 import { COURSES, varietyTables } from './variety';
@@ -286,4 +292,133 @@ describe('pattern: the final round over every hero', () => {
     }
     expect(bad, bad.join('\n')).toEqual([]);
   }, 600000);
+});
+
+// ---------- The polish round (P1 to P7, `claude-prompt-blender-polish.md`) ----------
+
+/** Every dish of the boards and of the sweep, measured piece by piece once (the bodies themselves are not kept). */
+interface Measured {
+  name: string;
+  board: boolean;
+  kept: boolean;
+  built: Built;
+  contact: Contact;
+}
+let measuredAll: Measured[] | undefined;
+function measured(): Measured[] {
+  if (measuredAll) return measuredAll;
+  const out = new Map<string, Measured>();
+  const add = (d: Built, board: boolean, at: string) => {
+    if (!d.idea.hero) return;
+    const key = `${d.idea.hero.id} ${d.idea.hero.variant} ${[...(d.idea.table ?? [])].sort()} ${d.idea.course ?? ''}`;
+    if (out.has(key)) return;
+    out.set(key, { name: `${at} ${d.idea.title} (${d.idea.hero.id} ${d.idea.hero.variant})`, board, kept: isKept(d.idea), built: d, contact: contactOf(d.laid, (p) => TURNS.get(p.geometry), (role) => VESSEL.has(role.replace(/\d+$/, ''))) });
+  };
+  for (const b of boardDishes(read)) add(cookBoard(b), true, b.cell);
+  for (const d of everyDish()) add(d, false, 'sweep');
+  return (measuredAll = [...out.values()]);
+}
+/** What a locked dish shows is logged, not failed. */
+function report(list: [Measured, string][]): string[] {
+  const kept = list.filter(([m]) => m.kept).map(([m, why]) => `${m.name}: ${why}`);
+  if (kept.length) console.log(`locked, let off:\n${kept.join('\n')}`);
+  return list.filter(([m]) => !m.kept).map(([m, why]) => `${m.name}: ${why}`);
+}
+
+describe('pattern: the polish round', () => {
+  it('P1: garnish is scattered: its own turns, uneven, lying on the food and inside its outline', () => {
+    const bad: [Measured, string][] = [];
+    for (const m of measured())
+      for (const g of m.contact.garnish) {
+        if (g.loose.length) bad.push([m, `${g.what}: not lying: ${g.loose.join(', ')}`]);
+        if (g.outside.length) bad.push([m, `${g.what}: over the edge: ${g.outside.join(', ')}`]);
+        if (g.places.length < 4 || m.kept) continue;
+        // No more than a third of them turned within 10 degrees of one another.
+        const turns = g.turns.map((t) => (((t * 180) / Math.PI) % 360 + 360) % 360);
+        const same = Math.max(...turns.map((t) => turns.filter((u) => ((u - t + 360) % 360) <= 10).length));
+        if (turns.length !== g.places.length) bad.push([m, `${g.what}: ${turns.length} turns for ${g.places.length} pieces`]);
+        else if (same > Math.max(2, g.places.length / 3)) bad.push([m, `${g.what}: ${same} of ${turns.length} turned the same`]);
+        // And their spacing is uneven (a grid or a ring is under a tenth).
+        const uneven = spread(g.places);
+        // (Berries heaped on a cone touch, so they are all one berry apart: that is a heap, not a grid.)
+        if (uneven < 0.15 && !heaped(g.places, g.size)) bad.push([m, `${g.what}: evenly spaced (${uneven.toFixed(2)})`]);
+      }
+    const open = report(bad);
+    expect(open, open.join('\n')).toEqual([]);
+  }, 1800000);
+
+  it('P3: a poured sauce lies on the food, spreads over its top and runs over its rim', () => {
+    const bad: [Measured, string][] = [];
+    for (const m of measured()) {
+      for (const l of m.built.laid.filter((x) => x.poured)) {
+        const g = l.pieces[0].geometry;
+        const under = new Table(() => 0, 0.15);
+        under.add(m.built.laid.filter((o) => o !== l && !o.what.endsWith(' pour') && o.what !== 'herbs' && !o.fallen && box(o.pieces).min.y < box(l.pieces).max.y - 0.2).flatMap((o) => o.pieces.filter((p) => !p.seeThrough)));
+        // The sauce's own underside, over each small place: that is what must lie on the food.
+        const skin: number[] = [];
+        cover(g, g.getIndex()!.array, skin, 0.1);
+        const low = new Map<string, number>(), high = new Map<string, number>();
+        for (let i = 0; i < skin.length; i += 3) {
+          const k = `${Math.floor(skin[i] / 0.2)},${Math.floor(skin[i + 2] / 0.2)}`;
+          low.set(k, Math.min(low.get(k) ?? Infinity, skin[i + 1]));
+          high.set(k, Math.max(high.get(k) ?? -Infinity, skin[i + 1]));
+        }
+        let [on, all] = [0, 0];
+        for (const [k, y] of low) {
+          // (Where it hangs down a side there is no top under it to lie on.)
+          if (high.get(k)! - y > 0.75) continue;
+          const [x, z] = k.split(',').map((v) => (Number(v) + 0.5) * 0.2);
+          all++;
+          if (y - Math.max(...[[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].map(([a, b]) => under.height(x + a, z + b))) <= 0.15) on++;
+        }
+        if (on / all < 0.6) bad.push([m, `${l.pieces[0].role}: ${((100 * on) / all).toFixed(0)}% of it lies on the food`]);
+        const b = box(l.pieces);
+        const middle = high.get(`${Math.floor((b.min.x + b.max.x) / 0.4)},${Math.floor((b.min.z + b.max.z) / 0.4)}`) ?? b.max.y;
+        if (middle - b.min.y < 0.6) bad.push([m, `${l.pieces[0].role}: no run goes over the rim (${(middle - b.min.y).toFixed(2)} cm)`]);
+      }
+    }
+    const open = [...report(bad), ...bad.filter(([m]) => m.kept).map(([m, why]) => `${m.name}: ${why}`)];
+    expect(open, open.join('\n')).toEqual([]);
+  }, 1800000);
+
+  it('P2: every separate piece lies on something, and none is sunk in another', () => {
+    const open = report(measured().flatMap((m): [Measured, string][] => [...(m.contact.floating.length ? [[m, `floats: ${[...new Set(m.contact.floating)].slice(0, 6).join(', ')} (${m.contact.floating.length})`] as [Measured, string]] : []), ...(m.contact.sunk.length && m.board ? [[m, `sunk: ${m.contact.sunk.slice(0, 5).join(', ')} (${m.contact.sunk.length})`] as [Measured, string]] : [])]));
+    expect(open, open.join('\n')).toEqual([]);
+  }, 1800000);
+
+  it('P4: painted glass: never white, nor a white stripe or ring; only shown when asked for', () => {
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return 116 * Math.cbrt(y) - 16;
+    };
+    for (const role of Object.keys(HERO_LOOKS).filter((r) => r.startsWith('paint') && r !== 'paintRim2')) {
+      const { colours } = FAMILIES[HERO_LOOKS[role].family];
+      for (const shade of [colours.lit, colours.base, colours.shadow]) expect(light(shade), `${role} ${shade}`).toBeLessThan(92.5);
+    }
+    const sundae = boardDishes(read).find((b) => b.cell === '304:8r3c1')!;
+    expect(Object.keys(cookBoard(sundae).paint).filter((r) => r.startsWith('paintB'))).toEqual([]);
+    for (const name of ['A', 'B', 'C']) {
+      setGlass(name);
+      const d = cookBoard(sundae);
+      setGlass(undefined);
+      const roles = new Set(d.laid.flatMap((l) => l.pieces.map((p) => p.role)));
+      expect([roles.has('paintBody'), roles.has('glass2'), roles.has('glint')], name).toEqual([true, false, false]);
+      for (const r of roles) expect(r in d.paint, `${name} ${r}`).toBe(true);
+    }
+  }, 60000);
+
+  it('P5: no mirrored light on any dish made with the assets, no white streak on glass or toffee', () => {
+    const bad: string[] = [];
+    for (const m of measured()) {
+      if (composedDish(m.built.idea).entry.noShine !== true) bad.push(`${m.name}: shines`);
+      for (const l of m.built.laid) for (const p of l.pieces) if (p.role === 'glint') bad.push(`${m.name}: a white streak on its glass`);
+    }
+    expect(HERO_LOOKS.toffeeShine.family).toBe('toffee-light');
+    setFoodAssets(false);
+    const plain = composedDish(pickDish(['eggs', 'mushroom'], { course: 'Main', taste: 'Savoury', wild: 0 }, 0)).entry.noShine;
+    setFoodAssets(true);
+    expect(plain, 'with the flag off, as ever').toBe(false);
+    expect(bad, bad.join('\n')).toEqual([]);
+  }, 1800000);
 });

@@ -141,7 +141,7 @@ export function preloadFoodAssets(): Promise<void> {
       return registerFoodAssets(files).catch((error) => console.warn('Food assets left out:', error));
     }
     await Promise.all(
-      FOOD_ASSETS.filter((family) => family.status === 'ready').map(async ({ file }) => {
+      FOOD_ASSETS.filter((family) => family.status === 'ready' && (family.id !== 'glass-paint' || glass)).map(async ({ file }) => {
         try {
           const answer = await fetch(`${import.meta.env.BASE_URL}assets/food/${file}`);
           if (!answer.ok) throw new Error(String(answer.status));
@@ -249,6 +249,16 @@ export function loadHero(id: string): Promise<boolean> {
 /** A forced variant (`&variant=N`), for the render checks. */
 export function forcedVariant(): string | undefined {
   return forced;
+}
+
+/** One of the painted glass prototypes (`&glass=A`, B or C) on the tall sundae, for the user to choose from; none unless asked. */
+let glass: string | undefined;
+export function setGlass(name: string | undefined): void {
+  glass = name && /^[ABC]$/.test(name) ? name : undefined;
+}
+/** The one asked for. */
+export function paintedGlass(): string | undefined {
+  return on ? glass : undefined;
 }
 
 /** A forced hero (`&hero=burger`), for the render checks: cooked whenever the table qualifies for it. */

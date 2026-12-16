@@ -342,11 +342,11 @@ def toffee_apple(h):
     lob = lambda a: 1 + 0.025 * cos(a * 5)
     line = soft(prof[2:8], 40)
     at = lambda t: line[int(round(t * (len(line) - 1)))]
-    # Set toffee: thick and even, a skirt where it ran and set, hard bright reflections bent round it.
+    # Set toffee: thick and even, a skirt where it ran and set, its light one broad painted shape and a dab.
     pool_ = slab(oval(3.7, 3.5, 48, rough=0.09, seed=3), 0.6, 0.28, side=0.7, rings=5, top=lambda x, y: 0.25 * smooth(3.2, 2.0, math.hypot(x, y)))
     shine = lambda a0, w, t0, t1: thick(14, 4, lambda u, v: (lambda p, a: ((p[0] + 0.05) * lob(a) * cos(a), (p[0] + 0.05) * lob(a) * sin(a), p[1] + 0.03))(at(t0 + (t1 - t0) * u), a0 + (v - 0.5) * w * sin(pi * (0.08 + 0.84 * u)) ** 0.5), 0.04, (0.5, 0.5))
     stick = tube([(0, 0, 5.4), (0.1, 0, 8.4), (0.15, 0, 11.4)], 0.34, 12, 10)
-    one = h.part(('toffeeGlass', join(lathe(prof, 40, 56, shape=lob), pool_)), ('toffeeShine', join(shine(-2.25, 0.34, 0.12, 0.62), shine(-1.78, 0.1, 0.16, 0.5), shine(-0.75, 0.16, 0.34, 0.72))), ('wood', stick))
+    one = h.part(('toffeeGlass', join(lathe(prof, 40, 56, shape=lob), pool_)), ('toffeeShine', join(shine(-2.1, 0.62, 0.1, 0.56), shine(-1.2, 0.2, 0.12, 0.3))), ('wood', stick))
     h.variant('v01', [On(one)])
     h.variant('v02', [On(one, (-4.7, 0.8, 0)), On(one, (4.6, -0.6, 0), turn=12)])
 

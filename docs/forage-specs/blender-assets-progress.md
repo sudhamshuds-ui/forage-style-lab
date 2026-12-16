@@ -100,6 +100,16 @@ Skipped:
 - Extra garnish on the locked avocado toast and shakshuka (optional): not added.
 - Reference photos for cabbage rolls and dosa (Wikimedia refused or found none), and a wrong match for Danish: those cues are from general knowledge, not a photo.
 
+## Polish round (P1 to P7, `claude-prompt-blender-polish.md`)
+
+Where things are:
+- Garnish (P1): `compose/scatter.ts` (`scatter` plans uneven places and turns, `settled` leans a piece to the food and lets it down), used by the herbs in `heroBuild.ts` and by `letFall` in `fillings.ts`. Spice flakes and zest: `garnish-fleck` (Blender); a hero asks for them with `flecks`.
+- The dishes the user called finished are listed by hero and table in `compose/kept.ts`; they keep the old scatter, and only a herb that stood on a point is leaned and let down.
+- Contact (P2): `compose/contact.ts` measures every separate piece (used by the tests and before any Figma paste). `compose/settle.ts` sets things down: `standEach` (each thing a model stands on its floor comes down by itself: a plate's rim used to hold the rest up), `dropCrumbs`, `restLoose`. Which parts of a model move together is kept in `assets/heroGroups.json`: run `WRITE_GROUPS=1 npx vitest run src/dishes/compose/settle.test.ts` after any model changes.
+- Sauce (P3): one modelled sauce, `sauce-pour` (Blender, nine shapes for a dome, a stack, a flat slab, a roll, a scoop), laid over the real food by `kit/pourOver.ts`. A hero asks for it with a pour of kind `over` and a `form`.
+- Glass (P4): `glass-paint` (Blender), three prototypes on the tall sundae only, shown with `&glass=A`, `B` or `C`. NOT rolled out: the user picks.
+- Gloss (P5): one switch on a dish, `noShine`, on for every dish made with the assets (the shader's `uNoShine`). Glass lost its two white stripes (`glint`), toffee has a painted light shape.
+
 ## Render links
 
 For the local dev server. On the published preview the host drops everything after `?`, and `#key=value` too: there, add `#heroes` to the page's link to turn the heroes on, or `#hero-<id>` (`#hero-burger`) to open that hero's link below. Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.

@@ -42,7 +42,7 @@ def stuffed_vegetable(h):
     s, c = put_(pepper, pfill, 2.35, [(-4.0, 0, 8), (4.0, -0.4, -10)], (4.0, 5.8, 1))
     h.variant('v01', s, c)
     s, c = put_(tomato, tfill, 3.9, [(-4.1, 0.6, 0), (3.9, -0.9, 40)], (4.2, 4.2, 1))
-    h.variant('v02', [On(lid, (-7.6, -2.6, 0.5), turn=15, roll=-38)] + s, c)
+    h.variant('v02', [On(lid, (-7.6, -2.6, 1.56), turn=15, roll=-38)] + s, c)
     h.variant('v03', *filled(cap, [(-5.0, 0.6, 0), (5.0, -0.5, 50)], heaped(4.2, 4.2, 1.8, 3), 1.3, (6.0, 6.0, 1.1)))
 
 

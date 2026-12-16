@@ -172,6 +172,7 @@ class FormSubject implements Subject {
         const hero = index === 0 || piece.role === pieces[0].role;
         const loud = (hero && !entry.matte) || !!entry.glossy?.includes(piece.role);
         const quiet = loud ? palette : { ...palette, highlight: mixHex(palette.highlight, palette.base, 0.65) };
+        if (entry.noShine) material.uniforms.uNoShine.value = 1;
         this.painted.push({ material, palette: quiet });
         const ownSkin = entry.partSkins?.[piece.role];
         if (hero) {

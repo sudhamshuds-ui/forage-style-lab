@@ -16,7 +16,7 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { composedDish } from '../dishes/compose/build';
-import { foodAssetsOn, loadHero, preloadFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
+import { foodAssetsOn, loadHero, preloadFoodAssets, setFoodAssets, setForcedHero, setGlass } from '../dishes/assets/foodAssets';
 import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
@@ -624,6 +624,7 @@ const TEST_TOOLS = new URLSearchParams(location.search.length > 1 ? location.sea
 const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, ''));
 if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Number(ASSET_LINK.get('variant')) || undefined);
 // (hero=<id> cooks that hero whenever the table can be one, for the render checks.)
+if (ASSET_LINK.has('glass')) setGlass(ASSET_LINK.get('glass') ?? undefined);
 if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
 if (foodAssetsOn()) void preloadFoodAssets();
 

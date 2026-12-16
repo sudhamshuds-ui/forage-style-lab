@@ -3,8 +3,8 @@
  * Each is cooked again as its board's link cooks it and must be the same to 0.001 cm, piece group by
  * piece group, and in its paint. A dish the user asked one change to leaves out only that group (`free`).
  * WRITE_GOLDEN=1 adds dishes that are not in the manifest yet (done once a round, from the branch before any
- * change); it never rewrites one that is. `matte` names the roles that only lost their shine (the polish
- * round, P5): their paint must be the same in everything else.
+ * change); it never rewrites one that is. (The polish round took the mirrored light off every dish made with the
+ * assets, P5: that is one switch on the dish, `noShine`, and no part's own paint.)
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
@@ -27,7 +27,6 @@ interface Golden {
   /** Piece groups and roles the user asked to change: left out. */
   free?: string[];
   freePaint?: string[];
-  matte?: string[];
 }
 
 function hash(values: Iterable<number | string>): string {

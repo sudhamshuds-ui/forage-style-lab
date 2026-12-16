@@ -139,6 +139,10 @@ export type FamilyId =
   | 'ice'
   | 'glass-rim'
   | 'glass-glint'
+  | 'glass-tint'
+  | 'glass-line'
+  | 'glass-light'
+  | 'toffee-light'
   | 'cream-sauce'
   | 'maple'
   | 'drink-gold'
@@ -242,6 +246,28 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   ice: {
     name: 'Ice',
     colours: { lit: '#ffffff', base: '#e4f0fa', shadow: '#9fb0d6', glow: '#f2f8ff', highlight: '#ffffff' },
+    rooms: [],
+  },
+  // Painted glass (the polish round, P4): a pale blue-grey body, the deeper line where it turns away, and
+  // light on it a tint lighter than the body, never white. And toffee's painted light, a warm red-orange.
+  'glass-tint': {
+    name: 'Glass tint',
+    colours: { lit: '#c3dae2', base: '#a7c4d2', shadow: '#7f9bb4', glow: '#bcd6de', highlight: '#c3dae2' },
+    rooms: [],
+  },
+  'glass-line': {
+    name: 'Glass line',
+    colours: { lit: '#86a4ba', base: '#6b8aa6', shadow: '#556f92', glow: '#86a4ba', highlight: '#86a4ba' },
+    rooms: [],
+  },
+  'glass-light': {
+    name: 'Glass light',
+    colours: { lit: '#dcebee', base: '#cfe2e8', shadow: '#b4cbdb', glow: '#d8e9ec', highlight: '#dcebee' },
+    rooms: [],
+  },
+  'toffee-light': {
+    name: 'Toffee light',
+    colours: { lit: '#f0785a', base: '#e0563f', shadow: '#b4323a', glow: '#f27a52', highlight: '#f0785a' },
     rooms: [],
   },
   'glass-rim': {

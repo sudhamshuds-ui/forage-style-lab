@@ -58,7 +58,7 @@ import { ROAST_GLSL } from '../roastRamp';
  */
 
 /** The skin kinds. The shader receives the position in this list. */
-export const SKIN_KINDS = ['none', 'pebbled', 'pores', 'streaks', 'seeds', 'leaf', 'florets', 'crust', 'crumb', 'label', 'melon', 'melonRind', 'marbled', 'poultry', 'knuckle', 'onion', 'pepper', 'avocado', 'grape', 'blueberry', 'spinach', 'romaine', 'cabbage', 'salmon', 'egg', 'rice', 'glaze', 'carton', 'tomato', 'pear', 'peach', 'potato', 'lime', 'garlic', 'mushroom', 'eggshell', 'pulp', 'yolk', 'ceramic', 'flesh', 'sauce', 'charred', 'steak'] as const;
+export const SKIN_KINDS = ['none', 'pebbled', 'pores', 'streaks', 'seeds', 'leaf', 'florets', 'crust', 'crumb', 'label', 'melon', 'melonRind', 'marbled', 'poultry', 'knuckle', 'onion', 'pepper', 'avocado', 'grape', 'blueberry', 'spinach', 'romaine', 'cabbage', 'salmon', 'egg', 'rice', 'glaze', 'carton', 'tomato', 'pear', 'peach', 'potato', 'lime', 'garlic', 'mushroom', 'eggshell', 'pulp', 'yolk', 'ceramic', 'flesh', 'sauce', 'charred', 'steak', 'rim'] as const;
 export type SkinKind = (typeof SKIN_KINDS)[number];
 
 export interface Skin {
@@ -141,6 +141,12 @@ export const FLESH_SKIN: Skin = { kind: 'flesh', size_mm: 2, amount: 1 };
 export const SAUCE_SKIN: Skin = { kind: 'sauce', size_mm: 2, amount: 1 };
 /** Dishes: a grilled cut face (the flesh skin with soft grill bars). */
 export const CHARRED_SKIN: Skin = { kind: 'charred', size_mm: 2, amount: 1 };
+
+/**
+ * Glass, as a painter edges it (the polish round, P4): the surface is drawn only where it turns away from the
+ * eye, from `amount` (how squarely it may still face it) down, its line wavering a little like a brush's.
+ */
+export const RIM_SKIN: Skin = { kind: 'rim', size_mm: 2, amount: 0.3 };
 
 /** Give one material its skin. */
 export function setSkin(material: ShaderMaterial, skin: Skin): void {
@@ -798,7 +804,7 @@ if (kind > 0 && amount > 0.0) {
     //    on the lobes' lit middles, soft-edged and broken by the skin's grain, instead of the
     //    shared sheen's round pale patches (one per lobe at most, never a flat blob).
     vec3 halfway = normalize(L + V);
-    float glossy = smoothstep(0.72, 0.93, dot(N, halfway)) * (1.0 - smoothstep(0.15, 0.55, q.y));
+    float glossy = smoothstep(0.72, 0.93, dot(N, halfway)) * (1.0 - smoothstep(0.15, 0.55, q.y)) * (1.0 - uNoShine);
     glossy *= smoothstep(0.35, 0.6, valueNoise3(vec3(cm.x * 1.5, q.x * 4.0, cm.z * 1.5) + 3.0));
     vec3 shine = mix(lab, linearToOklab(uHighlightColour), 0.75);
     lab = mix(lab, shine, glossy * amount);
@@ -1964,6 +1970,10 @@ if (kind > 0 && amount > 0.0) {
     float plumS = (1.0 - smoothstep(0.35, 0.6, hueS)) * step(-1.3, hueS);
     vec3 rbS = roastRamp(1.0);
     lab.yz = mix(lab.yz, normalize(rbS.yz) * max(length(lab.yz), 0.07), plumS * (1.0 - upward) * min(1.0, uSkin.w * 2.0) * 0.85);
+  }
+  if (kind == 43) {
+    float turned = abs(dot(N, V)) + (valueNoise3(objectPos * 7.0) - 0.5) * 0.09;
+    if (turned > amount) discard;
   }
   // Drizzled sauce (dishes): pooled on what faces up in soft blobs, running down the sides in
   // streaks, in the sauce's own colour (shaded like the surface under it), wet and glinting.

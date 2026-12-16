@@ -27,7 +27,10 @@
    "cheeseSheet": "797aa967f2c4e229",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "302:5r1c3 Mushroom, cheese, onion burger": {
   "hero": "burger",
@@ -60,7 +63,10 @@
    "onionRing": "4001e008215ba93e",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "302:5r2c1 Salmon and butter eggs Benedict": {
   "hero": "eggs-benedict",
@@ -86,7 +92,11 @@
    "salmonRibbon": "508eab76890a8d5c",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs",
+   "eggs-benedict pour/hollandaise"
+  ]
  },
  "302:5r2c3 Strawberry Cream Pancakes": {
   "hero": "",
@@ -143,7 +153,10 @@
    "cheeseSheet": "797aa967f2c4e229",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "302:7r2c1 Salmon and butter eggs Benedict": {
   "hero": "eggs-benedict",
@@ -169,7 +182,11 @@
    "salmonRibbon": "508eab76890a8d5c",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs",
+   "eggs-benedict pour/hollandaise"
+  ]
  },
  "302:7r3c1 Strawberry Cream Pancakes": {
   "hero": "",
@@ -253,7 +270,10 @@
    "cheeseSheet": "797aa967f2c4e229",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:2r1c3 Mushroom, cheese, onion burger": {
   "hero": "burger",
@@ -286,7 +306,10 @@
    "onionRing": "4001e008215ba93e",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:2r2c1 Salmon and butter eggs Benedict": {
   "hero": "eggs-benedict",
@@ -312,7 +335,11 @@
    "salmonRibbon": "508eab76890a8d5c",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs",
+   "eggs-benedict pour/hollandaise"
+  ]
  },
  "304:4r3c2 Chicken and cheese mushrooms": {
   "hero": "stuffed-vegetable",
@@ -338,7 +365,10 @@
    "chickenTorn": "befbc390f382dbe4",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:4r3c4 Potato, onion, broccoli traybake": {
   "hero": "traybake",
@@ -358,7 +388,10 @@
    "onionSliver": "fc72272217e8b1e",
    "broccoliTip": "830be110f398b974",
    "herb": "3f0422e9d106364d"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:6r2c1 Potato, onion, broccoli traybake": {
   "hero": "traybake",
@@ -378,7 +411,10 @@
    "onionSliver": "fc72272217e8b1e",
    "broccoliTip": "830be110f398b974",
    "herb": "3f0422e9d106364d"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:6r2c2 Chicken, tomato, lemon traybake": {
   "hero": "traybake",
@@ -400,7 +436,10 @@
    "chickenChunk": "473b0745cdab8f87",
    "lemonWheel": "36f87091df78ac9",
    "herb": "3f0422e9d106364d"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:6r2c3 Salmon, pepper, cheese traybake": {
   "hero": "traybake",
@@ -420,7 +459,10 @@
    "salmonFlakes": "526b68383897c7b6",
    "cheeseGrated": "b1a5bb369909cae4",
    "herb": "3f0422e9d106364d"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:6r3c2 Strawberry, blueberry, milk tart": {
   "hero": "fruit-tart",
@@ -643,7 +685,8 @@
    "ramen egg/eggWhite",
    "ramen egg/eggYolk",
    "ramen egg2/eggWhite",
-   "ramen egg2/eggYolk"
+   "ramen egg2/eggYolk",
+   "ramen shell/greens"
   ]
  },
  "304:12r2c2 Broccoli, chicken and bread soup": {
@@ -677,7 +720,10 @@
    "broccoli_leaf": "f2afb210cc2c5af4",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:12r2c3 Cheese, tomato, mushroom pizza": {
   "hero": "pizza",
@@ -767,7 +813,10 @@
    "red": "7b01044d58cf067",
    "pepperStrip": "b13074429b63a54e",
    "herb": "3f0422e9d106364d"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:14r3c3 Blueberry, milk, butter muffin": {
   "hero": "muffin",
@@ -879,7 +928,10 @@
    "onionRing": "4001e008215ba93e",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:18r1c3 Strawberry, peach, milk macarons": {
   "hero": "macarons",
@@ -955,7 +1007,10 @@
    "salmonRibbon": "508eab76890a8d5c",
    "herb": "3f0422e9d106364d",
    "board": "77afc4bd2fbee685"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:20r3c3 Orange and egg macarons": {
   "hero": "macarons",
@@ -1029,7 +1084,10 @@
    "avocadoCube": "eb0a6638620acb28",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:22r2c4 Cheese, spinach, tomato ravioli": {
   "hero": "ravioli",
@@ -1094,7 +1152,10 @@
    "cabbageLeaf": "283f9d245f8255d0",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:22r3c4 Strawberry and milk donut": {
   "hero": "donut",
@@ -1127,7 +1188,8 @@
    "donut shell/donutDough",
    "donut shell/donutGlaze2",
    "donut shell/sprinkle",
-   "ware"
+   "ware",
+   "donut shell/donutGlaze"
   ],
   "freePaint": [
    "strawberryHalf"
@@ -1164,7 +1226,8 @@
    "donut shell/donutDough",
    "donut shell/donutGlaze2",
    "donut shell/sprinkle",
-   "ware"
+   "ware",
+   "donut shell/donutGlaze"
   ],
   "freePaint": [
    "strawberryHalf"
@@ -1226,7 +1289,10 @@
    "appleSlice": "21fdc1c266354a8",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:26r2c1 Strawberry, rice and milk mochi": {
   "hero": "mochi",
@@ -1276,7 +1342,10 @@
    "gravy": "6a9951ab914794e3",
    "cabbageShred": "80e3252b289a239b",
    "herb": "3f0422e9d106364d"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:30r1c2 Strawberry and milk panna cotta": {
   "hero": "panna-cotta",
@@ -1397,7 +1466,10 @@
    "tomato_calyx": "cb0b9f207a2fb7cc",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "herbs"
+  ]
  },
  "304:32r3c1 Strawberry and milk rice pudding": {
   "hero": "rice-pudding",

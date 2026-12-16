@@ -1,4 +1,4 @@
-import { CERAMIC_SKIN, FLESH_SKIN, NO_SKIN, SAUCE_SKIN } from '../../shading/effects/skinTexture';
+import { CERAMIC_SKIN, FLESH_SKIN, NO_SKIN, RIM_SKIN, SAUCE_SKIN } from '../../shading/effects/skinTexture';
 import { roastHex } from '../../shading/roastRamp';
 import type { RoleLook } from './elements';
 
@@ -219,13 +219,27 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   glassRim2: plain('glass', true),
   glint: plain('glass-glint', true),
   // (Set toffee: deep amber-red glass.)
-  toffeeGlass: { family: 'lacquer', skin: { ...SAUCE_SKIN, amount: 0.08 }, glossy: true },
-  toffeeShine: plain('glass-glint', true),
+  toffeeGlass: { family: 'lacquer', skin: { ...SAUCE_SKIN, amount: 0.08 } },
+  // (Its light is a painted shape, a lighter red of its own: no white reflection.)
+  toffeeShine: plain('toffee-light'),
   mochiFill: soft('drink-pink', 0.3),
   specks: plain('crimson'),
   swirlCake: { family: 'drink-pink', skin: { ...FLESH_SKIN, pale: '#fff0f0', green: '#f09aa8', amount: 0.5 } },
   coconutFlake: plain('milk'),
   chia: plain('ink'),
+  // ---- The polish round ----
+  // (Painted glass: each part's own strength is in heroBuild.ts, PAINTED_GLASS.)
+  paintBody: plain('glass-tint'),
+  paintFoot: plain('glass-tint'),
+  paintRim: plain('glass-line'),
+  paintEdge1: { family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.3 } },
+  paintEdge2: { family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.52 } },
+  paintInner: { family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.24 } },
+  paintLight1: plain('glass-light'),
+  paintLight2: plain('glass-light'),
+  paintLight3: plain('glass-light'),
+  fleck: plain('chili-oil'),
+  zest: plain('lemon-flesh'),
 };
 
 /** What the knife shows where it goes through a shell part: bread's crumb, pastry's layers; else its own paint. */
