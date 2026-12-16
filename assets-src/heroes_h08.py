@@ -18,7 +18,6 @@ def pizza(h):
         blister = many(3, lambda i: place(blob(0.34, i + seed, 0.2, rows=4, seg=8, stretch=(1.3, 1, 0.4)), ((R - 0.55) * sin((i - 1) * A * 0.3), (R - 0.55) * cos((i - 1) * A * 0.3) - R / 2, 1.5 + 0.05 * i)))
         return h.part(('pastry', join(tip(dough), tip(rim))), ('pastryDark', tip(blister)), ('red', tip(sauce_)), ('melt', tip(melt_)))
     a, b = slice_of(1), slice_of(4)
-    strings = lambda seed: h.part(('melt', many(4, lambda i: tube([(0.9 * (i - 1.5), 2.0 + i * 0.4, 0.8), (0.9 * (i - 1.5) + 0.1, 0.6, 0.45 + 0.1 * i), (0.8 * (i - 1.5), -1.4 + 0.2 * i, 0.9)], lambda t: 0.1 + 0.16 * abs(2 * t - 1) ** 2, 10, 5))))
     def on(x, y, turn, z=0.95, r=6.4, size=(4.0, 5.2)):
         t = math.radians(turn)
         return Slot('top', (x - r * sin(t), y + r * cos(t), z), (*size, 1.4), turn=turn)
@@ -33,7 +32,7 @@ def pizza(h):
             slots.append(on(x, y, turn))
         return shells, slots
     s, t = round_(3.6)
-    h.variant('v01', s + [On(strings(1), (-2.2 * sin(math.radians(202.5)) , 2.2 * cos(math.radians(202.5)), 0), turn=202.5, group='strings')], t)
+    h.variant('v01', s, t)  # (The polish round: no cheese pull on any pizza.)
     # (The final round: every pizza is this one, round with a slice drawn out, its crust its own.)
     def crusty(seed, fat, rough_, leopard):
         dough = place(slab(sector(R - 0.5, A * 0.97, 28, 0.15), 0.6, 0.2, (0.9, 0.9), 0.9, rings=2), (0, 0.25, 0))
@@ -50,9 +49,8 @@ def pizza(h):
             q = math.radians(turn)
             shells.append(On(one if i % 2 else two, (-d * sin(q), d * cos(q), 0), turn=turn))
         return shells
-    pull = [On(strings(1), (-2.2 * sin(math.radians(202.5)), 2.2 * cos(math.radians(202.5)), 0), turn=202.5, group='strings')]
-    h.variant('v02', other(crusty(2, 1.22, 0.26, 6), crusty(7, 1.16, 0.3, 7)) + pull, t)
-    h.variant('v03', other(crusty(3, 0.66, 0.1, 2), crusty(9, 0.7, 0.12, 3)) + pull, t)
+    h.variant('v02', other(crusty(2, 1.22, 0.26, 6), crusty(7, 1.16, 0.3, 7)), t)
+    h.variant('v03', other(crusty(3, 0.66, 0.1, 2), crusty(9, 0.7, 0.12, 3)), t)
 
 
 run()

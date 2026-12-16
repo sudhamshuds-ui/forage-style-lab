@@ -142,7 +142,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'upper', from: 'tomato avocado onion pepper mushroom steak chicken salmon eggs', again: true, cut: { salmon: 'ribbon', onion: 'mass', mushroom: 'mass', eggs: 'mass', chicken: 'mass', steak: 'mass' } },
     ],
     also: (ids) => has(ids, 'steak chicken salmon eggs mushroom avocado tomato pepper onion cheese'),
-    layers: { order: ['leaf', 'filling', 'cheese', '~mid', 'upper', '~top', '~bars', '~picks'], foot: [9.0, 9.0], square: true, turn: 45, thick: 1.45 },
+    layers: { order: ['leaf', 'filling', 'cheese', '~mid', 'upper', '~top', '~bars'], foot: [9.0, 9.0], square: true, turn: 45, thick: 1.45 },
     looks: TOASTED,
   },
   {
@@ -268,7 +268,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'top', from: 'mushroom pepper onion spinach avocado steak chicken salmon eggs tomato potato broccoli garlic romaine', again: true, max: 3, fill: 'heap', n: 4, scale: 0.72, sink: 0.14, cut: { steak: 'mince', tomato: 'wheel', potato: 'wheel', broccoli: 'crumb', chicken: 'torn', eggs: 'half' } },
     ],
     also: (ids) => has(ids, 'cheese tomato') && ids.length >= 2,
-    when: { melt: 'cheese', strings: 'cheese' },
+    when: { melt: 'cheese' },
   },
   {
     id: 'wrap', group: 8, name: 'wrap', say: 'Rolled tight and cut on the slant, full of {}.', into: 'the flatbread', courses: 'main snack', tables: 288, ware: 'plate', carrier: 'baguette', min: 2, variants: 2, herbs: 5,
@@ -364,9 +364,9 @@ export const HEROES: HeroSpec[] = [
   },
   // ---- H11 ----
   {
-    id: 'ice-lolly', group: 11, name: 'ice lolly', say: 'Frozen on a stick: {}.', into: 'the ice', courses: 'dessert snack', tables: 599, sweet: true, ware: 'slate', tall: true, variants: 4,
+    id: 'ice-lolly', group: 11, name: 'ice lolly', say: 'Frozen on a stick and laid down before it melts: {}.', into: 'the ice', courses: 'dessert snack', tables: 599, sweet: true, ware: 'slate', variants: 4,
     slots: [
-      { name: 'fruit', from: 'fruit', need: true, max: 3, fixed: true, sink: 0, tint: 'lolly', cut: { strawberry: 'half', apple: 'slice', watermelon: 'morsel' } },
+      { name: 'fruit', from: 'fruit', need: true, max: 3, fill: 'tint', tint: 'lolly lollyBit' },
       { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'a band of sweet milk cream' } },
     ],
     when: { lollyCream: 'milk' },
@@ -466,6 +466,8 @@ export const HEROES: HeroSpec[] = [
   },
   {
     id: 'macarons', group: 14, name: 'macarons', say: 'Crisp shells with ruffled feet, filled with cream and coloured with {}.', into: 'the filling', courses: 'dessert snack', tables: 103, sweet: true, ware: 'plate', carrier: 'milk butter eggs', variants: 4,
+    // (Stacked into a tower only for the dish the user called finished: the rest lie flat or lean.)
+    keptOnly: ['v04'],
     slots: [
       { name: 'fruit', from: 'fruit', need: true, max: 3, fill: 'heap', tint: 'macaron' },
     ],
@@ -496,7 +498,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'side', from: 'potato', fill: 'tint', words: { potato: 'golden fries' } },
     ],
     also: (ids) => has(ids, 'chicken steak salmon eggs') && has(ids, 'chicken steak salmon eggs tomato avocado cheese romaine spinach cabbage onion mushroom pepper', 2),
-    layers: { order: ['leaf', 'low', '~mid', 'high', '~top', '~pick'], foot: [9.0, 9.0], square: true, turn: 45, thick: 1.35 },
+    layers: { order: ['leaf', 'low', '~mid', 'high', '~top'], foot: [9.0, 9.0], square: true, turn: 45, thick: 1.35 },
     looks: TOASTED,
     when: { fries: 'potato' },
   },
@@ -719,7 +721,7 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'pie-slice', group: 23, name: 'pie', say: 'A tall slice with {} oozing out, ice cream melting beside it.', into: 'the pastry', courses: 'dessert', tables: 63, sweet: true, ware: 'plate', carrier: 'butter eggs', variants: 4,
     slots: [
-      { name: 'inside', from: 'apple pear peach blueberries strawberry grapes orange', need: true, max: 2, fixed: true, sink: 0, tint: 'fruitFill', cut: { apple: 'chunk', pear: 'chunk', peach: 'chunk', orange: 'chunk' } },
+      { name: 'inside', from: 'apple pear peach blueberries strawberry grapes orange', need: true, max: 2, fill: 'tint', tint: 'fruitFill' },
       { name: 'scoop', from: 'milk', fill: 'tint', words: { milk: 'sweet milk ice cream' } },
     ],
     also: (ids) => has(ids, 'butter eggs milk'),

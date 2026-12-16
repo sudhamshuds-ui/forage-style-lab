@@ -10,6 +10,7 @@ import { pourOver } from '../kit/pourOver';
 import { assetVariants, dishHerb, foodHerb, paintedGlass, foodPieces, heroVariants, type HeroSlotPlace } from '../assets/foodAssets';
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
+import type { FamilyId } from '../../ingredients/families';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
 import { small, BRIGHT, POUR_FORMS, SOLID, TINT, heroById, sidePart, slotPart, type HeroPour, type HeroSlot } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
@@ -34,6 +35,9 @@ const SEEN = new Set(['core', 'fruitFill', 'inner', 'slawMix']);
 /** And these are ices and sugar shells: clear and bright. */
 const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'shake', 'jelly', 'donutGlaze', 'shell', 'mochi', 'mochiFill', 'swirlCake']);
 
+/** Fruit seen through ice, where it must be deeper than the ice's own bright colour. */
+const FROZEN: Record<string, FamilyId> = { strawberry: 'berry-jam', blueberries: 'blueberry', grapes: 'grape', peach: 'orange', orange: 'orange', lemon: 'yellow', lime: 'lime', apple: 'apple-flesh', watermelon: 'melon' };
+
 /** What a shell part is made from when a table ingredient colours it, and where it is not shown. */
 function shellLooks(idea: DishIdea): Map<string, RoleLook> {
   const pick = idea.hero!;
@@ -54,7 +58,7 @@ function shellLooks(idea: DishIdea): Map<string, RoleLook> {
       const ids = pick.fills[slot.name];
       if (!ids?.length) continue;
       const id = ids[role === base ? 0 : (Number(role.slice(base.length)) - 1) % ids.length];
-      const colour = (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
+      const colour = base === 'lollyBit' ? (FROZEN[id] ?? SOLID[id]) : (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
       if (colour) (look.family = colour), (tinted = true);
     }
     out.set(role, { ...look, role });
@@ -888,7 +892,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       // (Nothing hangs: what the model set down by itself comes down by itself, and so does each crumb.)
       // (On a dish the user called finished, only what plainly hung.)
       const least = kept ? 0.35 : undefined;
-      if (!ghosts.length && !painted && (!kept || pick.id === 'donut')) standEach(body[0].pieces, body.filter((l) => l !== body[0] && !apart.has(l)), floor, pick.id, variants!.get(pick.variant) ? pick.variant : 'v01', least);
+      // (Skewers lie on what is threaded on them, not on the plate.)
+      if (!ghosts.length && !painted && pick.id !== 'kebab' && (!kept || pick.id === 'donut')) standEach(body[0].pieces, body.filter((l) => l !== body[0] && !apart.has(l)), floor, pick.id, variants!.get(pick.variant) ? pick.variant : 'v01', least);
       yield;
       // (A bowl's granola is clumps the fruit lies on, not crumbs.)
       if (pick.id !== 'granola-bowl' && pick.id !== 'smoothie-bowl') for (const l of [...body, ...beside]) if (l.pieces.some((p) => p.asset?.startsWith('hero-'))) dropCrumbs(l.pieces, [...body, ...beside].filter((o) => o !== l).flatMap((o) => o.pieces), floor, least, kept ? 'greens' : undefined);

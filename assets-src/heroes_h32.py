@@ -449,8 +449,9 @@ def rosti_egg(h):
     def cake(r, seed):
         s = chance(seed)
         base = lathe([(0, 1.5), (r * 0.6, 1.5), (r * 0.92, 1.35), (r, 0.8), (r * 0.94, 0.2), (r * 0.6, 0), (0, 0)], 18, 44, shape=lambda a: 1 + 0.03 * sin(a * 5 + seed) + 0.02 * sin(a * 11), bump=lambda x, y, z: 0.14 * wob(x * 1.8, y * 1.8, z * 2, seed))
-        shreds = many(64, lambda i: (lambda f, a, t: place(tube([(-0.95, 0, -0.05), (0, 0.1, 0.1), (0.95, 0, -0.05)], 0.15, 4, 5, ends=0.3), (r * f * cos(a), r * f * sin(a), 1.5 if f < 0.9 else 0.9), turn=t))(min(1.0, math.sqrt((i + 0.5) / 56)), i * 2.4, s.uniform(0, 180)))
-        return h.part(('rostiCake', base), ('fries', shreds))
+        shreds = many(64, lambda i: (lambda f, a, t: place(tube([(-0.95, 0, -0.05), (0, 0.1, 0.1), (0.95, 0, -0.05)], 0.15, 4, 5, u=0.62, ends=0.3), (r * f * 0.84 * cos(a), r * f * 0.84 * sin(a), 1.44), turn=t))(min(1.0, math.sqrt((i + 0.5) / 56)), i * 2.4, s.uniform(0, 180)))
+        # (The polish round: the shreds are the cake's own colour, pressed into it; pale threads on it read as something else.)
+        return h.part(('rostiCake', join(base, shreds)))
     big, mid = cake(6.2, 2), cake(5.2, 7)
     e = h.part(*fried_egg(3.7, 3))
     T = lambda x, y, z, w=5.4: [Slot('topping', (x, y, z), (w, w * 0.8, 1.8))]

@@ -66,18 +66,12 @@ def croissant(h):
 
 @hero
 def samosa(h):
-    # A fat little pyramid: three bulging faces, its seam crimped, the pastry blistered.
+    # (The polish round: a plain three-sided pyramid, its faces nearly flat, its edges a little round. No crimped fold.)
     k3 = lambda a: 1 / max(cos(((a + pi / 2) % (TAU / 3)) - pi / 3), 0.5)
-    tri = lambda a: 0.78 * (0.55 * k3(a) + 0.45 * 1.18)
-    prof = [(0, 5.7), (0.32, 5.55), (0.9, 4.95), (1.9, 3.75), (2.95, 2.3), (3.6, 1.0), (3.55, 0.3), (3.0, 0.02), (0, 0)]
-    blister = lambda s: (lambda x, y, z: 0.1 * wob(x * 1.5, y * 1.5, z * 1.5, s) + 0.1 * abs(wob(x * 3.8, y * 3.8, z * 3.8, s + 2)) if z > 0.2 else 0)
-    def seam(a0):
-        pts = []
-        line = soft(prof[:7], 12)
-        for r, z in line[1:]:
-            pts.append((r * tri(a0) * cos(a0) * 1.02, r * tri(a0) * sin(a0) * 1.02, z))
-        return join(*[place(blob(0.34, i, 0.1, rows=4, seg=7, stretch=(0.8, 1.2, 0.8)), p, turn=math.degrees(a0) + 40) for i, p in enumerate(pts[1:-1])])
-    body = lambda s: join(lathe(prof, 34, 54, shape=tri, bump=blister(s)), seam(-pi / 2))
+    tri = lambda a: 0.7 * (0.86 * k3(a) + 0.14 * 1.18)
+    prof = [(0, 5.6), (0.3, 5.42), (0.95, 4.55), (1.95, 3.15), (2.95, 1.75), (3.7, 0.7), (3.72, 0.26), (3.2, 0.02), (0, 0)]
+    blister = lambda s: (lambda x, y, z: 0.05 * wob(x * 1.5, y * 1.5, z * 1.5, s) + 0.06 * abs(wob(x * 3.8, y * 3.8, z * 3.8, s + 2)) if z > 0.2 else 0)
+    body = lambda s: lathe(prof, 34, 60, shape=tri, bump=blister(s))
     a, b = h.part(('pastry', body(1))), h.part(('pastry', body(5)))
     # Broken open at the front: the filling bulging out of it.
     def opened(s):
@@ -322,7 +316,7 @@ def dosa(h):
     spots = lambda u, v, side: 0.62 + 0.38 * wob(u * 9, v * 5, side * 2, 4)
     L, r = 21.0, 2.2
     roll = h.part(('crepe', thick(30, 44, lambda u, v: (lambda a, rr, x: (x + 0.3 * sin(v * 9), rr * cos(a), 0.1 + r + rr * sin(a)))(TAU * 1.22 * v - 1.2, r * (1 - 0.16 * v) * (1 + 0.02 * sin(u * 30)), (u - 0.5) * L), 0.14, spots)),
-                  ('fill', bent(tube([(-L / 2 + 1, 0, 2.15), (0, 0, 2.2), (L / 2 - 0.1, 0, 2.15), (L / 2 + 1.0, -0.2, 1.7)], lambda t: 1.5 + 0.15 * smooth(0.85, 1, t), 30, 16, section=lambda t, a: 1 + 0.1 * wob(t * 24, cos(a) * 3, sin(a) * 3, 3), uv=lambda t, a: 0.7 if t > 0.94 else 0.2), lambda x, y, z: (x, y, max(0.1, z)))))
+                  ('fill', bent(tube([(-L / 2 + 1, 0, 2.15), (0, 0, 2.2), (L / 2 - 2.2, 0, 2.15)], 1.5, 30, 16, section=lambda t, a: 1 + 0.1 * wob(t * 24, cos(a) * 3, sin(a) * 3, 3), uv=lambda t, a: 0.7 if t > 0.94 else 0.2), lambda x, y, z: (x, y, max(0.1, z)))))
     steel = h.part(('steel', lathe([(0, 0), (9, 0), (12.6, 0), (13.0, 0.9), (12.8, 1.05), (12.3, 0.4), (0, 0.35)], seg=64, smoothly=False)))
     leafy = h.part(('greens', slab(rounded([(-11.0, -2.8), (11.0, -2.4), (11.4, 4.8), (-11.2, 5.0)], 1.4, 48), 0.1, 0.04, side=0.7, rings=4, top=lambda x, y: 0.06 * sin(x * 2.2))))
     cups = [h.part(*cup(2.3, 1.7)), h.part(('dish2', vessel(2.3, 1.7, 0.28, 0.3, foot=1.5, round_=0.7, seg=34)), ('chutney', level(1.98, 1.35, 0.5, 30, ripple=0.04)))]

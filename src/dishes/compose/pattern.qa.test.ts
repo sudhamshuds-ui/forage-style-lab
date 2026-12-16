@@ -14,7 +14,7 @@ import { composedDish } from './build';
 import { HERO_LOOKS } from './heroLooks';
 import { Table } from '../kit/place';
 import { boardDishes, buildIdea, cookBoard, loadAssets } from './boards';
-import { contactOf, cover, type Contact } from './contact';
+import { contactOf, cover, looseParts, type Contact } from './contact';
 import { VESSEL, type Laid } from './heroBuild';
 import { HEROES } from './heroList';
 import { assignHero, type HeroSpec } from './heroes';
@@ -421,4 +421,47 @@ describe('pattern: the polish round', () => {
     expect(plain, 'with the flag off, as ever').toBe(false);
     expect(bad, bad.join('\n')).toEqual([]);
   }, 1800000);
+
+  describe('P6: forms and presentation', () => {
+    const shellsOf = (id: string) => [...heroVariants(id)!].map(([v, { shells, slots }]) => ({ v, shells, slots }));
+    it('no pick goes through a sandwich', () => {
+      for (const id of ['sandwich', 'club-sandwich']) for (const { v, shells } of shellsOf(id)) expect(shells.filter((s) => s.role === 'wood' || s.group.startsWith('pick')).map((s) => s.role), `${id} ${v}`).toEqual([]);
+    });
+    it('no cheese pull on a pizza', () => {
+      for (const { v, shells } of shellsOf('pizza')) expect(shells.filter((s) => s.group === 'strings').length, v).toBe(0);
+    });
+    it('a wrap lies down, and so does an ice lolly, with no fruit out of it', () => {
+      for (const { v, shells } of shellsOf('wrap')) for (const s of shells.filter((x) => x.role === 'tortilla')) {
+        const b = box([s]);
+        expect(b.max.y - b.min.y, `wrap ${v}`).toBeLessThan(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.95);
+      }
+      for (const { v, shells, slots } of shellsOf('ice-lolly')) {
+        const b = box(shells);
+        expect(b.max.y - b.min.y, `lolly ${v}`).toBeLessThan(3);
+        expect(slots.filter((s) => s.name === 'fruit'), `lolly ${v}`).toEqual([]);
+      }
+    });
+    it('no macaron lies flat on another, but in the dish that is kept', () => {
+      const hero = HEROES.find((h) => h.id === 'macarons')!;
+      expect(hero.keptOnly).toEqual(['v04']);
+      for (const { v, shells } of shellsOf('macarons')) {
+        if (hero.keptOnly!.includes(v)) continue;
+        for (const s of shells.filter((x) => x.role.startsWith('macaron'))) expect(box([s]).min.y, `${v} ${s.role}`).toBeLessThan(0.4);
+      }
+    });
+    it('no wavy line along the side of a slice', () => {
+      // (A line drawn along a face is one long thin body; bits of fruit set in a layer are each small.)
+      for (const id of ['cake-slice', 'quiche-pie', 'pie-slice', 'lemon-meringue', 'tiramisu', 'lasagne'])
+        for (const { v, shells } of shellsOf(id)) for (const s of shells.filter((x) => /^jam[2-9]$/.test(x.role))) for (const part of looseParts(s.geometry)) {
+          const pos = s.geometry.getAttribute('position');
+          const b = new Box3().setFromPoints(part.map((i) => new Vector3().fromBufferAttribute(pos, i)));
+          expect(b.getSize(new Vector3()).length(), `${id} ${v}`).toBeLessThan(2);
+        }
+    });
+    it('the fruit of a pie stays in it, a dosa keeps its filling, a rosti has no pale threads', () => {
+      for (const { v, slots } of shellsOf('pie-slice')) expect(slots.filter((s) => s.name === 'inside'), v).toEqual([]);
+      for (const { v, shells } of shellsOf('dosa')) expect(box(shells.filter((s) => s.role === 'fill')).max.x, v).toBeLessThan(box(shells.filter((s) => s.role === 'crepe')).max.x - 1);
+      for (const { v, shells } of shellsOf('rosti-egg')) expect(shells.some((s) => s.role === 'fries'), v).toBe(false);
+    });
+  });
 });

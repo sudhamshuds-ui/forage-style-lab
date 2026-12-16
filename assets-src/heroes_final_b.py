@@ -50,11 +50,10 @@ def wrap(h):
     r, L = 2.85, 8.4
     wall, tail, stuff = rolled(r, L, 0.85, 5)
     lying = h.part(('tortilla', join(wall, tail)), ('fill', stuff))
-    # Standing on its end, the slant toward the camera.
-    stand = lambda p: bent(p, lambda x, y, z: (x, r - z, L - 0.15 - y))
-    up = h.part(('tortilla', stand(join(wall, tail))), ('fill', stand(stuff)))
-    h.variant('v01', [On(up, (-3.2, 0.6, 0), turn=8), On(up, (3.2, -0.2, 0), turn=-10)])
-    h.variant('v02', [On(up, (4.0, 1.2, 0), turn=-12), On(lying, (-3.0, -2.6, 0), turn=24)])
+    # (The polish round: a wrap never stands on its end. Two halves side by side, or one leaning on the other.)
+    h.variant('v01', [On(lying, (-2.6, -3.0, 0), turn=46), On(lying, (2.8, -3.2, 0), turn=-40)])
+    # The second lies across the first's far end, its cut raised a little toward the eye.
+    h.variant('v02', [On(lying, (-4.0, 1.2, 0), turn=62), On(lying, (1.6, -3.6, 0.0), turn=-22)])
 
 
 @hero

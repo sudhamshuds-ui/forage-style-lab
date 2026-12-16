@@ -49,4 +49,5 @@ export const KEPT_DISHES: ReadonlySet<string> = new Set([
   'waffle: butter milk strawberry',
 ]);
 
-export const isKept = (idea: DishIdea): boolean => !!idea.hero && KEPT_DISHES.has(`${idea.hero.id}: ${[...(idea.table ?? [])].sort().join(' ')}`);
+export const isKeptTable = (hero: string, table: string[]): boolean => KEPT_DISHES.has(`${hero}: ${[...table].sort().join(' ')}`);
+export const isKept = (idea: DishIdea): boolean => !!idea.hero && isKeptTable(idea.hero.id, idea.table ?? []);

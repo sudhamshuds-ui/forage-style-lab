@@ -292,26 +292,26 @@ def pie_slice(h):
     lat = h.part(('pastry', lattice()))
     r = chance(3)
     bits = []
-    while len(bits) < 60:
+    while len(bits) < 52:
         x, y = r.uniform(-4.8, 4.8), r.uniform(-5.4, 5.6)
         if inside((x, y), wedge(R - 1.0)):
             bits.append(place(blob(r.uniform(0.35, 0.62), len(bits), 0.35, rows=4, seg=6), (x, y, r.uniform(4.6, 5.0) + 0.9 * smooth(-5.5, 2, y))))
     crumble = h.part(('crumbs', join(*bits, place(slab(wedge(R - 0.9), 0.5, 0.2, (0.8, 0.9), 0.9, rings=5, top=lid, bottom=lid), (0, 0, 4.2)))))
     half = A / 2
-    cut = [Slot('inside', (d * sin(half) - 0.15, -(R / 2) + d * cos(half) - 0.02, z), (2.4, 2.4, 0.9), turn=90 - math.degrees(half), tip=90) for d, z in ((4.2, 2.2), (6.4, 2.6), (8.6, 2.6))]
+    # (The polish round: the fruit is in the filling, swelling its cut face a little, never out of it.)
+    c_ = chance(7)
+    lump = lambda i: (lambda s_, d, z: place(blob(c_.uniform(0.5, 0.75), i, 0.08, rows=5, seg=8, stretch=(0.5, 1, 1)), ((d * sin(half) - 0.42) * s_, -(R / 2) + d * cos(half), z), turn=-s_ * math.degrees(half)))(1 if i % 2 else -1, c_.uniform(2.6, R - 1.9), c_.uniform(1.3, 3.4))
+    berries = h.part(('fruitFill2', many(16, lump)))
     ball = h.part(('scoop', scoop(2.5, 3)), ('cream', slab(oval(3.2, 2.7, 36, rough=0.14, seed=3), 0.24, 0.11, side=0.6, rings=3)))
     turned = lambda part, x, y: On(part, (x, y, 0), turn=58)
-    h.variant('v01', [On(low), On(ooze), On(lat), turned(ball, 4.6, -3.4)], cut, turn=-58)
-    h.variant('v02', [On(low), On(ooze), On(crumble), turned(ball, 4.6, -3.4)], cut, turn=-58)
-    both_ = lambda x, y, t, lidp: [On(p, (x, y, 0), turn=t) for p in (low, ooze, lidp)]
-    def cutat(x, y, t):
-        m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(t), 4, 'Z')
-        return [Slot('inside', tuple(m @ Vector(s.at)), s.size, turn=s.turn + t, tip=90) for s in cut]
-    h.variant('v03', both_(-4.4, 3.0, -58, slits) + both_(3.2, -2.4, -66, lat) + [On(ball, (-5.8, -4.2, 0))], cutat(-4.4, 3.0, -58) + cutat(3.2, -2.4, -66))
+    h.variant('v01', [On(low), On(ooze), On(berries), On(lat), turned(ball, 4.6, -3.4)], turn=-58)
+    h.variant('v02', [On(low), On(ooze), On(berries), On(crumble), turned(ball, 4.6, -3.4)], turn=-58)
+    both_ = lambda x, y, t, lidp: [On(p, (x, y, 0), turn=t) for p in (low, ooze, berries, lidp)]
+    h.variant('v03', both_(-4.4, 3.0, -58, slits) + both_(3.2, -2.4, -66, lat) + [On(ball, (-5.8, -4.2, 0))])
     ring = fluted(34, 0.02)
     whole = h.part(('pastry', join(lathe([(0, 0), (5, 0), (8.6, 0), (9.4, 2.4), (10.4, 4.2), (10.2, 4.8), (9.4, 4.7), (8.8, 4.2), (0, 4.0)], 26, 130, shape=ring, smoothly=False))), ('fruitFill', lathe([(0, 5.4), (4, 5.2), (7, 4.8), (8.9, 4.3), (8.6, 3.8), (0, 3.8)], 14, 40)))
     strips = [tube([(x, y, 5.35 + 0.3 * (1 - (math.hypot(x, y) / 9) ** 2) + dz) for x, y in pts], 0.62, 10, 8, flat=0.42, ends=0.3) for dz, flip in ((0, False), (0.22, True)) for i in range(-3, 4) for pts in [[((i * 2.5, t) if flip else (t, i * 2.5)) for t in np.linspace(-1, 1, 7) * math.sqrt(max(0.1, 8.9 ** 2 - (i * 2.5) ** 2))]]]
-    h.variant('v04', [On(whole), On(h.part(('pastry', join(*strips))), turn=45), On(ball, (0.6, -0.8, 5.5), scale=0.9)], [Slot('inside', (x, y, 5.2), (2.2, 2.2, 1.2)) for x, y in ((-5.4, -1.4), (4.6, -4.0), (-1.4, -5.4), (4.4, 3.6))])
+    h.variant('v04', [On(whole), On(h.part(('pastry', join(*strips))), turn=45), On(ball, (0.6, -0.8, 5.5), scale=0.9)])
 
 
 @hero

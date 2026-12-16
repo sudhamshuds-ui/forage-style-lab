@@ -179,7 +179,8 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   fish: { family: 'salmon', skin: { ...FLESH_SKIN, pale: '#ffb48a', green: roastHex(0.3), seared: 0.95 } },
   // (The salmon burger: the beef patty's form in salmon's own colour, flaking, its fat in pale lines.)
   salmonPatty: { family: 'salmon', skin: { ...FLESH_SKIN, pale: '#ffa878', green: '#f2703e', seared: 0.3 } },
-  salmonLines: plain('cooked-salmon'),
+  // (The fat between its flakes: a shade off the flesh, so it reads as salmon and never as lines drawn on it.)
+  salmonLines: { family: 'salmon', skin: { ...FLESH_SKIN, pale: '#ffae82', green: '#f98a58' } },
   // Grains, noodles, greens.
   risotto: { family: 'soup-potato', skin: { kind: 'rice', size_mm: 5, amount: 0.75 }, glossy: true },
   carrot: plain('orange'),
@@ -239,6 +240,7 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   paintLight2: plain('glass-light'),
   paintLight3: plain('glass-light'),
   fleck: plain('chili-oil'),
+  lollyBit: { family: 'berry-sauce', skin: { ...SAUCE_SKIN, amount: 0.3 } },
   zest: plain('lemon-flesh'),
 };
 

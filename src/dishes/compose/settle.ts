@@ -225,7 +225,8 @@ export function standEach(shell: FormPiece[], rest: Laid[], floor: (x: number, z
   groups.forEach((g, n) => {
     if (falls[n]) for (const { n: part, points } of g.parts) lower(shell[part].geometry, falls[n], points);
   });
-  for (const [g, by, points] of carried) if (by) lower(g, by, points);
+  // (A crumb of filling low on a cut face goes no lower than the ware.)
+  for (const [g, by, points] of carried) if (by) lower(g, points ? by : Math.min(by, Math.max(0, lowest({ what: '', pieces: [{ role: '', geometry: g }] }, floor))), points);
 }
 
 /** Every height in each cell, to ask what is under a given one. */
@@ -274,11 +275,21 @@ export function dropCrumbs(shell: FormPiece[], rest: FormPiece[], floor: (x: num
     if (!sticky.has(g) || !levels.touches(g, points)) {
       const under = levels.under(y + 0.05);
       const gap = over(g, { height: (x, z) => Math.max(under.height(x, z), ground.height(x, z)) }, points);
-      if (gap > least && gap < 8) lower(g, gap + 0.02, points);
+      if (gap > least && gap < 8) lower(g, gap, points);
     }
     const pos = g.getAttribute('position');
     for (const i of points) ground.raise(pos.getX(i), pos.getZ(i), pos.getY(i));
   }
+}
+
+/** How far a thing is over the ware itself (cm): it may never go through it. */
+function lowest(l: Laid, floor: (x: number, z: number) => number): number {
+  let low = Infinity;
+  for (const { geometry } of l.pieces) {
+    const pos = geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) low = Math.min(low, pos.getY(i) - floor(pos.getX(i), pos.getZ(i)));
+  }
+  return low;
 }
 
 /** Last, any ingredient left in the air (what it lay on has come down) comes down too. */
@@ -311,9 +322,9 @@ export function restLoose(all: Laid[], floor: (x: number, z: number) => number):
       gaps.sort((a, b) => a - b);
       // (One point beside a cliff reads its top, as if it lay on it: the lowest fiftieth says what it lies on.)
       const most = gaps[Math.floor(gaps.length * 0.02)] ?? 0;
-      const gap = gaps[0] > 0.1 ? gaps[0] : most > 0.22 ? most - 0.1 : 0;
+      const gap = gaps[0] > 0.1 ? gaps[0] : most > 0.22 ? Math.min(most - 0.1, gaps[0] + 0.2, lowest(all[n], floor)) : 0;
       if (gap <= 0.1 || gap > 5) continue;
-      for (const { geometry } of all[n].pieces) lower(geometry, gap + 0.03);
+      for (const { geometry } of all[n].pieces) lower(geometry, gap);
       moved = true;
     }
     if (!moved) return;

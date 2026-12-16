@@ -5,6 +5,7 @@ import { HERO_IDS, type HeroId, type HeroLayoutId, type LayoutId } from './layou
 import type { RoleLook } from './elements';
 import { bitForm, type MassShape } from './fillings';
 import { HEROES } from './heroList';
+import { isKeptTable } from './kept';
 
 /**
  * The hero dishes (docs/forage-specs/blender-asset-list.md, section 0): whole, recognisable dishes
@@ -123,6 +124,8 @@ export interface HeroSpec {
   /** Variants cut through the middle and opened to the camera, the layers showing. */
   cut?: string[];
   variants: number;
+  /** Variants only the dishes the user called finished are made in (kept.ts). */
+  keptOnly?: string[];
   /** Variants kept for a table with these slots or ids filled (a cheesecake for cheese); '' is every other table. */
   only?: Record<string, string[]>;
   /** Its name and sentence when one of these slots or ids is there (cheese makes the cake a cheesecake). */
@@ -349,7 +352,8 @@ export function pickHero(id: HeroId, ids: string[], course: string, taste: strin
   const given = assignHero(hero, ids)!;
   const there = (what: string) => what.split(' ').some((w) => !!given.fills[w]?.length || ids.includes(w));
   const kept = hero.only && (Object.entries(hero.only).find(([what]) => what && there(what))?.[1] ?? hero.only['']);
-  const list = kept ?? Array.from({ length: hero.variants }, (_, i) => `v${String(i + 1).padStart(2, '0')}`);
+  const all = kept ?? Array.from({ length: hero.variants }, (_, i) => `v${String(i + 1).padStart(2, '0')}`);
+  const list = hero.keptOnly && !isKeptTable(id, ids) ? all.filter((v) => !hero.keptOnly!.includes(v)) : all;
   const asked = forcedVariant();
   const variant = asked && list.includes(asked) ? asked : list[hash(`${[...ids].sort().join(',')}|${course}|${taste}|${id}`) % list.length];
   return { id, variant, ...given };

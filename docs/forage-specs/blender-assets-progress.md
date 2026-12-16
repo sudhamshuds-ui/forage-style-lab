@@ -110,6 +110,8 @@ Where things are:
 - Glass (P4): `glass-paint` (Blender), three prototypes on the tall sundae only, shown with `&glass=A`, `B` or `C`. NOT rolled out: the user picks.
 - Gloss (P5): one switch on a dish, `noShine`, on for every dish made with the assets (the shader's `uNoShine`). Glass lost its two white stripes (`glint`), toffee has a painted light shape.
 
+- Forms (P6): no picks, no cheese pull, wraps and lollies lie down, level cheesecake layers, plain samosas. `keptOnly` on a hero keeps a variant for the finished dish only (the macaron tower).
+
 ## Render links
 
 For the local dev server. On the published preview the host drops everything after `?`, and `#key=value` too: there, add `#heroes` to the page's link to turn the heroes on, or `#hero-<id>` (`#hero-burger`) to open that hero's link below. Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.

@@ -309,14 +309,15 @@ def cake_slice(h):
     # Baked cheesecake: a rough crumb base, the fruit rippled through its upper half, a glaze over the edge.
     base = place(bent(slab(wedge(R - 0.4), 1.0, 0.2, (0.5, 0.6), 0.75, top=lambda x, y: 0.1 * wob(x * 3, y * 3, 0, 1), rings=3), lambda x, y, z: (x + 0.05 * wob(y * 5, z * 5, x, 2), y, z)), (0, 0, 0))
     crust = thick(6, 16, lambda u, v: (lambda a: ((R - 0.62) * sin(a), (R - 0.62) * cos(a) - R / 2, 0.05 + (2.6 + 0.16 * wob(v * 6, 0, 0, 3)) * u))((v - 0.5) * A * 0.97), 0.7, (0.8, 0.8))
-    wave = lambda x, y: 0.26 * sin(y * 1.1 + 0.6) + 0.14 * sin(y * 2.3 + x)
+    # (The polish round: level layers, no line drawn along the cut; bits of the fruit set in its own layer.)
+    wave = lambda x, y: 0.03 * wob(x * 1.5, y * 1.5, 0, 2)
     lower = slab(wedge(R - 0.45), 2.1, 0.2, (0.45, 0.55), 0.18, rings=4, top=wave)
     upper = slab(wedge(R - 0.46), 1.9, 0.3, (0.4, 0.5), 0.45, rings=4, bottom=wave)
-    ripple = join(*[tube([(s * (d * sin(A / 2) + 0.03), -(R - 0.45) / 2 + d * cos(A / 2), zz + 0.22 * sin(d * 1.5 + p)) for d in np.linspace(1.2, R - 1.3, 14)], lambda t: 0.07 + 0.11 * abs(sin(t * 7 + p)), 22, 5, flat=1.2) for s in (1, -1) for zz, p in ((2.2, 0.0), (4.1, 2.0))])
+    ripple = join(along(22, 7, 3.5, 0.2, 0.0), along(20, 12, 4.3, 0.17, 0.0))
     cheesecake_ = h.part(('cheesecake', place(lower, (0, 0, 0.9))), ('swirlCake', place(upper, (0, 0, 2.95))), ('jam2', ripple), ('biscuit', join(base, crust, along(14, 4, 0.5, 0.24))))
     h.variant('v02', [On(cheesecake_), On(ros, (0, 3.9, 5.0)), On(ros, (-1.6, 4.6, 5.0), scale=0.78), On(ros, (1.6, 4.6, 5.0), scale=0.78)], [P(0, 0.0, 5.0, 4), Slot('fruit', (0, 0.4, 5), (3.6, 6.2, 1))], turn=-62)
     sunk_ = lambda x, y: -0.5 * smooth(5.5, -5, y) + 0.1 * wob(x, y, 0, 4)
-    basque = h.part(('cheesecake', slab(wedge(R - 0.6), 2.6, 0.2, (0.45, 0.4), 0.15, rings=5, top=wave)), ('swirlCake', place(slab(wedge(R - 0.6), 2.7, 0.3, (0.45, 0.4), 0.5, rings=6, top=sunk_, bottom=wave), (0, 0, 2.55))), ('jam2', ripple),
+    basque = h.part(('cheesecake', slab(wedge(R - 0.6), 2.6, 0.2, (0.45, 0.4), 0.15, rings=5, top=wave)), ('swirlCake', place(slab(wedge(R - 0.6), 2.7, 0.3, (0.45, 0.4), 0.5, rings=6, top=sunk_, bottom=wave), (0, 0, 2.55))), ('jam2', join(along(22, 7, 3.3, 0.2, -0.02), along(20, 12, 4.1, 0.17, -0.02))),
                     ('burnt', join(place(slab([(x * 1.015, y * 1.015) for x, y in wedge(R - 0.5)], 0.34, 0.16, (0.4, 0.8), 1, rings=7, top=sunk_), (0, 0, 5.1)), thick(8, 16, lambda u, v: (lambda a, w: ((R - 0.5 + w) * sin(a), (R - 0.5 + w) * cos(a) - R / 2, 0.04 + 5.3 * u))((v - 0.5) * A, 0.1 * wob(v * 7, u * 3, 0, 6)), 0.36, (1, 0.9)))))
     h.variant('v03', [On(basque)], [P(-3.4, -3.4, 0, 3), Slot('fruit', (0, 1.4, 5.2), (3.4, 5.4, 1))], turn=-62)
 

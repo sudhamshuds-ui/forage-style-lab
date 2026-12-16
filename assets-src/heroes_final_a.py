@@ -89,8 +89,8 @@ def sandwich(h):
     slice_ = h.part(*bread(turned, 1.25, toasted=0.3))
     h.variant('v01', [On(slice_), On(slice_, (0, 0, 8), group='top')])
     h.variant('v02', [On(slice_, scale=(1, 1, 1.15)), On(slice_, (0, 0, 8), turn=180, scale=(1, 1, 1.15), group='top')])
-    stick = h.part(('wood', join(*[tube([(x, y, -6.4), (x, y, 1.4)], 0.11, 6, 6, smoothly=False) for x, y in ((0, 2.5), (0, -2.5))])))
-    h.variant('v03', [On(slice_), On(slice_, (0, 0, 6), group='mid'), On(slice_, (0, 0, 10), group='top'), On(stick, (0, 0, 14), group='picks')])
+    # (The polish round: no picks through a sandwich.)
+    h.variant('v03', [On(slice_), On(slice_, (0, 0, 6), group='mid'), On(slice_, (0, 0, 10), group='top')])
     half = lambda top: lathe([(0, 2.3), (1.8, 2.15), (2.9, 1.2), (3.05, 0.3), (2.6, 0), (0, 0)] if top else [(0, 1.5), (2.5, 1.5), (3.0, 1.2), (2.9, 0.5), (1.9, 0), (0, 0)], 20, 44, shape=lambda a: 1 / (abs(cos(a)) ** 3 + abs(sin(a) / 2.9) ** 3) ** (1 / 3), bump=(lambda x, y, z: 0.22 * max(0, sin(y * 1.25 + x * 0.5)) ** 3 * smooth(0.9, 2, z)) if top else None)
     crumb = slab(oval(2.75, 8.2, 44, 3), 0.24, 0.1, (0.25, 0.55), 0.7, rings=3, top=lambda x, y: 0.05 * wob(x * 2, y * 2, 0, 3))
     low = h.part(('loaf', half(False)), ('breadCut', place(crumb, (0, 0, 1.36))))
@@ -101,9 +101,8 @@ def sandwich(h):
 @hero
 def club_sandwich(h):
     slice_ = h.part(*bread(diamond(), 1.1, toasted=0.35))
-    pick = h.part(('wood', join(*[tube([(0, y, -7.2), (0, y, 1.6)], 0.1, 6, 6, smoothly=False) for y in (2.6, -2.6)])), ('greens', join(*[place(blob(0.46, 2, 0.05, rows=6, seg=10, stretch=(1, 1, 1.15)), (0, y, 1.5)) for y in (2.6, -2.6)])))
     pile = h.part(('fries', fries_pile(3.6, 6.2, 5, 5)))
-    three = [On(slice_), On(slice_, (0, 0, 6), group='mid'), On(slice_, (0, 0, 12), group='top'), On(pick, (0, 0, 16), group='pick')]
+    three = [On(slice_), On(slice_, (0, 0, 6), group='mid'), On(slice_, (0, 0, 12), group='top')]
     h.variant('v01', three + [On(pile, (12, 0, 0), group='side')])
     small_ = [On(s.part, s.at, scale=0.86, group=s.group) for s in three]
     h.variant('v02', small_ + [On(pile, (12, 0, 0), group='side')], [Slot('stack', (0, 0, 1), (8.2, 8.2, 1), turn=45)])

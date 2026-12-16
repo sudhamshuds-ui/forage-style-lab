@@ -8,34 +8,50 @@ from hero_kit import *
 
 @hero
 def ice_lolly(h):
+    """(The polish round: lying flat on the dish, the fruit in it seen through the ice as colour, never sticking out.)"""
     shape_ = rounded([(-2.2, 0), (2.2, 0), (2.15, 8.6), (-2.15, 8.6)], [0.5, 0.5, 2.1, 2.1], 56)
+    T = 1.9
     grooves = lambda x, y: -0.16 * math.exp(-((abs(x) - 0.75) / 0.16) ** 2) * smooth(0.5, 1.6, y) * smooth(7.6, 6.4, y) + 0.04 * wob(x * 2, y * 2, 0, 3)
-    body = place(slab(shape_, 1.9, 0.55, (0.4, 0.5), 0.8, rings=9, top=grooves), (0, 0.95, 2.6), tip=90)
-    band = place(slab([(x * 1.012, 2.6 + (y - 2.6) * 1.0) for x, y in rounded([(-2.2, 0), (2.2, 0), (2.2, 3.2), (-2.2, 2.6)], [0.5, 0.5, 0.1, 0.1], 44)], 1.96, 0.5, (0.4, 0.5), 0.8, rings=4), (0, 0.98, 2.55), tip=90)
-    stick = place(slab(rounded([(-0.5, -3.4), (0.5, -3.4), (0.5, 2), (-0.5, 2)], 0.45, 28), 0.3, 0.1, side=0.8, rings=2), (0, 0.15, 2.6), tip=90)
-    drip_ = tube([(0.9, -1.02, 3.6), (0.95, -1.12, 2.8), (0.95, -1.0, 2.2)], lambda t: 0.16 + 0.16 * t, 10, 8)
-    def make(i):
+    def bite(x, y):
+        d = math.hypot(x - 2.0, y - 8.2)
+        return (x, y) if d > 2.1 else (x - (2.1 - d) * 0.9, y - (2.1 - d) * 0.75)
+    band = slab([(x * 1.012, y) for x, y in rounded([(-2.2, 0), (2.2, 0), (2.2, 3.2), (-2.2, 2.6)], [0.5, 0.5, 0.1, 0.1], 44)], T + 0.06, 0.5, (0.4, 0.5), 0.8, rings=4)
+    stick = place(slab(rounded([(-0.5, -3.4), (0.5, -3.4), (0.5, 2), (-0.5, 2)], 0.45, 28), 0.3, 0.1, side=0.8, rings=2), (0, 0, 0.78))
+    def within(seed, low=3.4):
+        """Fruit under the surface: soft, flush shapes of its deeper colour, a few small bits between them, some at the side."""
+        c = chance(seed)
+        out, spots = [], []
+        for size, n in ((0.62, 7), (0.28, 11)):
+            tries = 0
+            while n and tries < 400:
+                tries += 1
+                x, y = c.uniform(-1.75, 1.75), c.uniform(low, 8.1)
+                k = size * c.uniform(0.75, 1.25)
+                if math.hypot(x, max(0, y - 6.4)) > 1.95 - k * 0.6 or any(math.hypot(x - a, y - b) < k + e + 0.12 for a, b, e in spots):
+                    continue
+                spots.append((x, y, k))
+                out.append(place(slab(oval(k, k * c.uniform(0.7, 1.0), 10, rough=0.14, seed=tries), 0.14, 0.06, (0.4, 0.5), 0.6, rings=1), (x, y, T - 0.1 + grooves(x, y)), turn=c.uniform(0, 180)))
+                n -= 1
+        for s in (1, -1):
+            for i in range(4):
+                out.append(place(slab(oval(c.uniform(0.24, 0.42), c.uniform(0.2, 0.34), 9, rough=0.14, seed=i), 0.12, 0.05, (0.4, 0.5), 0.6, rings=1), (s * 2.13, low + 0.4 + i * 1.0, 0.95 + c.uniform(-0.25, 0.25)), tip=90, turn=90 * s))
+        return join(*out)
+    def make(i, bitten=False):
         s = '' if i == 1 else str(i)
-        return h.part((f'lolly{s}', join(body, drip_)), ('lollyCream', band), ('wood', stick))
-    one, two = make(1), make(2)
-    def bite():
-        pts = []
-        for x, y in shape_:
-            d = math.hypot(x - 2.0, y - 8.2)
-            pts.append((x, y) if d > 2.1 else (2.0 + (x - 2.0) / max(d, 0.01) * -0.0 + (-2.05 * 0.72 if y > 8 else -1.9) * (1 - 0.0) if False else x - (2.1 - d) * 0.9, y - (2.1 - d) * 0.75))
-        return pts
-    bitten = h.part(('lolly', join(place(slab(bite(), 1.9, 0.5, (0.4, 0.5), 0.8, rings=9, top=grooves), (0, 0.95, 2.6), tip=90), drip_)), ('lollyCream', band), ('wood', stick))
-    block = lambda w: h.part(('wood', slab(rounded([(-w, -1.7), (w, -1.7), (w, 1.7), (-w, 1.7)], 0.6, 44), 1.9, 0.3, (0.6, 0.8), 0.9, rings=3)))
-    def face(x, y, turn=0, z=0.0, tip=0, k=1.0):
-        m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(tip), 4, 'X')
-        return [Slot('fruit', tuple(m @ Vector((u, -0.72, v))), (1.9, 1.9, 0.7), turn=turn, tip=tip + 90) for u, v in ((-0.75, 5.0), (0.8, 6.6), (-0.6, 8.6), (0.7, 9.4), (0.75, 4.0))]
-    h.variant('v01', [On(block(3.2)), On(one, (0, 0, 1.0), turn=-8)], face(0, 0, -8, 1.0))
-    h.variant('v02', [On(block(8.0))] + [On(p, (x, 0, 1.0), turn=t) for p, x, t in ((one, -5.2, 6), (two, 0, -4), (one, 5.2, 5))], [s for x, t in ((-5.2, 6), (0, -4), (5.2, 5)) for s in face(x, 0, t, 1.0)])
-    h.variant('v03', [On(block(5.4)), On(bitten, (-2.7, 0, 1.0), turn=6), On(two, (2.7, 0, 1.0), turn=-6)], [s for s in face(-2.7, 0, 6, 1.0) if s.at[2] < 9.4] + face(2.7, 0, -6, 1.0))
-    # Three laid out in a fan, propped on each other a little.
-    tilt = -62
-    sp = [(-4.8, 4.0, 18, 1.4), (0.2, 3.2, -2, 1.9), (5.0, 4.0, -22, 1.4)]
-    h.variant('v04', [On(p, (x, y - 5.4, z), turn=t, tip=tilt) for p, (x, y, t, z) in zip((one, two, one), sp)], [s for x, y, t, z in sp for s in face(x, y - 5.4, t, z, tilt)])
+        out = [bite(x, y) for x, y in shape_] if bitten else shape_
+        return h.part((f'lolly{s}', slab(out, T, 0.55, (0.4, 0.5), 0.8, rings=9, top=grooves)), (f'lollyBit{s}', within(i * 5 + 2)), ('lollyCream', band), ('wood', stick))
+    one, two, bitten = make(1), make(2), make(1, True)
+    # (A thin melt under each, where it has begun to go.)
+    melt_ = lambda s: h.part((f'lolly{s}', slab(oval(2.9, 3.6, 36, rough=0.16, seed=3), 0.16, 0.07, side=0.6, rings=2)))
+    m1, m2 = melt_(''), melt_('2')
+    def lie(p, m, x, y, turn, k=1.0):
+        t = math.radians(turn)
+        at = lambda d: (x - d * sin(t), y + d * cos(t), 0)
+        return [On(p, (*at(-4.3 * k)[:2], 0.1), turn=turn, scale=k), On(m, (*at(0.6 * k)[:2], 0), turn=turn, scale=(k, k, 1))]
+    h.variant('v01', lie(one, m1, 0, 0, 58, 1.2))
+    h.variant('v02', lie(one, m1, -0.4, 5.0, 82) + lie(two, m2, 0.5, 0, 88) + lie(one, m1, -0.3, -5.0, 95))
+    h.variant('v03', lie(bitten, m1, -0.4, 2.8, 70) + lie(two, m2, 0.6, -2.8, 78))
+    h.variant('v04', lie(one, m1, -0.6, 5.0, 66) + lie(two, m2, 0, 0, 88) + lie(one, m1, -0.6, -5.0, 110))
 
 
 @hero

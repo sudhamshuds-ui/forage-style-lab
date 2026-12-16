@@ -780,7 +780,10 @@
    "tomatoWheel": "5c5e8459633424c1",
    "herb": "3f0422e9d106364d",
    "board": "77afc4bd2fbee685"
-  }
+  },
+  "free": [
+   "pizza strings/melt"
+  ]
  },
  "304:14r2c3 Egg, tomato and pepper shakshuka": {
   "hero": "shakshuka",
@@ -956,7 +959,16 @@
    "strawberryHalf": "39dfb3c0b2c9968e",
    "peachWedge": "4151503ea207eedc",
    "plate": "7014a25284808df6"
-  }
+  },
+  "free": [
+   "macarons shell/cream",
+   "macarons shell/macaron",
+   "macarons shell/macaron2",
+   "macarons shell/macaron3",
+   "peach",
+   "strawberry",
+   "ware"
+  ]
  },
  "304:18r2c4 Cheese and strawberry tiramisu": {
   "hero": "tiramisu",

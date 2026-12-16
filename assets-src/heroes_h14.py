@@ -42,10 +42,18 @@ def macarons(h):
     H = 2.26
     edge = lambda p, x, y, turn, lean=78: On(p, (x, y, 2.05), turn=turn, tip=lean)
     beside = lambda x, y: [Slot('fruit', (x, y, 0), (4.6, 4.2, 1.8))]
-    h.variant('v01', [On(m[i % 3], (0.12 * sin(i * 2), 0.1 * cos(i * 2), i * H), turn=i * 40) for i in range(4)] + [edge(m[1], 4.6, -1.0, 24), On(m[0], (-4.6, -1.0, 0)), On(m[2], (-1.4, -4.4, 0))], beside(3.6, -4.4))
+    # (The polish round: none on top of another. Each lies flat, or leans on the edge of one that does.)
+    R, lean_ = 2.22, 40
+    def pair(flat_, tipped, x, y, turn):
+        c_, s_ = cos(math.radians(lean_)), sin(math.radians(lean_))
+        d = -(R + H / math.tan(math.radians(lean_))) + R * c_ - 0.1
+        q = math.radians(turn)
+        return [On(flat_, (x, y, 0), turn=turn * 3), On(tipped, (x - d * sin(q), y + d * cos(q), R * s_ - 0.5), turn=turn, tip=lean_)]
+    was = [On(m[i % 3], (0.12 * sin(i * 2), 0.1 * cos(i * 2), i * H), turn=i * 40) for i in range(4)] + [edge(m[1], 4.6, -1.0, 24), On(m[0], (-4.6, -1.0, 0)), On(m[2], (-1.4, -4.4, 0))]
+    h.variant('v01', pair(m[0], m[1], 0.2, 2.4, 0) + pair(m[2], m[0], -5.0, 1.2, -22) + pair(m[0], m[2], 5.2, 2.6, 18) + [On(m[0], (-1.8, -5.0, 0))], beside(3.6, -4.4), like=was)
     h.variant('v02', [On(m[i % 3], (-5.6 + i * 1.9, 1.4 - 0.3 * i, 2.05), turn=90 + 6, tip=72) for i in range(6)], beside(0, -4.2))
     half = h.part(('macaron2', join(dome(), feet(5))), ('cream', place(slab(oval(1.86, count=36), 0.5, 0.24, side=0.6, rings=2), (0, 0, -0.3))))
-    h.variant('v03', [On(m[0], (-4.4, 1.2, 0)), On(m[1], (0, 2.2, 0)), On(m[0], (-2.2, 1.6, H)), On(half, (3.8, -1.4, 1.02), tip=180), On(m[2], (4.8, 2.0, 0))], beside(-0.8, -3.6))
+    h.variant('v03', [On(m[0], (-4.4, 1.2, 0)), On(m[1], (0, 2.2, 0)), *pair(m[2], m[0], -0.9, -2.0, -12)[1:], On(half, (3.8, -1.4, 1.02), tip=180), On(m[2], (4.8, 2.0, 0))], beside(-0.8, -3.6))
     tower = []
     for k, (n, r) in enumerate(((7, 4.6), (5, 3.2), (3, 1.7), (1, 0))):
         tower += [On(m[(i + k) % 3], (r * cos(TAU * i / n + k * 0.4), r * sin(TAU * i / n + k * 0.4), k * H)) for i in range(n)]
