@@ -9,7 +9,8 @@ import { Box3, Vector3 } from 'three';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seedFromId, seededRandom } from '../../ingredients/forms/kit/random';
 import { FAMILIES } from '../../ingredients/families';
-import { heroVariants, setFoodAssets, setForcedHero, setGlass } from '../assets/foodAssets';
+import { CRYSTAL, CRYSTAL_LOOKS } from '../kit/crystal';
+import { heroVariants, setFoodAssets, setForcedHero } from '../assets/foodAssets';
 import { composedDish } from './build';
 import { HERO_LOOKS } from './heroLooks';
 import { Table } from '../kit/place';
@@ -386,27 +387,57 @@ describe('pattern: the polish round', () => {
     expect(open, open.join('\n')).toEqual([]);
   }, 1800000);
 
-  it('P4: painted glass: never white, nor a white stripe or ring; only shown when asked for', () => {
+  it('P4: painted glass, crystal white on every glass: never pure white, no white stripe or ring, only with the assets on', () => {
     const light = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       return 116 * Math.cbrt(y) - 16;
     };
-    for (const role of Object.keys(HERO_LOOKS).filter((r) => r.startsWith('paint') && r !== 'paintRim2')) {
-      const { colours } = FAMILIES[HERO_LOOKS[role].family];
+    const tinge = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return Math.max(...c) - Math.min(...c);
+    };
+    for (const { role, family } of CRYSTAL_LOOKS) {
+      const { colours } = FAMILIES[family];
       for (const shade of [colours.lit, colours.base, colours.shadow]) expect(light(shade), `${role} ${shade}`).toBeLessThan(92.5);
+      // (White, a breath cool: never the blue-teal of the prototypes, whose body was 43 apart.)
+      if (family === 'glass-tint' || family === 'glass-light') expect(tinge(colours.base), `${role} is tinted`).toBeLessThan(20);
+      // (What is behind it shows through.)
+      expect(CRYSTAL[role], role).toBeLessThan(role === 'glass2' ? 0.25 : 0.65);
     }
-    const sundae = boardDishes(read).find((b) => b.cell === '304:8r3c1')!;
-    expect(Object.keys(cookBoard(sundae).paint).filter((r) => r.startsWith('paintB'))).toEqual([]);
-    for (const name of ['A', 'B', 'C']) {
-      setGlass(name);
-      const d = cookBoard(sundae);
-      setGlass(undefined);
-      const roles = new Set(d.laid.flatMap((l) => l.pieces.map((p) => p.role)));
-      expect([roles.has('paintBody'), roles.has('glass2'), roles.has('glint')], name).toEqual([true, false, false]);
-      for (const r of roles) expect(r in d.paint, `${name} ${r}`).toBe(true);
+    // Every glass on the boards and every variant of every model that has one, and the drinks' own five.
+    const parts = ['glassBase', 'glass2', 'glassEdgeWide', 'glassEdge', 'glassStand', 'glassRim2', 'glassLight2', 'glassLight1', 'glassLight3'];
+    const bad: string[] = [];
+    const look = (name: string, d: { parts: { role: string; seeThrough?: number }[]; paint: Record<string, unknown> }, footed = true) => {
+      const roles = new Set(d.parts.map((p) => p.role));
+      for (const r of parts) if ((footed || !/Base|Stand/.test(r)) && (!roles.has(r) || !(r in d.paint))) bad.push(`${name}: no ${r}`);
+      for (const r of ['glass', 'glint', 'glassRim', 'glassGlint', 'glassFoot']) if (roles.has(r)) bad.push(`${name}: still has ${r}`);
+      for (const p of d.parts) if (CRYSTAL[p.role] && p.seeThrough !== CRYSTAL[p.role]) bad.push(`${name}: ${p.role} is not see-through`);
+    };
+    let seen = 0;
+    for (const d of boardDishes(read)) {
+      const built = cookBoard(d);
+      const hero = built.idea.hero;
+      if (!hero || !heroVariants(hero.id)!.get(hero.variant)!.shells.some((s) => s.role === 'glass2')) continue;
+      look(`${d.cell} ${d.dish}`, built);
+      seen++;
     }
-  }, 60000);
+    expect(seen).toBe(6);
+    for (const hero of live) for (const [v, { shells }] of heroVariants(hero.id)!) {
+      const n = (role: string) => shells.filter((s) => s.role === role).length;
+      if (n('glass')) bad.push(`${hero.id} ${v}: an unpainted glass`);
+      for (const r of ['glassBase', 'glassRim2', 'glassLight1', 'glassLight2', 'glassLight3']) if (n(r) !== n('glass2')) bad.push(`${hero.id} ${v}: ${n('glass2')} glasses, ${n(r)} ${r}`);
+    }
+    const drink = (table: string[]) => buildIdea(pickDish(table, { course: 'Drink', taste: 'Sweet', wild: 0 }, 0));
+    // (The highball and the rocks glass are one piece, with no foot of their own.)
+    for (const table of [['strawberry'], ['watermelon', 'lime']]) look(`${table} drink`, drink(table), false);
+    for (const table of [['grapes', 'lemon'], ['apple'], ['pear']]) look(`${table} drink`, drink(table));
+    setFoodAssets(false);
+    const plain = new Set(drink(['apple']).parts.map((p) => p.role));
+    setFoodAssets(true);
+    expect([plain.has('glass'), plain.has('glassGlint'), plain.has('glass2')], 'with the flag off, as ever').toEqual([true, true, false]);
+    expect(bad, bad.join('\n')).toEqual([]);
+  }, 600000);
 
   it('P5: no mirrored light on any dish made with the assets, no white streak on glass or toffee', () => {
     const bad: string[] = [];

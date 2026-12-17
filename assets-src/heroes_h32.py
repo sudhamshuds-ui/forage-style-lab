@@ -73,7 +73,7 @@ def panna_cotta(h):
     top = lambda x, y, z, w=3.6: [Slot('fruit', (x, y, z), (w, w, 1.6))]
     h.variant('v01', [On(pool_), On(dome, (0, 0.6, 0.1)), On(cap, (0, 0.6, 0.1))], top(0, 0.5, 5.7) + [Slot('beside', (3.8, -4.0, 0.2), (4.4, 3.2, 1.6)), Slot('pour', (0, 0.6, 5.4), (6, 6, 1)), Slot('pool', (0, 0, 0), (14.2, 12.6, 1))])
     tum = [(3.0, 0.5), (3.3, 2), (3.8, 6.6), (4.0, 8.4)]
-    h.variant('v02', [On(h.part(('glass', join(lathe([(0, 0.7), (2.9, 0.7), (3.1, 0.4), (2.9, 0), (0, 0)], seg=32, smoothly=False), tumbler(tum))), ('pannacotta', layer(tum, 0.85, 5.6, 0.06, 2)), ('coulis', layer(tum, 5.5, 6.8, 0.1, 3))))], top(0, 0, 6.9, 5.0) + [Slot('beside', (6.6, -2.6, 0), (4, 4, 1.6))])
+    h.variant('v02', [On(h.part(*glassware(tum, lathe([(0, 0.7), (2.9, 0.7), (3.1, 0.4), (2.9, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40), ('pannacotta', layer(tum, 0.85, 5.6, 0.06, 2)), ('coulis', layer(tum, 5.5, 6.8, 0.1, 3))))], top(0, 0, 6.9, 5.0) + [Slot('beside', (6.6, -2.6, 0), (4, 4, 1.6))])
     sp = [(-5.6, 1.2), (0.2, -0.8), (6.0, 1.2)]
     h.variant('v03', [On(p, (x, y, 0), scale=0.66) for x, y in sp for p in (dome, cap)] + [On(pool_, scale=(1.15, 0.6, 0.8))], [s for x, y in sp for s in top(x, y, 3.75, 2.4)])
     h.variant('v04', [On(h.part(('pannacotta', slab(oval(6.4, 2.9, 60, 7), 3.6, 0.6, (0.4, 0.5), 0.6, rings=4)), ('coulis', join(place(slab(oval(6.1, 2.6, 60, 7), 0.4, 0.18, side=0.7, rings=4), (0, 0, 3.5)), *[tube([(x, -2.5, 3.7), (x, -3.0, 3.2), (x, -3.05, 1.6 + 0.4 * sin(x * 3))], lambda t: 0.3 + 0.12 * t, 12, 8, flat=0.8) for x in (-4.4, -1.6, 1.8, 4.6)]))), turn=12)], [Slot('fruit', (0, 0, 3.9), (8.4, 2.6, 1.6), turn=12), Slot('beside', (3.4, -4.8, 0), (5, 2.8, 1.6))])
@@ -101,7 +101,7 @@ def crumble(h):
     scoop_ = h.part(('fruitFill', heap(5.4, 2.4, 3, 0.3, 44, 9)), ('fruitFill2', slab(oval(6.8, 5.6, 48, rough=0.16, seed=4), 0.26, 0.12, side=0.7, rings=4)))
     h.variant('v03', [On(scoop_), On(top_(4.4, 3.6, 46, 1.4, 2), (0, 0.4, 2.4))], T(-1.2, -3.6, 1.4, 6, 3) + cr(4.8, -2.0, 0.6))
     jar = [(3.5, 0.4), (3.8, 1.2), (3.85, 7.4), (3.4, 8.4), (3.45, 9.6)]
-    h.variant('v04', [On(h.part(('glass', join(lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False), tumbler(jar))), ('fruitFill', layer(jar, 0.85, 5.0, 0.16, 2)), ('crumbs2', layer(jar, 4.9, 6.4, 0.2, 3)))), On(top_(3.0, 3.0, 22, 0.8, 2), (0, 0, 6.7))], T(0, -0.4, 7.6, 3.6, 3.6) + cr(6.6, -1.6, 0))
+    h.variant('v04', [On(h.part(*glassware(jar, lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40, n=12), ('fruitFill', layer(jar, 0.85, 5.0, 0.16, 2)), ('crumbs2', layer(jar, 4.9, 6.4, 0.2, 3)))), On(top_(3.0, 3.0, 22, 0.8, 2), (0, 0, 6.7))], T(0, -0.4, 7.6, 3.6, 3.6) + cr(6.6, -1.6, 0))
 
 
 @hero
@@ -296,7 +296,7 @@ def rice_pudding(h):
     r = h.part(('dish', ramekin(5.0, 4.4)))
     h.variant('v02', [On(p, (x, y, z)) for x, y in ((-5.6, 0.8), (5.4, -0.6)) for p, z in ((r, 0), (skin(4.45, 3.7, 3), 0), (swirl_(4.2, 0), 3.95))], T(-5.6, 0.8, 4.2, 3.6) + T(5.4, -0.6, 4.2, 3.6))
     jar = [(3.3, 0.4), (3.6, 1.2), (3.65, 7.2), (3.2, 8.2), (3.25, 9.4)]
-    h.variant('v03', [On(h.part(('glass', join(lathe([(0, 0.7), (3.2, 0.7), (3.4, 0.4), (3.1, 0), (0, 0)], seg=32, smoothly=False), tumbler(jar))), ('pudding', join(layer(jar, 0.85, 3.6, 0.16, 2), layer(jar, 4.7, 7.6, 0.16, 5))), ('jam', layer(jar, 3.5, 4.8, 0.16, 3))))], T(0, 0, 7.7, 4.4) + [Slot('beside', (6.6, -2.4, 0), (4.2, 4.2, 1.8))])
+    h.variant('v03', [On(h.part(*glassware(jar, lathe([(0, 0.7), (3.2, 0.7), (3.4, 0.4), (3.1, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40, n=12), ('pudding', join(layer(jar, 0.85, 3.6, 0.16, 2), layer(jar, 4.7, 7.6, 0.16, 5))), ('jam', layer(jar, 3.5, 4.8, 0.16, 3))))], T(0, 0, 7.7, 4.4) + [Slot('beside', (6.6, -2.4, 0), (4.2, 4.2, 1.8))])
     h.variant('v04', [On(dishbox(h, 8.8, 6.2, 4.0)), On(h.part(('pudding', bent(lathe([(0, 3.4), (0.5, 3.3), (0.9, 3.1), (0.97, 2.9), (0.95, 2.2), (0, 2.2)], 18, 64, shape=boxy(8.0, 5.4, 7)), lambda x, y, z: (x, y, z + (0.08 * abs(sin(x * 4.1) * sin(y * 4.7)) if z > 2.7 else 0)))), ('gratin', many(20, lambda i: place(blob(0.8, i, 0.3, rows=4, seg=9, stretch=(1.4, 0.9, 0.12)), (6.4 * math.sqrt((i + 0.5) / 20) * cos(i * 2.4), 4.2 * math.sqrt((i + 0.5) / 20) * sin(i * 2.4), 3.42 - 0.2 * (i / 20)), turn=i * 50)))) ), On(swirl_(6.0, 0), (0, 0, 3.45))], T(0.2, 0, 3.7, 5.0))
 
 

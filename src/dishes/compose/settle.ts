@@ -1,3 +1,4 @@
+import { isGlassPaint } from '../kit/crystal';
 import type { BufferGeometry } from 'three';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { Table } from '../kit/place';
@@ -122,7 +123,7 @@ export function findGroups(sources: BufferGeometry[]): number[][] {
 }
 
 /** The parts of a model that are set down as they are: its fixed shell, but for what only fills it and its crumbs. */
-export const fixedParts = (shells: { role: string; group: string; geometry: BufferGeometry }[]) => shells.filter((s) => !s.group && s.role !== 'fill' && !isCrumb(s));
+export const fixedParts = (shells: { role: string; group: string; geometry: BufferGeometry }[]) => shells.filter((s) => !s.group && s.role !== 'fill' && !isGlassPaint(s.role) && !isCrumb(s));
 
 function groupsOf(shell: FormPiece[], hero: string, variant: string): Group[] {
   const sources = shell.map((p) => SOURCE.get(p.geometry) ?? p.geometry);

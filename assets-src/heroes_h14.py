@@ -117,7 +117,7 @@ def tiramisu(h):
     curl_ = h.part(('cocoa', join(*[place(thick(5, 8, lambda u, v: (0.36 * cos(v * 7), (u - 0.5) * 1.6, 0.36 + 0.36 * sin(v * 7)), 0.09, (0.5, 0.8)), (0.5 * cos(i * 2), 0.5 * sin(i * 2), 0.05 * i), turn=i * 62) for i in range(3)])))
     h.variant('v01', slice_(0, 0, 28) + [On(ros, (3.2 * cos(math.radians(28)) * a - 2.4 * sin(math.radians(28)) * b, 3.2 * sin(math.radians(28)) * a + 2.4 * cos(math.radians(28)) * b, 5.02)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [On(curl_, (1.0, 1.4, 5.05))], top(0.0, -0.4, 0.8))
     prof = [(3.2, 0.5), (3.5, 2), (3.9, 6.4), (4.1, 8.2)]
-    h.variant('v02', [On(h.part(('glass', join(lathe([(0, 0.7), (3.1, 0.7), (3.3, 0.4), (3.1, 0), (0, 0)], seg=32, smoothly=False), tumbler(prof))), ('soaked', join(layer(prof, 0.85, 2.2, 0.12, 1), layer(prof, 3.9, 5.2, 0.12, 4))), ('cream', join(layer(prof, 2.1, 4.0, 0.12, 2), layer(prof, 5.1, 7.4, 0.12, 5))), ('cocoa', layer(prof, 7.3, 7.65, 0.1, 6))))], [Slot('fruit', (0, 0, 7.7), (4.6, 4.6, 1.6))])
+    h.variant('v02', [On(h.part(*glassware(prof, lathe([(0, 0.7), (3.1, 0.7), (3.3, 0.4), (3.1, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40), ('soaked', join(layer(prof, 0.85, 2.2, 0.12, 1), layer(prof, 3.9, 5.2, 0.12, 4))), ('cream', join(layer(prof, 2.1, 4.0, 0.12, 2), layer(prof, 5.1, 7.4, 0.12, 5))), ('cocoa', layer(prof, 7.3, 7.65, 0.1, 6))))], [Slot('fruit', (0, 0, 7.7), (4.6, 4.6, 1.6))])
     h.variant('v03', [On(s.part, (s.at[0], s.at[1], s.at[2]), turn=s.turn, scale=(0.8, 1.02, 1.12)) for s in slice_(0, 0, -24)], [Slot('fruit', (0, 0, 5.7), (3.8, 3.8, 1.6))])
     h.variant('v04', slice_(-4.4, 1.4, 20) + slice_(4.8, -1.2, -14), top(-4.2, 1.4, 0.8) + top(4.9, -1.2, 0.8))
 

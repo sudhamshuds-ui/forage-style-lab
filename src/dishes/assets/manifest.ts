@@ -157,13 +157,13 @@ export const FOOD_ASSETS: AssetFamily[] = [
     sizeCm: { v01: [6.87, 6.86, 0.54], v02: [6.64, 7.73, 0.54], v03: [11.88, 13.71, 0.52], v04: [14.18, 12.63, 0.52], v05: [8.76, 8.55, 0.58], v06: [8.48, 8.95, 0.58], v07: [8.85, 9.71, 0.65], v08: [6.09, 4.91, 0.46], v09: [4.54, 5.16, 0.45] },
     forms: {},
   },
-  // (The polish round, P4: painted glass, three ways, until the user picks one. Read only when asked for, `&glass=A`.)
+  // (Light painted on the drinks' five glasses, kit/crystal.ts; `frame` is each glass's own outside, never drawn.)
   {
     id: 'glass-paint',
     file: 'glass-paint.glb',
     status: 'ready',
-    triangles: 13500,
-    sizeCm: { v01: [8.76, 8.76, 9.49] },
+    triangles: 2600,
+    sizeCm: { v01: [6.2, 6.2, 13.5], v02: [8.3, 8.3, 8.5], v03: [10.4, 10.4, 11.7], v04: [8.2, 8.2, 21], v05: [6.81, 6.8, 12.1] },
     forms: {},
   },
   // (The polish round, P1 and P7: a pinch of chilli flakes or cracked pepper, curls of lemon zest.)

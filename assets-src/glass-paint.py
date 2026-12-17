@@ -1,14 +1,10 @@
 """
-Glass as this painter would paint it (the polish round, P4): a tinted body that can be seen, a soft darker line
-where it turns away, a soft band at the rim, and light as a painted shape that follows the bowl, never a white
-stripe. Three ways, for the user to choose from, on the sundae's own tulip glass (heroes_final_c.py): the same
-profile, foot and wall.
+Light painted on the drinks' five glasses (the user's pick, Variant C, in crystal white): the glasses themselves are
+the kitchen's own lathes (src/dishes/kit/glass.ts, `SHAPES`), and these shapes lie on them. The glasses of the hero
+dishes carry theirs in their own models (`glassware` in hero_kit.py), from the same `lights`.
 
-A body, line, one broad light shape; B body, a fuller line and rim, no light; C a stronger body, the light
-shape, and the inner wall's own edge.
-
-`edge1`: the glass's outside again, drawn only where it turns from the eye (the `rim` skin), twice in the
-kitchen, narrow and wide, so the line is soft. `light1` `light2`: the light shape and a larger, fainter one round it.
+v01 highball, v02 rocks, v03 coupe, v04 wine, v05 nick-and-nora. `frame` is the glass's own outside, so each stands as
+its glass does; the kitchen does not draw it.
 """
 import os
 import sys
@@ -19,38 +15,18 @@ from lib import new_variant, check_and_export, start
 
 start()
 
-tulip = [(1.1, 2.3), (2.1, 3.0), (3.0, 5.2), (3.5, 7.6), (4.3, 9.3)]
-T = 0.24
-line = soft(tulip, 40)
-rs, zs = [p[0] for p in line], [p[1] for p in line]
-at = lambda z: float(np.interp(z, zs, rs))
+stemmed = lambda foot_, stem, rows: ([(foot_, 0), (foot_ * 0.96, 0.22), (0.42, 0.42), (0.3, 1), (0.3, stem)], [(r, stem + y) for r, y in rows])
+# (Each: its foot and stem, then its bowl or wall.)
+GLASSES = [
+    ([], [(2.75, 0), (2.85, 0.4), (2.95, 6), (3.1, 13.5)]),
+    ([], [(3.9, 0), (4.0, 0.5), (4.05, 4), (4.15, 8.5)]),
+    stemmed(3.6, 7.5, [(0.5, 0), (2.6, 0.6), (4.2, 1.8), (5.0, 3.3), (5.2, 4.2)]),
+    stemmed(3.8, 11, [(0.5, 0), (2.6, 1.0), (3.8, 3.3), (4.1, 6), (3.7, 10)]),
+    stemmed(3.1, 6.5, [(0.45, 0), (2.2, 0.7), (3.2, 2.4), (3.4, 4.2), (3.25, 5.6)]),
+]
+for i, (stand, outer) in enumerate(GLASSES):
+    # (A hair above the stem's end: two rings of one height would lie on each other.)
+    side = stand + [(r, z + (0.02 if stand and k == 0 else 0)) for k, (r, z) in enumerate(outer)]
+    new_variant(f'v0{i + 1}', [('frame', lathe([(0, 0), *side, (0, outer[-1][1])], seg=32, smoothly=False)), *(hem(lathe([(0, 0), *stand, (0, stand[-1][1])], seg=44, smoothly=False)) if stand else ()), *lights(outer)])
 
-
-def grown(by):
-    """The outside of the bowl as one closed body, a hair larger."""
-    return lathe([(0, zs[0] + 0.05)] + [(r + by, z) for r, z in line] + [(rs[-1] - 0.2, zs[-1] + 0.02), (rs[-1] - 0.5, zs[-1] - 0.4), (0, zs[-1] - 0.6)], 26, 48)
-
-
-def inner(by):
-    return lathe([(0, zs[0] + 0.5)] + [(max(0.2, r - by), z + 0.12) for r, z in line[:-2]] + [(0, zs[-1] - 0.9)], 24, 44)
-
-
-def light(a0, w, z0, z1, off, bow=0.22):
-    """A light shape on the bowl: broad in the middle, its ends round, bowed with the glass."""
-    def p(u, v):
-        z = z0 + (z1 - z0) * u
-        f = 4 * u * (1 - u)
-        a = a0 + bow * (f - 0.5) + (v - 0.5) * w * (0.12 + 0.88 * f ** 0.55) * (1 + 0.14 * sin(u * 7))
-        return ((at(z) + off) * cos(a), (at(z) + off) * sin(a), z)
-    return thick(16, 6, p, 0.02, (0.5, 0.5))
-
-
-foot_ = foot(2.9, 0.5, 2.3)
-body = tumbler(tulip, T, 44)
-rim = lambda w, hh: hoop(rs[-1] - T * 0.5, zs[-1] + 0.02, w, hh, 48)
-
-# One set of parts; the kitchen picks those each variant has, and how strongly each is laid on (heroBuild.ts).
-new_variant('v01', [('body', body), ('foot', foot_), ('edge1', grown(0.025)), ('inner', inner(T + 0.12)), ('rim', rim(0.2, 0.17)),
-                    ('light2', light(-2.07, 0.6, 4.4, 8.65, 0.05)), ('light1', light(-2.07, 0.35, 5.0, 8.25, 0.07)), ('light3', light(-0.95, 0.16, 5.4, 7.2, 0.06, 0.1))])
-
-check_and_export('glass-paint', 13500, 300)
+check_and_export('glass-paint', 2600, 200)

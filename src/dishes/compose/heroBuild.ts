@@ -2,12 +2,13 @@ import { BufferAttribute, BufferGeometry, Matrix4, Plane, Vector3 } from 'three'
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import { sliced } from '../../ingredients/forms/kit/slices';
+import { CRYSTAL, CRYSTAL_LOOKS, crystalEdges, isGlassPaint } from '../kit/crystal';
 import { cutPieces, withFrame } from '../kit/cut';
 import { Table, plate, posed } from '../kit/place';
 import { pool } from '../kit/pool';
 import { drape, drizzle, tongues } from '../kit/pour';
 import { pourOver } from '../kit/pourOver';
-import { assetVariants, dishHerb, foodHerb, paintedGlass, foodPieces, heroVariants, type HeroSlotPlace } from '../assets/foodAssets';
+import { assetVariants, dishHerb, foodHerb, foodPieces, heroVariants, type HeroSlotPlace } from '../assets/foodAssets';
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import type { FamilyId } from '../../ingredients/families';
@@ -78,8 +79,6 @@ function pours(idea: DishIdea, p: HeroPour): boolean {
 function shown(idea: DishIdea, role: string, group: string): boolean {
   const pick = idea.hero!;
   const { when: rule, hide } = heroById(pick.id);
-  // (The two white stripes down a glass were its reflections: the polish round leaves them out, P5.)
-  if (role === 'glint') return false;
   const hidden = (name: string) => !!name && (hide?.[name] === true || (hide?.[name] as string[] | undefined)?.includes(pick.variant));
   if (hidden(role) || hidden(group)) return false;
   const there = (w: string) => !!pick.fills[w]?.length || !!idea.table?.includes(w);
@@ -105,7 +104,10 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   // (The shell takes the main highlight: it is what the dish is known by.)
   for (const look of shellLooks(idea).values()) add(look);
   // (Over the glass's contents, the body first and its light last.)
-  for (const role of Object.keys(PAINTED_GLASS[glassHere(idea) ?? ''] ?? {})) add({ role, ...HERO_LOOKS[role] });
+  if (looks.some((l) => l.role === 'glass2')) {
+    for (let i = looks.length - 1; i >= 0; i--) if (CRYSTAL[looks[i].role]) looks.splice(i, 1);
+    CRYSTAL_LOOKS.forEach(add);
+  }
   for (const text of parts) for (const look of elementLooks(readPart(text), !idea.sweet)) add(look);
   for (const slot of hero.slots) if (slot.body && bySlot.get(slot.name) && filling(idea, slot).length) add({ role: slot.body, ...HERO_LOOKS[slot.body] });
   // (What a variant has no place for goes beside the dish, in its own small pieces.)
@@ -192,7 +194,7 @@ const solid = (pieces: FormPiece[]): FormPiece[] => {
 };
 
 /** Shell parts that are the vessel, not the food: no garnish is let fall on them. */
-export const VESSEL = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'boxIn', 'paper', 'paperRed', 'foil', 'slateDish', 'coconut', 'glass', 'glassBase', 'glassRim', 'glint', 'case', 'straw', 'stick']);
+export const VESSEL = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'boxIn', 'paper', 'paperRed', 'foil', 'slateDish', 'coconut', 'glass', 'glassBase', 'glassRim', 'case', 'straw', 'stick']);
 const edible = (pieces: FormPiece[]): FormPiece[] => pieces.filter((p) => !VESSEL.has(p.role.replace(/\d+$/, '')));
 
 const lowered = (pieces: FormPiece[], by: number): FormPiece[] => {
@@ -274,18 +276,8 @@ const LAYERS: Record<string, { part?: string; n: number; len: number; thick: num
   mushroom: { part: 'slice', n: 5, len: 0.44, thick: 0.36 },
 };
 
-/** Glass and ice: how much of them is painted over what is behind (`glass2` is clear, its base thick, its glints bright). */
-const CLEARLY: Record<string, number> = { glass: 0.22, ice: 0.4, glass2: 0.13, glassBase: 0.34, toffeeShine: 0.6 };
-
-/** How strongly each part of the painted glass prototypes is laid on, by variant (A, B, C). */
-const PAINTED_GLASS: Record<string, Record<string, number>> = {
-  A: { paintBody: 0.3, paintFoot: 0.45, paintRim: 0.5, paintEdge1: 0.42, paintEdge2: 0.16, paintLight2: 0.22, paintLight1: 0.4 },
-  B: { paintBody: 0.24, paintFoot: 0.42, paintRim: 0.7, paintEdge1: 0.72, paintEdge2: 0.36 },
-  C: { paintBody: 0.5, paintFoot: 0.62, paintRim: 0.56, paintEdge1: 0.5, paintEdge2: 0.22, paintInner: 0.34, paintLight2: 0.26, paintLight1: 0.5, paintLight3: 0.42 },
-};
-/** The glass's own parts a prototype stands in for. */
-const GLASS_PARTS = new Set(['glass2', 'glassBase', 'glassRim2', 'glint']);
-const glassHere = (idea: DishIdea) => (idea.hero!.id === 'sundae' && idea.hero!.variant === 'v01' ? paintedGlass() : undefined);
+/** Glass and ice: how much of them is painted over what is behind (a real glass's parts: kit/crystal.ts). */
+const CLEARLY: Record<string, number> = { glass: 0.22, ice: 0.4, toffeeShine: 0.6, ...CRYSTAL };
 
 /** One food piece as laid, for the checks. */
 export interface Laid {
@@ -737,18 +729,10 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     // The shell's fixed parts, then each slot and each part that closes over them, bottom to top.
     const isGhost = (p: FormPiece) => !!hero.ghost?.[p.role]?.includes(pick.variant);
     const base = shell('');
-    const painted = glassHere(idea);
-    if (painted) {
-      const b = boxOf(base.filter((p) => GLASS_PARTS.has(p.role)));
-      for (let i = base.length - 1; i >= 0; i--) if (GLASS_PARTS.has(base[i].role)) base.splice(i, 1);
-      const parts = new Map(assetVariants('glass-paint')?.get('v01')?.meshes.map((m) => [m.name, m.geometry]));
-      for (const [role, strength] of Object.entries(PAINTED_GLASS[painted])) {
-        const name = role.slice(5).toLowerCase();
-        // (The wide, faint edge is the narrow one's own surface: only its skin differs.)
-        const geometry = parts.get(name === 'edge2' ? 'edge1' : name);
-        if (geometry) base.push({ role, geometry: geometry.clone().translate((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), asset: `hero-${pick.id}/${pick.variant}`, seeThrough: strength, noShadow: true });
-      }
-    }
+    // (Light and line painted on a glass are no thing that stands or falls: they are laid on at the end, where its glass came to be.)
+    const lights = base.filter((p) => isGlassPaint(p.role));
+    for (const p of lights) base.splice(base.indexOf(p), 1);
+    const glasses = base.filter((p) => p.role === 'glass2').map((p) => ({ p, was: boxOf([p]) }));
     // (Its peanuts lie on the noodles before anything is strewn on them.)
     if (!kept && pick.id === 'pad-thai') dropCrumbs(base, [], () => 0);
     lay(`${pick.id} shell`, base);
@@ -893,7 +877,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       // (On a dish the user called finished, only what plainly hung.)
       const least = kept ? 0.35 : undefined;
       // (Skewers lie on what is threaded on them, not on the plate.)
-      if (!ghosts.length && !painted && pick.id !== 'kebab' && (!kept || pick.id === 'donut')) standEach(body[0].pieces, body.filter((l) => l !== body[0] && !apart.has(l)), floor, pick.id, variants!.get(pick.variant) ? pick.variant : 'v01', least);
+      if (!ghosts.length && pick.id !== 'kebab' && (!kept || pick.id === 'donut')) standEach(body[0].pieces, body.filter((l) => l !== body[0] && !apart.has(l)), floor, pick.id, variants!.get(pick.variant) ? pick.variant : 'v01', least);
       yield;
       // (A bowl's granola is clumps the fruit lies on, not crumbs.)
       if (pick.id !== 'granola-bowl' && pick.id !== 'smoothie-bowl') for (const l of [...body, ...beside]) if (l.pieces.some((p) => p.asset?.startsWith('hero-'))) dropCrumbs(l.pieces, [...body, ...beside].filter((o) => o !== l).flatMap((o) => o.pieces), floor, least, kept ? 'greens' : undefined);
@@ -965,7 +949,15 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     if (RESTING.measure) HERO_LAID.set(idea.id, [...laidAll, { what: 'herbs', pieces: parts.slice(laidAll.flatMap((l) => l.pieces).length) }, { what: 'ware', pieces: ware }]);
     const looks = heroLooks(idea);
     const rank = new Map(looks.map((l, i) => [l.role, i]));
-    const finished = [...parts, ...ware].filter((p) => rank.has(p.role));
+    for (const p of lights) {
+      const b = boxOf([p]);
+      const off = (g: { was: Box }) => Math.hypot(g.was.x0 + g.was.x1 - b.x0 - b.x1, g.was.z0 + g.was.z1 - b.z0 - b.z1);
+      const on = glasses.reduce((a, c) => (off(c) < off(a) ? c : a));
+      const is = boxOf([on.p]);
+      p.geometry.translate(is.x0 - on.was.x0, is.y0 - on.was.y0, is.z0 - on.was.z0);
+    }
+    const edges = crystalEdges(parts.filter((p) => p.role === 'glass2' || p.role === 'glassBase'));
+    const finished = [...parts, ...edges, ...lights, ...ware].filter((p) => rank.has(p.role));
     finished.sort((a, b) => rank.get(a.role)! - rank.get(b.role)!);
     const width = Math.max(all.x1 - all.x0, all.z1 - all.z0);
     PIECE_SHARE.set(idea.id, Math.min(0.5, 4 / Math.max(4, width)));

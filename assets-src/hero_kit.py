@@ -432,9 +432,9 @@ def scoop(r=2.6, seed=1.0):
     return lathe([(0, 1.86 * r), (0.5 * r, 1.74 * r), (0.9 * r, 1.25 * r), (1.0 * r, 0.8 * r), (0.97 * r, 0.42 * r), (1.12 * r, 0.22 * r), (1.02 * r, 0.04 * r), (0.6 * r, 0), (0, 0)], 22, 34, bump=bump)
 
 
-def tumbler(profile, t=0.16, seg=40, shape=None):
+def tumbler(profile, t=0.16, seg=40, shape=None, n=26):
     """A glass from its outside profile (bottom to top), its inside `t` in from it."""
-    line = soft(profile, 26)
+    line = soft(profile, n)
     inner = [(max(0.0, r - t), z + (t * 1.6 if i == 0 else 0)) for i, (r, z) in enumerate(line)]
     return lathe([(0, line[0][1])] + line + [(line[-1][0] - t * 0.5, line[-1][1] + t * 0.4)] + inner[::-1] + [(0, line[0][1] + t * 1.6)], seg=seg, shape=shape, smoothly=False)
 
@@ -614,17 +614,54 @@ def taco_fill(R=5.2, gap=1.15, lean=0.16, over=0.55, seed=2):
     return spun(rows, seg, point, lambda k, a: (0.7 if sin(a) > 0.72 and 2 < k < rows - 2 else 0.2, a / TAU))
 
 
-def glassware(profile, base, t=0.24, shape=None, seg=48, glints=((-2.15, 0.2, 0.12, 0.88), (-1.0, 0.1, 0.3, 0.72))):
+def lights(profile, shape=None, turned=0, rows=14, cols=6):
     """
-    Real glass from its outside `profile` (bottom to top): clear walls of true thickness (`glass2`), a
-    thicker foot or base (`glassBase`), a rounded rim (`glassRim2`) and two glints down its side (`glint`).
+    Light on a glass as a painter lays it (the user's Variant C): a broad shape bowed with the glass (`glassLight1`),
+    a larger, fainter one round it (`glassLight2`) and a small one across from it (`glassLight3`). Each is kept broad
+    for its height, so a tall glass never carries a stripe, and stays on the body, under a jar's shoulder. A glass set down turned (degrees) keeps its light where the light is.
     """
-    line = soft(profile, 40)
+    line = soft(profile, 60)
     rs, zs = [p[0] for p in line], [p[1] for p in line]
-    r1, z1 = line[-1]
     at = lambda z: float(np.interp(z, zs, rs))
-    strip = lambda a, w, f0, f1: thick(16, 3, lambda u, v: (lambda z, b: ((at(z) + 0.035) * (shape(b) if shape else 1) * cos(b), (at(z) + 0.035) * (shape(b) if shape else 1) * sin(b), z))(zs[0] + (z1 - zs[0]) * (f0 + (f1 - f0) * u), a + (v - 0.5) * w * (0.3 + 0.7 * sin(pi * (0.06 + 0.88 * u)) ** 0.6)), 0.03, (0.5, 0.5))
-    return ('glass2', tumbler(profile, t, seg, shape)), ('glassBase', base), ('glassRim2', hoop(r1 - t * 0.5, z1 + 0.02, t * 0.62, 0.15, seg + 8, shape)), ('glint', join(*[strip(*g) for g in glints]))
+    # (A jar's neck is left out: its body ends where it stops being widest.)
+    widest = max(rs)
+    top = max(z for r, z in line if r > widest - 0.12) if rs[-1] < widest - 0.2 else zs[-1]
+    low, high = zs[0] + (top - zs[0]) * 0.28, top - (top - zs[0]) * 0.1
+    across = at((low + high) / 2)
+    # How far it is up the glass's side: a wide coupe's bowl is longer along its curve than it is tall.
+    along = sum(math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]) for i in range(60) if low <= line[i][1] <= high)
+    tall = min(along, 2.3 * 0.6 * across)
+    part_ = (high - low) * tall / along
+    mid = (low + high) / 2 + ((high - low) - part_) * 0.3
+    w = min(0.6, tall / across / 1.5)
+
+    def light(a0, w, f0, f1, off, bow):
+        a0 -= math.radians(turned)
+        z0, z1 = mid + part_ * (f0 - 0.5), mid + part_ * (f1 - 0.5)
+        def p(u, v):
+            z = z0 + (z1 - z0) * u
+            f = 4 * u * (1 - u)
+            a = a0 + bow * (f - 0.5) + (v - 0.5) * w * (0.12 + 0.88 * f ** 0.55) * (1 + 0.14 * sin(u * 7))
+            r = (at(z) + off) * (shape(a) if shape else 1)
+            return (r * cos(a), r * sin(a), z)
+        return thick(rows, cols, p, 0.02, (0.5, 0.5))
+    return ('glassLight2', light(-2.07, w, 0, 1, 0.05, 0.22)), ('glassLight1', light(-2.07, w * 0.58, 0.14, 0.9, 0.07, 0.22)), ('glassLight3', light(-0.95, w * 0.27, 0.24, 0.66, 0.06, 0.1))
+
+
+def hem(base, above=0.0):
+    """The line painted round a spread foot (`glassHem`), where it meets the table; none on a tumbler's own base."""
+    r = max(math.hypot(x, y) for x, y, z in base[0] if z < 0.6)
+    return (('glassHem', hoop_of([(r - 0.03 + 0.05 * cos(a), 0.11 + 0.11 * sin(a)) for a in np.linspace(0, TAU, 6, endpoint=False)], 44)),) if r > above + 0.6 else ()
+
+
+def glassware(profile, base, t=0.24, shape=None, seg=48, n=26, turned=0):
+    """
+    Real glass from its outside `profile` (bottom to top): walls of true thickness (`glass2`), a thicker foot or
+    base (`glassBase`), a rounded rim (`glassRim2`) and its painted light (`lights`). Its outline and inner edge
+    are the walls' own surfaces, drawn where they turn away (`crystal` in kit/crystal.ts).
+    """
+    r1, z1 = soft(profile, 40)[-1]
+    return ('glass2', tumbler(profile, t, seg, shape, n)), ('glassBase', base), ('glassRim2', hoop(r1 - t * 0.5, z1 + 0.02, t * 0.62, 0.15, seg + 8, shape)), *hem(base, profile[0][0]), *lights(profile, shape, turned)
 
 
 def inside_of(profile, t=0.24, gap=0.06):
@@ -732,7 +769,10 @@ class Hero:
         for s in (like or shells):
             m, k = _pose(s)
             m = whole @ m
-            for _, mesh in s.part:
+            for role, mesh in s.part:
+                # (Light and line on a glass are paint: they have no say in where the model stands.)
+                if role.startswith(('glassLight', 'glassHem')):
+                    continue
                 for v in mesh.vertices:
                     q = m @ Vector((v.co.x * 100 * k[0], v.co.y * 100 * k[1], v.co.z * 100 * k[2]))
                     low, high = Vector(map(min, low, q)), Vector(map(max, high, q))

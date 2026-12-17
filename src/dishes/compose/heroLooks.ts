@@ -1,5 +1,6 @@
-import { CERAMIC_SKIN, FLESH_SKIN, NO_SKIN, RIM_SKIN, SAUCE_SKIN } from '../../shading/effects/skinTexture';
+import { CERAMIC_SKIN, FLESH_SKIN, NO_SKIN, SAUCE_SKIN } from '../../shading/effects/skinTexture';
 import { roastHex } from '../../shading/roastRamp';
+import { CRYSTAL_LOOKS } from '../kit/crystal';
 import type { RoleLook } from './elements';
 
 /**
@@ -214,11 +215,8 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   straw: plain('red'),
   glass: plain('glass', true),
   ice: plain('ice', true),
-  // (Real glass: clear walls with a breath of aqua, a thicker base, a bright rim and two glints.)
-  glass2: plain('glass-rim', true),
-  glassBase: plain('glass-rim', true),
-  glassRim2: plain('glass', true),
-  glint: plain('glass-glint', true),
+  // (Real glass: kit/crystal.ts.)
+  ...Object.fromEntries(CRYSTAL_LOOKS.map(({ role, ...look }) => [role, look])),
   // (Set toffee: deep amber-red glass.)
   toffeeGlass: { family: 'lacquer', skin: { ...SAUCE_SKIN, amount: 0.08 } },
   // (Its light is a painted shape, a lighter red of its own: no white reflection.)
@@ -250,16 +248,6 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   butterSauce: soft('cream-sauce', 0.25),
   // (A samosa's skin: fried a warm brown, as the pastry is; the user liked it better than gold.)
   samosaSkin: baked('#ffe9b4', roastHex(0.4), 0.25),
-  // (Painted glass: each part's own strength is in heroBuild.ts, PAINTED_GLASS.)
-  paintBody: plain('glass-tint'),
-  paintFoot: plain('glass-tint'),
-  paintRim: plain('glass-line'),
-  paintEdge1: { family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.3 } },
-  paintEdge2: { family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.52 } },
-  paintInner: { family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.24 } },
-  paintLight1: plain('glass-light'),
-  paintLight2: plain('glass-light'),
-  paintLight3: plain('glass-light'),
   fleck: plain('chili-oil'),
   lollyBit: { family: 'berry-sauce', skin: { ...SAUCE_SKIN, amount: 0.3 } },
   zest: plain('lemon-flesh'),

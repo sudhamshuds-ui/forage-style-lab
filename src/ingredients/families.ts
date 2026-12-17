@@ -142,6 +142,7 @@ export type FamilyId =
   | 'glass-tint'
   | 'glass-line'
   | 'glass-light'
+  | 'glass-lip'
   | 'toffee-light'
   | 'cream-sauce'
   | 'maple'
@@ -248,23 +249,29 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
     colours: { lit: '#ffffff', base: '#e4f0fa', shadow: '#9fb0d6', glow: '#f2f8ff', highlight: '#ffffff' },
     rooms: [],
   },
-  // Painted glass (the polish round, P4): a pale blue-grey body, the deeper line where it turns away, and
-  // light on it a tint lighter than the body, never white. And toffee's painted light, a warm red-orange.
+  // Painted glass (Variant C, in the user's "crystal white"): a clean white body a breath cool, the pale silver
+  // line where it turns away, its rim, and light on it. None is pure white, or it reads as a sticker.
   'glass-tint': {
     name: 'Glass tint',
-    colours: { lit: '#c3dae2', base: '#a7c4d2', shadow: '#7f9bb4', glow: '#bcd6de', highlight: '#c3dae2' },
+    colours: { lit: '#e3e9ef', base: '#d9e1ea', shadow: '#b3c0d1', glow: '#e1e8ee', highlight: '#e3e9ef' },
     rooms: [],
   },
   'glass-line': {
     name: 'Glass line',
-    colours: { lit: '#86a4ba', base: '#6b8aa6', shadow: '#556f92', glow: '#86a4ba', highlight: '#86a4ba' },
+    colours: { lit: '#aebaca', base: '#93a2b7', shadow: '#7888a1', glow: '#aebaca', highlight: '#aebaca' },
+    rooms: [],
+  },
+  'glass-lip': {
+    name: 'Glass lip',
+    colours: { lit: '#d3dce6', base: '#b9c5d4', shadow: '#94a3b8', glow: '#d3dce6', highlight: '#d3dce6' },
     rooms: [],
   },
   'glass-light': {
     name: 'Glass light',
-    colours: { lit: '#dcebee', base: '#cfe2e8', shadow: '#b4cbdb', glow: '#d8e9ec', highlight: '#dcebee' },
+    colours: { lit: '#e5e9ee', base: '#e2e7ed', shadow: '#d2dae5', glow: '#e4e8ee', highlight: '#e5e9ee' },
     rooms: [],
   },
+  // Toffee's painted light, a warm red-orange.
   'toffee-light': {
     name: 'Toffee light',
     colours: { lit: '#f0785a', base: '#e0563f', shadow: '#b4323a', glow: '#f27a52', highlight: '#f0785a' },

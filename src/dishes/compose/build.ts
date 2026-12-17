@@ -13,6 +13,7 @@ import { pourOver } from '../kit/pourOver';
 import { drain, sliced } from '../../ingredients/forms/kit/slices';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import { drip, pool, wobble } from '../kit/pool';
+import { CRYSTAL_LOOKS, crystalDrink, isGlassPaint } from '../kit/crystal';
 import { glass, glassFor, glassRadius, takesIce, type Glass } from '../kit/glass';
 import { DINNER_PLATE, PASTA_BOWL, PUDDING_BOWL, SOUP_BOWL, innerRadiusAt, ware } from '../kit/ware';
 import type { DishIdea } from '../catalog';
@@ -89,6 +90,8 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     add({ role: 'glassBand', family: 'glass-glint' });
     add({ role: 'glassFoot', family: 'glass', glossy: true });
     add({ role: 'glass', family: 'glass', glossy: true });
+    // (With the Blender assets on, the glass is painted crystal white.)
+    if (foodAssetsOn()) CRYSTAL_LOOKS.forEach(add);
   }
   // Sauce on top (generated dishes whose layout asks for it): the pool's own sauce drizzled over the
   // support bunch, after the mains are down, so the plate reads as one dish. The hero's top stays
@@ -2203,6 +2206,14 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     // Plates and bowls: a soft contact shadow tight under the ware (R7: no hard, offset disc). Only
     // the ware's lowest centimetre casts; what sits in a bowl casts nothing through it onto the table.
     if (foodAssetsOn() && idea.world?.id === 'strawberry-pancakes') repour(parts, w.floor);
+    if (foodAssetsOn() && idea.ware === 'glass') {
+      const wall = late.find((p) => p.role === 'glass');
+      if (wall && served) {
+        const b = boundsOf([wall]);
+        const light = assetVariants('glass-paint')?.get(GLASS_LIGHT[served.kind])?.meshes.filter((m) => isGlassPaint(m.name)) ?? [];
+        late.splice(0, late.length, ...crystalDrink(late, light.map((m) => ({ role: m.name, geometry: m.geometry.clone().translate((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2) }))));
+      }
+    }
     const inBowl = idea.ware === 'bowl' || idea.ware === 'deep';
     const finished = [...parts, ...late].map((p) => (inBowl && !['plate', 'bowl'].includes(p.role) ? { ...p, noShadow: true } : p));
     const all = finished.filter((p) => order.has(p.role));
@@ -2213,6 +2224,9 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     return plate(all);
   };
 }
+
+/** The Blender light for each drink's glass (assets-src/glass-paint.py). */
+const GLASS_LIGHT: Record<Glass['kind'], string> = { highball: 'v01', rocks: 'v02', coupe: 'v03', wine: 'v04', 'nick-and-nora': 'v05' };
 
 /**
  * Strawberry pancakes with the Blender assets on (the user kept this dish as it was but for two things):

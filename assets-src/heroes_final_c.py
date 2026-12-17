@@ -33,14 +33,14 @@ def sundae(h):
     h.variant('v03', [On(dish), On(ball, (-4.5, 0, 1.0), scale=0.94), On(ball2, (0, 0, 0.8)), On(ball, (4.5, 0, 1.0), scale=0.94), On(crown, (-2.2, 0, 3.9), scale=0.8), On(crown, (2.2, 0, 3.9), scale=0.8), On(nuts, (0, 0, 4.6))], [P(-4.5, 0, 5, 4), P(0, 0, 5, 4), P(4.5, 0, 5, 4), Slot('fruit', (0, -0.2, 5), (12.5, 3.6, 1))], turn=12)
 
 
-def glassful(h, profile, bands, base, floor, seed=1, shape=None):
+def glassful(h, profile, bands, base, floor, seed=1, shape=None, turned=0):
     """A glass and its layers: `bands` (role, top), from the floor up; `a|b` two that never show together."""
     z, by = floor, {}
     for i, (role, top) in enumerate(bands):
         for j, r in enumerate(role.split('|')):
             by.setdefault(r, []).append(layer(profile, z - 0.06 - j * 0.01, top - j * 0.013, 0.12, seed + i * 2 + j, IN + j * 0.011))
         z = top
-    return h.part(*glassware(profile, base, T, shape)), h.part(*[(r, join(*ls)) for r, ls in by.items()])
+    return h.part(*glassware(profile, base, T, shape, turned=turned)), h.part(*[(r, join(*ls)) for r, ls in by.items()])
 
 
 def studded(profile, z0, z1, seed=3):
@@ -96,7 +96,7 @@ def milkshake(h):
     h.variant('v01', [On(g), On(f), On(jam), On(crown, (0, 0, 10.5)), On(straw, (1.1, 0.8, 9.6)), On(bits, (0, 0, 11.9))], [P(0, 0, 14, 4)])
     jar = [(3.1, 0.35), (3.4, 1.2), (3.45, 7.4), (3.0, 8.4), (3.1, 9.6)]
     mug = join(sunk(3.15), tube([(3.3, 0, 7.2), (5.0, 0, 6.9), (5.5, 0, 4.9), (4.9, 0, 3.0), (3.35, 0, 2.6)], 0.38, 22, 9))
-    g2, f2 = glassful(h, jar, [('sauce', 1.9), ('shake', 8.8)], mug, 0.8, 5)
+    g2, f2 = glassful(h, jar, [('sauce', 1.9), ('shake', 8.8)], mug, 0.8, 5, turned=-35)
     h.variant('v02', [On(g2, turn=-35), On(f2), On(crown, (0, 0, 8.5), scale=(0.74, 0.74, 0.95)), On(straw, (0.9, 0.8, 7.2)), On(bits, (0, 0, 9.6))], [P(0, 0, 12, 4)])
 
 
@@ -125,7 +125,8 @@ def cheesecake_jar(h):
     crumb = h.part(('biscuit', crumbs(20, 2.3, 0, 7, 0.24, 0.2)))
     h.variant('v01', [On(g), On(f), On(bits), On(band), On(crumb, (0, 0, 7.0)), On(lid, (6.9, -1.6, 0))], [Slot('fruit', (0, 0, 7.4), (4.2, 4.2, 1))])
     shut = h.part(('copper', join(lathe([(0, 8.62), (2.4, 8.62), (2.5, 8.75), (3.05, 8.75), (3.32, 8.62), (3.36, 7.5), (3.14, 7.42), (3.1, 8.5), (0, 8.5)], seg=48, smoothly=False))))
-    h.variant('v02', [On(p, (-4.3, -0.4, 0)) for p in (g, f, bits, band)] + [On(crumb, (-4.3, -0.4, 7.0))] + [On(p, (3.8, 1.0, 0), turn=40) for p in (g, f, bits, shut)], [Slot('fruit', (-4.3, -0.4, 7.4), (4.2, 4.2, 1))])
+    g40 = h.part(*glassware(jar, sunk(3.25), T, turned=40))
+    h.variant('v02', [On(p, (-4.3, -0.4, 0)) for p in (g, f, bits, band)] + [On(crumb, (-4.3, -0.4, 7.0))] + [On(p, (3.8, 1.0, 0), turn=40) for p in (g40, f, bits, shut)], [Slot('fruit', (-4.3, -0.4, 7.4), (4.2, 4.2, 1))])
 
 
 def granola_arc(h, r, z, n=58, seed=6):

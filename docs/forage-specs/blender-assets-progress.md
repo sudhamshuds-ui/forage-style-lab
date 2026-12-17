@@ -107,7 +107,7 @@ Where things are:
 - The dishes the user called finished are listed by hero and table in `compose/kept.ts`; they keep the old scatter, and only a herb that stood on a point is leaned and let down.
 - Contact (P2): `compose/contact.ts` measures every separate piece (used by the tests and before any Figma paste). `compose/settle.ts` sets things down: `standEach` (each thing a model stands on its floor comes down by itself: a plate's rim used to hold the rest up), `dropCrumbs`, `restLoose`. Which parts of a model move together is kept in `assets/heroGroups.json`: run `WRITE_GROUPS=1 npx vitest run src/dishes/compose/settle.test.ts` after any model changes.
 - Sauce (P3): one modelled sauce, `sauce-pour` (Blender, nine shapes for a dome, a stack, a flat slab, a roll, a scoop), laid over the real food by `kit/pourOver.ts`. A hero asks for it with a pour of kind `over` and a `form`.
-- Glass (P4): `glass-paint` (Blender), three prototypes on the tall sundae only, shown with `&glass=A`, `B` or `C`. NOT rolled out: the user picks.
+- Glass (P4): `glass-paint` (Blender), three prototypes on the tall sundae only. The user picked C, "crystal white": see the glass rollout below (the `&glass=` switch is gone).
 - Gloss (P5): one switch on a dish, `noShine`, on for every dish made with the assets (the shader's `uNoShine`). Glass lost its two white stripes (`glint`), toffee has a painted light shape.
 
 - Forms (P6): no picks, no cheese pull, wraps and lollies lie down, level cheesecake layers, plain samosas. `keptOnly` on a hero keeps a variant for the finished dish only (the macaron tower).
@@ -116,16 +116,41 @@ Where things are:
 - Pieces that hold only each other (a pair leaning together in the air) are let down as one group, until one of them is on something that is held (`groupsDown` in `settle.ts`).
 
 Done: Step 0, P1 to P7 and Finish. Figma, page "Hero dishes (Blender)": Rounds 43 to 63, one new board per board of Rounds 22 to 42, below them, and "Glass prototypes (P4)" beside Round 63. All 21 rounds changed, because taking the gloss off changes every dish's picture.
-Next: the user picks glass A, B or C; reviews Rounds 43 to 63; times it on the PC.
+Next: the user reviews Rounds 43 to 63; times it on the PC.
 
 Tests (17 Dec 2026): 1009 pass in 50 files, flag-off parity included and untouched. No limit was lowered. Golden: all 50 locked dishes pass (21 were added before any change). Nothing on the boards floats and nothing is sunk in another piece, so no shot is labelled FAULT.
 
 Decisions:
 - What the locked dishes were allowed to change (the `free` lists in `golden/manifest.json`): herbs on 23 (they lie on the food now), hollandaise on the three eggs Benedict, the greens on the ramen, the cheese strings on the pizza (removed), the arrangement on the macarons, the height of the donuts' glaze. No gloss on all of them (paint only, not seen by the golden check).
 - Shots wait until two pictures in a row are the same: one had caught a tomato still fading out behind the calzone.
-- The painted glass is a prototype behind `&glass=`, on the tall sundae only.
 
-Skipped: none of the groups. Left as it was: the glass of every other dish (waits for the pick).
+Skipped: none of the groups.
+
+## Glass rollout (Variant C in crystal white, `claude-prompt-glass-rollout.md`)
+
+The user picked C ("stronger tint, light shapes, painted inner edge") and asked: "the tint can it be like crystal white".
+
+Where things are:
+- `src/dishes/kit/crystal.ts`: how strongly each part of a glass is laid on (`CRYSTAL`), what it is painted with (`CRYSTAL_LOOKS`) and its edges (`crystalEdges`). Colours: `glass-tint`, `glass-line`, `glass-lip`, `glass-light` in `families.ts`.
+- The outline and the inner edge are the walls' own outside and inside, drawn only where they turn from the eye (the `rim` skin), so they follow any glass.
+- The light shapes and the line round a foot are modelled in Blender: `lights` and `hem` in `assets-src/hero_kit.py`, called by `glassware`. They are paint: they have no say in where a model stands, and `heroBuild.ts` lays them on after the dish has settled. A glass set down turned takes `turned=`, so its light still faces the viewer.
+- The drinks' five glasses stay the kitchen's own lathes; their light comes from `glass-paint` (v01 highball, v02 rocks, v03 coupe, v04 wine, v05 nick-and-nora).
+
+Glasses changed: sundae v01 v02, parfait v01 v02, sorbet coupe v01 v02, milkshake v01 v02, cheesecake jar v01 v02, granola v02, tiramisu v02, panna cotta v02, crumble v04, rice pudding v03, and every drink. Walls, feet, rims, contents and places are as they were; the last four were one plain `glass` body and now have the same parts as the rest, with their own 0.16 cm walls. None of the locked dishes has a glass.
+
+Done: Step 0, the rollout, Finish. Figma: "Round 64 (glass C crystal white rollout)" beside "Glass prototypes (P4)", 21 dishes.
+Next: the user reviews Round 64 and times it on the PC.
+
+Tests (17 Dec 2026): the glass, pattern, golden, parity, contact and asset tests pass; the full run is below once done.
+
+Decisions:
+- The P4 test used to check that the prototypes were off; it now checks that every glass on the boards, in every model and in the drinks is painted, see-through, never pure white and not tinted blue. The old limit on lightness (92.5) is as it was.
+- Crumble and rice pudding were near the 500 KB limit: their glass walls have fewer rows of points (12, not 26), and the limit is as it was.
+- Two older scripts wrote straight to a `glass` role. The dropped fruit platter still does, and no table cooks it.
+
+Skipped: nothing. Seen and left alone, as the request was only the glass: strawberry halves press 0.3 to 0.5 cm into each other on tiramisu v02, panna cotta v02 and rice pudding v03 (off the boards), the apple wedges stand in a tall pile on crumble v04, and a stemmed drink has a small grey contact spot under its foot.
+
+Blender was run from the command line with the scripts in `assets-src/`: the Blender MCP's background mode did not find the program, and its live mode would have cleared the scene the user had open.
 
 ## Render links
 
