@@ -113,7 +113,7 @@ def muffin(h):
     path = [((2.7 * (1 - t) ** 0.75) * cos(TAU * 3.1 * t), (2.7 * (1 - t) ** 0.75) * sin(TAU * 3.1 * t), 4.5 + 4.4 * t ** 1.1) for t in np.linspace(0, 1, 60)]
     frost = h.part(('frosting', join(tube(path, lambda t: 1.05 * (1 - t) ** 0.55 + 0.08, 84, 15, section=star), place(blob(2.1, rough=0, rows=7, stretch=(1, 1, 1.1)), (0, 0, 5.4)))))
 
-    h.variant('v03', [On(case), On(low), On(frost)], [Slot('crown', (0, 0, 8.4), (2.6, 2.6, 1.6)), Slot('fruit', (5.4, -2.2, 0), (4, 4, 1.6))])
+    h.variant('v03', [On(case), On(low), On(frost)], [Slot('crown', (0, 0, 8.4), (2.6, 2.6, 1.6)), Slot('fruit', (5.4, -2.2, 0), (4, 4, 1.6)), Slot('stud', (0, 0, 6.4), (5.2, 5.2, 1.6))])
     h.variant('v04', [On(p, (x, y, 0), turn=x * 30, scale=0.82) for x, y in ((-4.2, 1.4), (4.0, 1.8), (0.2, -3.6)) for p in (case, cake)], [s for x, y in ((-4.2, 1.4), (4.0, 1.8), (0.2, -3.6)) for s in spots(x, y, 0.82)])
 
 

@@ -46,7 +46,7 @@ def soup_bread(h):
     up_ = lambda l, x: [On(o.part, (o.at[0] + x, o.at[1], o.at[2] + 1.1), turn=o.turn, group=o.group) for o in l]
     h.variant('v01', [On(board, (3.6, 0, 0))] + up_([On(dish), On(soup), On(oil)], -1.4) + [On(toast, (12.6, -3.0, 1.1), turn=14, group='bread'), On(toast, (12.8, -2.0, 2.5), turn=38, group='bread2')], [Slot(s_.name, (s_.at[0] - 1.4, s_.at[1], s_.at[2] + 1.1), s_.size) for s_ in float_])
     mug = h.part(('dish', join(straight(4.9, 8.4, 0.45, 0.5, r2=5.2, seg=48), tube([(5.0, 0, 6.8), (7.3, 0, 6.6), (7.8, 0, 4.4), (6.8, 0, 2.4), (4.9, 0, 2.2)], 0.5, 26, 10))))
-    h.variant('v02', [On(mug), On(h.part(('broth', level(4.65, 7.2, 0.6, 36)))), On(h.part(curl(2.8, 7.26, 1.6))), On(toast, (-9.0, -2.0, 0.1), turn=-20, group='bread')], [Slot('float', (0.6, -1.2, 7.2), (4, 3, 1.4)), Slot('protein', (-0.6, 0.6, 7.2), (4, 4, 1.6)), Slot('garnish', (0.2, 0, 7.2), (2.8, 2.8, 1.4))])
+    h.variant('v02', [On(mug), On(h.part(('broth', level(4.65, 7.2, 0.6, 36)))), On(h.part(curl(2.8, 7.26, 1.6))), On(toast, (-11.2, -2.4, 0.1), turn=-20, group='bread')], [Slot('float', (0.6, -1.2, 7.2), (4, 3, 1.4)), Slot('protein', (-0.6, 0.6, 7.2), (4, 4, 1.6)), Slot('garnish', (0.2, 0, 7.2), (2.8, 2.8, 1.4))])
     crusty = lambda x, y, z: 0.12 * wob(x * 0.7, y * 0.7, z * 0.7, 3)
     loaf = h.part(('loaf', lathe([(0, 0), (5, 0), (8.2, 1.2), (9.3, 3.8), (8.4, 6.4), (7.2, 7.3), (6.9, 7.2), (6.5, 6.2), (6.2, 4.6), (0, 4.4)], 24, 44, bump=crusty)), ('breadCut', hoop(6.85, 7.05, 0.5, 0.42)))
     lid = h.part(('loaf', lathe([(0, 2.6), (3, 2.4), (5.6, 1.4), (6.3, 0.4), (5.8, 0), (0, 0.1)], 18, 48, bump=crusty)), ('breadCut', place(slab(oval(5.6, count=40), 0.24, 0.1, (0.25, 0.6), 0.7, rings=4), (0, 0, -0.1))))

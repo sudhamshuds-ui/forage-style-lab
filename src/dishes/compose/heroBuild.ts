@@ -12,8 +12,9 @@ import { assetVariants, dishHerb, foodHerb, foodPieces, heroVariants, type HeroS
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import type { FamilyId } from '../../ingredients/families';
+import { holdUp } from './held';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
-import { small, BRIGHT, POUR_FORMS, SOLID, TINT, heroById, sidePart, slotPart, type HeroPour, type HeroSlot } from './heroes';
+import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePart, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
 import { cover, intoEachOther } from './contact';
 import { isKept } from './kept';
@@ -39,12 +40,21 @@ const CLEAR = new Set(['lolly', 'sorbet', 'smoothie', 'macaron', 'shake', 'jelly
 /** Fruit seen through ice, where it must be deeper than the ice's own bright colour. */
 const FROZEN: Record<string, FamilyId> = { strawberry: 'berry-jam', blueberries: 'blueberry', grapes: 'grape', peach: 'orange', orange: 'orange', lemon: 'yellow', lime: 'lime', apple: 'apple-flesh', watermelon: 'melon' };
 
+/** A vegetable made sweet: its jam, its syrup, its ice. */
+const SWEETENED: Record<string, FamilyId> = { tomato: 'tomato-sauce', pepper: 'drink-orange', onion: 'caramel', avocado: 'avocado-flesh', spinach: 'drink-green', romaine: 'drink-green', broccoli: 'drink-green', mushroom: 'caramel', potato: 'custard', cabbage: 'drink-pale' };
+/** And baked into a crumb: its colour, its inside and its edge. */
+const BATTERED: Record<string, { family: FamilyId; pale: string; green: string }> = {
+  spinach: { family: 'lime-flesh', pale: '#e3efa6', green: '#a9c95a' }, romaine: { family: 'lime-flesh', pale: '#ecf4b8', green: '#bfd672' }, broccoli: { family: 'lime-flesh', pale: '#e8f0ae', green: '#b4c95e' },
+  avocado: { family: 'avocado-flesh', pale: '#f6f3ac', green: '#d0d060' }, tomato: { family: 'peach-flesh', pale: '#ffd2a0', green: '#f29a5c' }, pepper: { family: 'peach-flesh', pale: '#ffdb9c', green: '#f5ab4e' },
+};
+
 /** What a shell part is made from when a table ingredient colours it, and where it is not shown. */
 function shellLooks(idea: DishIdea): Map<string, RoleLook> {
   const pick = idea.hero!;
-  const hero = heroById(pick.id);
+  const hero = specOf(pick);
   const out = new Map<string, RoleLook>();
   const variant = heroVariants(pick.id)?.get(pick.variant);
+  const held = heldIn(hero, pick);
   const poured = (hero.pours ?? []).filter((p) => pours(idea, p)).map((p) => ({ role: p.role, group: '', poured: true }));
   for (const { role, group, ...rest } of [...(variant?.shells ?? []), ...poured]) {
     if (role === 'fill' || out.has(role) || (!('poured' in rest) && !shown(idea, role, group))) continue;
@@ -59,8 +69,18 @@ function shellLooks(idea: DishIdea): Map<string, RoleLook> {
       const ids = pick.fills[slot.name];
       if (!ids?.length) continue;
       const id = ids[role === base ? 0 : (Number(role.slice(base.length)) - 1) % ids.length];
-      const colour = base === 'lollyBit' || base === 'bitIn' ? (FROZEN[id] ?? SOLID[id]) : (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
+      const colour = slot.sweet?.[id] ? (SEEN.has(base) || base === 'bitIn' ? SOLID : SWEETENED)[id] : base === 'lollyBit' || base === 'bitIn' ? (FROZEN[id] ?? SOLID[id]) : (SEEN.has(base) ? SOLID : CLEAR.has(base) ? BRIGHT : TINT)[id];
       if (colour) (look.family = colour), (tinted = true);
+    }
+    // (A vegetable in the batter colours it; and with no fruit on the table, nothing is berry red.)
+    if (held.length) {
+      const id = held.find((h) => hero.holds?.[h] && (BATTERED[h] || SWEETENED[h]));
+      const skin = look.skin as { pale?: string } | undefined;
+      if (id && hero.holdsIn?.split(' ').includes(base)) {
+        const { family, ...crumb } = BATTERED[id] ?? {};
+        if (skin?.pale && family) Object.assign(look, { family, skin: { ...look.skin!, ...crumb } });
+        else if (!skin?.pale && SWEETENED[id]) look.family = SWEETENED[id];
+      } else if (!tinted && ['berry-sauce', 'berry-jam', 'drink-pink', 'drink-purple'].includes(look.family)) look.family = 'honey';
     }
     out.set(role, { ...look, role });
     const face = hero.cut?.includes(pick.variant) ? CUT_FACE[role] : undefined;
@@ -78,7 +98,7 @@ function pours(idea: DishIdea, p: HeroPour): boolean {
 /** Whether a shell part is there, by the hero's `hide` and `when`. */
 function shown(idea: DishIdea, role: string, group: string): boolean {
   const pick = idea.hero!;
-  const { when: rule, hide } = heroById(pick.id);
+  const { when: rule, hide } = specOf(pick);
   const hidden = (name: string) => !!name && (hide?.[name] === true || (hide?.[name] as string[] | undefined)?.includes(pick.variant));
   if (hidden(role) || hidden(group)) return false;
   const there = (w: string) => !!pick.fills[w]?.length || !!idea.table?.includes(w);
@@ -91,7 +111,7 @@ function shown(idea: DishIdea, role: string, group: string): boolean {
 /** Every role a hero paints, its star first. */
 export function heroLooks(idea: DishIdea): RoleLook[] {
   const pick = idea.hero!;
-  const hero = heroById(pick.id);
+  const hero = specOf(pick);
   const looks: RoleLook[] = [];
   const add = (look: RoleLook) => {
     if (!looks.some((l) => l.role === look.role)) looks.push(look);
@@ -126,11 +146,11 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
 /** The ingredients of a slot laid as a mixed filling (their small pieces), or none: it is laid piece by piece. */
 function mixed(slot: HeroSlot, ids: string[]): string[] {
   if (slot.fill !== 'heap' && !small(slot)) return [];
-  const cuts = ids.filter((id) => slot.cut?.[id] !== 'tint').map((id) => ({ id, form: slotPart(slot, id)?.split(':')[1] ?? '' }));
+  const cuts = ids.filter((id) => slot.cut?.[id] !== 'tint' && !slot.sweet?.[id]).map((id) => ({ id, form: slotPart(slot, id)?.split(':')[1] ?? '' }));
   return small(slot) || cuts.some(({ form }) => BIT_FORMS.has(form)) ? cuts.map((c) => c.id) : [];
 }
 /** Everything in a filling: its own ingredients, then those of the slots that join it. */
-const filling = (idea: DishIdea, slot: HeroSlot): string[] => [...new Set([slot, ...heroById(idea.hero!.id).slots.filter((s) => s.join === slot.name)].flatMap((s) => mixed(s, idea.hero!.fills[s.name] ?? [])))];
+const filling = (idea: DishIdea, slot: HeroSlot): string[] => [...new Set([slot, ...specOf(idea.hero!).slots.filter((s) => s.join === slot.name)].flatMap((s) => mixed(s, idea.hero!.fills[s.name] ?? [])))];
 
 interface Box {
   x0: number;
@@ -302,7 +322,7 @@ export const HERO_LAID = new Map<string, Laid[]>();
 export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => Generator<void, FormPiece[]> {
   return function* (seed, budgetMs) {
     const pick = idea.hero!;
-    const hero = heroById(pick.id);
+    const hero = specOf(pick);
     const variants = heroVariants(pick.id);
     const variant = variants?.get(pick.variant) ?? variants?.get('v01');
     if (!variant) throw new Error(`Hero ${pick.id} is not loaded`);
@@ -380,7 +400,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       const slot = of.in?.[pick.variant] ? { ...of, ...of.in[pick.variant] } : of;
       const ids = pick.fills[slot.name] ?? [];
       const kind = slot.fill ?? 'lay';
-      const places = variant.slots.filter((s) => s.name === slot.name);
+      const set = variant.slots.filter((s) => s.name === slot.place);
+      const places = set.length ? set : variant.slots.filter((s) => s.name === slot.name);
       if (slot.join) return;
       if (slot.into) {
         // Inside a cavity: the model's own body for it, the small pieces pressed in where it shows.
@@ -467,38 +488,74 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           // a time, pressed a little into the one below (set on points alone, they climbed into a tower).
           const before = table.clone();
           const fits = Math.max(2, Math.round((long * wide * 0.8) / mean ** 2));
+          const each: { id: string; e: { pieces: FormPiece[]; l: number; w: number; h: number }; r: number[] }[] = [];
           for (let i = 0; i < n; i++) {
             const { id, part } = parts[(i + place) % parts.length];
             const e = yield* element(part!, k++);
+            each.push({ id, e, r: [random(), random(), signed(random), signed(random)] });
+          }
+          /** The i-th as it falls: where its turn in the heap puts it, `fit` of its usual size. */
+          const falling = (i: number, fit: number) => {
+            const { id, e, r } = each[i];
             const f = Math.sqrt(1 - (i + 0.5) / n) * 0.96;
             const a = i * 2.39996 + place;
-            const scale = (size(id) / Math.max(e.l, e.w)) * (0.9 + random() * 0.2);
+            const scale = ((size(id) * fit) / Math.max(e.l, e.w)) * (0.9 + r[0] * 0.2);
             const rx = Math.max(0, s.size.x / 2 - (e.w * scale) / 2.4), rz = Math.max(0, s.size.z / 2 - (e.l * scale) / 2.4);
-            const pieces = put(e, s.pose, { at: [Math.cos(a) * f * rx, 0.01, Math.sin(a) * f * rz], turn: a * 1.7 + random(), tip: signed(random) * 0.18, roll: signed(random) * 0.18, scale });
-            if (still) lay(id, pieces, { held: true });
-            else if (!kept) {
-              // (As a piece let go on a pile does, it ends in the lowest place near where it fell, beside the others and not in them.)
-              const [half, far] = [Math.max(e.l, e.w) * scale * 0.5, slot.n ? 1.6 : 1.1];
-              const [cx, cz] = [s.pose.elements[12], s.pose.elements[14]];
-              const at = boxOf(pieces);
-              const [px, pz] = [(at.x0 + at.x1) / 2 - cx, (at.z0 + at.z1) / 2 - cz];
-              const skin = skinOf(pieces);
-              const dropAt = (dx: number, dz: number) => skin.reduce((d, [x, y, z]) => Math.min(d, y - table.height(x + dx, z + dz)), Infinity);
-              let best = { by: 0, dx: 0, dz: 0, cost: Infinity };
-              for (let t = 0; t < 40; t++) {
-                const [b, d] = [t * 2.39996, half * 0.42 * Math.sqrt(t)];
-                const [dx, dz] = [Math.cos(b) * d, Math.sin(b) * d];
-                if (t && Math.hypot((px + dx) / Math.max(0.2, rx), (pz + dz) / Math.max(0.2, rz)) > far) continue;
-                const by = dropAt(dx, dz);
-                const cost = -by + d * 0.1;
-                if (cost < best.cost - 0.02) best = { by, dx, dz, cost };
-              }
-              for (const p of pieces) p.geometry.translate(best.dx, 0, best.dz);
-              lay(id, lowered(pieces, best.by + Math.min(sink, PRESSED)));
-            } else {
+            return { id, e, scale, rx, rz, pieces: put(e, s.pose, { at: [Math.cos(a) * f * rx, 0.01, Math.sin(a) * f * rz], turn: a * 1.7 + r[1], tip: r[2] * 0.18, roll: r[3] * 0.18, scale }) };
+          };
+          if (still) for (let i = 0; i < n; i++) lay(each[i].id, falling(i, 1).pieces, { held: true });
+          else if (kept)
+            for (let i = 0; i < n; i++) {
+              const { id, e, scale, pieces } = falling(i, 1);
               const layer = Math.floor(i / fits) * Math.min(e.h, e.w) * scale * 0.6;
               lay(id, lowered(pieces, Math.max(dropOnto(pieces, table) + sink, dropOnto(pieces, before) + sink - layer)));
             }
+          else {
+            // (A heap never climbs: a piece lies on what is under the heap, or in the hollow between two others, never balanced
+            // on one, nor on a third layer (a third only for berries). Where they do not all fit so, they are cut smaller, and
+            // what still has no place is left out.)
+            let heap: { id: string; pieces: FormPiece[] }[] = [];
+            const all = new Set(each.map((x) => x.id)).size;
+            for (const fit of [1, 0.84, 0.7, 0.58]) {
+              if (fit < 1 && mean * fit < 1.35) break;
+              const on = table.clone();
+              const down: { id: string; pieces: FormPiece[]; b: Box; deep: number }[] = [];
+              for (let i = 0; i < n; i++) {
+                const { id, e, scale, rx, rz, pieces } = falling(i, fit);
+                // (As a piece let go on a pile does, it ends in the lowest place near where it fell, beside the others and not in them.)
+                const [half, far] = [Math.max(e.l, e.w) * scale * 0.5, slot.n ? 1.6 : 1.1];
+                const [cx, cz] = [s.pose.elements[12], s.pose.elements[14]];
+                const at = boxOf(pieces);
+                const [px, pz] = [(at.x0 + at.x1) / 2 - cx, (at.z0 + at.z1) / 2 - cz];
+                const skin = skinOf(pieces);
+                const dropAt = (dx: number, dz: number) => skin.reduce((d, [x, y, z]) => Math.min(d, y - on.height(x + dx, z + dz)), Infinity);
+                let best = { by: 0, dx: 0, dz: 0, cost: Infinity };
+                for (let t = 0; t < (fit < 1 ? 80 : 40); t++) {
+                  const [b, d] = [t * 2.39996, half * 0.42 * Math.sqrt(t)];
+                  const [dx, dz] = [Math.cos(b) * d, Math.sin(b) * d];
+                  if (t && Math.hypot((px + dx) / Math.max(0.2, rx), (pz + dz) / Math.max(0.2, rz)) > far) continue;
+                  const by = dropAt(dx, dz);
+                  const cost = -by + d * 0.1;
+                  if (cost < best.cost - 0.02) best = { by, dx, dz, cost };
+                }
+                for (const p of pieces) p.geometry.translate(best.dx, 0, best.dz);
+                lowered(pieces, best.by + Math.min(sink, PRESSED));
+                const b = boxOf(pieces);
+                const least = 0.22 * Math.min(b.x1 - b.x0, b.z1 - b.z0);
+                const under = down.filter((o) => Math.min(o.b.x1, b.x1) - Math.max(o.b.x0, b.x0) > least && Math.min(o.b.z1, b.z1) - Math.max(o.b.z0, b.z0) > least && b.y0 > (o.b.y0 + o.b.y1) / 2);
+                const deep = 1 + Math.max(0, ...under.map((o) => o.deep));
+                if (under.length && (deep > (mean * fit < 2 ? 3 : 2) || under.length < 2)) continue;
+                down.push({ id, pieces, b, deep });
+                on.add(pieces);
+              }
+              // (The first that takes them all, else the one that takes the most, so long as nothing is left out altogether.)
+              const whole = new Set(down.map((d) => d.id)).size;
+              const had = new Set(heap.map((d) => d.id)).size;
+              if (whole > had || (whole === had && down.length > heap.length)) heap = down;
+              if (whole === all && down.length === n) break;
+              yield;
+            }
+            for (const { id, pieces } of heap) lay(id, pieces);
           }
         } else if (kind === 'ring') {
           const sizeOf = (id: string) => slot.size ?? Math.min((SMALL[id] ?? 2.6) * (slot.scale ?? 1), long * 0.4);
@@ -883,6 +940,14 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       // (A bowl's granola is clumps the fruit lies on, not crumbs.)
       if (pick.id !== 'granola-bowl' && pick.id !== 'smoothie-bowl') for (const l of [...body, ...beside]) if (l.pieces.some((p) => p.asset?.startsWith('hero-'))) dropCrumbs(l.pieces, [...body, ...beside].filter((o) => o !== l).flatMap((o) => o.pieces), floor, least, kept ? 'greens' : undefined);
       if (!kept) restLoose([...body, ...beside], floor);
+      yield;
+      // (And nothing hangs by a corner: each is set where it is held up.)
+      if (!kept) {
+        const all2 = [...body, ...beside];
+        const own = boxOf(body[0].pieces);
+        holdUp(all2, floor, (x, z) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4));
+        for (const list of [body, beside]) for (let i = list.length - 1; i >= 0; i--) if (!all2.includes(list[i])) list.splice(i, 1);
+      }
     }
     yield;
 

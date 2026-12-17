@@ -66,6 +66,15 @@ export interface HeroSlot {
   strew?: boolean;
   /** Laid another way in one variant, its pieces and its words the same (a heap that a jar's mouth has no room for is fanned). */
   in?: Record<string, Partial<Pick<HeroSlot, 'fill' | 'n' | 'size' | 'sink'>>>;
+  /** Set on another of the model's places, where it has one by this name. */
+  place?: string;
+  /**
+   * How a cook would do it, on every dish but the ones the user called finished (kept.ts): fruit baked in or scattered
+   * small, not wedges on a muffin. `not`: variants it is not for; `off`: the slot is left out.
+   */
+  now?: Partial<Omit<HeroSlot, 'name' | 'now'>> & { not?: string[]; off?: boolean };
+  /** For a dessert only: vegetables it may be made with here, as a jam, an icing or an ice, never a piece, and how each reads. */
+  sweet?: Record<string, string>;
   /** May be filled by an ingredient another slot already has (the sauce and the topping are both tomato). */
   again?: boolean;
 }
@@ -134,6 +143,12 @@ export interface HeroSpec {
   as?: Record<string, { name: string; say: string }>;
   /** Where butter, eggs, milk or bread go when only the shell takes them ("the batter"). */
   into?: string;
+  /**
+   * For a dessert only: vegetables cooked into it, never seen as a piece (a spinach sponge, a potato doughnut). `true`
+   * goes into its batter (`into`); words say it otherwise. `holdsIn`: the shell parts that take its colour.
+   */
+  holds?: Record<string, string | true>;
+  holdsIn?: string;
   /** Herb bits over it (5 on a savoury hero, 0 on a sweet one, unless said). */
   herbs?: number;
   /** Chilli flakes and cracked pepper let fall with the herbs (none unless said). */
@@ -192,6 +207,8 @@ export interface HeroPick {
   variant: string;
   /** Slot name to the ingredients in it. */
   fills: Record<string, string[]>;
+  /** One of the dishes the user called finished: made just as it was. */
+  kept?: boolean;
   /** Cooked into the shell or a sauce (never a piece), and laid beside it. */
   tints: string[];
   sides: string[];
@@ -214,6 +231,29 @@ export function heroById(id: string): HeroSpec {
   return HEROES.find((h) => h.id === id)!;
 }
 
+/** On a sweet dish fruit is sliced thin, citrus in wheels: a raw wedge is for squeezing or for the lunch box. */
+const SLICED: Record<string, string> = { apple: 'slice', pear: 'slice', peach: 'slice', orange: 'wheel', lemon: 'wheel', lime: 'wheel' };
+const asCooked = new Map<string, HeroSpec>();
+/** The hero as it is made for this pick: as it was for a dish the user called finished, else as a cook would (`now`). */
+export function specOf(pick: Pick<HeroPick, 'id' | 'variant' | 'kept'>): HeroSpec {
+  const hero = heroById(pick.id);
+  if (pick.kept || !hero.sweet) return hero;
+  const key = `${pick.id} ${pick.variant}`;
+  let spec = asCooked.get(key);
+  if (!spec) {
+    const slots = hero.slots.flatMap((slot) => {
+      if (slot.in?.[pick.variant]) return [slot];
+      const { not, off, ...now } = slot.now ?? {};
+      if (not?.includes(pick.variant)) return [slot];
+      if (off) return [];
+      const made: HeroSlot = { ...slot, ...now };
+      return [made.fill === 'heap' ? { ...made, cut: { ...SLICED, ...made.cut } } : made];
+    });
+    asCooked.set(key, (spec = { ...hero, slots }));
+  }
+  return spec;
+}
+
 /** Whether it comes as a sweet dish. */
 export function heroSweet(hero: HeroSpec, fills: Record<string, string[]>): boolean {
   return hero.sweet === 'either' ? !fills.filling && !fills.savoury : !!hero.sweet;
@@ -223,11 +263,14 @@ export function heroSweet(hero: HeroSpec, fills: Record<string, string[]>): bool
 export function assignHero(hero: HeroSpec, ids: string[], course?: string): Omit<HeroPick, 'id' | 'variant'> | undefined {
   const fills: Record<string, string[]> = {};
   const used = new Set<string>();
+  // (A dessert may be made with a vegetable as a jam, an ice or in its batter: `sweet` and `holds`.)
+  const dessert = course === undefined || course === 'dessert';
+  const takesHere = (slot: HeroSlot) => (dessert && slot.sweet ? [...slotTakes(slot), ...Object.keys(slot.sweet)] : slotTakes(slot));
   // The slots it cannot be without first, then the rest, each in the asset list's order.
   const order = [...hero.slots.filter((s) => s.need), ...hero.slots.filter((s) => !s.need)];
   for (const slot of order) {
     if (slot.again) continue;
-    const list = slotTakes(slot).filter((id) => ids.includes(id) && !used.has(id)).slice(0, slot.max ?? 1);
+    const list = takesHere(slot).filter((id) => ids.includes(id) && !used.has(id)).slice(0, slot.max ?? 1);
     if (!list.length) {
       if (slot.need) return undefined;
       continue;
@@ -248,20 +291,27 @@ export function assignHero(hero: HeroSpec, ids: string[], course?: string): Omit
   }
   const carrier = hero.carrier?.split(' ') ?? [];
   if (!HERO_CARRIER_SHELLS && carrier.length && !ids.some((id) => carrier.includes(id))) return undefined;
-  if (Object.keys(fills).length < (hero.min ?? 1)) return undefined;
-  if (hero.also && !hero.also(ids, course)) return undefined;
+  const held = dessert ? ids.filter((id) => (!used.has(id) && hero.holds?.[id]) || hero.slots.some((s) => s.sweet?.[id] && fills[s.name]?.includes(id))) : [];
+  if (Object.keys(fills).length + held.filter((id) => !used.has(id)).length < (hero.min ?? 1)) return undefined;
+  // (`also` keeps a hero for the tables that suit it best; one that can hold this vegetable is rare enough.)
+  if (hero.also && !held.length && !hero.also(ids, course)) return undefined;
   const sweet = heroSweet(hero, fills);
   if (hero.sweet === 'either' && course === 'dessert' && !sweet) return undefined;
   const tints: string[] = [];
   const sides: string[] = [];
   for (const id of ids) {
     if (used.has(id)) continue;
-    if (carrier.includes(id) || SUBTLE.includes(id) || (sweet && BAKED_IN.includes(id))) tints.push(id);
+    if (held.includes(id) || carrier.includes(id) || SUBTLE.includes(id) || (sweet && BAKED_IN.includes(id))) tints.push(id);
     else sides.push(id);
   }
   // A dessert takes a fruit beside it, never a vegetable or a meat; nothing takes two sides.
   if (sides.length > 1 || (sweet && sides.some((id) => !FRUIT.includes(id)))) return undefined;
   return { fills, tints, sides };
+}
+
+/** The vegetables a sweet dish is made with, none of them a piece. */
+export function heldIn(hero: HeroSpec, pick: Pick<HeroPick, 'fills' | 'tints'>): string[] {
+  return [...hero.slots.flatMap((s) => (pick.fills[s.name] ?? []).filter((id) => s.sweet?.[id])), ...pick.tints.filter((id) => hero.holds?.[id])];
 }
 
 /** The first group's own order (asset list, 0.2), most specific first; the broad ones come after the rest. */
@@ -299,6 +349,8 @@ export function heroCandidates(ids: string[], course: string, taste: string): He
   const key = [...ids].sort().join(',');
   const front: HeroLayoutId[] = [];
   const back: HeroLayoutId[] = [];
+  // (Desserts made with a vegetable: no one of them is the classic, so each table has its own order.)
+  const made: HeroLayoutId[] = [];
   const asked = forcedHero();
   if (asked && (HERO_IDS as readonly string[]).includes(asked)) {
     const hero = HEROES.find((h) => h.id === asked);
@@ -311,10 +363,74 @@ export function heroCandidates(ids: string[], course: string, taste: string): He
     if (!given) continue;
     const sweet = heroSweet(hero, given.fills);
     if (course === 'snack' && ((taste === 'Savoury' && sweet) || (taste === 'Sweet' && !sweet))) continue;
+    if (course === 'dessert' && heldIn(hero, given).length) {
+      made.push(`hero-${hero.id}`);
+      continue;
+    }
     const share = hero.share?.[course] ?? 1;
     (share >= 1 || hash(`${key}|${hero.id}`) % 1000 < share * 1000 ? front : back).push(`hero-${hero.id}`);
   }
-  return [...front, ...back];
+  return [...front, ...back, ...made.sort((a, b) => hash(`${key}|${a}`) - hash(`${key}|${b}`))];
+}
+
+/**
+ * A hero against the others when Wild is high: the more tables it can be, the less it is called on, or a traybake
+ * (767 tables) was one dish in four.
+ */
+const rarity = (id: HeroLayoutId): number => 1 / heroById(id.slice(5)).tables ** UNHINGED_RARITY;
+const UNHINGED_RARITY = 0.75;
+
+/** These in an order of their own for `key`, the rarer sooner (weighted, without putting back). */
+function shuffled(list: HeroLayoutId[], key: string): HeroLayoutId[] {
+  const at = (id: HeroLayoutId) => Math.log((hash(`${key}|${id}`) % 99991 + 1) / 99992) / rarity(id);
+  return [...list].sort((a, b) => at(b) - at(a));
+}
+
+
+/** How many variants a hero has for this table. */
+function variantsOf(id: HeroId, ids: string[]): string[] {
+  const hero = heroById(id);
+  const given = assignHero(hero, ids)!;
+  const there = (what: string) => what.split(' ').some((w) => !!given.fills[w]?.length || ids.includes(w));
+  const kept = hero.only && (Object.entries(hero.only).find(([what]) => what && there(what))?.[1] ?? hero.only['']);
+  const all = kept ?? Array.from({ length: hero.variants }, (_, i) => `v${String(i + 1).padStart(2, '0')}`);
+  return hero.keptOnly && !isKeptTable(id, ids) ? all.filter((v) => !hero.keptOnly!.includes(v)) : all;
+}
+
+/**
+ * Unhinged's hero (the first press): one of the table's others, never its first. Undefined when it has no other. A
+ * hero held back by its `share` gives way to the next, or to the first made another way (`step`) when there is none.
+ */
+export function wildHero(heroes: HeroLayoutId[], ids: string[], course: string, taste: string): { id: HeroId; step: number } | undefined {
+  const table = [...ids].sort().join(',');
+  const [other, next] = shuffled(heroes.slice(1), `${table}|${course}|${taste}`).map((id) => id.slice(5) as HeroId);
+  if (!other) return undefined;
+  const first = heroes[0].slice(5) as HeroId;
+  const often = heroById(other).share?.[course] ?? 1;
+  if (often < 1 && hash(`${table}|wild ${other}`) % 1000 >= often * 1000) {
+    if (next) return { id: next, step: 0 };
+    if (variantsOf(first, ids).length > 1) return { id: first, step: 1 };
+  }
+  return { id: other, step: 0 };
+}
+
+/**
+ * Cook again (the assets on): every hero this table can be, one after the other, then each again in its next variant,
+ * and so on. `opened` is what the first press gave, left out of the list; `wild` gives the heroes Unhinged's order.
+ */
+export function heroMenu(ids: string[], course: string, taste: string, wild: boolean, opened?: HeroPick): { id: HeroId; step: number }[] {
+  const ranked = heroCandidates(ids, course, taste);
+  const key = `${[...ids].sort().join(',')}|${course}|${taste}`;
+  const order = (wild ? [...shuffled(ranked.slice(1), key), ...ranked.slice(0, 1)] : ranked).map((id) => id.slice(5) as HeroId);
+  // (The one just served waits for its next variant until the others have been.)
+  if (opened && order.includes(opened.id)) order.push(...order.splice(order.indexOf(opened.id), 1));
+  const counts = order.map((id) => variantsOf(id, ids).length);
+  const menu: { id: HeroId; step: number }[] = [];
+  for (let step = 0; step < Math.max(0, ...counts); step++)
+    order.forEach((id, i) => {
+      if (step < counts[i] && !(id === opened?.id && pickHero(id, ids, course, taste, step).variant === opened.variant)) menu.push({ id, step });
+    });
+  return menu;
 }
 
 /** World dishes that are a hero (asset list, 0.5): they keep their name and take its shell. */
@@ -348,17 +464,13 @@ export function isHeroLayout(id: LayoutId | undefined): id is HeroLayoutId {
   return !!id && id.startsWith('hero-');
 }
 
-/** This cook's hero: what fills it and which variant, from the table, the course and the taste alone. */
-export function pickHero(id: HeroId, ids: string[], course: string, taste: string): HeroPick {
-  const hero = heroById(id);
-  const given = assignHero(hero, ids)!;
-  const there = (what: string) => what.split(' ').some((w) => !!given.fills[w]?.length || ids.includes(w));
-  const kept = hero.only && (Object.entries(hero.only).find(([what]) => what && there(what))?.[1] ?? hero.only['']);
-  const all = kept ?? Array.from({ length: hero.variants }, (_, i) => `v${String(i + 1).padStart(2, '0')}`);
-  const list = hero.keptOnly && !isKeptTable(id, ids) ? all.filter((v) => !hero.keptOnly!.includes(v)) : all;
+/** This cook's hero: what fills it and which variant, from the table, the course and the taste alone; `step` is how many variants on (Cook again). */
+export function pickHero(id: HeroId, ids: string[], course: string, taste: string, step = 0): HeroPick {
+  const given = assignHero(heroById(id), ids)!;
+  const list = variantsOf(id, ids);
   const asked = forcedVariant();
-  const variant = asked && list.includes(asked) ? asked : list[hash(`${[...ids].sort().join(',')}|${course}|${taste}|${id}`) % list.length];
-  return { id, variant, ...given };
+  const variant = asked && list.includes(asked) ? asked : list[(hash(`${[...ids].sort().join(',')}|${course}|${taste}|${id}`) % list.length + step) % list.length];
+  return { id, variant, kept: isKeptTable(id, ids), ...given };
 }
 
 // ---------- The cuts ----------
@@ -389,7 +501,7 @@ export const small = (slot: HeroSlot): boolean => !!(slot.mass || slot.strew || 
 /** The part (`ingredient:form`) an ingredient is in a slot; undefined for a tint or a bed of rice. */
 export function slotPart(slot: HeroSlot, id: string): string | undefined {
   const fill = slot.fill ?? 'lay';
-  if (fill === 'tint' || fill === 'rice' || slot.cut?.[id] === 'tint') return undefined;
+  if (fill === 'tint' || fill === 'rice' || slot.cut?.[id] === 'tint' || slot.sweet?.[id]) return undefined;
   if (small(slot) || slot.cut?.[id] === 'mass') return `${id}:${bitForm(id, slot.cut)}`;
   const cut = slot.cut?.[id] ?? (CUTS[fill === 'ring' || fill === 'row' ? 'fan' : fill][id] ?? CUTS.lay[id] ?? 'dice');
   return cut.includes(':') ? cut : `${id}:${cut}`;

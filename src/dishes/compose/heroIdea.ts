@@ -1,12 +1,12 @@
 import type { DishIdea } from '../catalog';
 import type { HeroId } from './layouts';
-import { SUBTLE, heroById, heroSweet, pickHero, sidePart, slotPart, type HeroPick, type HeroSpec } from './heroes';
+import { SUBTLE, specOf, heroSweet, pickHero, sidePart, slotPart, type HeroPick, type HeroSpec } from './heroes';
 import { NOUN, TITLE_MAX, namedIn, piecePhrase } from './pick';
 import { readPart } from './layout';
 
 /** A hero as a dish idea: its words, its parts, and what the checks read. No 3D here. */
 
-type Words = Pick<HeroSpec, 'name' | 'short' | 'say' | 'slots' | 'into' | 'carrier'> & { sweet: boolean };
+type Words = Pick<HeroSpec, 'name' | 'short' | 'say' | 'slots' | 'into' | 'carrier' | 'holds'> & { sweet: boolean };
 /** The hero's name and sentence for what is in it. */
 function wordsFor(hero: HeroSpec, pick: HeroPick, table: string[]): Words {
   const other = Object.entries(hero.as ?? {}).find(([what]) => what.split(' ').some((w) => !!pick.fills[w]?.length || table.includes(w)));
@@ -19,7 +19,7 @@ const noun = (id: string) => (id === 'onion' ? 'onion' : NOUN[id] ?? id);
 
 /** The parts a hero is dressed with, slot by slot (a tint and a bed of rice have none). */
 export function heroParts(pick: HeroPick): { slot: string; id: string; part?: string }[] {
-  const hero = heroById(pick.id);
+  const hero = specOf(pick);
   return hero.slots.flatMap((slot) => (pick.fills[slot.name] ?? []).map((id) => ({ slot: slot.name, id, part: slotPart(slot, id) })));
 }
 
@@ -73,7 +73,8 @@ function heroCaption(hero: Words, pick: HeroPick): string {
   for (const { slot, id, part } of heroParts(pick)) {
     if (named.has(id)) continue;
     const spec = hero.slots.find((s) => s.name === slot)!;
-    if (spec.words?.[id]) phrases.push(spec.words[id]);
+    if (spec.sweet?.[id]) phrases.push(spec.sweet[id]);
+    else if (spec.words?.[id]) phrases.push(spec.words[id]);
     else if (part) {
       const { ingredient, form } = readPart(part);
       phrases.push(ingredient === id ? piecePhrase({ id, form, count: form === 'steak' || form === 'fillet' || form === 'egg' ? 1 : 3 }) : id === 'milk' ? (ingredient === 'quenelle' ? 'scoops of sweet milk ice cream' : 'whipped milk cream') : TINTED[id]?.[hero.sweet ? 1 : 0] ?? noun(id));
@@ -82,6 +83,10 @@ function heroCaption(hero: Words, pick: HeroPick): string {
     named.add(id);
   }
   // What the shell itself is made of is said apart ("Butter and egg go into the batter.").
+  for (const id of pick.tints) {
+    const held = hero.holds?.[id];
+    if (typeof held === 'string' && !named.has(id)) phrases.push(held), named.add(id);
+  }
   const baked = pick.tints.filter((id) => !named.has(id) && (hero.sweet || id === 'baguette' || hero.carrier?.split(' ').includes(id)));
   for (const id of pick.tints) if (!named.has(id) && !baked.includes(id)) phrases.push(TINTED[id]?.[0] ?? noun(id));
   const made = baked.length ? ` ${cap(listOf(baked.map(noun)))} ${baked.length > 1 ? 'go' : 'goes'} into ${hero.into ?? (hero.sweet ? 'the batter' : 'its crust')}.` : '';
@@ -95,9 +100,9 @@ function heroCaption(hero: Words, pick: HeroPick): string {
 }
 
 /** The dish a table makes as this hero. */
-export function heroIdea(id: HeroId, table: string[], course: DishIdea['course'], taste: string, seed: number, world?: { id: string; name: string; cuisine: string; region: string }): DishIdea {
-  const hero = heroById(id);
-  const pick = pickHero(id, table, course, taste);
+export function heroIdea(id: HeroId, table: string[], course: DishIdea['course'], taste: string, seed: number, world?: { id: string; name: string; cuisine: string; region: string }, step = 0): DishIdea {
+  const pick = pickHero(id, table, course, taste, step);
+  const hero = specOf(pick);
   const parts = heroParts(pick).filter((p) => p.part);
   const words = wordsFor(hero, pick, table);
   const description = heroCaption(words, pick);

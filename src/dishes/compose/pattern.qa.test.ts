@@ -383,7 +383,7 @@ describe('pattern: the polish round', () => {
   }, 1800000);
 
   it('P2: every separate piece lies on something, and none is sunk in another', () => {
-    const open = report(measured().flatMap((m): [Measured, string][] => [...(m.contact.floating.length ? [[m, `floats: ${[...new Set(m.contact.floating)].slice(0, 6).join(', ')} (${m.contact.floating.length})`] as [Measured, string]] : []), ...(m.contact.sunk.length && m.board ? [[m, `sunk: ${m.contact.sunk.slice(0, 5).join(', ')} (${m.contact.sunk.length})`] as [Measured, string]] : [])]));
+    const open = report(measured().flatMap((m): [Measured, string][] => [...(m.contact.floating.length ? [[m, `floats: ${[...new Set(m.contact.floating)].slice(0, 6).join(', ')} (${m.contact.floating.length})`] as [Measured, string]] : []), ...(m.contact.hanging.length ? [[m, `not held up: ${[...new Set(m.contact.hanging)].slice(0, 4).join(', ')}`] as [Measured, string]] : []), ...(m.contact.sunk.length && m.board ? [[m, `sunk: ${m.contact.sunk.slice(0, 5).join(', ')} (${m.contact.sunk.length})`] as [Measured, string]] : [])]));
     expect(open, open.join('\n')).toEqual([]);
   }, 1800000);
 

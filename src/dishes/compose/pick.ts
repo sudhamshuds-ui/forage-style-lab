@@ -10,9 +10,9 @@ import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass'
 import { composeLayoutPlan } from './layoutPlan';
 import { NAME_WORDS, WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
 import { layoutById, type HeroId, type LayoutId, type LayoutSpec } from './layouts';
-import { heroCandidates, isHeroLayout, worldHero } from './heroes';
+import { heroCandidates, heroMenu, isHeroLayout, wildHero, worldHero } from './heroes';
 import { heroIdea } from './heroIdea';
-import { forcedHero } from '../assets/foodAssets';
+import { foodAssetsOn, forcedHero } from '../assets/foodAssets';
 
 /**
  * The Kitchen's Cook (the composable dishes spec, 2026-11-26; reworked by the fix list, 2026-11-25):
@@ -464,6 +464,7 @@ export function pickArchetype(ids: string[], choices: CookChoices, random: () =>
   // (Unhinged with heroes about: never the first hero, nor the plated classic behind them, and each
   // other hero counts twice against a plated dish.)
   if (b === 2 && isHeroLayout(candidates[0]) && n > 1) {
+    // (Another hero when the table can be one, pickDish has it; a plated dish only when it cannot.)
     const classic = candidates.find((id) => !isHeroLayout(id));
     const rest = candidates.slice(1).filter((id) => id !== classic);
     const pool = (rest.length ? rest : candidates.slice(1)).flatMap((id) => (isHeroLayout(id) ? [id, id] : [id]));
@@ -1745,10 +1746,41 @@ function finishForms(slots: Slots, table: string[], world: WorldDish | undefined
   }
 }
 
+/**
+ * Cook again with the assets on: the heroes this table can be, in turn (heroes.ts, `heroMenu`), then a plated dish
+ * (another each time round), then the heroes again; a table that is no hero steps through its plated ones. Undefined
+ * on the first press, which cooks as ever.
+ */
+function againHero(table: string[], choices: CookChoices, attempt: number): { hero: HeroId; step: number } | { plate: LayoutId; world?: WorldDish } | undefined {
+  if (!attempt || !foodAssetsOn() || forcedHero()) return undefined;
+  const course = choices.course.toLowerCase();
+  const first = cookSeed(table, choices, 0);
+  const opened = pickDish(table, choices, first, { attempt: 0 });
+  const menu = heroMenu(table, course, choices.taste, band(choices.wild) === 2, opened.hero);
+  // (A press that was served as a drink does not use up a turn.)
+  let turn = 0;
+  for (let a = 1; a < attempt; a++) if (!drinkInstead(table, choices, cookSeed(table, choices, a))) turn++;
+  // (With one hero only, a plated dish comes between its variants: the same name twice running reads as no change.)
+  const alone = new Set(menu.map((m) => m.id)).size === 1;
+  const turns = !alone ? [...menu, undefined] : menu.flatMap((m) => (menu[0].id === opened.hero?.id ? [undefined, m] : [m, undefined]));
+  const next = turns[turn % turns.length];
+  const round = Math.floor(turn / turns.length) * turns.filter((m) => !m).length + turns.slice(0, turn % turns.length).filter((m) => !m).length;
+  if (next) return { hero: next.id, step: next.step };
+  const plated = platedCandidates(table, course as Course, choices.taste);
+  const others = plated.filter((id) => id !== opened.layout);
+  // (A world dish not served yet still comes first.)
+  const world = pickWorldDish(table, choices, cookSeed(table, choices, attempt), attempt);
+  const served = world && Array.from({ length: attempt }, (_, a) => pickWorldDish(table, choices, cookSeed(table, choices, a), a)?.id).includes(world.id);
+  // (The first dish comes round again after the others.)
+  const line = others.length ? [...others, ...plated.filter((id) => id === opened.layout)] : plated;
+  return { plate: line[round % line.length], world: served ? undefined : world };
+}
+
 export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number; heroes?: boolean } = {}): DishIdea {
   const table = [...new Set(ids)].filter((id) => TRAITS[id]).slice(0, 3);
   if (!table.length) table.push('apple');
   const random = seededRandom(seed);
+  const asked = choices;
   // R11 (Group 4): no Drink chip. A drink-friendly table may be served as a drink for a Snack, a
   // Starter or a Dessert, more often as Wild rises. (course=drink stays a hidden test hook.)
   if (drinkInstead(table, choices, seed)) choices = { ...choices, course: 'Drink' };
@@ -1756,16 +1788,22 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   // touches; the table's ingredients still fill the plate. Otherwise the templates cook.
   // (Tests may name the world dish, to check it renders as its looks note says.)
   const attempt = options.attempt ?? 0;
-  const world = options.world ? WORLD_DISHES.find((d) => d.id === options.world) : pickWorldDish(table, choices, seed, attempt);
+  const withHeroes = options.heroes !== false;
+  const again = withHeroes && !options.world && choices === asked ? againHero(table, choices, attempt) : undefined;
+  if (again && 'hero' in again) return heroIdea(again.hero, table, choices.course.toLowerCase() as Course, choices.taste, seed, undefined, again.step);
+  const world = options.world ? WORLD_DISHES.find((d) => d.id === options.world) : again ? again.world : pickWorldDish(table, choices, seed, attempt);
   // Another press of Cook at Classic varies like a step out (other cuts, another layout), still
   // within the sweet rules (they follow the Wild band, which this never raises to Unhinged).
   const varied = attempt % 2 === 1 && choices.wild < 30 ? { ...choices, wild: 45 } : choices;
   // A second press at Classic takes the next archetype in line when there is one.
-  const withHeroes = options.heroes !== false;
-  const candidates = withHeroes ? layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste) : platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
+  // (Unhinged: another hero of this table's, when it has one and no world dish is served.)
+  const unhinged = withHeroes && !again && !world && !forcedHero() && band(choices.wild) === 2 ? heroCandidates(table, choices.course.toLowerCase(), choices.taste) : [];
+  const other = unhinged.length > 1 ? wildHero(unhinged, table, choices.course.toLowerCase(), choices.taste) : undefined;
+  if (other) return heroIdea(other.id, table, choices.course.toLowerCase() as Course, choices.taste, seed, undefined, other.step);
+  const candidates = again ? [again.plate] : withHeroes ? layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste) : platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
   const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random, candidates);
   // A hero dish (the Blender assets on): a world dish that is one comes in its shell, under its own name.
-  const own = withHeroes && world && !forcedHero() && worldHero(world.id, table, choices);
+  const own = withHeroes && !again && world && !forcedHero() && worldHero(world.id, table, choices);
   if (own) return heroIdea(own, table, choices.course.toLowerCase() as Course, choices.taste, seed, world);
   if ((!world || forcedHero()) && isHeroLayout(archetype.id)) return heroIdea(archetype.id.slice(5) as HeroId, table, choices.course.toLowerCase() as Course, choices.taste, seed);
   const layout = (world && layoutById(world.layout)) || (isHeroLayout(archetype.id) ? layoutById(platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste)[0])! : archetype);

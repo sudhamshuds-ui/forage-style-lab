@@ -1,6 +1,7 @@
 import { Vector3, type BufferGeometry } from 'three';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { Table } from '../kit/place';
+import { unheld } from './held';
 import type { Laid } from './heroBuild';
 
 /**
@@ -285,6 +286,8 @@ const SOFT = new Set(['spinach', 'romaine', 'cabbage', 'milk', 'rice']);
 export interface Contact {
   /** Pieces in the air, and how far each would fall (cm). */
   floating: string[];
+  /** Pieces that touch something, but are not held up by it. */
+  hanging: string[];
   /** Pieces deeper than 0.3 cm in another. */
   sunk: string[];
   /** Each scattered group (the herbs, a strewn topping): its pieces' turns, places and mean size, and any that do not lie. */
@@ -335,5 +338,5 @@ export function contactOf(laid: Laid[], turn: (p: FormPiece) => number | undefin
     }
     garnish.push(entry);
   }
-  return { floating, sunk, garnish };
+  return { floating, hanging: unheld(laid).map((h) => `${h.l.what} hangs with ${h.air.toFixed(1)} cm of air under it`), sunk, garnish };
 }

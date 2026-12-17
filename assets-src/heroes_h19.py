@@ -38,8 +38,28 @@ def falafel(h):
     balls = lambda spots: [On(ball, (x, y, 1.78 + z), turn=i * 60) for i, (x, y, z) in enumerate(spots)]
     sal = lambda *l: [Slot('salad', (x, y, 0), (w, d, 2)) for x, y, w, d in l]
     h.variant('v01', balls([(-5.4, 1.6, 0), (-1.6, 2.8, 0), (-3.4, -1.8, 0), (-3.4, 1.2, 3.0)]) + [open_(1.0, -1.6, 10), On(dip, (5.6, 3.0, 0))], sal((5.8, -2.8, 6.0, 5.4), (-6.2, -5.2, 5.0, 3.6)))
-    pita = h.part(('tortilla', bent(thick(14, 20, lambda u, v: (lambda a: (6.6 * cos(a) * (0.35 + 0.65 * u), -1.6 * (1 - u) + (2.0 + 1.0 * u) * (0.9 if v < 0.5 else -0.9) * 0, 5.8 * sin(a) * (0.3 + 0.7 * u)))(pi * v), 0.4) if False else slab(oval(6.6, 6.0, 48), 0.8, 0.35, (0.5, 0.6), 0.8, rings=6, top=lambda x, y: 0.16 * wob(x * 0.8, y * 0.8, 0, 3)), lambda x, y, z: (x, y, z + 0.11 * x * x * smooth(2.6, 6, abs(x)) * 0.9))))
-    h.variant('v02', [On(pita)] + balls([(0, 3.4, 0.9), (0.2, -0.4, 0.9)]) + [open_(0.4, -4.0, 0), On(dip, (9.4, -2.6, 0))], [Slot('salad', (-2.8, 0.4, 1.0), (2.8, 8, 2)), Slot('salad', (2.8, 0.4, 1.0), (2.8, 8, 2))])
+    # A pita pocket, from photos (Wikimedia Commons, "Falafel in a pita"): half a round, standing on its curve, its
+    # sides pushed out by what is in it, the front lip lower than the back, freckled brown; falafel and salad crowding
+    # out of its mouth.
+    edge = [(2.6, 0.0), (4.3, 0.55), (5.75, 2.0), (6.5, 3.9), (6.75, 5.8)]
+    deep = lambda z: 1.35 + 1.15 * smooth(0, 5.2, z)
+    wide = lambda z: float(np.interp(z, [q[1] for q in edge], [q[0] for q in edge]))
+    def pouch(x, y, z):
+        y = y * deep(z) / wide(z)
+        up = smooth(2.5, 6.0, z)
+        return (x + 0.1 * wob(0, y, z, 2), y * (1 + 0.07 * wob(x * 0.6, 0, z * 0.5, 4)), z + up * (0.3 * y + 0.16 * wob(x * 0.7, y, 0, 6) + 0.75 * (x / 6.5) ** 4))
+    freckles = lambda t, a, r, z: 0.42 + 0.5 * smooth(0.42, 0.75, wob(cos(a) * r * 0.9, sin(a) * r * 0.9, z * 1.1, 9))
+    def wall(profile, t, seg):
+        line = soft(profile, 22)
+        inner = [(max(0.0, r - t), z + (t if i == 0 else 0)) for i, (r, z) in enumerate(line)]
+        return lathe([(0, line[0][1])] + line + [(line[-1][0] - t / 2, line[-1][1] + t * 0.45)] + inner[::-1] + [(0, line[0][1] + t)], seg=seg, smoothly=False, uv=freckles)
+    pita = h.part(('tortilla', bent(wall(edge, 0.5, 60), pouch)))
+    # (What is in it, up to its mouth and over the lip: the kitchen presses the salad into its top.)
+    stuffed = h.part(('fill', bent(lathe([(0, 6.9), (2.4, 6.85), (4.6, 6.6), (5.9, 6.0), (5.8, 4.6), (5.0, 2.6), (3.4, 1.2), (0, 1.0)], 22, 48, uv=lambda t, a, r, z: 0.8 if z > 5.4 else 0.3), lambda x, y, z: (x, y * (deep(z) - 0.55) / max(1.0, wide(min(z, 6.0)) - 0.5), z + 0.3 * y * smooth(2.5, 6, z)))))
+    P_ = (-3.4, 1.4)
+    in_ = lambda x, y, z, i: On(ball, (P_[0] + x, P_[1] + y, z), turn=i * 70)
+    ca, sa = cos(math.radians(-13)), sin(math.radians(-13))
+    h.variant('v02', [On(pita, (*P_, 0), turn=-13), On(stuffed, (*P_, 0), turn=-13)] + [in_(x * ca - y * sa, x * sa + y * ca, z, i) for i, (x, y, z) in enumerate([(-3.5, 0.3, 6.9), (0.2, 0.45, 7.3), (3.9, 0.3, 6.8)])] + [ On(ball, (3.6, -3.0, 1.78), turn=40), open_(0.2, -4.6, 8), On(dip, (7.6, 0.2, 0))], [])
     h.variant('v03', balls([(-5.2, 0.8, 0), (5.4, 1.6, 0)]) + [open_(-1.4, -1.0, 14), open_(2.4, -1.6, -18), On(dip, (0.2, 4.0, 0))], sal((-5.0, -4.0, 5.6, 4.4), (6.0, -3.6, 5.2, 4.6)))
     tray = h.part(('steel', lathe([(0, 0), (0.6, 0), (0.95, 0), (0.98, 1.2), (1.02, 1.4), (1.01, 1.5), (0.96, 1.35), (0.93, 0.35), (0, 0.3)], seg=72, shape=boxy(12.4, 8.0, 9), smoothly=False)))
     h.variant('v04', [On(tray)] + balls([(-8.0 + i * 4.1, 4.0, 0.3) for i in range(4)] + [(-6.0 + i * 4.1, 0.6, 0.3) for i in range(3)]) + [open_(6.8, -0.2, -10), On(dip, (9.0, -4.4, 0.3), scale=0.9)], [Slot('salad', (-7.4, -4.4, 0.4), (6.4, 4.4, 2)), Slot('salad', (0.6, -4.4, 0.4), (7.4, 4.4, 2))])
@@ -262,7 +282,9 @@ def scone(h):
     half_ = lambda x, y, t=0: [On(low, (x, y, 0), turn=t), On(jam_, (x, y, 2.0), turn=t), On(clot, (x + 0.2, y - 0.1, 2.4), turn=t)]
     bit = lambda x, y, z: [Slot('top', (x + 0.2, y - 0.1, z), (2.6, 2.6, 1.4))]
     h.variant('v01', half_(-4.0, 1.0) + [On(up, (4.2, 0.4, 2.4), turn=20, roll=0, tip=-52)] if False else half_(-4.2, 0.8) + [On(jam_, (4.0, 0.2, 2.0), turn=70), On(low, (4.0, 0.2, 0), turn=70), On(clot, (4.2, 0.1, 2.4), turn=90)], bit(-4.2, 0.8, 4.0) + bit(4.0, 0.2, 4.0) + FRUIT(0, -5.0, 5.4, 3.8))
-    closed = lambda x, y, t=0: half_(x, y, t) + [On(up, (x, y, 3.9), turn=t + 30, tip=-4)]
+    # (Its cream pressed flat to the edge, the lid down on it: on a peak of cream it hung in the air.)
+    flat = h.part(('cream', bent(slab(oval(3.15, 3.05, 44, rough=0.1, seed=7), 0.95, 0.4, side=0.7, rings=6), lambda x, y, z: (x, y, z + 0.1 * wob(x, y, 0, 4)))))
+    closed = lambda x, y, t=0: [On(low, (x, y, 0), turn=t), On(jam_, (x, y, 2.0), turn=t), On(flat, (x, y, 2.35), turn=t), On(up, (x, y, 3.2), turn=t + 30, tip=-2)]
     h.variant('v02', closed(-4.4, 1.0) + closed(4.2, -0.2, 50), FRUIT(0, -5.2, 5.4, 3.8))
     h.variant('v03', [On(low), On(up, (0, 0, 1.95)), On(low, (0.3, 0.2, 4.1), turn=40), On(jam_, (0.3, 0.2, 6.1)), On(clot, (0.4, 0.1, 6.5)), On(up, (6.8, -0.8, 0), turn=20)], bit(0.3, 0.2, 8.1) + FRUIT(-5.8, -3.6, 4.4, 4.0))
     stand = h.part(('dish', lathe([(0, 5.2), (6.6, 5.2), (7.6, 5.6), (7.8, 5.5), (7.4, 5.0), (2.0, 4.6), (0.9, 3.6), (0.8, 1.6), (2.6, 0.5), (4.0, 0.2), (4.0, 0), (0, 0)], 36, 56)))
