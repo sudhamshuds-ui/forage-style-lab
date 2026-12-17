@@ -376,7 +376,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const up = new Vector3();
     const level = (s: HeroSlotPlace) => up.set(0, 1, 0).transformDirection(s.pose).y > 0.97;
 
-    const fill = function* (slot: HeroSlot): Generator<void, void> {
+    const fill = function* (of: HeroSlot): Generator<void, void> {
+      const slot = of.in?.[pick.variant] ? { ...of, ...of.in[pick.variant] } : of;
       const ids = pick.fills[slot.name] ?? [];
       const kind = slot.fill ?? 'lay';
       const places = variant.slots.filter((s) => s.name === slot.name);

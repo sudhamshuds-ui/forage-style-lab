@@ -101,7 +101,7 @@ def crumble(h):
     scoop_ = h.part(('fruitFill', heap(5.4, 2.4, 3, 0.3, 44, 9)), ('fruitFill2', slab(oval(6.8, 5.6, 48, rough=0.16, seed=4), 0.26, 0.12, side=0.7, rings=4)))
     h.variant('v03', [On(scoop_), On(top_(4.4, 3.6, 46, 1.4, 2), (0, 0.4, 2.4))], T(-1.2, -3.6, 1.4, 6, 3) + cr(4.8, -2.0, 0.6))
     jar = [(3.5, 0.4), (3.8, 1.2), (3.85, 7.4), (3.4, 8.4), (3.45, 9.6)]
-    h.variant('v04', [On(h.part(*glassware(jar, lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40, n=12), ('fruitFill', layer(jar, 0.85, 5.0, 0.16, 2)), ('crumbs2', layer(jar, 4.9, 6.4, 0.2, 3)))), On(top_(3.0, 3.0, 22, 0.8, 2), (0, 0, 6.7))], T(0, -0.4, 7.6, 3.6, 3.6) + cr(6.6, -1.6, 0))
+    h.variant('v04', [On(h.part(*glassware(jar, lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40, n=12), ('fruitFill', layer(jar, 0.85, 5.0, 0.16, 2)), ('crumbs2', layer(jar, 4.9, 6.4, 0.2, 3)))), On(top_(3.0, 3.0, 22, 0.8, 2), (0, 0, 6.7))], T(0, 0, 7.6, 5.6, 5.6) + cr(6.6, -1.6, 0))
 
 
 @hero

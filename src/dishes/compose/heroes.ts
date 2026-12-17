@@ -64,6 +64,8 @@ export interface HeroSlot {
   join?: string;
   /** Small pieces strewn over what is there, with nothing under them (grated cheese). */
   strew?: boolean;
+  /** Laid another way in one variant, its pieces and its words the same (a heap that a jar's mouth has no room for is fanned). */
+  in?: Record<string, Partial<Pick<HeroSlot, 'fill' | 'n' | 'size' | 'sink'>>>;
   /** May be filled by an ingredient another slot already has (the sauce and the topping are both tomato). */
   again?: boolean;
 }

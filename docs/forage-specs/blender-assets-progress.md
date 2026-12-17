@@ -148,9 +148,15 @@ Decisions:
 - Crumble and rice pudding were near the 500 KB limit: their glass walls have fewer rows of points (12, not 26), and the limit is as it was.
 - Two older scripts wrote straight to a `glass` role. The dropped fruit platter still does, and no table cooks it.
 
-Skipped: nothing. Seen and left alone, as the request was only the glass: strawberry halves press 0.3 to 0.5 cm into each other on tiramisu v02, panna cotta v02 and rice pudding v03 (off the boards), the apple wedges stand in a tall pile on crumble v04, and a stemmed drink has a small grey contact spot under its foot.
+Skipped: nothing. Seen and left alone, as the request was only the glass: strawberry halves press 0.3 to 0.5 cm into each other on tiramisu v02, panna cotta v02 and rice pudding v03 (off the boards), and a stemmed drink has a small grey contact spot under its foot.
 
 Blender was run from the command line with the scripts in `assets-src/`: the Blender MCP's background mode did not find the program, and its live mode would have cleared the scene the user had open.
+
+## Picker variety (`claude-prompt-picker-variety.md`)
+
+Line numbers in the prompt all matched at 3e9291f.
+
+- G0, crumble jar: done. `HeroSlot.in` (heroes.ts) lets a slot lay its pieces another way in one variant; crumble v04 fans its fruit in a ring inside the mouth (the slot widened in Blender, `heroes_h32.py`). A fan stood the wedges on their tips and a smaller heap still climbed. Eight fruits checked: nothing floats or sinks, nothing over the rim. v01 to v03 are as they were.
 
 ## Render links
 

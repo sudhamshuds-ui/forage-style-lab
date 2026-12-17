@@ -1011,7 +1011,8 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'crumble', group: 32, name: 'crumble', say: 'Baked until the juices bubble under a golden crust, with {}.', into: 'the crumble', courses: 'dessert', tables: 22, sweet: true, ware: 'plate', carrier: 'baguette', variants: 4,
     slots: [
-      { name: 'fruit', from: 'apple pear peach blueberries strawberry orange grapes', need: true, max: 2, fill: 'heap', n: 4, tint: 'fruitFill' },
+      // (The jar's mouth is 6 cm wide: its wedges are fanned round in a ring, where a heap climbed into a tower.)
+      { name: 'fruit', from: 'apple pear peach blueberries strawberry orange grapes', need: true, max: 2, fill: 'heap', n: 4, tint: 'fruitFill', in: { v04: { fill: 'ring', n: undefined } } },
       { name: 'crumb', from: 'butter', need: true, fill: 'tint', words: { butter: 'a butter crumble' } },
       { name: 'cream', from: 'milk' },
     ],
