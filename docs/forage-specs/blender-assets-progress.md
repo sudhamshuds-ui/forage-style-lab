@@ -141,7 +141,7 @@ Glasses changed: sundae v01 v02, parfait v01 v02, sorbet coupe v01 v02, milkshak
 Done: Step 0, the rollout, Finish. Figma: "Round 64 (glass C crystal white rollout)" beside "Glass prototypes (P4)", 21 dishes.
 Next: the user reviews Round 64 and times it on the PC.
 
-Tests (17 Dec 2026): the glass, pattern, golden, parity, contact and asset tests pass; the full run is below once done.
+Tests (17 Dec 2026): 1013 pass in 50 files, flag-off parity included and untouched. No limit was lowered. Golden: all locked dishes pass. Nothing floats on any of the 21 glass dishes, so no shot is labelled FAULT.
 
 Decisions:
 - The P4 test used to check that the prototypes were off; it now checks that every glass on the boards, in every model and in the drinks is painted, see-through, never pure white and not tinted blue. The old limit on lightness (92.5) is as it was.
@@ -330,7 +330,7 @@ Looking at shots: `compare.local.html` (kept out of git) showed several dishes s
 
 The heroes are one script each in `assets/heroes/`, read when a dish is first that hero.
 
-`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 16 Dec, after the final round: 951 tests pass in 49 files, type check and kitchen build clean.
+`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 17 Dec, after the glass rollout: 1013 tests pass in 50 files, type check and kitchen build clean.
 
 ## Open
 
