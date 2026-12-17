@@ -111,8 +111,21 @@ Where things are:
 - Gloss (P5): one switch on a dish, `noShine`, on for every dish made with the assets (the shader's `uNoShine`). Glass lost its two white stripes (`glint`), toffee has a painted light shape.
 
 - Forms (P6): no picks, no cheese pull, wraps and lollies lie down, level cheesecake layers, plain samosas. `keptOnly` on a hero keeps a variant for the finished dish only (the macaron tower).
-- Redos (P7): `assets-src/heroes_polish.py` has the onigiri, full breakfast, skewers and loaf; the quiche, omelette (v03, the French fold), fried rice, guacamole, nachos, granola and roast salmon were redone in their own scripts. Samosas were sculpted from the user's photo: all whole, warm brown (their word beats P6's "plain pyramid").
+- Redos (P7): `assets-src/heroes_polish.py` has the onigiri, full breakfast, skewers and loaf; the quiche, omelette (v03, the French fold), fried rice, guacamole, nachos, granola and roast salmon were redone in their own scripts. Samosas were sculpted from the user's photo: all whole, warm brown (their word beats P6's "plain pyramid"). Each is turned its own way (17 Dec: "samosa rotation is same for all 3").
 - Rule from the user (17 Dec): keep the samosa's level of sculpting and reference accuracy for every model.
+- Pieces that hold only each other (a pair leaning together in the air) are let down as one group, until one of them is on something that is held (`groupsDown` in `settle.ts`).
+
+Done: Step 0, P1 to P7 and Finish. Figma, page "Hero dishes (Blender)": Rounds 43 to 63, one new board per board of Rounds 22 to 42, below them, and "Glass prototypes (P4)" beside Round 63. All 21 rounds changed, because taking the gloss off changes every dish's picture.
+Next: the user picks glass A, B or C; reviews Rounds 43 to 63; times it on the PC.
+
+Tests (17 Dec 2026): 1009 pass in 50 files, flag-off parity included and untouched. No limit was lowered. Golden: all 50 locked dishes pass (21 were added before any change). Nothing on the boards floats and nothing is sunk in another piece, so no shot is labelled FAULT.
+
+Decisions:
+- What the locked dishes were allowed to change (the `free` lists in `golden/manifest.json`): herbs on 23 (they lie on the food now), hollandaise on the three eggs Benedict, the greens on the ramen, the cheese strings on the pizza (removed), the arrangement on the macarons, the height of the donuts' glaze. No gloss on all of them (paint only, not seen by the golden check).
+- Shots wait until two pictures in a row are the same: one had caught a tomato still fading out behind the calzone.
+- The painted glass is a prototype behind `&glass=`, on the tall sundae only.
+
+Skipped: none of the groups. Left as it was: the glass of every other dish (waits for the pick).
 
 ## Render links
 

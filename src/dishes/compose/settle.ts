@@ -230,20 +230,38 @@ export function standEach(shell: FormPiece[], rest: Laid[], floor: (x: number, z
 }
 
 /** Every height in each cell, to ask what is under a given one. */
-function columns(pieces: FormPiece[], floor: (x: number, z: number) => number) {
+function columns(pieces: (FormPiece & { owner?: number })[], floor: (x: number, z: number) => number) {
   const cells = new Map<number, number[]>();
+  const owners = new Map<number, number[]>();
   const key = (x: number, z: number) => Math.floor(x / 0.15) * 100003 + Math.floor(z / 0.15);
-  Table.sample(pieces, (q) => {
-    const k = key(q.x, q.z);
-    const list = cells.get(k);
-    if (list) list.push(q.y);
-    else cells.set(k, [q.y]);
-  }, 0.15);
+  for (const piece of pieces)
+    Table.sample([piece], (q) => {
+      const k = key(q.x, q.z);
+      const list = cells.get(k);
+      if (list) list.push(q.y), owners.get(k)!.push(piece.owner ?? -1);
+      else cells.set(k, [q.y]), owners.set(k, [piece.owner ?? -1]);
+    }, 0.15);
   return {
     /** Whether any of these points is on a surface, whichever way it faces. */
     touches: (g: BufferGeometry, points: Uint32Array) => {
       const pos = g.getAttribute('position');
       return points.some((i) => cells.get(key(pos.getX(i), pos.getZ(i)))?.some((h) => Math.abs(h - pos.getY(i)) < 0.12));
+    },
+    /** Whether something not its own is just under (x, y, z). */
+    on: (x: number, y: number, z: number, own: number): boolean => {
+      if (y - floor(x, z) < 0.1) return true;
+      const k = key(x, z);
+      const list = cells.get(k);
+      if (list) for (let i = 0; i < list.length; i++) if (list[i] > y - 0.1 && list[i] < y + 0.03 && owners.get(k)![i] !== own) return true;
+      return false;
+    },
+    /** Whatever touches (x, y, z), each by its owner. */
+    meets: (x: number, y: number, z: number, met: Set<number>): void => {
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const k = key(x + dx * 0.15, z + dz * 0.15);
+        const list = cells.get(k);
+        if (list) for (let i = 0; i < list.length; i++) if (Math.abs(list[i] - y) < 0.14) met.add(owners.get(k)![i]);
+      }
     },
     under: (y: number) => ({
       height: (x: number, z: number) => {
@@ -309,9 +327,11 @@ export function restLoose(all: Laid[], floor: (x: number, z: number) => number):
       }
     });
     let moved = false;
+    let beneath: ReturnType<typeof columns> | undefined;
     for (const n of mine) {
       const gaps: number[] = [];
       let points = 0;
+      let open = 0;
       for (const { geometry } of all[n].pieces) {
         const pos = geometry.getAttribute('position');
         points += pos.count;
@@ -321,26 +341,85 @@ export function restLoose(all: Laid[], floor: (x: number, z: number) => number):
           const over = pos.getY(i) - Math.max(floor(x, z), c ? (c[1] === n ? c[2] : c[0]) : -Infinity);
           // (Well under another's top, it is beside that or beneath its edge, not on it.)
           if (over > -0.3) gaps.push(over);
+          if (over > -0.12) open++;
         }
       }
-      const covered = gaps.length < points * 0.1;
-      if (covered) {
-        // (Covered all over by what lies on it: ask only what is under each of its points.)
-        const under = columns(all.filter((_, m) => m !== n).flatMap((l) => l.pieces), floor);
-        gaps.length = 0;
-        for (const { geometry } of all[n].pieces) {
-          const pos = geometry.getAttribute('position');
-          for (let i = 0; i < pos.count; i += 3) gaps.push(pos.getY(i) - under.under(pos.getY(i) + 0.05).height(pos.getX(i), pos.getZ(i)));
-        }
+      let gap = 0;
+      if (open < points * 0.8) {
+        // (Partly under something else: what is over it says nothing. Let down a little at a time until it
+        // truly touches something beneath it; if it does already, it stays.)
+        beneath ??= columns(all.flatMap((l, m) => l.pieces.map((p) => ({ ...p, owner: m }))), floor);
+        const own = skinOf(all[n]);
+        const most = Math.min(3, lowest(all[n], floor));
+        while (gap < most && !own.some(([x, y, z]) => beneath!.on(x, y - gap, z, n))) gap += 0.05;
+        if (gap >= most) gap = Math.max(0, most);
+      } else {
+        gaps.sort((a, b) => a - b);
+        // (One point beside a cliff reads its top, as if it lay on it: the lowest fiftieth says what it lies on.)
+        const most = gaps[Math.floor(gaps.length * 0.02)] ?? 0;
+        gap = Math.min(lowest(all[n], floor), gaps[0] > 0.1 ? gaps[0] : most > 0.15 ? Math.min(most - 0.05, gaps[0] + 0.32) : 0);
       }
-      gaps.sort((a, b) => a - b);
-      // (One point beside a cliff reads its top, as if it lay on it: the lowest fiftieth says what it lies on.)
-      const most = gaps[Math.floor(gaps.length * 0.02)] ?? 0;
-      const gap = Math.min(lowest(all[n], floor), gaps[0] > 0.1 ? gaps[0] : most > 0.22 ? Math.min(most - 0.1, covered ? Infinity : gaps[0] + 0.32) : 0);
-      if (gap <= 0.1 || gap > 5) continue;
+      if (gap <= 0.04 || gap > 5) continue;
       for (const { geometry } of all[n].pieces) lower(geometry, gap);
       moved = true;
+      beneath = undefined;
     }
-    if (!moved) return;
+    if (!moved) break;
+  }
+  groupsDown(all, mine, floor);
+}
+
+/** Points all over a thing's surface. */
+function skinOf(l: Laid): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (const { geometry } of l.pieces) {
+    const index = geometry.getIndex();
+    const flat: number[] = [];
+    cover(geometry, index ? index.array : Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i), flat, 0.2);
+    for (let i = 0; i < flat.length; i += 3) out.push([flat[i], flat[i + 1], flat[i + 2]]);
+  }
+  return out;
+}
+
+/** Pieces that hold only each other come down together, until one of them is on something that is held. */
+function groupsDown(all: Laid[], mine: number[], floor: (x: number, z: number) => number): void {
+  const loose = new Set(mine);
+  for (let pass = 0; pass < 4; pass++) {
+    const levels = columns(all.flatMap((l, m) => l.pieces.map((p) => ({ ...p, owner: m }))), floor);
+    const skins = new Map(mine.map((n) => [n, skinOf(all[n])]));
+    const met = new Map<number, Set<number>>();
+    const held = new Set(all.flatMap((_, n) => (loose.has(n) ? [] : [n])));
+    for (const n of mine) {
+      const touched = new Set<number>();
+      for (const [x, y, z] of skins.get(n)!) levels.meets(x, y, z, touched);
+      met.set(n, touched);
+      if (lowest(all[n], floor) < 0.14) held.add(n);
+    }
+    // (Touching goes both ways.)
+    for (const [n, touched] of met) for (const m of touched) met.get(m)?.add(n);
+    const spread = (from: Iterable<number>, into: Set<number>): void => {
+      const open = [...from];
+      for (const m of open) for (const n of mine) if (!into.has(n) && met.get(n)!.has(m)) into.add(n), open.push(n);
+    };
+    spread([...held], held);
+    const left = mine.filter((n) => !held.has(n));
+    if (!left.length) return;
+    while (left.length) {
+      const group = new Set([left[0]]);
+      spread([left[0]], group);
+      const points = [...group].flatMap((n) => skins.get(n)!);
+      const most = Math.max(0, Math.min(...[...group].map((n) => lowest(all[n], floor))));
+      let gap = 0;
+      const on = (): boolean => points.some(([x, y, z]) => {
+        const touched = new Set<number>();
+        levels.meets(x, y - gap, z, touched);
+        return [...touched].some((m) => held.has(m));
+      });
+      while (gap < most && !on()) gap = Math.min(most, gap + 0.05);
+      for (const n of group) {
+        for (const { geometry } of all[n].pieces) lower(geometry, gap);
+        left.splice(left.indexOf(n), 1);
+      }
+    }
   }
 }

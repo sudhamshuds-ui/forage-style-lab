@@ -121,8 +121,9 @@ def samosa(h):
     # (All of them whole: the user asked not to see the filling.)
     c_ = h.part(('samosaSkin', pouch(5, rows=40, seg=72)), ('pastryDark', edge(7)))
     dip = h.part(*cup(2.6, 1.9))
-    h.variant('v01', [On(a, (-5.6, 1.8, 0), turn=12), On(b, (1.0, 3.6, 0), turn=-14, scale=0.94), On(c_, (5.8, -0.8, 0), turn=-10), On(dip, (-1.6, -4.0, 0))], [Slot('tuft', (9.6, 4.4, 0), (4.4, 4.2, 1.2))])
-    h.variant('v02', [On(a, (-4.2, 1.8, 0), turn=10), On(c_, (4.2, 0.2, 0), turn=-10), On(dip, (-0.4, -4.6, 0))], [Slot('tuft', (8.0, 4.8, 0), (4.0, 3.8, 1.2))])
+    # (Each turned its own way: the user saw that all three faced the same way.)
+    h.variant('v01', [On(a, (-5.8, 1.4, 0), turn=46), On(b, (0.8, 4.4, 0), turn=163, scale=0.92), On(c_, (5.6, -1.0, 0), turn=-34), On(dip, (-1.4, -4.4, 0))], [Slot('tuft', (9.8, 4.6, 0), (4.4, 4.2, 1.2))])
+    h.variant('v02', [On(a, (-4.2, 1.6, 0), turn=-48), On(c_, (4.2, 1.0, 0), turn=26), On(dip, (0.6, -4.8, 0))], [Slot('tuft', (8.4, 5.2, 0), (4.0, 3.8, 1.2))])
 
 
 def condiments(h, x, y, z=0.0):
@@ -265,7 +266,7 @@ def ratatouille(h):
         return out
     flat = h.part(('dish', lathe([(0, 0), (7, 0), (9.6, 0.1), (10.7, 1.4), (11.1, 1.9), (10.7, 2.0), (10.1, 1.5), (9.2, 0.6), (6, 0.55), (0, 0.55)], 26, 60)))
     sauce_ = h.part(('red', lathe([(0, 1.1), (6, 1.1), (8.8, 1.05), (9.4, 0.9), (9.0, 0.5), (0, 0.5)], 18, 56, bump=lambda x, y, z: 0.09 * wob(x, y, 0, 3))))
-    h.variant('v01', [On(flat), On(sauce_)], ring_of(26, 7.4, 1.75, 3.75) + ring_of(16, 4.2, 1.95, 3.6, 0.2) + ring_of(6, 1.75, 2.1, 3.2, 0.4) + [Slot('cheese', (0, 0, 4), (12, 12, 1))])
+    h.variant('v01', [On(flat), On(sauce_)], ring_of(26, 7.4, 1.58, 3.75) + ring_of(16, 4.2, 1.76, 3.6, 0.2) + ring_of(6, 1.75, 1.86, 3.2, 0.4) + [Slot('cheese', (0, 0, 4), (12, 12, 1))])
     ov = lambda a: 1 / (abs(cos(a) / 11.6) ** 5 + abs(sin(a) / 7.4) ** 5) ** 0.2
     box = h.part(('dish', lathe([(0, 0), (0.6, 0), (0.88, 0.05), (0.96, 0.9), (1.0, 2.2), (0.985, 2.35), (0.95, 2.2), (0.9, 0.9), (0.8, 0.5), (0, 0.5)], seg=72, shape=ov, smoothly=False)), ('red', lathe([(0, 1.05), (0.6, 1.05), (0.92, 1.0), (0.9, 0.5), (0, 0.5)], seg=60, shape=ov, smoothly=False)))
     h.variant('v02', [On(box)], [Slot('spiral', (-9.0 + i * 1.06, y, 1.8), (3.9, 3.9, 0.62), roll=-lean) for y in (-4.3, 0, 4.3) for i in range(18)] + [Slot('cheese', (0, 0, 4), (16, 10, 1))])

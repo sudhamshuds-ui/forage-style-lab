@@ -947,6 +947,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
               if (food2.height(...at2) < floor(...at2) + 0.4) return undefined;
               const lies = settled(posed(make(), { scale, turn, at: [at2[0], 0, at2[1]] }), top, { random: fall, food: food2, floor, press: 0.07 });
               if (lies.on < 0.86) return undefined;
+              // (On ground this rough a leaf lies a little into it, or it stands on its bumps.)
+              if (lies.touching < 4) lowered(lies.pieces, lies.touching < 3 ? 0.22 : 0.14);
               for (const p of lies.pieces) TURNS.set(p.geometry, turn);
               return { done: lies.pieces, good: Math.min(1, lies.touching / 4) * (lies.slope < 0.9 ? 1 : 0.55) * (lies.on > 0.96 ? 1 : lies.on * 0.6) };
             },
