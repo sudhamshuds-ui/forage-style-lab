@@ -17,7 +17,7 @@ import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from '
 import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePart, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
 import { cover, intoEachOther } from './contact';
-import { isKept } from './kept';
+import { isKept, isUnplated } from './kept';
 import { copyOf, dropCrumbs, restLoose, standEach } from './settle';
 import { TURNS, scatter, settled } from './scatter';
 import { heroParts } from './heroIdea';
@@ -141,7 +141,7 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   if (hero.flecks && !isKept(idea)) add({ role: 'fleck', ...HERO_LOOKS.fleck });
   if (hero.ware !== 'own' && !hero.bare?.includes(pick.variant)) add(PLATE_LOOK[hero.ware]);
   // (A small plate for what is beside a dish served in its own vessel.)
-  if (!isKept(idea)) add(PLATE_LOOK.plate);
+  if (!isKept(idea) || isUnplated(idea)) add(PLATE_LOOK.plate);
   return looks;
 }
 
@@ -350,6 +350,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const random = seededRandom(seed ^ 0x4e40);
     // (A dish the user called finished keeps its scatter; every other is let fall anew, from numbers of its own.)
     const kept = isKept(idea);
+    const unplated = isUnplated(idea);
     const fall = seededRandom(seed ^ 0x5ca7);
     const order = [...(hero.stack ?? []), ...hero.slots.map((s) => s.name).filter((name) => !hero.stack?.includes(name))];
     // (A group named `side` is set beside the finished dish: a heap of fries, a spoonful of mash.)
@@ -928,7 +929,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         }
       }
     let sidePlated = false;
-    const alone = hero.ware === 'own' || hero.bare?.includes(pick.variant) || (!kept && servedIn(variant.shells));
+    const alone = hero.ware === 'own' || hero.bare?.includes(pick.variant) || ((!kept || unplated) && servedIn(variant.shells));
     // (A pan never stands on a plate: what goes with it lies beside it on the table.)
     const kind = alone ? undefined : (hero.ware as DishIdea['ware']);
     let floor: (x: number, z: number) => number = () => 0;
@@ -936,7 +937,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     let wareR = Infinity;
     // (Served in its own vessel, what lies beside it is not left loose on the table: each heap has a small plate of its own.)
     // (Not by a pan: a pan is the one vessel there, G7.)
-    if (!kind && !kept && !variant.shells.some((s) => ['iron', 'copper', 'granite', 'pot'].includes(s.role))) {
+    if (!kind && (!kept || unplated) && !variant.shells.some((s) => ['iron', 'copper', 'granite', 'pot'].includes(s.role))) {
       const held = boxOf(body.filter((l) => / shell$/.test(l.what)).flatMap((l) => l.pieces));
       const outside = (bx: Box) => bx.x0 > held.x1 - 0.3 || bx.x1 < held.x0 + 0.3 || bx.z0 > held.z1 - 0.3 || bx.z1 < held.z0 + 0.3;
       const loose = [...beside.filter((l) => !l.what.endsWith(' side')), ...body.filter((l) => !l.held && !/ shell$/.test(l.what) && !l.what.startsWith(`${pick.id} `) && boxOf(l.pieces).y0 < 0.03 && outside(boxOf(l.pieces)))];
@@ -1004,7 +1005,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       if (!kept) restLoose([...body, ...beside], floor);
       yield;
       // (And nothing hangs by a corner: each is set where it is held up.)
-      if (!kept) {
+      if (!kept || unplated) {
         const all2 = [...body, ...beside];
         const own = boxOf(body[0].pieces);
         const shifted = holdUp([...all2, { what: 'ware', pieces: ware }], floor, (x, z) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4));

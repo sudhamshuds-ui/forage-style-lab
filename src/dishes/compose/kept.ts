@@ -51,3 +51,16 @@ export const KEPT_DISHES: ReadonlySet<string> = new Set([
 
 export const isKeptTable = (hero: string, table: string[]): boolean => KEPT_DISHES.has(`${hero}: ${[...table].sort().join(' ')}`);
 export const isKept = (idea: DishIdea): boolean => !!idea.hero && isKeptTable(idea.hero.id, idea.table ?? []);
+
+/**
+ * Locked dishes served in their own vessel that the user unplated on 18 Dec ("never have 2 vessels in the same
+ * plating"): the vessel stands on the table, what lies beside it on a small plate. Their manifest entries were
+ * written again after that one change.
+ */
+export const UNPLATED: ReadonlySet<string> = new Set([
+  'onion-rings: onion tomato',
+  'deviled-eggs: avocado eggs',
+  'coleslaw: apple cabbage milk',
+  'creme-brulee: eggs milk strawberry',
+]);
+export const isUnplated = (idea: DishIdea): boolean => !!idea.hero && UNPLATED.has(`${idea.hero.id}: ${[...(idea.table ?? [])].sort().join(' ')}`);

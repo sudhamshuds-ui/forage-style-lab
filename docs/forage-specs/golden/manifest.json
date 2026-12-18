@@ -1065,7 +1065,8 @@
    "dish": "f47d91bab1d358ac",
    "tempura": "15f9f76337938c0d",
    "wood": "6401fb721f34e2c",
-   "board": "77afc4bd2fbee685"
+   "board": "77afc4bd2fbee685",
+   "plate": "7014a25284808df6"
   }
  },
  "304:22r2c1 Avocado deviled eggs": {
@@ -1073,20 +1074,20 @@
   "variant": "v01",
   "title": "Avocado deviled eggs",
   "groups": {
-   "deviled-eggs shell/dish#1": "4bb923c5329e06d5",
-   "deviled-eggs shell/eggWhite#1": "12d0275e22c3a4b0",
-   "deviled-eggs shell/eggYolk#1": "7d5bc276e13dd404",
-   "deviled-eggs shell/paprika#1": "e525f8ff1d78ac87",
-   "avocado#1": "647cb99fab1e77f",
-   "avocado#2": "1b4d0068c7a306",
-   "avocado#3": "dbcdd8567e4a2ade",
-   "avocado#4": "28d74e72228c002",
-   "avocado#5": "faf1e64c4f7181ba",
-   "avocado#6": "1363bf0a29e1a5a4",
-   "avocado#7": "27171c846100a7d4",
-   "avocado#8": "c44b7f5884733760",
-   "herbs#1": "7ca7084e7f6a5f40",
-   "ware#1": "5132bb6868c6fb30"
+   "deviled-eggs shell/dish#1": "7c700e08d5be3aae",
+   "deviled-eggs shell/eggWhite#1": "da17a22e4c33d4b0",
+   "deviled-eggs shell/eggYolk#1": "10628a90905e97a4",
+   "deviled-eggs shell/paprika#1": "462b4367c5594587",
+   "avocado#1": "b4cb176ea124d196",
+   "avocado#2": "3aea94d44b045bce",
+   "avocado#3": "9e06e9cec35ac67c",
+   "avocado#4": "3c773c22de529a42",
+   "avocado#5": "c01cb3e8fa95a158",
+   "avocado#6": "4a1b83dfc4f6e70d",
+   "avocado#7": "6156417be8e9e31d",
+   "avocado#8": "9cd0998461ce6a8",
+   "herbs#1": "9a79731473ed2424",
+   "ware#1": "811c9dc51505"
   },
   "paint": {
    "dish": "f47d91bab1d358ac",
@@ -1096,10 +1097,7 @@
    "avocadoCube": "eb0a6638620acb28",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  },
-  "free": [
-   "herbs"
-  ]
+  }
  },
  "304:22r2c4 Cheese, spinach, tomato ravioli": {
   "hero": "ravioli",
@@ -1278,19 +1276,19 @@
   "variant": "v01",
   "title": "Cabbage, apple and milk slaw",
   "groups": {
-   "coleslaw shell/cream#1": "92ca15a69674fbea",
-   "coleslaw shell/dish#1": "d71bc57113e3680f",
-   "coleslaw shell/slawGreen#1": "7ba2e804bd7acb22",
-   "coleslaw shell/slawMix#1": "39585b0beb766821",
-   "coleslaw shell/slawPale#1": "720b44f487a4c798",
-   "apple#1": "b4afd9b67774c96a",
-   "apple#2": "d48de787104e018",
-   "apple#3": "31d29ca7fb4434ed",
-   "apple#4": "eee7b83be26d905f",
-   "apple#5": "a92a7535324f2b15",
-   "apple#6": "e4ddd2352a7cd6bd",
-   "herbs#1": "9a19bdb592e294d",
-   "ware#1": "1a9bf6fa90fa6310"
+   "coleslaw shell/cream#1": "e8b386634bdc388f",
+   "coleslaw shell/dish#1": "d5941bf74fe07f63",
+   "coleslaw shell/slawGreen#1": "cfd92b905ac0966a",
+   "coleslaw shell/slawMix#1": "6e763c3a6881e12e",
+   "coleslaw shell/slawPale#1": "f34ade558402d05f",
+   "apple#1": "6d2564b24ccebd8c",
+   "apple#2": "df7b93072698a0f",
+   "apple#3": "7897dbe6355381a6",
+   "apple#4": "eb4e0be981630bff",
+   "apple#5": "2494ae5ded4608ff",
+   "apple#6": "6fad638063f9514a",
+   "herbs#1": "89614f864c8be2c4",
+   "ware#1": "811c9dc51505"
   },
   "paint": {
    "cream": "aa7333a4a3055052",
@@ -1301,10 +1299,7 @@
    "appleSlice": "21fdc1c266354a8",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  },
-  "free": [
-   "herbs"
-  ]
+  }
  },
  "304:26r2c1 Strawberry, rice and milk mochi": {
   "hero": "mochi",
@@ -1538,16 +1533,15 @@
   "variant": "v02",
   "title": "Egg, strawberry and milk brulee",
   "groups": {
-   "creme-brulee shell/burntSugar#1": "d580b509a81551dd",
-   "creme-brulee shell/custard#1": "fda52d2f3235906b",
-   "creme-brulee shell/dish#1": "cf6ca95b612031",
-   "creme-brulee shell/steel#1": "2e703aacd2e6c182",
-   "strawberry#1": "7b47734b42c68ddf",
-   "strawberry#2": "5ce9206dd521f9c",
-   "strawberry#3": "ce7ba95c7e1dcab0",
-   "strawberry#4": "4730ce367a788214",
+   "creme-brulee shell/burntSugar#1": "5d613db339e7871b",
+   "creme-brulee shell/custard#1": "2817b1fc3252d1e6",
+   "creme-brulee shell/dish#1": "b44bd85e538f1f02",
+   "creme-brulee shell/steel#1": "5fcb2d0cc8a44928",
+   "strawberry#1": "127fed96ad7502a8",
+   "strawberry#2": "76c128cdb1e92c95",
+   "strawberry#3": "507d96b414cef79e",
    "herbs#1": "811c9dc51505",
-   "ware#1": "bb7190c212b42d6"
+   "ware#1": "951068541a72bd5a"
   },
   "paint": {
    "burntSugar": "83338bf3b4525759",
@@ -1556,11 +1550,7 @@
    "steel": "8d1cca086d37358e",
    "strawberryHalf": "39dfb3c0b2c9968e",
    "plate": "7014a25284808df6"
-  },
-  "free": [
-   "strawberry",
-   "ware"
-  ]
+  }
  },
  "304:34r2c3 Potato, steak and cheese pie": {
   "hero": "shepherds-pie",
