@@ -1,8 +1,15 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LAST_QA, composedDish } from './build';
 import { loadPhysics } from '../kit/physics';
 import { cookSeed, pickDish, type CookChoices } from './pick';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 declare const process: { env: Record<string, string | undefined> };
 const nodeFs = 'node:fs';

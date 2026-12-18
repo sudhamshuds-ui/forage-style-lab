@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LAST_QA, composedDish } from './build';
 import { loadPhysics } from '../kit/physics';
 import { cookSeed, namedIn, pickDish, type CookChoices } from './pick';
@@ -8,6 +8,13 @@ import { BUILT_FORMS, HOLDING, LOOSE_CAP, PLATFORM_KINDS, isBuilt } from './cons
 import { readPart } from './layout';
 import type { DishIdea } from '../catalog';
 import { TRAITS } from '../../ingredients/traits';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 /**
  * R11 Group 2 (part B): dishes are built things, not chopped ingredients laid on a plate. A sweep of

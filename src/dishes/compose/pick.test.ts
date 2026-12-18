@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRAITS } from '../../ingredients/traits';
 import { BASE_FAMILY, SKEWERS } from './elements';
 import { readPart } from './layout';
 import { TITLE_MAX, cookSeed, pickDish, platedMeat, sweetPiece, type CookChoices } from './pick';
 import { isComponent } from './components';
 import { WORLD_DISHES } from './world';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 const COURSES = ['Starter', 'Main', 'Dessert', 'Snack', 'Drink'];
 const TASTES = ['Savoury', 'Sweet', 'Both'];

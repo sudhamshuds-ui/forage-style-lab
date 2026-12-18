@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COURSES, LIMITS, varietyStats } from './variety';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The assets are on by default now: these limits are read off the coded kitchen, so they are turned off here.)
+let wasOn = true;
+beforeAll(() => {
+  wasOn = foodAssetsOn();
+  setFoodAssets(false);
+});
+afterAll(() => setFoodAssets(wasOn));
 
 declare const process: { env: Record<string, string | undefined> };
 const nodeFs = 'node:fs';

@@ -3,13 +3,20 @@
  * filling named in the caption. A peach half lies cut face down (never an empty cup).
  */
 import { Box3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { composedDish } from './build';
 import { elementLooks, makeElement } from './elements';
 import { cookSeed, pickDish, type CookChoices } from './pick';
 import { TRAITS } from '../../ingredients/traits';
 import { seedFromId, seededRandom } from '../../ingredients/forms/kit/random';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 const GREEN = ['leaf', 'green', 'herb'];
 

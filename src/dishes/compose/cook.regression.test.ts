@@ -1,10 +1,17 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CHOICES } from '../../kitchen/panel';
 import { TRAITS } from '../../ingredients/traits';
 import { loadPhysics } from '../kit/physics';
 import { composedDish } from './build';
 import { cookSeed, pickDish } from './pick';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 /**
  * The fix list's P3.1 regression: the first Cook with the panel's default choices must always give a

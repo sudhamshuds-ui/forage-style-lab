@@ -5,15 +5,15 @@ import type { RoleLook } from '../compose/elements';
 import { FOOD_ASSETS, type AssetFamily, type AssetForm } from './manifest';
 
 /**
- * The Blender food assets in the kitchen. Off unless the page asks for them (`?assets=1`), and even
- * then each piece falls back to its coded form when its asset is missing or broken.
+ * The Blender food assets in the kitchen. On unless the page turns them off (`?assets=0`, the
+ * kill-switch), and even then each piece falls back to its coded form when its asset is missing or broken.
  *
  * The files are read once, before the first dish is planned (a dish is built in time slices and
  * cannot wait half way). From then on a piece is a copy out of memory.
  */
 
-/** The build's default: off. */
-const ON_BY_DEFAULT = false;
+/** The build's default: on (`?assets=0` turns them off). */
+const ON_BY_DEFAULT = true;
 
 interface Variant {
   /** In cm, lying as it rests, its middle over the origin; merged by mesh name. */

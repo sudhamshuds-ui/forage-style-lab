@@ -1,9 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BufferGeometry } from 'three';
 import { REGISTRY } from '../../registry';
 import { SURFACE_NETS } from './surfaceNets';
 import { composedDish } from '../../../dishes/compose/build';
 import { pickDish, cookSeed } from '../../../dishes/compose/pick';
+import { foodAssetsOn, setFoodAssets } from '../../../dishes/assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 /** Every mesh's points, in order. */
 function points(geometries: BufferGeometry[]): number[] {

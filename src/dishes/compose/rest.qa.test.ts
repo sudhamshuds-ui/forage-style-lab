@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CATALOG, type DishIdea } from '../catalog';
 import { LAST_QA, composedDish } from './build';
 import { loadPhysics } from '../kit/physics';
@@ -6,6 +6,13 @@ import { cookSeed, pickDish, type CookChoices } from './pick';
 import { RESTING } from './rest';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 /**
  * R11 (1a, 1b): nothing levitates and sauce lies only on the ware. Over the whole catalogue and the

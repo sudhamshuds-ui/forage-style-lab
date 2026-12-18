@@ -4,13 +4,14 @@
  * The baseline was written at fbf6c1c (`WRITE_PARITY=1 npx vitest run src/dishes/assets/parity.test.ts`);
  * rewrite it only when a change to the coded dishes is meant.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { composedDish } from '../compose/build';
 import { cookSeed, pickDish, type CookChoices } from '../compose/pick';
 import { seedFromId, seededRandom } from '../../ingredients/forms/kit/random';
 import { TRAITS } from '../../ingredients/traits';
 import { ASSET_DISHES } from './dishes';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from './foodAssets';
 
 declare const process: { env: Record<string, string | undefined> };
 // (The project has no Node types: the names are kept in variables, as in plans.test.ts.)
@@ -18,6 +19,14 @@ const nodeFs = 'node:fs';
 const nodeCrypto = 'node:crypto';
 const { readFileSync, writeFileSync } = await import(/* @vite-ignore */ nodeFs);
 const { createHash } = await import(/* @vite-ignore */ nodeCrypto);
+
+// (The assets are on by default now: this baseline is the coded kitchen, so they are turned off here.)
+let wasOn = true;
+beforeAll(() => {
+  wasOn = foodAssetsOn();
+  setFoodAssets(false);
+});
+afterAll(() => setFoodAssets(wasOn));
 
 const FILE = new URL('./parity.json', import.meta.url);
 const COURSES = ['Starter', 'Main', 'Dessert', 'Snack'];
