@@ -139,11 +139,20 @@ export type FamilyId =
   | 'ice'
   | 'glass-rim'
   | 'glass-glint'
+  | 'glass-tint'
+  | 'glass-line'
+  | 'glass-light'
+  | 'glass-lip'
+  | 'toffee-light'
   | 'cream-sauce'
   | 'maple'
   | 'drink-gold'
   | 'pastry'
-  | 'ice-cream';
+  | 'ice-cream'
+  | 'vanilla-ice'
+  | 'cooked-mushroom'
+  | 'nori'
+  | 'granite';
 
 export interface ColourFamily {
   name: string;
@@ -238,6 +247,34 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   ice: {
     name: 'Ice',
     colours: { lit: '#ffffff', base: '#e4f0fa', shadow: '#9fb0d6', glow: '#f2f8ff', highlight: '#ffffff' },
+    rooms: [],
+  },
+  // Painted glass (Variant C, in the user's "crystal white"): a clean white body a breath cool, the pale silver
+  // line where it turns away, its rim, and light on it. None is pure white, or it reads as a sticker.
+  'glass-tint': {
+    name: 'Glass tint',
+    colours: { lit: '#e3e9ef', base: '#d9e1ea', shadow: '#b3c0d1', glow: '#e1e8ee', highlight: '#e3e9ef' },
+    rooms: [],
+  },
+  'glass-line': {
+    name: 'Glass line',
+    colours: { lit: '#aebaca', base: '#93a2b7', shadow: '#7888a1', glow: '#aebaca', highlight: '#aebaca' },
+    rooms: [],
+  },
+  'glass-lip': {
+    name: 'Glass lip',
+    colours: { lit: '#d3dce6', base: '#b9c5d4', shadow: '#94a3b8', glow: '#d3dce6', highlight: '#d3dce6' },
+    rooms: [],
+  },
+  'glass-light': {
+    name: 'Glass light',
+    colours: { lit: '#e5e9ee', base: '#e2e7ed', shadow: '#d2dae5', glow: '#e4e8ee', highlight: '#e5e9ee' },
+    rooms: [],
+  },
+  // Toffee's painted light, a warm red-orange.
+  'toffee-light': {
+    name: 'Toffee light',
+    colours: { lit: '#f0785a', base: '#e0563f', shadow: '#b4323a', glow: '#f27a52', highlight: '#f0785a' },
     rooms: [],
   },
   'glass-rim': {
@@ -773,6 +810,18 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
     colours: { lit: '#fff8e2', base: '#f6dfa6', shadow: '#a998c8', glow: '#f7cf8a', highlight: '#ffffff' },
     rooms: [],
   },
+  // Cooked mushroom skin (the Blender mushrooms): a light golden-brown, warm in the shade, never orange or plum.
+  'cooked-mushroom': {
+    name: 'Cooked mushroom',
+    colours: { lit: '#ecc898', base: '#c8935e', shadow: '#8a5a3a', glow: '#dfa66c', highlight: '#fff0da' },
+    rooms: [],
+  },
+  // Vanilla ice cream (the Blender scoops): one calm, matte cream, a warm buttery shade, never lilac.
+  'vanilla-ice': {
+    name: 'Vanilla ice cream',
+    colours: { lit: '#fffbee', base: '#f9ebcb', shadow: '#d3b48c', glow: '#fbe9c0', highlight: '#ffffff' },
+    rooms: [],
+  },
   // Cooked rice in a dish: warmer than the pantry's raw white, ivory with a golden glow, a lilac
   // shade (the user, 2026-11-18: "add some colour to the rice...like its cooked").
   'cooked-rice': {
@@ -985,6 +1034,18 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   'drink-pale': {
     name: 'Pale drink',
     colours: { lit: '#fbf6d2', base: '#eae0a2', shadow: '#9c9aae', glow: '#f4e48c', highlight: '#ffffff' },
+    rooms: [],
+  },
+  // Only for parts: the seaweed round sushi, nearly black, a deep bottle green where it is lit.
+  nori: {
+    name: 'Nori',
+    colours: { lit: '#4c6b58', base: '#1f3a32', shadow: '#151f30', glow: '#3a5c3e', highlight: '#b4c8b8' },
+    rooms: [],
+  },
+  // Only for props: a Korean stone pot, dark warm granite, plum in shadow.
+  granite: {
+    name: 'Granite',
+    colours: { lit: '#8d8079', base: '#554b4b', shadow: '#2c2534', glow: '#7a665c', highlight: '#d8cdc4' },
     rooms: [],
   },
 };

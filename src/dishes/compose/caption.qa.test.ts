@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LAST_QA, composedDish } from './build';
 import { cookSeed, NOUN, numberWord, piecePhrase, pickDish, type CookChoices } from './pick';
 import { readPart } from './layout';
@@ -6,6 +6,13 @@ import { isComponent } from './components';
 import { seededRandom } from '../../ingredients/forms/kit/random';
 import { TRAITS } from '../../ingredients/traits';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 /**
  * R10 Group 3 (item m): the caption says what is plated. Every piece the caption names is on the

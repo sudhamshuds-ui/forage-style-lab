@@ -4,12 +4,19 @@
  * programs they need are one per skin kind and side. Measured on a 160-dish sweep: at most 15 meshes,
  * 15 materials and 7 programs. The budget leaves a little margin over that.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { composedDish } from './build';
 import { cookSeed, pickDish, type CookChoices } from './pick';
 import { seedFromId, seededRandom } from '../../ingredients/forms/kit/random';
 import { TRAITS } from '../../ingredients/traits';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 const MESHES = 20;
 const MATERIALS = 20;

@@ -9,7 +9,10 @@ import { BODY, elementInfo } from './layout';
 import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass';
 import { composeLayoutPlan } from './layoutPlan';
 import { NAME_WORDS, WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
-import { layoutById, type LayoutId, type LayoutSpec } from './layouts';
+import { layoutById, type HeroId, type LayoutId, type LayoutSpec } from './layouts';
+import { heroCandidates, heroMenu, isHeroLayout, wildHero, worldHero } from './heroes';
+import { heroIdea } from './heroIdea';
+import { foodAssetsOn, forcedHero } from '../assets/foodAssets';
 
 /**
  * The Kitchen's Cook (the composable dishes spec, 2026-11-26; reworked by the fix list, 2026-11-25):
@@ -173,6 +176,201 @@ function band(wild: number): 0 | 1 | 2 {
  * except as a drink or a dessert.
  */
 export function layoutCandidates(ids: string[], course: Course, taste: string): LayoutId[] {
+  const plated = platedCandidates(ids, course, taste);
+  // The hero dishes first (a burger, a cake slice), most specific first; none with the Blender assets off.
+  const heroes = heroCandidates(ids, course, taste);
+  return heroes.length ? [...heroes, ...plated] : plated;
+}
+
+function platedCandidates(ids: string[], course: Course, taste: string): LayoutId[] {
+  const classic = classicCandidates(ids, course, taste);
+  const has = (id: string) => ids.includes(id);
+  const out = [...classic];
+  for (const id of extraCandidates(ids, course, taste)) if (!out.includes(id)) out.push(id);
+  if (out.length < 2) return out;
+  // R13 (round 12 Part 4): ranked by what the table brings, so different tables give different dishes.
+  // The classic order still counts (its first gets the most), then each ingredient's leanings, then a
+  // small tie-break from the table itself (never the seed or the press, so Cook again still steps
+  // through the same list).
+  const key = [...ids].sort().join(',');
+  // (R11 B2: a classic first that is a cooked-together construction stays first.)
+  const together = cookedTogether(ids, course, taste);
+  // (R13 follow-up, item 5: a snack led by a fruit, with no bread and no meat, is pancakes first, the
+  // classic order's own rule for a sweet snack; toast is for what suits it, bread, a meat, a vegetable.)
+  const sweetSnack = course === 'snack' && taste !== 'Savoury' && TART_FILLING.includes(ids[0]) && SWEET_OK_TASTE(ids[0]) && !has('baguette') && !ids.some((id) => PROTEIN_MEAT.includes(id));
+  const lean = (id: LayoutId) => (sweetSnack ? (id === 'pancake-stack' ? 1.5 : id === 'toast-board' ? -1.5 : 0) : 0);
+  const score = (id: LayoutId, i: number) => lean(id) + (id === classic[0] && together.includes(id) ? 10 : 0) + (classic.includes(id) ? (classic.length - classic.indexOf(id)) * 0.6 : 0) - i * 0.001 + ids.reduce((sum, ing) => sum + affinity(ing, id, course), 0) + (BUILT_LEAN[course]?.[id] ?? 0) + (hashText(`${key}|${id}`) % 1000) / 1000 * TIE_BREAK;
+  // (A gratin of vegetables hides a meat on the table: never one with steak, salmon or chicken.)
+  const meat = ids.some((id) => PROTEIN_MEAT.includes(id));
+  // (Nor chicken served raw as a crudo, sweet snack pancakes carrying a meat as a crisp, or one risotto
+  // for two meats.)
+  const hidden = (id: LayoutId) =>
+    (meat && id === 'gratin-dish') ||
+    (has('chicken') && id === 'tartare-crudo') ||
+    (meat && course === 'snack' && id === 'pancake-stack') ||
+    (ids.filter((m) => PROTEIN_MEAT.includes(m)).length > 1 && id === 'risotto') ||
+    // (R13 follow-up: nor a pudding hiding a meat as a brittle. A meat shows on a plated dessert beside
+    // a fruit or a cheese; with neither, a table that brings eggs or milk makes their batter or custard,
+    // pancakes or a custard tart, built dishes.)
+    (meat && course === 'dessert' && (id === 'dessert-bowl' || (id === 'plated-dessert' && (has('eggs') || has('milk')) && !ids.some((m) => PLATE_PARTNER.includes(m)))));
+  const kept = out.filter((id) => !hidden(id));
+  const scored = (kept.length ? kept : out).map((id, i) => ({ id, s: score(id, i) }));
+  return scored.sort((a, b) => b.s - a.s).map((x) => x.id);
+}
+
+/** How much the table's own order can reorder two close archetypes (R13). */
+const TIE_BREAK = 2.2;
+
+const PROTEIN_MEAT = ['steak', 'salmon', 'chicken'];
+/** A meat on a plated dessert (R13 follow-up, item 2): its existing cooked piece. */
+const PLATED_MEAT: Record<string, { form: string; count: number }> = { steak: { form: 'steak', count: 1 }, salmon: { form: 'fillet', count: 1 }, chicken: { form: 'slice', count: 1 } };
+/** What a meat sits beside on a plated dessert (R13 follow-up): a fruit or a cheese. */
+const PLATE_PARTNER = ['apple', 'pear', 'peach', 'strawberry', 'blueberries', 'grapes', 'orange', 'lemon', 'lime', 'watermelon', 'cheese', 'avocado'];
+/** True for a meat shown as itself on a plated dessert, beside a fruit or a cheese (R13 follow-up, item 2). */
+export function platedMeat(layout: string | undefined, p: { id?: string; ingredient?: string; form: string }, ids: string[]): boolean {
+  const id = p.id ?? p.ingredient ?? '';
+  return layout === 'plated-dessert' && PLATED_MEAT[id]?.form === p.form && ids.some((t) => PLATE_PARTNER.includes(t));
+}
+
+/**
+ * R13: an ingredient's leaning toward each archetype, by course (round 12 Part 4): milk and eggs a
+ * custard, a pudding or pancakes; cheese a baked cheese tart or a gratin; rice a pudding or a
+ * risotto; potato a gratin or a mash; fruit a tart, a plated dessert, a pudding bowl or pancakes by
+ * the fruit; a protein its own plated or stewed dish, and on a sweet course a dish that shows it
+ * (a plated dessert with its brittle), never a fruit tart that hides it.
+ */
+/** (R13: a tart and pancakes are built dishes, base, hero and binder; a dessert leans to them first,
+ * and a plated dessert or a pudding bowl comes where a meat or a vegetable must show or Wild is high.) */
+const BUILT_LEAN: Partial<Record<Course, Partial<Record<LayoutId, number>>>> = { dessert: { tart: 2, 'pancake-stack': 2 } };
+
+function affinity(id: string, layout: LayoutId, course: Course): number {
+  const A: Record<string, Partial<Record<LayoutId, number>>> =
+    course === 'dessert'
+      ? {
+          // (A tart and pancakes are built dishes, a base, a hero and a binder (R11 B2): fruit and dairy
+          // lean to them; a plated dessert is for what must show, a meat or a vegetable made sweet.)
+          milk: { 'pancake-stack': 2.5, 'dessert-bowl': 2 },
+          eggs: { 'pancake-stack': 2, 'dessert-bowl': 1.5, tart: 1 },
+          cheese: { tart: 3, 'plated-dessert': 0.5 },
+          butter: { 'pancake-stack': 2, tart: 2 },
+          baguette: { 'pancake-stack': 1.5, 'plated-dessert': 1 },
+          apple: { tart: 2, 'pancake-stack': 1.5, 'dessert-bowl': 0.5 },
+          pear: { tart: 2, 'plated-dessert': 1, 'pancake-stack': 1 },
+          peach: { 'pancake-stack': 2, tart: 1.5, 'plated-dessert': 1 },
+          strawberry: { 'pancake-stack': 2.5, tart: 1.5 },
+          blueberries: { 'pancake-stack': 2, tart: 1.5, 'dessert-bowl': 1 },
+          grapes: { tart: 2, 'plated-dessert': 1 },
+          watermelon: { 'plated-dessert': 2.5, 'pancake-stack': 1 },
+          orange: { 'pancake-stack': 2, tart: 1, 'plated-dessert': 1 },
+          lemon: { tart: 3, 'pancake-stack': 1 },
+          lime: { tart: 3, 'dessert-bowl': 1 },
+          avocado: { 'dessert-bowl': 2 },
+          potato: { 'plated-dessert': 1.5, 'pancake-stack': 1 },
+          ...Object.fromEntries(PROTEIN_MEAT.map((m) => [m, { 'plated-dessert': 4, 'pancake-stack': -2, tart: -5 }])),
+          ...Object.fromEntries(['tomato', 'pepper', 'onion', 'garlic', 'spinach', 'romaine', 'cabbage', 'broccoli', 'mushroom'].map((m) => [m, { 'plated-dessert': 0.5, 'pancake-stack': 1, 'dessert-bowl': 1, tart: -1 }])),
+        }
+      : course === 'snack'
+        ? {
+            baguette: { 'toast-board': 3 },
+            cheese: { 'toast-board': 2, 'gratin-dish': 1, 'skillet-bake': 1.5 },
+            eggs: { 'omelette-plate': 2, 'toast-board': 1 },
+            milk: { 'pancake-stack': 2 },
+            butter: { 'pancake-stack': 1, 'toast-board': 1 },
+            blueberries: { 'pancake-stack': 2 },
+            strawberry: { 'pancake-stack': 1.5, 'toast-board': 1 },
+            apple: { 'pancake-stack': 1, 'toast-board': 1 },
+            pear: { 'toast-board': 1.5 },
+            peach: { 'toast-board': 1.5, 'pancake-stack': 0.5 },
+            avocado: { 'toast-board': 2.5 },
+            tomato: { 'toast-board': 2 },
+            mushroom: { 'toast-board': 1.5, 'gratin-dish': 1 },
+            potato: { 'gratin-dish': 2.5, 'toast-board': -1 },
+            ...Object.fromEntries(PROTEIN_MEAT.map((m) => [m, { 'skewer-platter': 3, 'toast-board': 2.5, 'pancake-stack': -3 }])),
+            ...Object.fromEntries(['pepper', 'onion', 'garlic'].map((m) => [m, { 'toast-board': 1, 'pancake-stack': -1 }])),
+            ...Object.fromEntries(['spinach', 'cabbage', 'broccoli'].map((m) => [m, { 'toast-board': 0.5, 'gratin-dish': 1, 'skillet-bake': 1, 'pancake-stack': -1 }])),
+          }
+        : course === 'starter'
+          ? {
+              salmon: { 'tartare-crudo': 2, 'composed-plate': 1 },
+              steak: { 'tartare-crudo': 2, 'composed-plate': 1 },
+              chicken: { 'composed-plate': 2, 'stew-bowl': 1, 'tartare-crudo': -5 },
+              eggs: { 'omelette-plate': 1.5 },
+              potato: { 'soup-bowl': 2 },
+              tomato: { 'soup-bowl': 1.5, 'tartare-crudo': 0.5 },
+              pepper: { 'soup-bowl': 1.5 },
+              spinach: { 'leaf-salad': 2 },
+              cabbage: { 'leaf-salad': 1.5 },
+              romaine: { 'leaf-salad': 3 },
+              watermelon: { 'tartare-crudo': 1.5 },
+              avocado: { 'tartare-crudo': 1 },
+              peach: { 'composed-plate': 1 },
+              pear: { 'composed-plate': 1, 'leaf-salad': 0.5 },
+              apple: { 'leaf-salad': 1 },
+              cheese: { 'composed-plate': 1, 'leaf-salad': 1 },
+            }
+          : {
+              // (A gratin or a skillet of vegetables hides a protein: it stews or is plated instead.)
+              steak: { 'circular-plate': 0.5, 'stew-bowl': 2.5, 'skewer-platter': 1, 'gratin-dish': -4, 'skillet-bake': -4 },
+              chicken: { 'stew-bowl': 2.5, 'skewer-platter': 1, 'gratin-dish': -4, 'skillet-bake': -4 },
+              salmon: { 'circular-plate': 1, 'stew-bowl': 2, 'skewer-platter': 0.5, 'gratin-dish': -4, 'skillet-bake': -4 },
+              eggs: { 'omelette-plate': 2, 'skillet-bake': 1.5 },
+              potato: { 'mash-plate': 2, 'gratin-dish': 2 },
+              cheese: { 'gratin-dish': 2, 'skillet-bake': 1.5 },
+              milk: { 'gratin-dish': 1.5 },
+              butter: { 'gratin-dish': 1 },
+              baguette: { 'toast-board': 2 },
+              broccoli: { 'stir-fry': 1, 'gratin-dish': 1 },
+              mushroom: { 'stir-fry': 1, 'gratin-dish': 0.5, 'stew-bowl': 0.5 },
+              tomato: { 'stew-bowl': 1.5, 'skillet-bake': 1 },
+              pepper: { 'stir-fry': 1, 'stew-bowl': 1 },
+              onion: { 'stew-bowl': 1 },
+              cabbage: { 'stir-fry': 1, 'gratin-dish': 0.5 },
+              spinach: { 'gratin-dish': 1, 'stew-bowl': 0.5 },
+            };
+  return A[id]?.[layout] ?? 0;
+}
+
+/**
+ * R13: other archetypes that already exist and render well, which a table may also become on this
+ * course (ranked with the classic ones). Never a salad or a soup for a main, nothing new.
+ */
+function extraCandidates(ids: string[], course: Course, taste: string): LayoutId[] {
+  const has = (id: string) => ids.includes(id);
+  const out: LayoutId[] = [];
+  if (course === 'drink') return out;
+  if (course === 'dessert') {
+    if (has('rice')) return out;
+    // (R13 follow-up: a table with nothing sweet and no meat to show stays a vehicle dessert, a tart or
+    // pancakes carrying it made sweet, built dishes; never a broccoli syrup pudding.)
+    if (!ids.some((id) => SWEET_OK_TASTE(id) || PROTEIN_MEAT.includes(id))) return out;
+    out.push('plated-dessert', 'dessert-bowl', 'pancake-stack');
+    if (ids.some((id) => TART_FILLING.includes(id) || PROTEIN_MEAT.includes(id) || id === 'eggs')) out.push('tart');
+    return out;
+  }
+  if (has('rice') || (has('romaine') && course !== 'main')) return out;
+  // (R13 follow-up, item 5: a snack that does not suit toast bakes instead: a potato gratin, a cheese or
+  // egg skillet with its vegetable. Never with a meat, which would hide in it.)
+  // (Only where everything on the table bakes: no fruit in a potato gratin.)
+  const bakes = ids.every((id) => ['potato', 'onion', 'garlic', 'cheese', 'milk', 'butter', 'eggs', 'mushroom', 'spinach', 'broccoli', 'cabbage', 'tomato', 'pepper', 'baguette'].includes(id));
+  if (course === 'snack' && bakes) {
+    if (has('potato') && !has('eggs')) out.push('gratin-dish');
+    if ((has('cheese') || has('eggs')) && ['tomato', 'pepper', 'mushroom', 'spinach', 'onion', 'broccoli'].some(has)) out.push('skillet-bake');
+  }
+  if (course === 'main' && taste !== 'Sweet') {
+    const protein = ids.some((id) => PROTEIN_MEAT.includes(id));
+    const dairy = ['cheese', 'milk', 'butter'].some(has);
+    // A protein stews with any vegetable; a gratin bakes its own vegetable (potato alone too), a
+    // cheese bakes with a vegetable in a skillet. Only with the vegetable on the table.
+    // (A braise with orchard fruit or citrus too: chicken with apple, beef with orange.)
+    if (protein && ['tomato', 'onion', 'pepper', 'potato', 'mushroom', 'spinach', 'broccoli', 'cabbage', 'garlic', 'apple', 'pear', 'peach', 'orange', 'lemon', 'lime'].some(has)) out.push('stew-bowl');
+    if (['potato', 'broccoli', 'cabbage', 'spinach', 'mushroom', 'tomato'].some(has) && (dairy || has('potato'))) out.push('gratin-dish');
+    if (has('cheese') && ['tomato', 'pepper', 'mushroom', 'spinach', 'onion', 'broccoli'].some(has)) out.push('skillet-bake');
+  }
+  return out.filter((id) => layoutById(id)!.courses.includes(course));
+}
+
+/** The classic order of the archetypes this table can become (before R13's ranking). */
+function classicCandidates(ids: string[], course: Course, taste: string): LayoutId[] {
   const has = (id: string) => ids.includes(id);
   const out: LayoutId[] = [];
   const add = (id: LayoutId) => !out.includes(id) && out.push(id);
@@ -260,11 +458,18 @@ export function cookedTogether(ids: string[], course: Course, taste: string): La
  * either of the first two; Unhinged (70 and up) one of the others, never the classic, so Wild 0
  * and Wild 100 always come out as different dishes when the table allows.
  */
-export function pickArchetype(ids: string[], choices: CookChoices, random: () => number): LayoutSpec {
-  const course = choices.course.toLowerCase() as Course;
-  const candidates = layoutCandidates(ids, course, choices.taste);
+export function pickArchetype(ids: string[], choices: CookChoices, random: () => number, candidates = layoutCandidates(ids, choices.course.toLowerCase() as Course, choices.taste)): LayoutSpec {
   const b = band(choices.wild);
   const n = candidates.length;
+  // (Unhinged with heroes about: never the first hero, nor the plated classic behind them, and each
+  // other hero counts twice against a plated dish.)
+  if (b === 2 && isHeroLayout(candidates[0]) && n > 1) {
+    // (Another hero when the table can be one, pickDish has it; a plated dish only when it cannot.)
+    const classic = candidates.find((id) => !isHeroLayout(id));
+    const rest = candidates.slice(1).filter((id) => id !== classic);
+    const pool = (rest.length ? rest : candidates.slice(1)).flatMap((id) => (isHeroLayout(id) ? [id, id] : [id]));
+    return layoutById(pool[Math.floor(random() * pool.length)])!;
+  }
   const index = b === 0 || n === 1 ? 0 : b === 1 ? Math.floor(random() * Math.min(2, n)) : 1 + Math.floor(random() * (n - 1));
   return layoutById(candidates[index])!;
 }
@@ -787,7 +992,18 @@ export function assignSlots(ids: string[], choices: CookChoices, layout: LayoutS
   let twist: Piece | undefined;
   let filling: Slots['filling'];
   if (sweet) {
-    const savoury = [...support, ...accent].filter((p) => !sweetPiece(p.id, p.form));
+    // R13 follow-up (item 2): on a plated dessert a meat shows as itself, a cooked piece of it lying on
+    // the plate beside the fruit or the cheese (sliced seared steak, a piece of seared salmon, sliced
+    // roast chicken), never a crisp balanced on the food.
+    // (Only beside a fruit or a cheese; first of the supports, so the plate always has room for it.)
+    if (layout.id === 'plated-dessert' && ids.some((id) => PLATE_PARTNER.includes(id)))
+      for (const id of ids)
+        if (PLATED_MEAT[id] && hero.id !== id) {
+          for (const list of [support, accent]) for (const p of [...list]) if (p.id === id) list.splice(list.indexOf(p), 1);
+          if (inBase.includes(id)) inBase.splice(inBase.indexOf(id), 1);
+          support.unshift({ id, ...PLATED_MEAT[id] });
+        }
+    const savoury = [...support, ...accent].filter((p) => !sweetPiece(p.id, p.form) && !platedMeat(layout.id, p, ids));
     // The twist is something with a presence (an egg, a slice of meat, a pepper strip), never a lone leaf.
     const candidates = savoury.filter((p) => p.form !== 'leaf' && p.id !== 'lemon' && p.id !== 'lime');
     if (b === 2 && candidates.length) {
@@ -872,7 +1088,8 @@ export function chooseComponents(slots: Slots, wild: number, random: () => numbe
       if (b === 2) out.push(componentPiece('quenelle', 'ice-cream', 1, 'beside'));
       break;
     case 'plated-dessert':
-      out.push(componentPiece('quenelle', 'ice-cream', 1, 'beside'));
+      // (R13 follow-up, item 2: a meat shown on the plate takes the scoop's place; no pale scoop beside it.)
+      if (!slots.support.some((p) => PLATED_MEAT[p.id]?.form === p.form)) out.push(componentPiece('quenelle', 'ice-cream', 1, 'beside'));
       out.push(componentPiece('smear', sauce ?? 'caramel', 1, 'beside'));
       if (b >= 1) out.push(componentPiece('tuile', 'pastry', 1, 'beside'));
       if (b === 2) out.push(componentGarnish('gel', gelFamily, 7), componentGarnish('microherb', 'leaf', 5));
@@ -1075,6 +1292,26 @@ export function piecePhrase(p: Piece): string {
     case 'shaving': return `shaved ${n}`;
     case 'ring': return p.id === 'onion' ? (many ? 'thin rings of red onion' : 'a thin ring of red onion') : `${n} rings`;
     case 'pancake': return 'a stack of pancakes';
+    // (The final round's forms: small pieces in a filling, leaves in a layer or a heap.)
+    case 'done': return `sliced ${n}, seared and well rested`;
+    case 'dice': return p.id === 'baguette' ? 'golden croutons' : `finely diced ${n}`;
+    case 'chunk': return p.id === 'chicken' ? 'roast chicken pieces' : `browned ${n}`;
+    case 'grated': return `grated ${n}`;
+    case 'shred': case 'tuft': return `shredded ${n}`;
+    case 'flakes': return `${n} flakes`;
+    case 'sliver': return p.id === 'onion' ? 'slivers of red onion' : `${n} slivers`;
+    case 'grain': return 'fluffy rice';
+    case 'guac': return 'chunky smashed avocado';
+    case 'curd': case 'scramble': return p.id === 'eggs' ? 'soft scrambled egg' : `curds of ${n}`;
+    case 'morsel': return `little pieces of ${n}`;
+    case 'tip': return 'tiny broccoli florets';
+    case 'sliced': return `little ${n} slices`;
+    case 'flat': return 'crisp garlic chips';
+    case 'pearl': return PLURAL[p.id] ?? n;
+    case 'puree': return `${n} puree`;
+    case 'frill': case 'frillsquare': case 'salad': return `${n} leaves`;
+    case 'sheet': return 'a melting slice of cheese';
+    case 'sashimi': case 'nigiri': return `thick slices of raw ${n}`;
     default: return pieceWords(p);
   }
 }
@@ -1146,7 +1383,8 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
   for (let i = extras.length - 1; i >= 0; i--) if (said.includes(opening(extras[i]))) extras.splice(i, 1);
   const withSides = sides.length ? ` with ${listOf(sides.slice(0, 2))}` : '';
   const finish = extras.length ? pick([`, finished with ${extras[0]}`, `. ${cap(extras[0])} to finish`, base.startsWith('soup:') ? `, finished with ${extras[0]}` : `, ${extras[0]} on the side`]) : '';
-  const twist = slots.twist ? `, and ${piecePhrase(slots.twist).replace(/^an? /, 'a single ')} for contrast` : '';
+  // (R13: never the lead again as its own contrast, "sliced chicken, and sliced chicken for contrast": the lead is it.)
+  const twist = !slots.twist ? '' : said.includes(opening(piecePhrase(slots.twist))) ? ' for contrast' : `, and ${piecePhrase(slots.twist).replace(/^an? /, 'a single ')} for contrast`;
   // (Never say the same thing twice: "a crisp pastry tart in a crisp pastry shell".)
   if (where && lead.toLowerCase().includes(where.replace(/^(in|on|over) (a |an )?/, '').split(' ').slice(0, 2).join(' '))) where = '';
   // (R10 Group 3: a smooth soup says what is blended into it: a Vichyssoise's onion.)
@@ -1158,7 +1396,7 @@ function describeDish(slots: Slots, components: DishComponent[], random: () => n
 }
 
 /** A short dish name in sentence case and one sentence for the card (no em dashes). */
-export function titleDish(slots: Slots, cooked: boolean, components: DishComponent[] = [], random: () => number = () => 0): { title: string; description: string } {
+export function titleDish(slots: Slots, cooked: boolean, components: DishComponent[] = [], random: () => number = () => 0, table: string[] = []): { title: string; description: string } {
   const together = cookedWords(slots, components, random);
   // (A dish name is at least three words: a short one gets the cooking in front, "creamy mushroom risotto".)
   const how: Partial<Record<LayoutId, string>> = { 'stew-bowl': 'slow-cooked', 'gratin-dish': 'golden', 'stir-fry': 'quick', risotto: 'creamy', 'omelette-plate': 'golden' };
@@ -1232,9 +1470,59 @@ export function titleDish(slots: Slots, cooked: boolean, components: DishCompone
       candidates = [`${lead} with ${side1 ?? sauce ?? 'herbs'}`, `${lead} with ${sauce ?? 'herbs'}`, side1 ? `${heroWords} with ${side1}` : '', `${lead} plate`, `${star} plate`];
     }
   }
+  // R13 (round 12 Part 4): the dish names a second table ingredient where it is on the plate, the
+  // table's first one when it is not the star ("Watermelon with steak brittle", "Salmon crudo with
+  // apple"), so a steak, a salmon and a chicken table no longer share the fruit's one name.
+  const other = otherWords(slots, table);
+  if (other) {
+    const withOther: Partial<Record<LayoutId, string[]>> = {
+      tart: [`${star} tart with ${other}`, `${star} and ${other} tart`],
+      'plated-dessert': [`${star} with ${other}`, `caramelised ${star} with ${other}`, ...(madeStar && MADE_SHORT[slots.star] ? [`${MADE_SHORT[slots.star]} with ${other}`, `${MADE_SHORT[slots.star]} and ${other}`] : [])],
+      'dessert-bowl': base === 'mash:risotto' ? [`rice pudding with ${other}`] : [`${star} pudding with ${other}`, `${star} cream with ${other}`],
+      'pancake-stack': [`${star} pancakes with ${other}`, `pancakes with ${PLURAL[slots.star] ?? star} and ${other}`],
+      'tartare-crudo': slots.star === 'steak' ? [`steak tartare with ${other}`] : [`${star} crudo with ${other}`],
+      'composed-plate': [`${cooked && COOKED[hero.id] && !heroWords.startsWith(COOKED[hero.id].toLowerCase()) ? `${COOKED[hero.id]} ` : ''}${heroWords} with ${other}`, `${heroWords} with ${other}`],
+    };
+    candidates.unshift(...(withOther[layout.id] ?? []));
+  }
+  // (A savoury star made sweet in a rice pudding: "Rice pudding with steak brittle".)
+  if (layout.id === 'dessert-bowl' && base === 'mash:risotto' && madeStar && MADE_SHORT[slots.star]) candidates.unshift(`rice pudding with ${MADE_SHORT[slots.star]}`);
+  // (Eggs first on a sweet table are the tart's custard or the pancakes' batter: named so.)
+  if (slots.sweet && table[0] === 'eggs' && slots.star !== 'eggs') {
+    if (layout.id === 'tart') candidates.unshift(`${star} egg custard tart`);
+    if (layout.id === 'pancake-stack') candidates.unshift(`egg pancakes with ${PLURAL[slots.star] ?? star}`);
+  }
+  // (A savoury star made sweet is named short where its full name does not fit: "steak brittle".)
+  if (madeStar && MADE_SHORT[slots.star]) candidates = candidates.flatMap((c) => (c.includes(star) ? [c, c.replace(star, MADE_SHORT[slots.star])] : [c]));
   const title = firstFit(candidates.filter(Boolean), `${cap(star)} tasting plate`);
   const description = describeDish(slots, components, random);
   return { title, description };
+}
+
+/** R13: a short name for what a sweet dish made of a savoury table ingredient. */
+const MADE_SHORT: Record<string, string> = {
+  steak: 'steak brittle', chicken: 'chicken crisp', salmon: 'salmon crisp', eggs: 'egg custard', tomato: 'tomato jam', pepper: 'pepper jam',
+  onion: 'onion jam', garlic: 'garlic honey', avocado: 'avocado mousse', spinach: 'spinach syrup', romaine: 'romaine syrup', cabbage: 'cabbage syrup',
+  broccoli: 'broccoli syrup', mushroom: 'mushroom caramel', potato: 'potato crisp', rice: 'rice crisp', baguette: 'bread crisp', lemon: 'lemon curd', lime: 'lime curd',
+};
+
+/**
+ * R13: how a second table ingredient on the plate is named in the title: the table's first one when
+ * it is not the star, else the next; made sweet it is what it became (steak brittle); a sweet one in
+ * its plural (peaches); a savoury one as its piece (roast pepper). Milk and butter are in the dish
+ * itself, never its second name.
+ */
+function otherWords(slots: Slots, table: string[]): string | undefined {
+  const pieces = [slots.hero, ...slots.support, ...slots.accent];
+  for (const id of table) {
+    if (id === slots.star || id === slots.hero.id || ['milk', 'butter', 'sauce'].includes(id)) continue;
+    if (slots.base === 'mash:risotto' && id === 'rice') continue;
+    if (slots.sweet && slots.made?.some((c) => c.from === id) && MADE_SHORT[id]) return MADE_SHORT[id];
+    if (slots.sweet && slots.filling?.from === id) continue;
+    const piece = pieces.find((p) => p.id === id);
+    if (piece) return slots.sweet ? PLURAL[id] ?? NOUN[id] ?? id : pieceWords(piece);
+  }
+  return undefined;
 }
 
 /** The table and the choices as one plated dish idea. Never throws, never the stand-in salmon. */
@@ -1279,7 +1567,9 @@ function capLoose(slots: Slots, kind: ConstructionKind): void {
   if (plannedLoose(slots, kind) === 0) return;
   const loosePiles = () => [...(looseCut(slots.hero) ? [slots.hero] : []), ...[...slots.support, ...slots.accent].filter(looseCut)];
   while (new Set(loosePiles().map((p) => p.id)).size >= 3) {
-    const last = [...slots.accent, ...slots.support].filter(looseCut).pop()!;
+    // (R13 follow-up, item 2: a meat shown on a plated dessert stays on the plate; another goes first.)
+    const loose = [...slots.accent, ...slots.support].filter(looseCut);
+    const last = loose.filter((p) => !(slots.layout.id === 'plated-dessert' && PLATED_MEAT[p.id]?.form === p.form)).pop() ?? loose.pop()!;
     for (const list of [slots.support, slots.accent]) if (list.includes(last)) list.splice(list.indexOf(last), 1);
     if (!slots.support.concat(slots.accent).some((p) => p.id === last.id)) slots.inBase.push(last.id);
   }
@@ -1456,10 +1746,41 @@ function finishForms(slots: Slots, table: string[], world: WorldDish | undefined
   }
 }
 
-export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number } = {}): DishIdea {
+/**
+ * Cook again with the assets on: the heroes this table can be, in turn (heroes.ts, `heroMenu`), then a plated dish
+ * (another each time round), then the heroes again; a table that is no hero steps through its plated ones. Undefined
+ * on the first press, which cooks as ever.
+ */
+function againHero(table: string[], choices: CookChoices, attempt: number): { hero: HeroId; step: number } | { plate: LayoutId; world?: WorldDish } | undefined {
+  if (!attempt || !foodAssetsOn() || forcedHero()) return undefined;
+  const course = choices.course.toLowerCase();
+  const first = cookSeed(table, choices, 0);
+  const opened = pickDish(table, choices, first, { attempt: 0 });
+  const menu = heroMenu(table, course, choices.taste, band(choices.wild) === 2, opened.hero);
+  // (A press that was served as a drink does not use up a turn.)
+  let turn = 0;
+  for (let a = 1; a < attempt; a++) if (!drinkInstead(table, choices, cookSeed(table, choices, a))) turn++;
+  // (With one hero only, a plated dish comes between its variants: the same name twice running reads as no change.)
+  const alone = new Set(menu.map((m) => m.id)).size === 1;
+  const turns = !alone ? [...menu, undefined] : menu.flatMap((m) => (menu[0].id === opened.hero?.id ? [undefined, m] : [m, undefined]));
+  const next = turns[turn % turns.length];
+  const round = Math.floor(turn / turns.length) * turns.filter((m) => !m).length + turns.slice(0, turn % turns.length).filter((m) => !m).length;
+  if (next) return { hero: next.id, step: next.step };
+  const plated = platedCandidates(table, course as Course, choices.taste);
+  const others = plated.filter((id) => id !== opened.layout);
+  // (A world dish not served yet still comes first.)
+  const world = pickWorldDish(table, choices, cookSeed(table, choices, attempt), attempt);
+  const served = world && Array.from({ length: attempt }, (_, a) => pickWorldDish(table, choices, cookSeed(table, choices, a), a)?.id).includes(world.id);
+  // (The first dish comes round again after the others.)
+  const line = others.length ? [...others, ...plated.filter((id) => id === opened.layout)] : plated;
+  return { plate: line[round % line.length], world: served ? undefined : world };
+}
+
+export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number; heroes?: boolean } = {}): DishIdea {
   const table = [...new Set(ids)].filter((id) => TRAITS[id]).slice(0, 3);
   if (!table.length) table.push('apple');
   const random = seededRandom(seed);
+  const asked = choices;
   // R11 (Group 4): no Drink chip. A drink-friendly table may be served as a drink for a Snack, a
   // Starter or a Dessert, more often as Wild rises. (course=drink stays a hidden test hook.)
   if (drinkInstead(table, choices, seed)) choices = { ...choices, course: 'Drink' };
@@ -1467,14 +1788,25 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   // touches; the table's ingredients still fill the plate. Otherwise the templates cook.
   // (Tests may name the world dish, to check it renders as its looks note says.)
   const attempt = options.attempt ?? 0;
-  const world = options.world ? WORLD_DISHES.find((d) => d.id === options.world) : pickWorldDish(table, choices, seed, attempt);
+  const withHeroes = options.heroes !== false;
+  const again = withHeroes && !options.world && choices === asked ? againHero(table, choices, attempt) : undefined;
+  if (again && 'hero' in again) return heroIdea(again.hero, table, choices.course.toLowerCase() as Course, choices.taste, seed, undefined, again.step);
+  const world = options.world ? WORLD_DISHES.find((d) => d.id === options.world) : again ? again.world : pickWorldDish(table, choices, seed, attempt);
   // Another press of Cook at Classic varies like a step out (other cuts, another layout), still
   // within the sweet rules (they follow the Wild band, which this never raises to Unhinged).
   const varied = attempt % 2 === 1 && choices.wild < 30 ? { ...choices, wild: 45 } : choices;
   // A second press at Classic takes the next archetype in line when there is one.
-  const candidates = layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
-  const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random);
-  const layout = (world && layoutById(world.layout)) || archetype;
+  // (Unhinged: another hero of this table's, when it has one and no world dish is served.)
+  const unhinged = withHeroes && !again && !world && !forcedHero() && band(choices.wild) === 2 ? heroCandidates(table, choices.course.toLowerCase(), choices.taste) : [];
+  const other = unhinged.length > 1 ? wildHero(unhinged, table, choices.course.toLowerCase(), choices.taste) : undefined;
+  if (other) return heroIdea(other.id, table, choices.course.toLowerCase() as Course, choices.taste, seed, undefined, other.step);
+  const candidates = again ? [again.plate] : withHeroes ? layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste) : platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
+  const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random, candidates);
+  // A hero dish (the Blender assets on): a world dish that is one comes in its shell, under its own name.
+  const own = withHeroes && !again && world && !forcedHero() && worldHero(world.id, table, choices);
+  if (own) return heroIdea(own, table, choices.course.toLowerCase() as Course, choices.taste, seed, world);
+  if ((!world || forcedHero()) && isHeroLayout(archetype.id)) return heroIdea(archetype.id.slice(5) as HeroId, table, choices.course.toLowerCase() as Course, choices.taste, seed);
+  const layout = (world && layoutById(world.layout)) || (isHeroLayout(archetype.id) ? layoutById(platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste)[0])! : archetype);
   const slots = assignSlots(table, varied, layout, random);
   // A world dish is rendered from its looks note: the shapes, the base and its colour.
   const look = world ? applyLooks(slots, world, table) : {};
@@ -1553,12 +1885,16 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   if (layout.id === 'toast-board' && slots.hero.form === 'toast') {
     const area = (p: Piece) => {
       const info = elementInfo(p.id, p.form);
-      return (info.shape === 'rect' ? info.w! * info.h! : Math.PI * (info.r ?? 2) ** 2) * p.count;
+      const one = info.shape === 'rect' ? info.w! * info.h! : Math.PI * (info.r ?? 2) ** 2;
+      // (R13 follow-up, item 4: a seared steak on toast is cut to its toast, a quarter of it each.)
+      return (p.id === 'steak' && p.form === 'steak' ? Math.min(one, 8 * 11 * 0.25) : one) * p.count;
     };
     const tops = [...slots.support, ...slots.accent].filter((p) => !isComponent(p.id));
     const room = (n: number) => n * 8 * 11 * 0.5;
     const need = () => tops.reduce((sum, p) => sum + area(p), 0);
     if (need() > room(slots.hero.count) && slots.hero.count < 3) slots.hero.count = Math.min(3, Math.max(slots.hero.count, Math.ceil(need() / room(1))));
+    // (R13 follow-up, item 4: a seared steak on toast is sliced across every toast, a portion on each.)
+    for (const p of tops) if (p.id === 'steak' && p.form === 'steak') p.count = Math.max(p.count, slots.hero.count);
     for (let guard = 0; guard < 12 && need() > room(slots.hero.count); guard++) {
       // (Pepper stays two strips at least: one strip reads as a stray, the P2 fix list.)
       const most = tops.filter((p) => p.count > (p.id === 'pepper' ? 2 : 1)).sort((a, b) => area(b) - area(a))[0];
@@ -1611,9 +1947,13 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     for (const p of halves) p.stuffing = stuffing.label;
     for (const id of stuffing.uses) if (!slots.inBase.includes(id)) slots.inBase.push(id);
   }
-  const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57));
+  const made = titleDish(fitToPlan(slots, components, seed), !raw, components, seededRandom(seed ^ 0x7e57), table);
   // A world dish keeps its real name; its caption still says what is on the plate, and where from.
   const title = world ? world.name : made.title;
+  // (With the heroes on, a plated dish whose name leaves out the table's meat, fish or egg gives way to
+  // a hero, whose name always has it: the second in line, as the first is the classic.)
+  const others = withHeroes && !world ? candidates.filter(isHeroLayout) : [];
+  if (others.length && PROTEINS.includes(table[0]) && !namedIn(title.toLowerCase(), table[0])) return heroIdea((others[1] ?? others[0]).slice(5) as HeroId, table, choices.course.toLowerCase() as Course, choices.taste, seed);
   const said = nameEvery(title, made.description, table, components, slots);
   const description = world ? `${said.replace(/\.$/, '')}, the ${world.cuisine} way.` : said;
   const heroes = [...table, ...table, ...table].slice(0, 3) as [string, string, string];

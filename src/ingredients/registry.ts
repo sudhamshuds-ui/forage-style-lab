@@ -144,6 +144,8 @@ export interface IngredientEntry {
    * avocado's polished pit, the user 2026-11-12: "seed needs highlight").
    */
   glossy?: string[];
+  /** No mirrored light on any part (a dish made with the modelled assets: its shine is painted, never a reflection). */
+  noShine?: boolean;
   /**
    * A skin for each of several parts (a dish: the salmon's flesh, the peach's skin, the lime's
    * peel, each painted by its own ingredient's skin). `pale` and `green` set the two extra

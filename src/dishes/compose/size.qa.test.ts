@@ -5,7 +5,7 @@
  * (`docs/forage-specs/real-world-sizes.json`). The worst cases are printed when it fails.
  */
 import { Box3, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LAST_QA, composedDish } from './build';
 import { isComponent } from './components';
 import { makeElement } from './elements';
@@ -16,6 +16,13 @@ import { TRUE_SIZE, trueLength } from './sizes';
 import { TRAITS } from '../../ingredients/traits';
 import { seedFromId, seededRandom } from '../../ingredients/forms/kit/random';
 import type { FormBuilder } from '../../ingredients/forms/kit/piece';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 const COURSES = ['Starter', 'Main', 'Dessert', 'Snack'] as const;
 const TASTE: Record<string, string> = { Starter: 'Savoury', Main: 'Savoury', Dessert: 'Sweet', Snack: 'Both' };

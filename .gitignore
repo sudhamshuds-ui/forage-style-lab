@@ -5,3 +5,5 @@ dist
 dist-proto
 dist-kitchen
 dist-kit
+__pycache__
+assets-src/blend/

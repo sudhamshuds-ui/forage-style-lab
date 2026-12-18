@@ -8,9 +8,12 @@ import { SAUCE_SKIN, CERAMIC_SKIN, FLESH_SKIN } from '../../shading/effects/skin
 import { roastHex } from '../../shading/roastRamp';
 import { withFrame } from '../kit/cut';
 import { Table, clearance, plate, posed } from '../kit/place';
+import { drape, tongues } from '../kit/pour';
+import { pourOver } from '../kit/pourOver';
 import { drain, sliced } from '../../ingredients/forms/kit/slices';
 import { seedFromId } from '../../ingredients/forms/kit/random';
 import { drip, pool, wobble } from '../kit/pool';
+import { CRYSTAL_LOOKS, crystalDrink, isGlassPaint } from '../kit/crystal';
 import { glass, glassFor, glassRadius, takesIce, type Glass } from '../kit/glass';
 import { DINNER_PLATE, PASTA_BOWL, PUDDING_BOWL, SOUP_BOWL, innerRadiusAt, ware } from '../kit/ware';
 import type { DishIdea } from '../catalog';
@@ -19,14 +22,17 @@ import { SLICE_FORMS, WARE_PLAN, elementInfo, footprint, readPart, varySlices, t
 import { planFor, effectiveIdea, tracedParts, TRACES } from './traces';
 import { refFamilies, refRoom } from './refLook';
 import { layoutById } from './layouts';
-import { PLATFORM_FORMS, riderOnMash } from './layoutPlan';
+import { PLATFORM_FORMS, ricePudding, riderOnMash } from './layoutPlan';
 import { GARNISH_KINDS, chive, dot, garnishLook, garnishRing, isComponent, microherb } from './components';
 import { WORLD_DISHES } from './world';
 import { BUILT_FORMS, HOLDING } from './construction';
-import { RESTING_STATS, bowlWall, restFood, restMeasure, type RestReport } from './rest';
+import { RESTING, RESTING_STATS, bowlWall, restFood, restMeasure, type RestReport } from './rest';
 import { FAMILIES } from '../../ingredients/families';
 import { TRAITS } from '../../ingredients/traits';
 import { hexToOklch } from '../../utils/colour';
+import { assetVariants, dishHerb, foodAssetsOn, foodGarnish, foodHerb } from '../assets/foodAssets';
+import { heroLooks, heroSteps } from './heroBuild';
+import { POUR_FORMS, heroById } from './heroes';
 import { BASE_FAMILY, PLATE_LOOK, elementLooks, herbLeaf, makeElement, shaving, type Look, type RoleLook } from './elements';
 
 /**
@@ -49,6 +55,7 @@ function isCooked(idea: DishIdea): boolean {
 const BAKE_LAYER: Record<string, FamilyId> = { potato: 'potato-flesh', broccoli: 'green-gravy', spinach: 'green-gravy', cabbage: 'cabbage-flesh', mushroom: 'roast-mushroom', tomato: 'tomato-sauce' };
 
 export function dishLooks(original: DishIdea): RoleLook[] {
+  if (original.hero) return heroLooks(original);
   const idea = effectiveIdea(original);
   const seared = isCooked(idea);
   const looks: RoleLook[] = [];
@@ -83,6 +90,8 @@ export function dishLooks(original: DishIdea): RoleLook[] {
     add({ role: 'glassBand', family: 'glass-glint' });
     add({ role: 'glassFoot', family: 'glass', glossy: true });
     add({ role: 'glass', family: 'glass', glossy: true });
+    // (With the Blender assets on, the glass is painted crystal white.)
+    if (foodAssetsOn()) CRYSTAL_LOOKS.forEach(add);
   }
   // Sauce on top (generated dishes whose layout asks for it): the pool's own sauce drizzled over the
   // support bunch, after the mains are down, so the plate reads as one dish. The hero's top stays
@@ -186,7 +195,7 @@ function fitWare(idea: DishIdea, composed: ComposedPlan): WareFit | undefined {
   return { at: c, r: R, hx: R, hz: R };
 }
 
-function makeWare(idea: DishIdea, seed: number, fit?: WareFit): { pieces: FormPiece[]; floor: (x: number, z: number) => number; rice?: ReturnType<typeof riceBowlParts>; soup?: { level: number; radius: number; under: (x: number, z: number) => number } } {
+export function makeWare(idea: DishIdea, seed: number, fit?: WareFit): { pieces: FormPiece[]; floor: (x: number, z: number) => number; rice?: ReturnType<typeof riceBowlParts>; soup?: { level: number; radius: number; under: (x: number, z: number) => number } } {
   switch (idea.ware) {
     case 'plate':
     case 'slate': {
@@ -730,6 +739,8 @@ export interface LayoutReport {
   restBefore?: RestReport;
   rest?: RestReport;
   restSideways?: number;
+  /** R13: a traced catalogue toast's toppings lying on the board instead of on the toast (0 passes). */
+  offToast?: string[];
   /** The deepest a piece sits inside another (cm). */
   deepest: number;
   /** Pieces outside their ware (over the rim, on the table). */
@@ -751,6 +762,49 @@ export interface LayoutReport {
   tipped?: string[];
   /** R11 Group 2 (B1): table ingredients' cut pieces lying loose straight on the ware or its sauce, beside the hero. */
   loosePieces?: string[];
+  /** The Blender asset pieces as they ended up (only while RESTING.measure is on). */
+  assets?: AssetRest[];
+}
+
+/** How one asset piece lies after the resting pass. */
+export interface AssetRest {
+  /** `family/variant`, and the part it stands for. */
+  asset: string;
+  part: string;
+  /** Its lowest point over what is under it (cm); below zero it is in it. */
+  gap: number;
+  /** How deep its lowest point is in the ground: the ware, its sauce, a bed (cm). */
+  sunk: number;
+  /** The most of its own box inside another food piece's box (0 to 1), and which. */
+  overlap: number;
+  by: string;
+  /** How deep its shape is really inside another piece (cm): two boxes can cross with air between the shapes. */
+  inside: number;
+  /** Its longest side (cm). */
+  long: number;
+}
+
+function assetRest(pieces: FormPiece[], part: string, gap: number, inside: number, ground: Table, others: { pieces: FormPiece[]; part: string }[]): AssetRest {
+  const box = boundsOf(pieces);
+  const size = box.getSize(new Vector3());
+  let sunk = -Infinity;
+  for (const p of pieces) {
+    const pos = p.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) sunk = Math.max(sunk, ground.height(pos.getX(i), pos.getZ(i)) - pos.getY(i));
+  }
+  let overlap = 0;
+  let by = '';
+  for (const o of others) {
+    const theirs = boundsOf(o.pieces);
+    // (What it lies on, an omelette, a toast, a tart, is no neighbour it runs into.)
+    if (box.min.y > (theirs.min.y + theirs.max.y) / 2) continue;
+    const s = box.clone().intersect(theirs);
+    if (s.isEmpty()) continue;
+    const v = s.getSize(new Vector3());
+    const share = (v.x * v.y * v.z) / Math.max(1e-6, size.x * size.y * size.z);
+    if (share > overlap) (overlap = share), (by = o.part);
+  }
+  return { asset: pieces[0].asset!, part, gap, sunk, overlap, by, inside, long: Math.max(size.x, size.y, size.z) };
 }
 
 export interface Cohesion {
@@ -991,6 +1045,7 @@ export function composedBuilder(original: DishIdea): FormBuilder {
  * the painted transition keeps playing. `budgetMs` is how long each slice may run (Infinity: in one go).
  */
 export function composedSteps(original: DishIdea): (seed: number, budgetMs: number) => Generator<void, FormPiece[]> {
+  if (original.hero) return heroSteps(original);
   return function* (seed, budgetMs) {
     const inSlices = <T>(build: (random: () => number) => T, random: () => number): Generator<void, T> =>
       sliced(build, random, () => budgetMs);
@@ -1050,7 +1105,8 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         floor: w.floor,
         // (R12 part 2d: a risotto is mounded in its bowl, about 1.3 cm higher in the middle, its grains
         // showing in the surface: never a flat pale pool.)
-        bumps: idea.layout === 'risotto' ? (x, z, rn) => 1.3 * (1 - rn * rn) + 0.07 * Math.abs(Math.sin(x * 10.7 + 1) * Math.sin(z * 12.3 + 2)) + 0.05 * Math.sin(x * 2.3 - z * 1.9) : kind === 'mash' ? (x, z) => 0.12 * Math.abs(Math.sin(x * 3.1 + 1) * Math.sin(z * 2.9 + 2)) : undefined,
+        // (R13 follow-up, item 3: a rice pudding is mounded the same way, a creamy heap filling the bowl.)
+        bumps: idea.layout === 'risotto' || ricePudding(idea) ? (x, z, rn) => (ricePudding(idea) ? 2 : 1.3) * (1 - rn * rn) + 0.07 * Math.abs(Math.sin(x * 10.7 + 1) * Math.sin(z * 12.3 + 2)) + 0.05 * Math.sin(x * 2.3 - z * 1.9) : kind === 'mash' ? (x, z) => 0.12 * Math.abs(Math.sin(x * 3.1 + 1) * Math.sin(z * 2.9 + 2)) : undefined,
         rings: 36,
         segments: 110,
       });
@@ -1303,13 +1359,41 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         };
         let offset: [number, number] = [0, 0];
         let laid = at(0, 0, true);
+        // (R13: a catalogue toast's traced topping planned on the toast looks for its free spot on the
+        // toast too: the nearest free spot of the strawberry toast's ninth half was on the board.)
+        // (And one laid mostly over the board past the toast's edge, a mushroom half with a fifth of its
+        // sole on the toast, was tipped onto the board by the resting pass: it too looks for a spot
+        // with its sole over the toast. Pieces mostly on the toast stay where they were laid.)
+        const keepUp = platformDish && (p.layer ?? 0) > 0 && !!TRACES[idea.id] && liftAbove(laid, groundOnly) > 0.5;
+        const platform = keepUp ? ((t) => (t.add(heroPieces), t))(new Table(w.floor)) : null;
+        const heldShare = (candidate: FormPiece[]) => {
+          if (!platform) return 1;
+          let low = Infinity;
+          for (const piece of candidate) {
+            const pos = piece.geometry.getAttribute('position') as BufferAttribute;
+            for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 300))) low = Math.min(low, pos.getY(i));
+          }
+          let sole = 0;
+          let held = 0;
+          for (const piece of candidate) {
+            const pos = piece.geometry.getAttribute('position') as BufferAttribute;
+            for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 300))) {
+              if (pos.getY(i) > low + 0.4) continue;
+              sole++;
+              if (platform.height(pos.getX(i), pos.getZ(i)) > w.floor(pos.getX(i), pos.getZ(i)) + 0.5) held++;
+            }
+          }
+          return sole ? held / sole : 1;
+        };
+        const firstHeld = heldShare(laid);
+        const offEdge = firstHeld > 0 && firstHeld < 0.35;
         // Laid over another piece: the nearest free spot round where it was planned.
-        if (!fits(laid)) {
+        if (!fits(laid) || offEdge) {
           found: for (let r = 0.4; r <= 10; r += 0.4)
             for (let k = 0; k < 12; k++) {
               const a = (k / 12) * Math.PI * 2;
               const tried = at(Math.cos(a) * r, Math.sin(a) * r);
-              if (fits(tried)) {
+              if (fits(tried) && (!keepUp || liftAbove(tried, groundOnly) > 0.5) && (!offEdge || heldShare(tried) >= 0.97)) {
                 offset = [Math.cos(a) * r, Math.sin(a) * r];
                 laid = tried;
                 break found;
@@ -1934,9 +2018,11 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       const crispAlone = served ? [] : food.filter((f) => placedOf.get(f)?.part.ingredient === 'tuile' && liftAbove(f, groundOnly) < 0.15 && (nearestPair(f, food.filter((g) => g !== f && !SAUCE_PARTS.has(placedOf.get(g)?.part.ingredient ?? '')))?.gap ?? 9) > 0.3).map((f) => `tuile:${placedOf.get(f)!.part.form}`);
       loosePieces.push(...crispAlone);
       LAST_QA.set(idea.id, {
+        assets: RESTING.measure ? food.flatMap((f, i) => (f[0]?.asset ? [assetRest(f, restLabel(i), support.gaps[i], support.depths[i], groundOnly, food.flatMap((g, j) => (j === i ? [] : [{ pieces: g, part: restLabel(j) }])))] : [])) : undefined,
         restBefore: rested.before,
         rest: rested.after,
         restSideways: rested.sideways,
+        offToast: TRACES[idea.id] && heroForm === 'toast' ? food.filter((f) => (placedOf.get(f)?.layer ?? 0) > 0 && liftAbove(f, groundOnly) < 0.5).map((f) => `${placedOf.get(f)!.part.ingredient}:${placedOf.get(f)!.part.form}`) : [],
         floatingBefore,
         settled,
         settleShift,
@@ -1996,10 +2082,13 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
       if (bottom + y > surface.height(x, z) + 0.1) garnishHover++;
       if ((globalThis as { DEBUG_TOWER?: boolean }).DEBUG_TOWER && bottom + y > surface.height(x, z) + 0.1) console.log('hover', made[0]?.role, x.toFixed(1), z.toFixed(1), (bottom + y - surface.height(x, z)).toFixed(2));
       parts.push(...out);
+      if (RESTING.measure && made[0]?.asset) LAST_QA.get(idea.id)?.assets?.push(assetRest(out, made[0].role, bottom + y - (restAt(x, z) + 0.03), 0, surface, []));
     };
 
+    // (With the Blender assets on, one kind of herb for the whole dish; undefined off, and the coded leaf.)
+    const herbKind = dishHerb(seed, !!idea.sweet);
     // Herbs last, over everything (never round a glass: they lay on the table as stray dots).
-    for (const [x, z] of idea.ware === 'glass' ? [] : composed.herbs) placeOn([herbLeaf(random)], x, z);
+    for (const [x, z] of idea.ware === 'glass' ? [] : composed.herbs) placeOn(foodHerb(herbKind, random) ?? [herbLeaf(random)], x, z);
 
     // The garnish layer, the last step of every dish (the user, 2026-11-25: "approach dishes in
     // terms of layers ... sprinkle some bits of yellow, golden and white shavings as garnish, then
@@ -2074,7 +2163,10 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         const at = pick();
         if (!at) break;
         count1(at[0], at[1]);
-        placeOn([chives ? chive(random) : herbLeaf(random)], at[0], at[1], chives ? { turn: random() * Math.PI * 2 } : { scale: 1.9, turn: random() * Math.PI * 2 });
+        // (A modelled chive piece is six batons in one, so a third as many.)
+        if (chives && foodAssetsOn() && i % 3) continue;
+        const herb = foodHerb(chives ? 'chive' : herbKind, random);
+        placeOn(herb ?? [chives ? chive(random) : herbLeaf(random)], at[0], at[1], chives ? { turn: random() * Math.PI * 2 } : { scale: 1.9, turn: random() * Math.PI * 2 });
       }
       // The library's garnish (the fix list, P1): oil dots and gel beads on the sauce and round the
       // food, microherbs over it.
@@ -2088,7 +2180,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
             for (let i = 0; i < Math.max(5, c.count); i++) {
               const a = i === 0 ? 0 : ((i - 1) / Math.max(1, Math.max(5, c.count) - 1)) * Math.PI * 2;
               const d = i === 0 ? 0 : 0.75 + random() * 0.2;
-              const bead = posed([dot('gel', c.role, random)], { scale: 1.35 });
+              const bead = posed(foodGarnish('bead', c.role, random) ?? [dot('gel', c.role, random)], { scale: 1.35 });
               placeOn(bead, spot[0] + Math.cos(a) * d, spot[1] + Math.sin(a) * d, { turn: random() * Math.PI * 2 });
             }
             continue;
@@ -2098,7 +2190,7 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
           const at = pick();
           if (!at) break;
           count1(at[0], at[1]);
-          const made = c.kind === 'microherb' ? microherb(c.role, random) : c.kind === 'ring' ? [garnishRing(c.role, random)] : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)];
+          const made = foodGarnish(c.kind, c.role, random) ?? (c.kind === 'microherb' ? microherb(c.role, random) : c.kind === 'ring' ? [garnishRing(c.role, random)] : [dot(c.kind as 'oil-dot' | 'gel', c.role, random)]);
           placeOn(made, at[0], at[1], { turn: random() * Math.PI * 2 });
         }
       }
@@ -2113,6 +2205,15 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     const order = new Map(looks.map((l, i) => [l.role, i]));
     // Plates and bowls: a soft contact shadow tight under the ware (R7: no hard, offset disc). Only
     // the ware's lowest centimetre casts; what sits in a bowl casts nothing through it onto the table.
+    if (foodAssetsOn() && idea.world?.id === 'strawberry-pancakes') repour(parts, w.floor);
+    if (foodAssetsOn() && idea.ware === 'glass') {
+      const wall = late.find((p) => p.role === 'glass');
+      if (wall && served) {
+        const b = boundsOf([wall]);
+        const light = assetVariants('glass-paint')?.get(GLASS_LIGHT[served.kind])?.meshes.filter((m) => isGlassPaint(m.name)) ?? [];
+        late.splice(0, late.length, ...crystalDrink(late, light.map((m) => ({ role: m.name, geometry: m.geometry.clone().translate((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2) }))));
+      }
+    }
     const inBowl = idea.ware === 'bowl' || idea.ware === 'deep';
     const finished = [...parts, ...late].map((p) => (inBowl && !['plate', 'bowl'].includes(p.role) ? { ...p, noShadow: true } : p));
     const all = finished.filter((p) => order.has(p.role));
@@ -2122,6 +2223,36 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
     PIECE_SHARE.set(idea.id, pieceShare(all));
     return plate(all);
   };
+}
+
+/** The Blender light for each drink's glass (assets-src/glass-paint.py). */
+const GLASS_LIGHT: Record<Glass['kind'], string> = { highball: 'v01', rocks: 'v02', coupe: 'v03', wine: 'v04', 'nick-and-nora': 'v05' };
+
+/**
+ * Strawberry pancakes with the Blender assets on (the user kept this dish as it was but for two things):
+ * the syrup follows the stack, over its edge and down in soft runs, and the cream sits beside the
+ * stack, never on its corner. Everything else stays exactly where it was.
+ */
+function repour(parts: FormPiece[], floor: (x: number, z: number) => number): void {
+  const stack = parts.filter((p) => /pancake/i.test(p.role));
+  if (!stack.length) return;
+  const box = new Box3();
+  for (const p of stack) (p.geometry.computeBoundingBox(), box.union(p.geometry.boundingBox!));
+  const top = new Table(floor, 0.12);
+  top.add(stack);
+  const shell = assetVariants('sauce-pour')?.get('v03')?.meshes[0].geometry;
+  const at: [number, number] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+  const geometry = withFrame(shell ? pourOver(top, { shell, rim: POUR_FORMS.stack.rim, at }) : drape(top, { at, reach: tongues(3.5, 5.0, 8, 3.7), t: 0.15 }), true);
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].role === 'syrup') parts.splice(i, 1);
+  parts.push({ role: 'syrup', geometry });
+  const cream = parts.filter((p) => p.role === 'comp_whip_cream');
+  if (!cream.length) return;
+  const c = new Box3();
+  for (const p of cream) (p.geometry.computeBoundingBox(), c.union(p.geometry.boundingBox!));
+  // (In front of the stack and to its right, touching the plate.)
+  const r = (box.max.x - box.min.x) / 2 + (c.max.x - c.min.x) / 2 + 0.15;
+  const [x, z] = [(box.min.x + box.max.x) / 2 + r * Math.cos(0.85), (box.min.z + box.max.z) / 2 + r * Math.sin(0.85)];
+  for (const p of cream) p.geometry.translate(x - (c.min.x + c.max.x) / 2, floor(x, z) + 0.02 - c.min.y, z - (c.min.z + c.max.z) / 2);
 }
 
 /** R12 2f: the hidden settle's CPU time (ms) over the dishes built, for the performance check. */
@@ -2167,11 +2298,8 @@ function painterly(skin: Look): Look {
   return { ...skin, amount: skin.amount * PAINT_TOUCH, seared: skin.seared ? skin.seared * 0.7 : skin.seared };
 }
 
-/** A catalogue idea as a dish for the review and the kitchen. */
-export function composedDish(idea: DishIdea): Dish {
-  // A traced dish takes its colours and its room from its reference.
-  // A sample is kept only when it agrees with the ingredient's own colour: a small piece's sample
-  // can catch what lies under it (blueberries on a pancake read pancake-brown).
+/** A catalogue idea's looks, each role in its reference's sampled colour where that agrees. */
+export function catalogLooks(idea: DishIdea): RoleLook[] {
   const sampled = refFamilies(idea.id);
   // Colours the user set by hand stay their own (the steak's saturated pink, golden fries and chips).
   const KEEP_OWN = new Set<FamilyId>(['rare', 'fries', 'garlic-chip']);
@@ -2182,7 +2310,15 @@ export function composedDish(idea: DishIdea): Dish {
     const gap = Math.abs(((((a.h - b.h) % 360) + 540) % 360) - 180);
     return gap < 50;
   };
-  const looks = dishLooks(idea).map((l) => (sampled[l.role] && (l.role === 'pool' ? !!TRACES[idea.id]?.base : l.role === 'plate' || (!KEEP_OWN.has(l.family) && agrees(l.family, sampled[l.role]))) ? { ...l, family: sampled[l.role] } : l));
+  return dishLooks(idea).map((l) => (sampled[l.role] && (l.role === 'pool' ? !!TRACES[idea.id]?.base : l.role === 'plate' || (!KEEP_OWN.has(l.family) && agrees(l.family, sampled[l.role]))) ? { ...l, family: sampled[l.role] } : l));
+}
+
+/** A catalogue idea as a dish for the review and the kitchen. */
+export function composedDish(idea: DishIdea): Dish {
+  // A traced dish takes its colours and its room from its reference.
+  // A sample is kept only when it agrees with the ingredient's own colour: a small piece's sample
+  // can catch what lies under it (blueberries on a pancake read pancake-brown).
+  const looks = catalogLooks(idea);
   const [hero, ...rest] = looks;
   const partSkins: Record<string, Look> = {};
   for (const l of rest) if (l.skin) partSkins[l.role] = painterly(l.skin);
@@ -2216,12 +2352,13 @@ export function composedDish(idea: DishIdea): Dish {
     partSkins,
     matte: true,
     glossy: looks.filter((l) => l.glossy).map((l) => l.role),
+    noShine: foodAssetsOn(),
     rimGlints: false,
     // Full coloured shadows, like the pantry's apple and orange (the user, 2026-11-22: vibrant watercolour).
     shadowTint: 1,
     contactsFromFeet: true,
     // Bowls and glasses stand tall on a narrow foot: a higher light keeps their shadow under them.
-    lightLift: ['deep', 'bowl', 'glass'].includes(idea.ware) ? 0.75 : idea.ware === 'board' ? 0 : 0.3,
+    lightLift: ['deep', 'bowl', 'glass'].includes(idea.ware) || (idea.hero && heroById(idea.hero.id).tall) ? 0.75 : idea.ware === 'board' ? 0 : 0.3,
     room: refRoom(idea.id) ?? ROOM[heroIngredient] ?? 'lavender',
   };
   // The seed the subject builds its one member with (subject.ts: the entry's id).

@@ -16,6 +16,7 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { composedDish } from '../dishes/compose/build';
+import { foodAssetsOn, loadHero, preloadFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
 import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
@@ -619,6 +620,12 @@ shotCaption.className = 'shot-caption';
 shotWords.append(shotTitle, shotCaption);
 document.querySelector('.kitchen-main')?.append(shotWords);
 const TEST_TOOLS = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, '')).get('test') === '1';
+/** The Blender food assets (?assets=1, off by default); variant=N makes every piece use that variant, for the render checks. */
+const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, ''));
+if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Number(ASSET_LINK.get('variant')) || undefined);
+// (hero=<id> cooks that hero whenever the table can be one, for the render checks.)
+if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
+if (foodAssetsOn()) void preloadFoodAssets();
 
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   testTools: TEST_TOOLS,
@@ -851,6 +858,21 @@ let mode: Mode = 'table';
 let parked: Item[] = [];
 /** The dish, built ahead in the background like the tray's ingredients. */
 let dishItem: Item | null = null;
+/** Shot mode only: a tall dish (a sundae, an ice lolly) is backed off until its top is in the picture. */
+function fitShot(): void {
+  if (!dishItem) return;
+  framed.updateMatrixWorld(true);
+  const points = outlinePoints(dishItem.subject.group, 400, (mesh) => !isProp(mesh)).map((p) => new Vector3().copy(p));
+  if (!points.length) return;
+  const from = stage.camera.position.clone().sub(stage.controls.target);
+  for (let k = 1; k < 1.6 && from.length() * k < 10.8; k += 0.03) {
+    stage.camera.position.copy(stage.controls.target).addScaledVector(from, k);
+    stage.controls.update();
+    stage.camera.updateMatrixWorld();
+    if (Math.max(...points.map((p) => p.clone().project(stage.camera).y)) < 0.97) break;
+  }
+  stage.invalidate();
+}
 
 const pageTitle = document.getElementById('page-title') as HTMLElement;
 const dishText = document.getElementById('dish-text') as HTMLElement;
@@ -1059,7 +1081,10 @@ function cook(choices: CookChoices, fixedAttempt?: number): void {
     () => {
       cooking = false;
       cookPanel.setBusy(false);
-      if (words) return setMode('dish');
+      if (words) {
+        if (SHOT) fitShot();
+        return setMode('dish');
+      }
       parked = [];
       setMode('table');
       cookPanel.showError('That dish did not come together. Try Cook again.');
@@ -1152,7 +1177,15 @@ async function makeDish(ids: string[], choices: CookChoices, seed: number, attem
   };
   await next();
   stop();
-  const dish = composedDish(pickDish(ids, choices, seed, { attempt }));
+  // (The assets are read before the dish is planned, so the same link always gives the same dish.)
+  if (foodAssetsOn()) {
+    await preloadFoodAssets();
+    stop();
+  }
+  let idea = pickDish(ids, choices, seed, { attempt });
+  // (A hero's own file, read when it is first cooked; without it the table is plated as before.)
+  if (idea.hero && !(await loadHero(idea.hero.id))) idea = pickDish(ids, choices, seed, { attempt, heroes: false });
+  const dish = composedDish(idea);
   if (dish.prebuild) {
     const steps = dish.prebuild(SLICE_MS);
     for (let done = false; !done; ) {
@@ -1413,6 +1446,8 @@ Object.assign(window, {
     back: backToTable,
     mode: () => mode,
     table: () => staying().map((item) => item.id),
+    /** The dish is on the plate, nothing moves and its last frame was painted in full (for render checks). */
+    settled: () => mode === 'dish' && !moving() && !painter.roughLast,
     /** How many ready-made ingredients are waiting, and how many paint programs exist (for checks). */
     ready: () => [...ready.keys()],
     programs: () => stage.renderer.info.programs?.length ?? 0,

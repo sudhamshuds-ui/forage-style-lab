@@ -321,7 +321,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
     // (a tart's ice cream sits next to the slice).
     // (R8: a sliced steak is fanned over the sauce beside the mash, never perched on top of it.)
     // (R12 part 2d: on a pancake stack the steak lies on top, cut to the caps, never beside it over the rim.)
-    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || (part.form === 'steak' && hero.form !== 'pancake');
+    // (R13 follow-up, item 4: on toast too, the seared steak's slices lie on the toasts like a salmon's
+    // ribbons, never stood at the board's back edge.)
+    const besidePlatform = ['quenelle', 'smear', 'puree'].includes(part.ingredient) || (part.form === 'steak' && hero.form !== 'pancake' && hero.form !== 'toast');
     // (R11 Group 2, B2: so is a fried egg on a dish with no platform for it: laid over the hero, never off the ware.)
     const laidOver = idea.ware !== 'glass' && (part.ingredient === 'tuile' || (part.form === 'egg' && !platform));
     if (laidOver) {
@@ -399,7 +401,10 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
       // accents round the other way, still touching the mass.
       const away = Math.atan2(-heroCentre[1], -heroCentre[0] + 1e-6);
       const turn = g.size === 'medium' ? side * (0.35 + gi * 0.5) : -side * (1.6 + gi * 0.4);
-      const a = away + turn;
+      // (R13 follow-up, item 2: a meat on a plated dessert lies in front of the cheese or fruit, to one
+      // side, where it shows; never hidden behind a standing wedge.)
+      const meatShown = layout.id === 'plated-dessert' && ['steak:steak', 'salmon:fillet', 'chicken:slice'].includes(`${part.ingredient}:${part.form}`);
+      const a = meatShown ? Math.PI / 2 + side * 0.75 : away + turn;
       const d = heroR + r * 1.5;
       const anchor: [number, number] = [heroCentre[0] + Math.cos(a) * d, heroCentre[1] + Math.sin(a) * d];
       spots = grow(mass, part.count, shape, anchor, wareLimit, isFlat(part), random, idea.ware === 'deep', info.group === 'fan' && isFlat(part));
@@ -423,6 +428,9 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
   if (baseKind === 'leaves') baseR = Math.min(R * 0.85, Math.max(5, extent + 1.5));
   if (idea.ware === 'glass') (baseAt = glassAt), (baseR = 3.6);
   if (idea.ware === 'deep') (baseAt = [0, 0]), (baseR = 4.6 * 1.36);
+  // (R13 follow-up, item 3: a rice pudding fills its bowl, a creamy mound to the bowl's wall, never a thin
+  // smear under the fruit; on a plate it is a clear mound the fruit sits on.)
+  if (ricePudding(idea)) idea.ware === 'bowl' ? ((baseAt = [0, 0]), (baseR = R * 0.9)) : (baseR = Math.max(baseR, Math.min(R * 0.62, 6)));
 
   // Herbs from the idea (the builder adds its own garnish layer over and round the food too).
   const herbs: [number, number][] = [];
@@ -454,6 +462,11 @@ export function composeLayoutPlan(idea: DishIdea, layout: LayoutSpec = layoutByI
 }
 
 /** R11 Group 2 (B2): a potato mash swoosh carrying a fillet on top (the fillet lies along it). */
+/** A rice pudding (a dessert bowl on a creamy rice base), R13 follow-up item 3. */
+export function ricePudding(idea: Pick<DishIdea, 'layout' | 'base'>): boolean {
+  return idea.layout === 'dessert-bowl' && idea.base === 'mash:risotto';
+}
+
 export function riderOnMash(idea: DishIdea): boolean {
   const hero = readPart(idea.big);
   return hero.form === 'mash' && hero.ingredient === 'potato' && idea.medium.some((text) => readPart(text).form === 'fillet');

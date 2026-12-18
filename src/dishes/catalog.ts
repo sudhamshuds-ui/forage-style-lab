@@ -51,6 +51,8 @@ export interface DishIdea {
   /** R11 Group 2: how the generated dish is built (base, hero, binder, finish; construction.ts). */
   construction?: import('./compose/construction').Construction;
   /** R12 part 3: what fills a stuffed half (a pepper's), its colour family and its words in the caption. */
+  /** A hero dish (heroes.ts, only with the Blender assets on): which one, its variant, and what fills each slot. */
+  hero?: import('./compose/heroes').HeroPick;
   stuffing?: { family: import('../ingredients/families').FamilyId; label: string; browned: number };
 }
 

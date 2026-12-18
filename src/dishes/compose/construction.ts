@@ -1,4 +1,4 @@
-import type { LayoutId } from './layouts';
+import { HERO_IDS, type HeroLayoutId, type LayoutId } from './layouts';
 
 /**
  * Dish construction (R11 Group 2, part B; the user: "a lot of the dishes are just ingredients
@@ -33,7 +33,9 @@ export type ConstructionKind =
   | 'tart'
   | 'pancakes'
   | 'pudding'
-  | 'drink';
+  | 'drink'
+  // A hero dish (heroes.ts): a whole recognisable dish, its shell modelled, its slots filled from the table.
+  | 'hero';
 
 export interface Construction {
   kind: ConstructionKind;
@@ -54,7 +56,7 @@ export const LOOSE_CAP = 4;
 export const HOLDING: ConstructionKind[] = ['rice-bowl', 'stir-fry', 'risotto', 'stew', 'bake', 'soup', 'tossed-salad', 'drink', 'pudding'];
 
 /** Platform constructions: toppings rest on the platform (the hero), not on the ware. */
-export const PLATFORM_KINDS: ConstructionKind[] = ['toast', 'tart', 'pancakes', 'pressed-mash', 'omelette', 'stack', 'stuffed', 'wrap'];
+export const PLATFORM_KINDS: ConstructionKind[] = ['toast', 'tart', 'pancakes', 'pressed-mash', 'omelette', 'stack', 'stuffed', 'wrap', 'hero'];
 
 /** The construction each plating layout makes by default (B2 and B3 add the cooked-together ones). */
 export const LAYOUT_CONSTRUCTION: Record<LayoutId, ConstructionKind> = {
@@ -78,6 +80,7 @@ export const LAYOUT_CONSTRUCTION: Record<LayoutId, ConstructionKind> = {
   'stir-fry': 'stir-fry',
   risotto: 'risotto',
   'omelette-plate': 'omelette',
+  ...(Object.fromEntries(HERO_IDS.map((id) => [`hero-${id}`, 'hero'])) as Record<HeroLayoutId, ConstructionKind>),
 };
 
 /** The forms that are a built thing in themselves (a platform, a mass, a whole), never a loose cut. */

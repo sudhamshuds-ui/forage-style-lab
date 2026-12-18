@@ -1,4 +1,5 @@
 import { ROAST, roastHex } from '../../shading/roastRamp';
+import { newFormLooks } from './fillings';
 import { Box3, BufferAttribute, CylinderGeometry, IcosahedronGeometry, LatheGeometry, Matrix4, Vector2, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { relaxOnSurface, surfaceNets } from '../../ingredients/forms/kit/surfaceNets';
@@ -9,6 +10,7 @@ import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { FamilyId } from '../../ingredients/families';
 import { salmonFillet } from '../../ingredients/forms/salmon';
 import { mushroomUpright } from '../../ingredients/forms/mushroom';
+import { assetLooks, foodAssetsOn, foodPieces } from '../assets/foodAssets';
 import { oneBlueberry } from '../../ingredients/forms/blueberries';
 import { buildChicken } from '../../ingredients/forms/chicken';
 import { buildPotato } from '../../ingredients/forms/potato';
@@ -93,9 +95,15 @@ const SEARED: Record<string, number> = {
 
 /** The roles an element needs, decided from the idea alone (the entry lists its parts before building). */
 export function elementLooks(part: Part, seared: boolean): RoleLook[] {
+  return assetLooks(part, codedLooks(part, seared));
+}
+
+function codedLooks(part: Part, seared: boolean): RoleLook[] {
   const { ingredient, form } = part;
   if (isComponent(ingredient)) return componentLooks(ingredient, form as FamilyId);
   const id = `${ingredient}${form[0].toUpperCase()}${form.slice(1)}`;
+  const added = newFormLooks(ingredient, form, id);
+  if (added) return added;
   // Chicken is never served raw: seared in a salad or a bowl too (item C).
   const sear = seared || ingredient === 'chicken' ? (SEARED[ingredient] ?? 0) : 0;
   const flesh = FLESH[ingredient];
@@ -1028,6 +1036,11 @@ export function makeElement(part: Part, random: () => number, seed: number): For
 
 function builtElement(part: Part, random: () => number, seed: number): FormPiece[] {
   const { ingredient, form } = part;
+  if (foodAssetsOn()) {
+    // The Blender asset for this part, if it has one; else its coded form below.
+    const asset = foodPieces(part, random, elementLooks(part, false).map((look) => look.role));
+    if (asset) return asset;
+  }
   if (isComponent(ingredient)) return makeComponent(ingredient, form, random);
   const role = elementLooks(part, false)[0].role;
   switch (`${ingredient}:${form}`) {
@@ -1087,6 +1100,7 @@ function builtElement(part: Part, random: () => number, seed: number): FormPiece
       const field = boxField(2, 0.25, 2.5, 0.2);
       return settle([{ role, geometry: cutBody(field, [], { reach: 3, depth: 0.5, rounding: 0 }) }]);
     }
+    case 'steak:done':
     case 'steak:steak':
       return settle(slicedSteak(role, random));
     case 'potato:wedge':

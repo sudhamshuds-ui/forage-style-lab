@@ -32,6 +32,10 @@ export interface FormPiece {
   /** Only its lowest share (0 to 1 of its own height) casts a shadow: a plate or bowl's foot, so
    * its shadow is a soft contact tight under it, never an offset disc (R7). */
   shadowBelow?: number;
+  /** The Blender asset it came from (`family/variant`), for the checks. */
+  asset?: string;
+  /** One small piece of a mixed filling: a cut through the dish leaves it whole, on its own side. */
+  bit?: boolean;
 }
 
 /** Which state to build (`whole`, `half`, ...) and the seed from the ingredient id. */

@@ -1,0 +1,1591 @@
+{
+ "302:5r1c1 Steak, cheese and bread burger": {
+  "hero": "burger",
+  "variant": "v03",
+  "title": "Steak and cheese burger",
+  "groups": {
+   "burger shell/breadCut#1": "de688d014e3eec5",
+   "burger shell/bun#1": "5d04506ff02ec8e5",
+   "burger beef/patty#1": "38d2ffb5cc46f239",
+   "cheese#1": "d9073ee582d7a74b",
+   "burger top/breadCut#1": "e1574ea126cac109",
+   "burger top/bun#1": "5bef5ce8dee3018",
+   "burger top/seeds#1": "ba3dfeb4ae43083c",
+   "burger beef_2/patty#1": "22a386d9affb62c5",
+   "cheese#2": "c51272efef396e2b",
+   "burger top_2/breadCut#1": "fe95bb6357b1aa69",
+   "burger top_2/bun#1": "5398a084a4f5c1c6",
+   "burger top_2/seeds#1": "a3296b6a49653890",
+   "herbs#1": "a3af142eb01dac92",
+   "ware#1": "92b6035f32f50f3"
+  },
+  "paint": {
+   "patty": "25ee28a1ae8983f9",
+   "breadCut": "3999f112fae39334",
+   "bun": "cfb974b2ed21e7f6",
+   "seeds": "2bb60b9638e80a1e",
+   "cheeseSheet": "797aa967f2c4e229",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "302:5r1c3 Mushroom, cheese, onion burger": {
+  "hero": "burger",
+  "variant": "v03",
+  "title": "Mushroom, cheese, onion burger",
+  "groups": {
+   "burger shell/breadCut#1": "de688d014e3eec5",
+   "burger shell/bun#1": "5d04506ff02ec8e5",
+   "burger cap/portobello#1": "51c6b22b77e0c4ed",
+   "cheese#1": "6bc37b7335750845",
+   "onion#1": "8fab6cb240ee7134",
+   "burger top/breadCut#1": "c0e10a3be60b494b",
+   "burger top/bun#1": "8ca6f87ea704131c",
+   "burger top/seeds#1": "34e87b5ee0815514",
+   "burger cap_2/portobello#1": "a97f02d0b01af322",
+   "cheese#2": "3af923418a8c98a5",
+   "onion#2": "8501a01020632e54",
+   "burger top_2/breadCut#1": "78091d391743f06b",
+   "burger top_2/bun#1": "e020b56a6d405362",
+   "burger top_2/seeds#1": "8e016828f4ce9038",
+   "herbs#1": "490ff79dd2ef3109",
+   "ware#1": "2051da46ee4fce32"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "bun": "cfb974b2ed21e7f6",
+   "portobello": "de67014c1a329330",
+   "seeds": "2bb60b9638e80a1e",
+   "cheeseSheet": "797aa967f2c4e229",
+   "onionRing": "4001e008215ba93e",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "302:5r2c1 Salmon and butter eggs Benedict": {
+  "hero": "eggs-benedict",
+  "variant": "v01",
+  "title": "Salmon and butter eggs Benedict",
+  "groups": {
+   "eggs-benedict shell/breadCut#1": "fea2c955e040cec5",
+   "eggs-benedict shell/muffinBread#1": "2732f5d9fa851653",
+   "salmon#1": "9dc0ef861140c918",
+   "eggs-benedict egg/eggWhite#1": "f165dd9db61c8395",
+   "salmon#2": "a5b02d0efe6b907e",
+   "eggs-benedict egg_2/eggWhite#1": "87ff79d057c828ec",
+   "eggs-benedict pour/hollandaise#1": "7074fa4f107860ad",
+   "eggs-benedict pour/hollandaise#2": "f443f4803181e644",
+   "herbs#1": "1b532d502d9bab52",
+   "ware#1": "437184564efbad7a"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "eggWhite": "d7c64f162ada5218",
+   "muffinBread": "cd4db324ef48b262",
+   "hollandaise": "ba930f9d1af93e15",
+   "salmonRibbon": "508eab76890a8d5c",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs",
+   "eggs-benedict pour/hollandaise"
+  ]
+ },
+ "302:5r2c3 Strawberry Cream Pancakes": {
+  "hero": "",
+  "variant": "",
+  "title": "Strawberry Cream Pancakes",
+  "groups": {
+   "milkPancake#1": "d123d438e4763fe6",
+   "strawberryHalf#1": "f8e3a6fff7ce30fb",
+   "comp_whip_cream#1": "7930ce55ee85b95",
+   "syrup#1": "bc7284a92a10a3cb",
+   "comp_gel_caramel#1": "c26c4a3e72f9dc30",
+   "shaving_gold#1": "7f43fde255b14082",
+   "shaving_white#1": "542a453d30203e21",
+   "plate#1": "ccee09a9e9f7e78b"
+  },
+  "paint": {
+   "milkPancake": "e80b4cdca1177e82",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "comp_whip_cream": "c391356adfccf2da",
+   "syrup": "d08983cad1526e48",
+   "comp_gel_caramel": "8f834bd8d198cdf",
+   "shaving_gold": "93c9113813c5f7cc",
+   "shaving_yellow": "54a5f68a65926934",
+   "shaving_white": "6cbeafcea60ccfec",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "syrup",
+   "comp_whip_cream"
+  ]
+ },
+ "302:7r1c1 steak,baguette,cheese": {
+  "hero": "burger",
+  "variant": "v02",
+  "title": "Steak and cheese burger",
+  "groups": {
+   "burger shell/breadCut#1": "f3763db3f9f52cc3",
+   "burger shell/bun#1": "6ddf9438b6b9707c",
+   "burger beef/patty#1": "e5df948b4d8564ad",
+   "cheese#1": "a44cf13ea59d8fca",
+   "burger beef2/patty#1": "e1dd35b57c57348f",
+   "burger top/breadCut#1": "b76da279605dc49",
+   "burger top/bun#1": "18807ac52b170c53",
+   "burger top/seeds#1": "b5c90871b66b3a21",
+   "herbs#1": "a436de147bbb3318",
+   "ware#1": "598f3f75b7091cb5"
+  },
+  "paint": {
+   "patty": "25ee28a1ae8983f9",
+   "breadCut": "3999f112fae39334",
+   "bun": "cfb974b2ed21e7f6",
+   "seeds": "2bb60b9638e80a1e",
+   "cheeseSheet": "797aa967f2c4e229",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "302:7r2c1 Salmon and butter eggs Benedict": {
+  "hero": "eggs-benedict",
+  "variant": "v01",
+  "title": "Salmon and butter eggs Benedict",
+  "groups": {
+   "eggs-benedict shell/breadCut#1": "fea2c955e040cec5",
+   "eggs-benedict shell/muffinBread#1": "2732f5d9fa851653",
+   "salmon#1": "9dc0ef861140c918",
+   "eggs-benedict egg/eggWhite#1": "f165dd9db61c8395",
+   "salmon#2": "a5b02d0efe6b907e",
+   "eggs-benedict egg_2/eggWhite#1": "87ff79d057c828ec",
+   "eggs-benedict pour/hollandaise#1": "7074fa4f107860ad",
+   "eggs-benedict pour/hollandaise#2": "f443f4803181e644",
+   "herbs#1": "1b532d502d9bab52",
+   "ware#1": "437184564efbad7a"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "eggWhite": "d7c64f162ada5218",
+   "muffinBread": "cd4db324ef48b262",
+   "hollandaise": "ba930f9d1af93e15",
+   "salmonRibbon": "508eab76890a8d5c",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs",
+   "eggs-benedict pour/hollandaise"
+  ]
+ },
+ "302:7r3c1 Strawberry Cream Pancakes": {
+  "hero": "",
+  "variant": "",
+  "title": "Strawberry Cream Pancakes",
+  "groups": {
+   "milkPancake#1": "d123d438e4763fe6",
+   "strawberryHalf#1": "f8e3a6fff7ce30fb",
+   "comp_whip_cream#1": "7930ce55ee85b95",
+   "syrup#1": "bc7284a92a10a3cb",
+   "comp_gel_caramel#1": "c26c4a3e72f9dc30",
+   "shaving_gold#1": "7f43fde255b14082",
+   "shaving_white#1": "542a453d30203e21",
+   "plate#1": "ccee09a9e9f7e78b"
+  },
+  "paint": {
+   "milkPancake": "e80b4cdca1177e82",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "comp_whip_cream": "c391356adfccf2da",
+   "syrup": "d08983cad1526e48",
+   "comp_gel_caramel": "8f834bd8d198cdf",
+   "shaving_gold": "93c9113813c5f7cc",
+   "shaving_yellow": "54a5f68a65926934",
+   "shaving_white": "6cbeafcea60ccfec",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "syrup",
+   "comp_whip_cream"
+  ]
+ },
+ "302:7r3c2 Tarte Bourdaloue": {
+  "hero": "cake-slice",
+  "variant": "v01",
+  "title": "Pear and butter cake slice",
+  "groups": {
+   "cake-slice shell/cream#1": "46504814c14189f4",
+   "cake-slice shell/jam#1": "2954bd2ae87c5584",
+   "cake-slice shell/jam2#1": "fcc625d99f9ebb11",
+   "cake-slice shell/sponge#1": "bdb77514ce38520",
+   "cake-slice shell/swirlCake#1": "7ce85ebb4d17c29d",
+   "cake-slice shell/swirlCake2#1": "941eccfcced3b9cc",
+   "cake-slice pour/jam#1": "8c8a5477c6237de7",
+   "pear#1": "1573f1484966c560",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "ce24292626b2810"
+  },
+  "paint": {
+   "cream": "aa7333a4a3055052",
+   "jam": "37c1ebeb7de7f9d3",
+   "jam2": "6fcdf17565675de1",
+   "sponge": "a21ebc4d7e24625f",
+   "swirlCake": "820926fae94316ce",
+   "swirlCake2": "7f08aca729bd91c",
+   "pearMorsel": "9906a06914ebb1fb",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:2r1c1 steak,baguette,cheese": {
+  "hero": "burger",
+  "variant": "v02",
+  "title": "Steak and cheese burger",
+  "groups": {
+   "burger shell/breadCut#1": "f3763db3f9f52cc3",
+   "burger shell/bun#1": "6ddf9438b6b9707c",
+   "burger beef/patty#1": "e5df948b4d8564ad",
+   "cheese#1": "a44cf13ea59d8fca",
+   "burger beef2/patty#1": "e1dd35b57c57348f",
+   "burger top/breadCut#1": "b76da279605dc49",
+   "burger top/bun#1": "18807ac52b170c53",
+   "burger top/seeds#1": "b5c90871b66b3a21",
+   "herbs#1": "a436de147bbb3318",
+   "ware#1": "598f3f75b7091cb5"
+  },
+  "paint": {
+   "patty": "25ee28a1ae8983f9",
+   "breadCut": "3999f112fae39334",
+   "bun": "cfb974b2ed21e7f6",
+   "seeds": "2bb60b9638e80a1e",
+   "cheeseSheet": "797aa967f2c4e229",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:2r1c3 Mushroom, cheese, onion burger": {
+  "hero": "burger",
+  "variant": "v03",
+  "title": "Mushroom, cheese, onion burger",
+  "groups": {
+   "burger shell/breadCut#1": "de688d014e3eec5",
+   "burger shell/bun#1": "5d04506ff02ec8e5",
+   "burger cap/portobello#1": "51c6b22b77e0c4ed",
+   "cheese#1": "6bc37b7335750845",
+   "onion#1": "8fab6cb240ee7134",
+   "burger top/breadCut#1": "c0e10a3be60b494b",
+   "burger top/bun#1": "8ca6f87ea704131c",
+   "burger top/seeds#1": "34e87b5ee0815514",
+   "burger cap_2/portobello#1": "a97f02d0b01af322",
+   "cheese#2": "3af923418a8c98a5",
+   "onion#2": "8501a01020632e54",
+   "burger top_2/breadCut#1": "78091d391743f06b",
+   "burger top_2/bun#1": "e020b56a6d405362",
+   "burger top_2/seeds#1": "8e016828f4ce9038",
+   "herbs#1": "490ff79dd2ef3109",
+   "ware#1": "2051da46ee4fce32"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "bun": "cfb974b2ed21e7f6",
+   "portobello": "de67014c1a329330",
+   "seeds": "2bb60b9638e80a1e",
+   "cheeseSheet": "797aa967f2c4e229",
+   "onionRing": "4001e008215ba93e",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:2r2c1 Salmon and butter eggs Benedict": {
+  "hero": "eggs-benedict",
+  "variant": "v01",
+  "title": "Salmon and butter eggs Benedict",
+  "groups": {
+   "eggs-benedict shell/breadCut#1": "fea2c955e040cec5",
+   "eggs-benedict shell/muffinBread#1": "2732f5d9fa851653",
+   "salmon#1": "9dc0ef861140c918",
+   "eggs-benedict egg/eggWhite#1": "f165dd9db61c8395",
+   "salmon#2": "a5b02d0efe6b907e",
+   "eggs-benedict egg_2/eggWhite#1": "87ff79d057c828ec",
+   "eggs-benedict pour/hollandaise#1": "7074fa4f107860ad",
+   "eggs-benedict pour/hollandaise#2": "f443f4803181e644",
+   "herbs#1": "1b532d502d9bab52",
+   "ware#1": "437184564efbad7a"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "eggWhite": "d7c64f162ada5218",
+   "muffinBread": "cd4db324ef48b262",
+   "hollandaise": "ba930f9d1af93e15",
+   "salmonRibbon": "508eab76890a8d5c",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs",
+   "eggs-benedict pour/hollandaise"
+  ]
+ },
+ "304:4r3c2 Chicken and cheese mushrooms": {
+  "hero": "stuffed-vegetable",
+  "variant": "v03",
+  "title": "Chicken and cheese mushrooms",
+  "groups": {
+   "stuffed-vegetable shell/core#1": "2b67bef67e208994",
+   "stuffed-vegetable shell/melt#1": "6f314f8a46c2d622",
+   "stuffed-vegetable shell/portobello#1": "cd8ce76af2a713c0",
+   "chicken#1": "d83b2786fcb8dde2",
+   "chicken#2": "38e7df7ec8df35de",
+   "chicken#3": "622599b6c713369e",
+   "chicken#4": "98f04878f06f937c",
+   "chicken#5": "cea27aa9b0fbb0a7",
+   "chicken#6": "d8862b09acfef929",
+   "herbs#1": "1395b52286e8ff4",
+   "ware#1": "5ddebd76b960b910"
+  },
+  "paint": {
+   "core": "ffc853b3799306a1",
+   "melt": "2711674ff4560fbb",
+   "portobello": "de67014c1a329330",
+   "chickenTorn": "befbc390f382dbe4",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:4r3c4 Potato, onion, broccoli traybake": {
+  "hero": "traybake",
+  "variant": "v01",
+  "title": "Potato, onion, broccoli traybake",
+  "groups": {
+   "traybake shell/iron#1": "c88b2a66e43377e0",
+   "potato#1": "2821c6fd1ace690d",
+   "onion#1": "c382457eec2a35d",
+   "broccoli#1": "eb9c4606b7d59f34",
+   "herbs#1": "a89e3f6bd0246cfb",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "iron": "c0e56a007df4998c",
+   "potatoDice": "8e4ff0d3539bb17d",
+   "onionSliver": "fc72272217e8b1e",
+   "broccoliTip": "830be110f398b974",
+   "herb": "3f0422e9d106364d"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:6r2c1 Potato, onion, broccoli traybake": {
+  "hero": "traybake",
+  "variant": "v01",
+  "title": "Potato, onion, broccoli traybake",
+  "groups": {
+   "traybake shell/iron#1": "c88b2a66e43377e0",
+   "potato#1": "2821c6fd1ace690d",
+   "onion#1": "c382457eec2a35d",
+   "broccoli#1": "eb9c4606b7d59f34",
+   "herbs#1": "a89e3f6bd0246cfb",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "iron": "c0e56a007df4998c",
+   "potatoDice": "8e4ff0d3539bb17d",
+   "onionSliver": "fc72272217e8b1e",
+   "broccoliTip": "830be110f398b974",
+   "herb": "3f0422e9d106364d"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:6r2c2 Chicken, tomato, lemon traybake": {
+  "hero": "traybake",
+  "variant": "v03",
+  "title": "Tomato, chicken, lemon traybake",
+  "groups": {
+   "traybake shell/dish#1": "b7f224a1c8cec9ad",
+   "tomato#1": "6bfb219432efc744",
+   "chicken#1": "34c0a384bd059a38",
+   "lemon#1": "e51e8475699d318d",
+   "lemon#2": "b1e3b8ab2251488d",
+   "lemon#3": "5573bb079e89db3b",
+   "herbs#1": "6b2a4e24dde0dbfc",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "dish": "f47d91bab1d358ac",
+   "tomatoDice": "b379bb15e4c6a615",
+   "chickenChunk": "473b0745cdab8f87",
+   "lemonWheel": "36f87091df78ac9",
+   "herb": "3f0422e9d106364d"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:6r2c3 Salmon, pepper, cheese traybake": {
+  "hero": "traybake",
+  "variant": "v03",
+  "title": "Pepper, salmon, cheese traybake",
+  "groups": {
+   "traybake shell/dish#1": "b7f224a1c8cec9ad",
+   "pepper#1": "965720e19fffa423",
+   "salmon#1": "3163a23747ad4d19",
+   "cheese#1": "38c0dccf52223ab3",
+   "herbs#1": "df8caf351889c263",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "dish": "f47d91bab1d358ac",
+   "pepperSliver": "e043ef413533a6c5",
+   "salmonFlakes": "526b68383897c7b6",
+   "cheeseGrated": "b1a5bb369909cae4",
+   "herb": "3f0422e9d106364d"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:6r3c2 Strawberry, blueberry, milk tart": {
+  "hero": "fruit-tart",
+  "variant": "v01",
+  "title": "Strawberry, blueberry, milk tart",
+  "groups": {
+   "fruit-tart shell/custard#1": "d14b8c8ae6af1d7e",
+   "fruit-tart shell/glaze#1": "4d80fa554e1ca62f",
+   "fruit-tart shell/pastry#1": "9eb8212864b04996",
+   "strawberry#1": "275d75072c0614cb",
+   "blueberries#1": "6711d40efcb0551a",
+   "strawberry#2": "8f99ec6a834135d2",
+   "blueberries#2": "2b7004ffac5c8cff",
+   "strawberry#3": "e5b0a68f41eb51fb",
+   "blueberries#3": "b5f55c9966b9335",
+   "strawberry#4": "35da6b6cddc7a8ce",
+   "blueberries#4": "aa7892071285a531",
+   "strawberry#5": "242756a01cfc4ede",
+   "blueberries#5": "d1391aafe40f1bd",
+   "strawberry#6": "b7700fb8afbeeb0",
+   "blueberries#6": "fc5b7d89f98f4829",
+   "strawberry#7": "5477e3f82fcd824c",
+   "blueberries#7": "bb11b55ec0598174",
+   "strawberry#8": "571754d02529a83e",
+   "blueberries#8": "97691a6f9cd05fdd",
+   "strawberry#9": "1ea29bb03b8f3036",
+   "blueberries#9": "73a33e3c52918e7",
+   "strawberry#10": "b98475ff23ca4abd",
+   "blueberries#10": "e1b5166698a870d0",
+   "strawberry#11": "9b5c6aed56870eb3",
+   "blueberries#11": "a43ec1e9397910f7",
+   "strawberry#12": "1e591e6652a6dad8",
+   "strawberry#13": "9cadd845552933ef",
+   "blueberries#12": "18bb14722bdd0570",
+   "strawberry#14": "15cb40aab23182e2",
+   "blueberries#13": "2d453038f17f00ca",
+   "strawberry#15": "1c2d01134053ccfd",
+   "blueberries#14": "a4e3ad61d67e2ded",
+   "strawberry#16": "d842e2bb14756199",
+   "blueberries#15": "51bb5ff593b1bb79",
+   "strawberry#17": "3fab894235624092",
+   "blueberries#16": "d9cbc7a141756259",
+   "strawberry#18": "f55ece16d60f3028",
+   "strawberry#19": "885c06cdf2720f85",
+   "blueberries#17": "54391488e2921ee2",
+   "strawberry#20": "c1c5650cfe1bdc3a",
+   "milk#1": "2e769d25a3dcb65f",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "8fed19f457792770"
+  },
+  "paint": {
+   "custard": "810871062d62636",
+   "glaze": "241367f6e2a790c0",
+   "pastry": "e3d50f09568b8c35",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "blueberriesBerry": "4c045476e1c8dd3a",
+   "comp_whip_cream": "c391356adfccf2da",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:6r3c4 Orange, grape and milk tart": {
+  "hero": "fruit-tart",
+  "variant": "v03",
+  "title": "Orange, grape and milk tart",
+  "groups": {
+   "fruit-tart shell/custard#1": "744066c9d6daf52b",
+   "fruit-tart shell/glaze#1": "3e8c4f9843a5045a",
+   "fruit-tart shell/pastry#1": "9751145f7f1d79f",
+   "orange#1": "4ef84143f7bdfd51",
+   "grapes#1": "f16a622cf7bd5436",
+   "orange#2": "820fddc8560554b6",
+   "grapes#2": "4cd974826f2f2994",
+   "orange#3": "afb0d3593cfe7ac7",
+   "grapes#3": "867f8771124b3103",
+   "orange#4": "dcc40f37493cd475",
+   "grapes#4": "c9372c55af521575",
+   "orange#5": "fc50248ba1123e0b",
+   "milk#1": "6bfc2106e993f80e",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "5b2921a9897cbda5"
+  },
+  "paint": {
+   "custard": "810871062d62636",
+   "glaze": "6b46d01759936f15",
+   "pastry": "e3d50f09568b8c35",
+   "orangeWheel": "24938e9edd6b44b6",
+   "grapesBerry": "cc7ba75b2ce908fd",
+   "orangeWedge": "fea56e1f6421911",
+   "comp_whip_cream": "c391356adfccf2da",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:8r2c3 Strawberry, butter, milk waffle": {
+  "hero": "waffle",
+  "variant": "v01",
+  "title": "Strawberry, butter, milk waffle",
+  "groups": {
+   "waffle shell/butterPat#1": "bb8c2648b80943e",
+   "waffle shell/syrup#1": "8153ca552c017caf",
+   "waffle shell/waffle#1": "5b8353567113f8fa",
+   "strawberry#1": "8b8c6611df7c6279",
+   "strawberry#2": "65cc006c9588d3e8",
+   "strawberry#3": "690369446eef52c4",
+   "strawberry#4": "2b84dfdfdf61ed87",
+   "strawberry#5": "cd8fd40682b57f80",
+   "strawberry#6": "5052948a55303abe",
+   "milk#1": "1593ec0816d1e13c",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "427e4594b9cdb470"
+  },
+  "paint": {
+   "butterPat": "a17d3416cb98f5fc",
+   "syrup": "6b6201a511a78fc",
+   "waffle": "a1eb22729489c828",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "comp_whip_cream": "c391356adfccf2da",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "waffle shell/syrup",
+   "waffle pour/syrup"
+  ]
+ },
+ "304:8r2c4 Blueberry, peach and egg waffle": {
+  "hero": "waffle",
+  "variant": "v03",
+  "title": "Blueberry, peach and egg waffle",
+  "groups": {
+   "waffle shell/syrup#1": "aceff2bbd32127e1",
+   "waffle shell/waffle#1": "171a1455ed4c63cf",
+   "blueberries#1": "c396b258671d61e8",
+   "peach#1": "da1727ef1bf5d787",
+   "blueberries#2": "dac1b29cf369d228",
+   "peach#2": "a644454cd1dd0b3e",
+   "blueberries#3": "cf196aad6a95d4c7",
+   "peach#3": "e7133515d554d2cd",
+   "blueberries#4": "19eb3459c0a12c59",
+   "peach#4": "938876a7ba7895ff",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "f588541c65f94fb0"
+  },
+  "paint": {
+   "syrup": "6b6201a511a78fc",
+   "waffle": "a1eb22729489c828",
+   "blueberriesBerry": "4c045476e1c8dd3a",
+   "peachWedge": "4151503ea207eedc",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:10r2c2 Strawberry and milk oranges": {
+  "hero": "baked-fruit",
+  "variant": "v04",
+  "title": "Strawberry and milk oranges",
+  "groups": {
+   "baked-fruit shell/caramel#1": "4f440ae19dd2f017",
+   "baked-fruit shell/crumbs#1": "2d773121b6c1730",
+   "baked-fruit shell/orangeFlesh#1": "521bd2cdee8d190f",
+   "baked-fruit shell/orangeSkin#1": "6bd0b2c72a2f4eeb",
+   "strawberry#1": "aec4cad11e388a57",
+   "strawberry#2": "eca8cc54771188dc",
+   "strawberry#3": "44fe8320cbe400ec",
+   "strawberry#4": "3ef318cd6d8438af",
+   "strawberry#5": "24dadcadd96661af",
+   "strawberry#6": "d6e9cf60b19538a",
+   "strawberry#7": "c79ca2e62793920",
+   "strawberry#8": "32436b5a6dbc3080",
+   "strawberry#9": "3fd968acab8ea098",
+   "milk#1": "7533a6b5c42c6b8b",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "5d1a95f5d26c556d"
+  },
+  "paint": {
+   "caramel": "6094d5406923f6d4",
+   "crumbs": "fdf11e789a0e81e6",
+   "orangeFlesh": "c859b623deb132c1",
+   "orangeSkin": "d325cc094636811",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "comp_whip_cream": "c391356adfccf2da",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:12r1c1 Egg, steak and mushroom ramen": {
+  "hero": "ramen",
+  "variant": "v01",
+  "title": "Egg, steak and mushroom ramen",
+  "groups": {
+   "ramen shell/broth#1": "a1a8689dcb79f9bf",
+   "ramen shell/dish#1": "a503c559346fa683",
+   "ramen shell/greens#1": "e979d4d08b876450",
+   "ramen shell/noodles#1": "4ec29421854f979",
+   "steak#1": "16c65492313e734",
+   "mushroom#1": "3c83636da665a12f",
+   "mushroom#2": "6dfbda299e8a1ceb",
+   "mushroom#3": "670c56f8b3b53802",
+   "mushroom#4": "52eef16cb3ff28ca",
+   "mushroom#5": "260493ce2bede52e",
+   "mushroom#6": "a7a260c5f7e6d3a7",
+   "mushroom#7": "7dbf38a4e4a0fd0e",
+   "mushroom#8": "925a8b3f5c608bdd",
+   "mushroom#9": "759268a9b18dec7",
+   "ramen egg2/eggWhite#1": "194aa9fa8f59100e",
+   "ramen egg2/eggYolk#1": "7cd25618a92dfc8c",
+   "ramen egg/eggWhite#1": "ae640da2b91fab9c",
+   "ramen egg/eggYolk#1": "edc0bc207836e00",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "broth": "c124fec0b753f632",
+   "dish": "f47d91bab1d358ac",
+   "eggWhite": "d7c64f162ada5218",
+   "eggYolk": "54df6ba8ae2deadc",
+   "greens": "71524d9c753644ea",
+   "noodles": "57908dc4499eb2b0",
+   "steakSteak": "716118f6c4648bde",
+   "mushroom": "5a7225b3bbe746d1",
+   "mushroomCut": "a04cc63901b6acf"
+  },
+  "free": [
+   "ramen egg/eggWhite",
+   "ramen egg/eggYolk",
+   "ramen egg2/eggWhite",
+   "ramen egg2/eggYolk",
+   "ramen shell/greens"
+  ]
+ },
+ "304:12r2c2 Broccoli, chicken and bread soup": {
+  "hero": "soup-bread",
+  "variant": "v03",
+  "title": "Broccoli, chicken and bread soup",
+  "groups": {
+   "soup-bread shell/breadCut#1": "da6820b99809e9b3",
+   "soup-bread shell/broth#1": "5782b163a5b0ca69",
+   "soup-bread shell/cream#1": "5a4e0f6d576dcc1",
+   "soup-bread shell/loaf#1": "1ccb6bcf5a5e2b8b",
+   "chicken#1": "e58aa2204d0f7926",
+   "chicken#2": "1b0068ad3a0f7a67",
+   "chicken#3": "b97f4c18c8bfe4e6",
+   "chicken#4": "5ac2afa4b8cf62e2",
+   "chicken#5": "ee294d5aaf5ab678",
+   "broccoli#1": "bccb2c2088fba846",
+   "broccoli#2": "7ae0914c140e99c6",
+   "broccoli#3": "31134c57b414335d",
+   "herbs#1": "9a2010814d4fe12f",
+   "ware#1": "c5249ee08a81b3b0"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "broth": "e7e23a5248b6475a",
+   "cream": "aa7333a4a3055052",
+   "loaf": "7377a5525c0079cc",
+   "chickenTorn": "befbc390f382dbe4",
+   "broccoli_florets": "83740683884c545d",
+   "broccoli_stalk": "629ea95f77ab727b",
+   "broccoli_leaf": "f2afb210cc2c5af4",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:12r2c3 Cheese, tomato, mushroom pizza": {
+  "hero": "pizza",
+  "variant": "v01",
+  "title": "Cheese, tomato, mushroom pizza",
+  "groups": {
+   "pizza shell/melt#1": "a41718cf172c125",
+   "pizza shell/pastry#1": "44a3b09d5fcceea9",
+   "pizza shell/pastryDark#1": "1760e1c377253241",
+   "pizza shell/red#1": "811784f7cbe04fa5",
+   "mushroom#1": "18c1b5dc6d15eac",
+   "tomato#1": "d39a625fba4c08b9",
+   "mushroom#2": "cf28acb14b287689",
+   "tomato#2": "c19c743e7e1215ba",
+   "tomato#3": "48f4b3b2fe79ad10",
+   "mushroom#3": "2452b7a547677557",
+   "tomato#4": "641e9838c96d0d9a",
+   "mushroom#4": "45adaf8e7ca5f622",
+   "mushroom#5": "cc8eebfaffc54048",
+   "tomato#5": "d3c4be63f73b8777",
+   "mushroom#6": "d0dc6795e13ce6b",
+   "tomato#6": "a1f09d9f27766b1",
+   "tomato#7": "e7d3b6a0bbca5472",
+   "mushroom#7": "b38b6495b0d40d05",
+   "tomato#8": "5ac953d4ed4624d8",
+   "mushroom#8": "8a3c7426bf9b71a2",
+   "mushroom#9": "45c60c856763d5a7",
+   "tomato#9": "1a4eff7dc6ac4d95",
+   "mushroom#10": "ac317c141e0baa8e",
+   "tomato#10": "1a49712db04124fb",
+   "tomato#11": "3ddfc7421e59dfb2",
+   "mushroom#11": "c520c305927f38e3",
+   "tomato#12": "c772a9eb1703e857",
+   "mushroom#12": "5771d3409a6d6d06",
+   "mushroom#13": "3342a23d93bbb551",
+   "tomato#13": "a8c415acb7c4038a",
+   "mushroom#14": "bf79a14db4e0697d",
+   "tomato#14": "e00df0c59a33e2cf",
+   "tomato#15": "bc43eabadba2b5b4",
+   "mushroom#15": "2d7eca52808265da",
+   "tomato#16": "216523605a4d4ad0",
+   "mushroom#16": "fdbfba269732496e",
+   "pizza strings/melt#1": "964c6ecb62501dab",
+   "herbs#1": "431c19979632388d",
+   "ware#1": "bac20d7852b513e4"
+  },
+  "paint": {
+   "melt": "2711674ff4560fbb",
+   "pastry": "e3d50f09568b8c35",
+   "pastryDark": "d2278270bc30568a",
+   "red": "7b01044d58cf067",
+   "mushroom": "5a7225b3bbe746d1",
+   "mushroomCut": "a04cc63901b6acf",
+   "tomatoWheel": "5c5e8459633424c1",
+   "herb": "3f0422e9d106364d",
+   "board": "77afc4bd2fbee685"
+  },
+  "free": [
+   "pizza strings/melt"
+  ]
+ },
+ "304:14r2c3 Egg, tomato and pepper shakshuka": {
+  "hero": "shakshuka",
+  "variant": "v01",
+  "title": "Egg, tomato and pepper shakshuka",
+  "groups": {
+   "shakshuka shell/eggWhite#1": "dd9486a94756a0c5",
+   "shakshuka shell/eggYolk#1": "8f66a66d482caeef",
+   "shakshuka shell/iron#1": "bd2abecb18545feb",
+   "shakshuka shell/red#1": "f7cf4a709d3c36f6",
+   "pepper#1": "a3089bd3b2a2872f",
+   "pepper#2": "81f0f5cdb06f0c3",
+   "pepper#3": "10bf17a8d86b5de0",
+   "pepper#4": "243d723293465f12",
+   "pepper#5": "ea2471c66ffb0b5c",
+   "pepper#6": "9355c4f36a06859f",
+   "pepper#7": "f614602afe7a9e1a",
+   "pepper#8": "91c5e9c6d90e8a4a",
+   "pepper#9": "42a41fc2041faa",
+   "pepper#10": "e9a9446f667f42fb",
+   "pepper#11": "5f06b2808d00bba6",
+   "pepper#12": "3ceac723b9550abf",
+   "herbs#1": "31671417e1600155",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "eggWhite": "d7c64f162ada5218",
+   "eggYolk": "54df6ba8ae2deadc",
+   "iron": "c0e56a007df4998c",
+   "red": "7b01044d58cf067",
+   "pepperStrip": "b13074429b63a54e",
+   "herb": "3f0422e9d106364d"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:14r3c3 Blueberry, milk, butter muffin": {
+  "hero": "muffin",
+  "variant": "v01",
+  "title": "Blueberry, milk, butter muffin",
+  "groups": {
+   "muffin shell/case#1": "9d5cb86f6c0165db",
+   "muffin shell/muffinTop#1": "b81f529ccc44e222",
+   "blueberries#1": "732143f63094279a",
+   "blueberries#2": "746c5fd4a303c3a2",
+   "blueberries#3": "3d4ad60431daf2b6",
+   "blueberries#4": "cfa307463ece157c",
+   "blueberries#5": "9d052c9ac5c614d2",
+   "blueberries#6": "1c338e78a9ea616a",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "3077006abd97cf90"
+  },
+  "paint": {
+   "case": "57723c257035f2d7",
+   "muffinTop": "650fdc0848289878",
+   "blueberriesBerry": "4c045476e1c8dd3a",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:14r3c4 Strawberry and egg muffin": {
+  "hero": "muffin",
+  "variant": "v03",
+  "title": "Strawberry and egg muffin",
+  "groups": {
+   "muffin shell/case#1": "93ab536d2f440bf3",
+   "muffin shell/frosting#1": "87230ed199b2a53b",
+   "muffin shell/muffinTop#1": "12ccbced316a538b",
+   "strawberry#1": "dba754d0c94390be",
+   "strawberry#2": "754617499aabaae7",
+   "strawberry#3": "aa4b5bcf93a799e5",
+   "strawberry#4": "5103e621d29f1b85",
+   "strawberry#5": "4014d931a94a3cef",
+   "strawberry#6": "583d146a53bc76e2",
+   "strawberry#7": "653f0151ffb1bf7b",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "480e3ebf310dd933"
+  },
+  "paint": {
+   "case": "57723c257035f2d7",
+   "frosting": "ad53a3f4237b72a0",
+   "muffinTop": "650fdc0848289878",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:16r1c4 Broccoli, pepper, lemon tempura": {
+  "hero": "tempura",
+  "variant": "v01",
+  "title": "Broccoli, pepper, lemon tempura",
+  "groups": {
+   "tempura shell/dip#1": "1bce4b83eb654347",
+   "tempura shell/dish#1": "af6db3a8628692b0",
+   "tempura shell/paper#1": "a985a63a1de8e970",
+   "tempura shell/tempura#1": "e250ea584e98f046",
+   "broccoli#1": "7f9d46511cf8e283",
+   "pepper#1": "d4cabb5d71ffee1b",
+   "broccoli#2": "75662f2ca475f254",
+   "pepper#2": "3f5d9483519423bd",
+   "broccoli#3": "4280a71d5b99f185",
+   "lemon#1": "af2d868a50b3c32",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "156fc0b03df3c0f0"
+  },
+  "paint": {
+   "dip": "471d2ae352afcc85",
+   "dish": "f47d91bab1d358ac",
+   "paper": "694c3f9ec5016620",
+   "tempura": "15f9f76337938c0d",
+   "broccoli_florets": "83740683884c545d",
+   "broccoli_stalk": "629ea95f77ab727b",
+   "broccoli_leaf": "f2afb210cc2c5af4",
+   "pepperStrip": "b13074429b63a54e",
+   "lemonWedge": "a176df14cb37b20e",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:16r2c1 Chicken, cabbage and onion buns": {
+  "hero": "bao",
+  "variant": "v01",
+  "title": "Chicken, cabbage and onion buns",
+  "groups": {
+   "bao shell/core#1": "d8dab8a92ab7438d",
+   "bao shell/dough#1": "4d1ff3796ebc0001",
+   "chicken#1": "f82b28c7a7b54cc3",
+   "chicken#2": "16c15f2012fb354e",
+   "chicken#3": "dba57c52534a4ef4",
+   "chicken#4": "f02b1eeabe3635b4",
+   "chicken#5": "3948673a7bd7c032",
+   "chicken#6": "86957c7731c96373",
+   "cabbage#1": "5c68c486b17bf6a",
+   "onion#1": "a6dcba9b5686233",
+   "cabbage#2": "34df5675c68982d1",
+   "onion#2": "ade3bb3c22ce17ee",
+   "cabbage#3": "5f85de964d8b102c",
+   "onion#3": "19cbbf28c76e5eda",
+   "herbs#1": "4180f1504516a83a",
+   "ware#1": "3d64e3ce671ac410"
+  },
+  "paint": {
+   "core": "ffc853b3799306a1",
+   "dough": "988c147f364141cf",
+   "chickenTorn": "befbc390f382dbe4",
+   "cabbageLeaf": "283f9d245f8255d0",
+   "onionRing": "4001e008215ba93e",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:18r1c3 Strawberry, peach, milk macarons": {
+  "hero": "macarons",
+  "variant": "v01",
+  "title": "Strawberry, peach, milk macarons",
+  "groups": {
+   "macarons shell/cream#1": "394a2ac7f5a7e34b",
+   "macarons shell/macaron#1": "16264fbc892eceec",
+   "macarons shell/macaron2#1": "1bed5fa5d7f45fb",
+   "macarons shell/macaron3#1": "49cf2a9055711618",
+   "strawberry#1": "5a335d0583efd845",
+   "peach#1": "560d6fb712f85b01",
+   "strawberry#2": "e6c843c74efbfc2d",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "47ad209c9c3d7f70"
+  },
+  "paint": {
+   "cream": "aa7333a4a3055052",
+   "macaron": "a5827106f0dbf064",
+   "macaron2": "46a32924cbad24da",
+   "macaron3": "6e093709863f1137",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "peachWedge": "4151503ea207eedc",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "macarons shell/cream",
+   "macarons shell/macaron",
+   "macarons shell/macaron2",
+   "macarons shell/macaron3",
+   "peach",
+   "strawberry",
+   "ware"
+  ]
+ },
+ "304:18r2c4 Cheese and strawberry tiramisu": {
+  "hero": "tiramisu",
+  "variant": "v01",
+  "title": "Cheese and strawberry tiramisu",
+  "groups": {
+   "tiramisu shell/cocoa#1": "b92bc5a7696ffbd5",
+   "tiramisu shell/cream#1": "bac972b0b6e56a1a",
+   "tiramisu shell/soaked#1": "c57cdb44fc0d8dac",
+   "strawberry#1": "bae23ffa5496e4e4",
+   "strawberry#2": "a80ca700e4eac9de",
+   "strawberry#3": "b7c92536fbd3037",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "3077006abd97cf90"
+  },
+  "paint": {
+   "cocoa": "656d60f9439268b7",
+   "cream": "aa7333a4a3055052",
+   "soaked": "d2ba37817e49ecb3",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:20r1c3 Salmon avocado toast": {
+  "hero": "avocado-toast",
+  "variant": "v01",
+  "title": "Salmon avocado toast",
+  "groups": {
+   "avocado-toast shell/breadCut#1": "d021a9d4cd5cb9ce",
+   "avocado-toast shell/loaf#1": "ec3c5679e20827bd",
+   "avocado#1": "3c46c77a591bd2a8",
+   "avocado#2": "9fce91c51153828",
+   "avocado#3": "3f1a8656ac072d96",
+   "avocado#4": "a49efcbbdbb7087f",
+   "avocado#5": "2d4048554e5f7151",
+   "salmon#1": "ff950fd25500770c",
+   "salmon#2": "84214879de82c595",
+   "salmon#3": "fdcf3591a855ec01",
+   "salmon#4": "1c7f7146453f7e1e",
+   "salmon#5": "b4b783bc395f6d3e",
+   "herbs#1": "7c2cb8ca68839ed0",
+   "ware#1": "80cf79c2a12cef04"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "loaf": "7377a5525c0079cc",
+   "avocadoSlice": "d31582f1c4089269",
+   "salmonRibbon": "508eab76890a8d5c",
+   "herb": "3f0422e9d106364d",
+   "board": "77afc4bd2fbee685"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:20r3c3 Orange and egg macarons": {
+  "hero": "macarons",
+  "variant": "v04",
+  "title": "Orange and egg macarons",
+  "groups": {
+   "macarons shell/cream#1": "6d189273a7a3c4e5",
+   "macarons shell/macaron2#1": "b5eedf2a120d9c66",
+   "macarons shell/macaron3#1": "8924f66eb405f578",
+   "macarons shell/macaron#1": "f497c15f1c3aad",
+   "orange#1": "a63f958060b8d510",
+   "orange#2": "e6c9ca9d5f24f8e7",
+   "orange#3": "823d55cf90748b77",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "a869aa68aafa0340"
+  },
+  "paint": {
+   "cream": "aa7333a4a3055052",
+   "macaron2": "46a32924cbad24da",
+   "macaron3": "117a9fc7cfd8565b",
+   "macaron": "48094604f23c4c8",
+   "orangeWedge": "fea56e1f6421911",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:22r1c1 Tomato onion rings": {
+  "hero": "onion-rings",
+  "variant": "v01",
+  "title": "Tomato onion rings",
+  "groups": {
+   "onion-rings shell/dip#1": "acff59522370d7aa",
+   "onion-rings shell/dish#1": "111569d5836aa65",
+   "onion-rings shell/tempura#1": "f83c2f81f5b92b51",
+   "onion-rings shell/wood#1": "85746cca9d67520",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "3ae2fe06c0314504"
+  },
+  "paint": {
+   "dip": "55f7014fd8ab7ea9",
+   "dish": "f47d91bab1d358ac",
+   "tempura": "15f9f76337938c0d",
+   "wood": "6401fb721f34e2c",
+   "board": "77afc4bd2fbee685",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:22r2c1 Avocado deviled eggs": {
+  "hero": "deviled-eggs",
+  "variant": "v01",
+  "title": "Avocado deviled eggs",
+  "groups": {
+   "deviled-eggs shell/dish#1": "7c700e08d5be3aae",
+   "deviled-eggs shell/eggWhite#1": "da17a22e4c33d4b0",
+   "deviled-eggs shell/eggYolk#1": "10628a90905e97a4",
+   "deviled-eggs shell/paprika#1": "462b4367c5594587",
+   "avocado#1": "b4cb176ea124d196",
+   "avocado#2": "3aea94d44b045bce",
+   "avocado#3": "9e06e9cec35ac67c",
+   "avocado#4": "3c773c22de529a42",
+   "avocado#5": "c01cb3e8fa95a158",
+   "avocado#6": "4a1b83dfc4f6e70d",
+   "avocado#7": "6156417be8e9e31d",
+   "avocado#8": "9cd0998461ce6a8",
+   "herbs#1": "9a79731473ed2424",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "dish": "f47d91bab1d358ac",
+   "eggWhite": "d7c64f162ada5218",
+   "eggYolk": "54df6ba8ae2deadc",
+   "paprika": "bfe9f9543e04eb1c",
+   "avocadoCube": "eb0a6638620acb28",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:22r2c4 Cheese, spinach, tomato ravioli": {
+  "hero": "ravioli",
+  "variant": "v01",
+  "title": "Cheese, spinach, tomato ravioli",
+  "groups": {
+   "ravioli shell/pasta#1": "5299c1bb609b7285",
+   "ravioli shell/sauce#1": "65785c9dbdab7007",
+   "cheese#1": "15abae0070ea60a",
+   "spinach#1": "16ae4525514dcf6f",
+   "cheese#2": "95943263968defd1",
+   "spinach#2": "e63e2c6377574583",
+   "cheese#3": "f86a3190cef74faa",
+   "spinach#3": "3edcf25a2969d80e",
+   "cheese#4": "a65c46442a1cf97c",
+   "spinach#4": "2d42a1af932573c7",
+   "cheese#5": "4e54748357f8c4b5",
+   "spinach#5": "30ad5c20a1bb4864",
+   "herbs#1": "b8152d85c948417f",
+   "ware#1": "7148720cb9dc7a70"
+  },
+  "paint": {
+   "pasta": "b34ad7e68890dd84",
+   "sauce": "8288d6096682ec55",
+   "cheeseCrumble": "47737c8ccd09671a",
+   "spinachLeaf": "300106005ae9aa50",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "cheese",
+   "spinach",
+   "herbs"
+  ],
+  "freePaint": [
+   "cheeseCrumble",
+   "cheeseGrated",
+   "spinachLeaf",
+   "spinachShred"
+  ]
+ },
+ "304:22r3c1 Cabbage and milk chicken wings": {
+  "hero": "chicken-wings",
+  "variant": "v01",
+  "title": "Cabbage and milk chicken wings",
+  "groups": {
+   "chicken-wings shell/bone#1": "7dd681829cd1880",
+   "chicken-wings shell/dip#1": "b2df683ccd481e82",
+   "chicken-wings shell/dish#1": "c0f53a1c51d35d5a",
+   "chicken-wings shell/sauced#1": "3c34221d2055c11d",
+   "cabbage#1": "4e5c48ccf85d0d0c",
+   "cabbage#2": "5ae01431a3de50b3",
+   "cabbage#3": "763fc4c79668974d",
+   "herbs#1": "9a0e1e36ba5a7b58",
+   "ware#1": "f553a3366e7c2e90"
+  },
+  "paint": {
+   "bone": "f56af6487907ab8c",
+   "dip": "c4b9299ffd10a9d1",
+   "dish": "f47d91bab1d358ac",
+   "sauced": "57f9838843038b9e",
+   "cabbageLeaf": "283f9d245f8255d0",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:22r3c4 Strawberry and milk donut": {
+  "hero": "donut",
+  "variant": "v01",
+  "title": "Strawberry and milk donut",
+  "groups": {
+   "donut shell/donutDough#1": "fbfba64313d98b85",
+   "donut shell/donutGlaze#1": "206258b9c541dbd7",
+   "donut shell/donutGlaze2#1": "b4a279b92048c95b",
+   "donut shell/sprinkle#1": "409358e644483586",
+   "strawberry#1": "ce949f1b7a64bb45",
+   "strawberry#2": "63fca6ed105456f9",
+   "strawberry#3": "2b2c8658c74d2d3",
+   "strawberry#4": "16f556ad678c48db",
+   "strawberry#5": "2439b3eae5ea4ea2",
+   "strawberry#6": "da64a51e16636c9a",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "e7602020bfd1d6da"
+  },
+  "paint": {
+   "donutDough": "553d2077f16464f",
+   "donutGlaze": "f4e1f901d9c79d1f",
+   "donutGlaze2": "3111699998f895cd",
+   "sprinkle": "a4cdd67e7bf46efc",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "strawberry",
+   "donut shell/donutDough",
+   "donut shell/donutGlaze2",
+   "donut shell/sprinkle",
+   "ware",
+   "donut shell/donutGlaze"
+  ],
+  "freePaint": [
+   "strawberryHalf"
+  ]
+ },
+ "304:24r1c1 Strawberry and milk donut": {
+  "hero": "donut",
+  "variant": "v01",
+  "title": "Strawberry and milk donut",
+  "groups": {
+   "donut shell/donutDough#1": "fbfba64313d98b85",
+   "donut shell/donutGlaze#1": "206258b9c541dbd7",
+   "donut shell/donutGlaze2#1": "b4a279b92048c95b",
+   "donut shell/sprinkle#1": "409358e644483586",
+   "strawberry#1": "ce949f1b7a64bb45",
+   "strawberry#2": "63fca6ed105456f9",
+   "strawberry#3": "2b2c8658c74d2d3",
+   "strawberry#4": "16f556ad678c48db",
+   "strawberry#5": "2439b3eae5ea4ea2",
+   "strawberry#6": "da64a51e16636c9a",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "e7602020bfd1d6da"
+  },
+  "paint": {
+   "donutDough": "553d2077f16464f",
+   "donutGlaze": "f4e1f901d9c79d1f",
+   "donutGlaze2": "3111699998f895cd",
+   "sprinkle": "a4cdd67e7bf46efc",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "strawberry",
+   "donut shell/donutDough",
+   "donut shell/donutGlaze2",
+   "donut shell/sprinkle",
+   "ware",
+   "donut shell/donutGlaze"
+  ],
+  "freePaint": [
+   "strawberryHalf"
+  ]
+ },
+ "304:24r1c3 Strawberry and milk scones": {
+  "hero": "scone",
+  "variant": "v01",
+  "title": "Strawberry and milk scones",
+  "groups": {
+   "scone shell/cream#1": "ac7c9587cff2a9ad",
+   "scone shell/jam#1": "f46d8ba72eaad1e5",
+   "scone shell/pastry#1": "194d5b743a3e7260",
+   "scone shell/pastryCut#1": "401ae27a9c3eda5",
+   "strawberry#1": "6979918e312cf084",
+   "strawberry#2": "1f01125d17015619",
+   "strawberry#3": "fdf552eb36f446e9",
+   "strawberry#4": "d7c9279bedcb0e5",
+   "strawberry#5": "3016c0209ae6d06c",
+   "strawberry#6": "c2b53f6a52ec0b9c",
+   "strawberry#7": "fa3f19c449fae9a6",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "f5375d243e99e200"
+  },
+  "paint": {
+   "cream": "aa7333a4a3055052",
+   "jam": "904ed25c33c9126e",
+   "pastry": "e3d50f09568b8c35",
+   "pastryCut": "c62fd0639c19a037",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:26r1c3 Cabbage, apple and milk slaw": {
+  "hero": "coleslaw",
+  "variant": "v01",
+  "title": "Cabbage, apple and milk slaw",
+  "groups": {
+   "coleslaw shell/cream#1": "e8b386634bdc388f",
+   "coleslaw shell/dish#1": "d5941bf74fe07f63",
+   "coleslaw shell/slawGreen#1": "cfd92b905ac0966a",
+   "coleslaw shell/slawMix#1": "6e763c3a6881e12e",
+   "coleslaw shell/slawPale#1": "f34ade558402d05f",
+   "apple#1": "6d2564b24ccebd8c",
+   "apple#2": "df7b93072698a0f",
+   "apple#3": "7897dbe6355381a6",
+   "apple#4": "eb4e0be981630bff",
+   "apple#5": "2494ae5ded4608ff",
+   "apple#6": "6fad638063f9514a",
+   "herbs#1": "89614f864c8be2c4",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "cream": "aa7333a4a3055052",
+   "dish": "f47d91bab1d358ac",
+   "slawGreen": "2f7d134f6fdbe01",
+   "slawMix": "975d4dd8b788b6f6",
+   "slawPale": "8c6ead0d47cbb37b",
+   "appleSlice": "21fdc1c266354a8",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:26r2c1 Strawberry, rice and milk mochi": {
+  "hero": "mochi",
+  "variant": "v01",
+  "title": "Strawberry, rice and milk mochi",
+  "groups": {
+   "mochi shell/cream#1": "f64cc33b3c1eda0f",
+   "mochi shell/mochi#1": "576b111935cee3df",
+   "mochi shell/mochi2#1": "15944877add16a55",
+   "mochi shell/mochiFill#1": "6ae6017b9c07c1ff",
+   "mochi shell/mochiFill2#1": "6236b052e8415c84",
+   "mochi shell/salt#1": "e6cdde4c9cc34a5a",
+   "mochi shell/specks#1": "e2b5f8e57f17fa61",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "9f5dc2be8b261250"
+  },
+  "paint": {
+   "cream": "aa7333a4a3055052",
+   "mochi": "dc917bff25887093",
+   "mochi2": "cba7597d7039a2e1",
+   "mochiFill": "d56199cbad29e1f9",
+   "mochiFill2": "f44d08ab4636e66b",
+   "salt": "afb1c14375a31085",
+   "specks": "cd09f6581dd2d396",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:26r3c2 Chicken, cabbage and rice katsu": {
+  "hero": "katsu",
+  "variant": "v01",
+  "title": "Chicken, cabbage and rice katsu",
+  "groups": {
+   "katsu shell/dish#1": "69ffcb5ffa958ca3",
+   "katsu shell/grains#1": "ee333d4aed014a1e",
+   "cabbage#1": "90013de6149c8b36",
+   "katsu cutlet/crumbs#1": "8f88114f0b871e8",
+   "katsu cutlet/inner#1": "eac28ba15e05ce21",
+   "katsu pour/gravy#1": "2336a9d96a753005",
+   "herbs#1": "8cb90b8233df16ae",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "crumbs": "fdf11e789a0e81e6",
+   "inner": "b1193384ddfe9996",
+   "dish": "f47d91bab1d358ac",
+   "grains": "55b3ec56f12ded62",
+   "gravy": "6a9951ab914794e3",
+   "cabbageShred": "80e3252b289a239b",
+   "herb": "3f0422e9d106364d"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:30r1c2 Strawberry and milk panna cotta": {
+  "hero": "panna-cotta",
+  "variant": "v01",
+  "title": "Strawberry and milk panna cotta",
+  "groups": {
+   "panna-cotta shell/coulis#1": "68a32652026e9fb",
+   "panna-cotta shell/pannacotta#1": "34f733a36a0a72b1",
+   "strawberry#1": "d342618998f8599b",
+   "strawberry#2": "cf6b29b1326737",
+   "strawberry#3": "aeb2294028f7aabc",
+   "strawberry#4": "4eb7560f4f7eb04b",
+   "strawberry#5": "3aa06111bd21489",
+   "strawberry#6": "3ec32b3dc72375eb",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "c3eacb6265d4e810"
+  },
+  "paint": {
+   "coulis": "796daac26579559a",
+   "pannacotta": "29d7dfb535a0a36b",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "panna-cotta shell/coulis",
+   "panna-cotta pour/coulis"
+  ]
+ },
+ "304:30r2c3 Butter garlic bread": {
+  "hero": "garlic-bread",
+  "variant": "v02",
+  "title": "Butter garlic bread",
+  "groups": {
+   "garlic-bread shell/breadCut#1": "c0b63d5ab906f2f",
+   "garlic-bread shell/garlicButter#1": "8e28bea499adaa6",
+   "garlic-bread shell/greens#1": "854d0ae2ddc3d1cc",
+   "garlic-bread shell/loaf#1": "3f2a6100cd7435e0",
+   "garlic#1": "ce1dd106180d283e",
+   "garlic#2": "6d905b52471b2f9c",
+   "garlic#3": "8dbd293c81d74092",
+   "garlic#4": "7dacad8df0e37bb7",
+   "garlic#5": "3eb3fc64336a34fc",
+   "garlic#6": "ddfed1586d70b134",
+   "garlic#7": "8644b88f6a3a0317",
+   "garlic#8": "7617f6f87307a4fc",
+   "garlic#9": "a3e3d06244fcf4fa",
+   "garlic#10": "60345a80d7f06812",
+   "garlic#11": "b4025483381f95e",
+   "garlic#12": "582e56fddf8d30cb",
+   "garlic#13": "6260b0d0a4da47d2",
+   "garlic#14": "ee24545b4e26d2b1",
+   "garlic#15": "23af554d83707893",
+   "garlic#16": "ee76fc67c8892fe",
+   "garlic#17": "625421579c777cf1",
+   "garlic#18": "2d7081ac4c21e11e",
+   "garlic#19": "76f3ad701a7efa70",
+   "garlic#20": "39bdd278429efa92",
+   "garlic#21": "d2bb41f16b28251d",
+   "garlic#22": "c39b1ecc7ebec330",
+   "garlic#23": "24c2f26ded1c4215",
+   "garlic#24": "b289077d2afa9dbb",
+   "garlic#25": "1e7e26d11d9c5e73",
+   "garlic#26": "4cb25c4d628d551d",
+   "garlic#27": "254448c7c56e8353",
+   "garlic#28": "4cf8dbbf7be5609b",
+   "garlic#29": "c12d6504c9a5189e",
+   "garlic#30": "f35c8bcd56c72dbb",
+   "garlic#31": "9a2554d8b861efd6",
+   "garlic#32": "de0074437468e375",
+   "garlic#33": "d223241ad45da15",
+   "garlic#34": "5010550d96eabe15",
+   "garlic#35": "89293163c74ec539",
+   "garlic#36": "1c21b0fc14542934",
+   "garlic#37": "623bd1382626e578",
+   "garlic#38": "6829aa5d7df1a37f",
+   "garlic#39": "816cd264b229e3d2",
+   "garlic#40": "8c976af4eb338712",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "aa96da528314c344"
+  },
+  "paint": {
+   "breadCut": "3999f112fae39334",
+   "garlicButter": "4ff8e1cae9a34d34",
+   "greens": "71524d9c753644ea",
+   "loaf": "7377a5525c0079cc",
+   "garlicChip": "6baa810781e93653",
+   "board": "77afc4bd2fbee685"
+  }
+ },
+ "304:32r2c4 Steak and tomato Scotch eggs": {
+  "hero": "scotch-egg",
+  "variant": "v01",
+  "title": "Steak and tomato Scotch eggs",
+  "groups": {
+   "scotch-egg shell/crumbs#1": "a31c58b2f991a572",
+   "scotch-egg shell/eggWhite#1": "4e8a9dafa412e04",
+   "scotch-egg shell/eggYolk#1": "68167e3441f3c91",
+   "scotch-egg shell/meatRing#1": "4520a881dd484269",
+   "tomato#1": "eafacbc43420f778",
+   "tomato#2": "6e6f95c7d0ad07",
+   "tomato#3": "3eed77c5cff5ad05",
+   "tomato#4": "b9b757d483457ee",
+   "tomato#5": "a0b7cd2111a8533b",
+   "tomato#6": "da95b3ad4a51e787",
+   "tomato#7": "1898ad80bfebf52c",
+   "tomato#8": "82e3d01886cf7f5a",
+   "tomato#9": "fb387fb7d1eaa363",
+   "herbs#1": "419a7c48a79f6a46",
+   "ware#1": "f6fc64a94d045095"
+  },
+  "paint": {
+   "crumbs": "fdf11e789a0e81e6",
+   "eggWhite": "d7c64f162ada5218",
+   "eggYolk": "54df6ba8ae2deadc",
+   "meatRing": "420c5cae4b86face",
+   "tomatoWedge": "a76294613b63f16d",
+   "tomato_seed": "f1bf67599fcdb5c5",
+   "tomato_calyx": "cb0b9f207a2fb7cc",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  },
+  "free": [
+   "herbs"
+  ]
+ },
+ "304:32r3c1 Strawberry and milk rice pudding": {
+  "hero": "rice-pudding",
+  "variant": "v01",
+  "title": "Strawberry and milk rice pudding",
+  "groups": {
+   "rice-pudding shell/dish#1": "699910b793d56023",
+   "rice-pudding shell/jam#1": "5cff98a1d38d93bf",
+   "rice-pudding shell/pudding#1": "aabc9964b845c338",
+   "rice-pudding shell/sear#1": "5ee2f6c0bff810be",
+   "strawberry#1": "4840745bcbb74471",
+   "strawberry#2": "79f6b7895dfbf74",
+   "strawberry#3": "18cbe9dd9274ed6f",
+   "strawberry#4": "f8b2f6d23dc5a2a4",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "811c9dc51505"
+  },
+  "paint": {
+   "dish": "f47d91bab1d358ac",
+   "jam": "904ed25c33c9126e",
+   "pudding": "909417f7f26f33d3",
+   "sear": "e618e0223aaa94a2",
+   "strawberryHalf": "39dfb3c0b2c9968e"
+  }
+ },
+ "304:34r1c1 Spinach and cheese spanakopita": {
+  "hero": "spanakopita",
+  "variant": "v01",
+  "title": "Spinach and cheese spanakopita",
+  "groups": {
+   "spanakopita shell/curd#1": "4e580b8590fc149b",
+   "spanakopita shell/pastry#1": "63c2926a3b5f2494",
+   "spanakopita shell/spinachFill#1": "211e9a089df37a",
+   "spinach#1": "a61e917359c212bf",
+   "cheese#1": "739dede130c1412d",
+   "spinach#2": "3809ee5d68ecbbe7",
+   "cheese#2": "6da8a9277e676bb1",
+   "spinach#3": "3fcc156db2b16c77",
+   "herbs#1": "55777ab4e416559a",
+   "ware#1": "ac15185aaa8c7a3c"
+  },
+  "paint": {
+   "curd": "73b0563bed0492b3",
+   "pastry": "e3d50f09568b8c35",
+   "spinachFill": "2912aefbdd19e91d",
+   "spinachLeaf": "300106005ae9aa50",
+   "cheeseCrumble": "47737c8ccd09671a",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:34r1c4 Egg, strawberry and milk brulee": {
+  "hero": "creme-brulee",
+  "variant": "v02",
+  "title": "Egg, strawberry and milk brulee",
+  "groups": {
+   "creme-brulee shell/burntSugar#1": "5d613db339e7871b",
+   "creme-brulee shell/custard#1": "2817b1fc3252d1e6",
+   "creme-brulee shell/dish#1": "b44bd85e538f1f02",
+   "creme-brulee shell/steel#1": "5fcb2d0cc8a44928",
+   "strawberry#1": "127fed96ad7502a8",
+   "strawberry#2": "76c128cdb1e92c95",
+   "strawberry#3": "507d96b414cef79e",
+   "herbs#1": "811c9dc51505",
+   "ware#1": "951068541a72bd5a"
+  },
+  "paint": {
+   "burntSugar": "83338bf3b4525759",
+   "custard": "810871062d62636",
+   "dish": "f47d91bab1d358ac",
+   "steel": "8d1cca086d37358e",
+   "strawberryHalf": "39dfb3c0b2c9968e",
+   "plate": "7014a25284808df6"
+  }
+ },
+ "304:34r2c3 Potato, steak and cheese pie": {
+  "hero": "shepherds-pie",
+  "variant": "v02",
+  "title": "Potato, steak and cheese pie",
+  "groups": {
+   "shepherds-pie shell/filling2#1": "dcd829c0f7d10b6a",
+   "shepherds-pie shell/gratin#1": "96126a85b50adcf3",
+   "shepherds-pie shell/gravy#1": "c5cad48a28f803c4",
+   "shepherds-pie shell/mash#1": "c7ace1ba1d9d372c",
+   "shepherds-pie shell/mince#1": "f85f3939951606d3",
+   "cheese#1": "6b93f58876aa114a",
+   "cheese#2": "5f5dc5cc59db9eea",
+   "cheese#3": "701c15dbfe9a5e73",
+   "cheese#4": "23d4cfee1a744e0a",
+   "cheese#5": "1f6c31dca626df10",
+   "cheese#6": "e7229704e1502600",
+   "cheese#7": "63d6fabb219be717",
+   "cheese#8": "6359ae30a022aa1a",
+   "cheese#9": "53d1562e8078960e",
+   "cheese#10": "452ed5c8f379a418",
+   "cheese#11": "ad1def94ffb87a64",
+   "cheese#12": "5650239423a0228c",
+   "herbs#1": "47a3f85fbbab3bb",
+   "ware#1": "421c826ec4391d10"
+  },
+  "paint": {
+   "filling2": "3c68e762436235ac",
+   "gratin": "ff962b44bf4af7da",
+   "gravy": "6a9951ab914794e3",
+   "mash": "eceec4157d982d5d",
+   "mince": "54308e51e34e1acd",
+   "cheeseCrumble": "47737c8ccd09671a",
+   "herb": "3f0422e9d106364d",
+   "plate": "7014a25284808df6"
+  }
+ }
+}

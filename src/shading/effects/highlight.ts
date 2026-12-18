@@ -45,6 +45,8 @@ uniform float uHighlightSize;
 uniform vec3 uHighlightAnchor;
 uniform vec3 uCameraRight;
 uniform float uRimGlints;
+// 1 leaves the mirrored light out altogether (the dishes made with the modelled assets: their shine is painted).
+uniform float uNoShine;
 
 // 1 inside a rectangle (centre c, half size h), 0 outside, with a 1 pixel soft edge.
 float boxMask(vec2 q, vec2 c, vec2 h, float aa) {
@@ -127,7 +129,7 @@ if (uHighlightShape > 6.5) {
   float curvature = length(fwidth(N)) / max(length(fwidth(worldPos)), 1e-5);
   float glint = smoothstep(0.93, 0.95, facingLight) * smoothstep(3.0, 8.0, curvature);
   glint *= smoothstep(0.4, 0.48, valueNoise3(objectPos * 11.0)) * uRimGlints;
-  highlightMask = max(amount, glint) * lightMask; // no highlight inside a cast shadow
+  highlightMask = max(amount, glint) * lightMask * (1.0 - uNoShine); // no highlight inside a cast shadow
   // On a bumpy skin the sheen leans toward the surface's own colour lightened, so it reads as
   // light on that surface (a warm, pale red on a strawberry), not a separate pastel sticker.
   vec3 ownLight = mix(colour, vec3(1.0), 0.45);
@@ -150,7 +152,7 @@ float curvature = length(fwidth(N)) / max(length(fwidth(worldPos)), 1e-5);
 float glint = smoothstep(0.93, 0.95, facingLight) * smoothstep(3.0, 8.0, curvature);
 glint *= smoothstep(0.4, 0.48, valueNoise3(objectPos * 11.0)) * uRimGlints;
 
-highlightMask = max(shapeMask, glint) * lightMask;
+highlightMask = max(shapeMask, glint) * lightMask * (1.0 - uNoShine);
 colour = mix(colour, mix(uHighlightColour, mix(colour, vec3(1.0), 0.45), highlightOwn), highlightMask);
 }
 `,

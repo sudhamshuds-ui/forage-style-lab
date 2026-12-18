@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REGISTRY } from '../../ingredients/registry';
 import { TRAITS } from '../../ingredients/traits';
 import { DEFAULT_CHOICES } from '../../kitchen/panel';
@@ -8,6 +8,13 @@ import { cookSeed, pickDish, type CookChoices } from './pick';
 import { VESSEL_LAYOUTS, WORLD_DISHES, claimNeeds, renderable } from './world';
 import { BASE_FAMILY, makeElement } from './elements';
 import { seededRandom } from '../../ingredients/forms/kit/random';
+import { foodAssetsOn, setFoodAssets } from '../assets/foodAssets';
+
+// (The Blender assets are on by default now; these checks are on the coded kitchen, so they are turned off here.)
+const wasOn = foodAssetsOn();
+setFoodAssets(false);
+beforeAll(() => setFoodAssets(false));
+afterAll(() => setFoodAssets(wasOn));
 
 /** The world dish library's acceptance checks (world-dishes-brief.md, section 6). */
 const cook = (ids: string[], choices: CookChoices, attempt = 0) => pickDish(ids, choices, cookSeed(ids, choices, attempt));
