@@ -103,6 +103,8 @@ export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer
   for (const family of FOOD_ASSETS) {
     const bytes = bytesByFile[family.file];
     if (!bytes) continue;
+    // (In the browser, give the page a turn between families so the Cook button paints and nothing freezes.)
+    if (typeof document !== 'undefined') await new Promise((resolve) => setTimeout(resolve, 0));
     try {
       const { scene } = await new GLTFLoader().parseAsync(bytes, '');
       scene.updateMatrixWorld(true);
@@ -129,17 +131,24 @@ export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer
   }
 }
 
-/** Fetch every ready family once (the browser). Never fails: what does not arrive stays coded. */
-export function preloadFoodAssets(): Promise<void> {
-  preloading ??= (async () => {
-    const files: Record<string, ArrayBuffer> = {};
+/** The raw files as they came over the network (the browser), or the packed preview's text, not yet read. */
+let fetched: { files?: Record<string, ArrayBuffer>; packed?: Record<string, string> } | undefined;
+let prefetching: Promise<void> | undefined;
+
+/**
+ * Fetch every ready family's bytes once (the browser), and nothing more: no parsing at page boot, so the
+ * first ingredient dropped on the table is not held up. Never fails: what does not arrive stays coded.
+ */
+export function prefetchFoodAssets(): Promise<void> {
+  prefetching ??= (async () => {
     // (The published preview carries the files as text in a script of its own, scripts/preview-kitchen.mjs.)
     const packed = (window as { forageFood?: string }).forageFood;
     if (packed) {
       const { default: text } = (await import(/* @vite-ignore */ new URL(packed, document.baseURI).href).catch((error) => (console.warn('Food assets did not load:', error), { default: {} }))) as { default: Record<string, string> };
-      for (const [file, base64] of Object.entries(text)) files[file] = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
-      return registerFoodAssets(files).catch((error) => console.warn('Food assets left out:', error));
+      fetched = { packed: text };
+      return;
     }
+    const files: Record<string, ArrayBuffer> = {};
     await Promise.all(
       FOOD_ASSETS.filter((family) => family.status === 'ready').map(async ({ file }) => {
         try {
@@ -151,6 +160,21 @@ export function preloadFoodAssets(): Promise<void> {
         }
       }),
     );
+    fetched = { files };
+  })();
+  return prefetching;
+}
+
+/** Fetch (if not yet) and read every ready family once (the browser), before the first dish. Never fails. */
+export function preloadFoodAssets(): Promise<void> {
+  preloading ??= (async () => {
+    await prefetchFoodAssets();
+    let files = fetched?.files ?? {};
+    if (fetched?.packed) {
+      files = {};
+      for (const [file, base64] of Object.entries(fetched.packed)) files[file] = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
+    }
+    fetched = undefined;
     await registerFoodAssets(files).catch((error) => console.warn('Food assets left out:', error));
   })();
   return preloading;

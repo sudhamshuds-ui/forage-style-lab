@@ -16,7 +16,7 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { composedDish } from '../dishes/compose/build';
-import { foodAssetsOn, loadHero, preloadFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
+import { foodAssetsOn, loadHero, prefetchFoodAssets, preloadFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
 import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
@@ -620,12 +620,12 @@ shotCaption.className = 'shot-caption';
 shotWords.append(shotTitle, shotCaption);
 document.querySelector('.kitchen-main')?.append(shotWords);
 const TEST_TOOLS = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, '')).get('test') === '1';
-/** The Blender food assets (?assets=1, off by default); variant=N makes every piece use that variant, for the render checks. */
+/** The Blender food assets (on by default; ?assets=0 turns them off); variant=N makes every piece use that variant, for the render checks. */
 const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, ''));
 if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Number(ASSET_LINK.get('variant')) || undefined);
 // (hero=<id> cooks that hero whenever the table can be one, for the render checks.)
 if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
-if (foodAssetsOn()) void preloadFoodAssets();
+if (foodAssetsOn()) void prefetchFoodAssets();
 
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   testTools: TEST_TOOLS,
