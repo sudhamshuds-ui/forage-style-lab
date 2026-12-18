@@ -439,6 +439,17 @@ describe('pattern: the polish round', () => {
     expect(bad, bad.join('\n')).toEqual([]);
   }, 600000);
 
+  it('every dish stands on the table, its lowest point on it (18 Dec: a dish in its own bowl stood a centimetre up)', () => {
+    const bad: [Measured, string][] = [];
+    for (const m of measured()) {
+      const low = box(m.built.laid.flatMap((l) => l.pieces)).min.y;
+      // (A pan is pressed a little into the table, for its contact shadow: a dish a centimetre up is what this catches.)
+      if (Math.abs(low) > 0.1) bad.push([m, `its lowest point is ${low.toFixed(2)} cm off the table`]);
+    }
+    const open = report(bad);
+    expect(open, open.join('\n')).toEqual([]);
+  }, 1800000);
+
   it('P5: no mirrored light on any dish made with the assets, no white streak on glass or toffee', () => {
     const bad: string[] = [];
     for (const m of measured()) {

@@ -66,13 +66,15 @@ export interface HeroSlot {
   strew?: boolean;
   /** Laid another way in one variant, its pieces and its words the same (a heap that a jar's mouth has no room for is fanned). */
   in?: Record<string, Partial<Pick<HeroSlot, 'fill' | 'n' | 'size' | 'sink'>>>;
+  /** A heap of one layer only (what floats on a soup). */
+  one?: boolean;
   /** Set on another of the model's places, where it has one by this name. */
   place?: string;
   /**
    * How a cook would do it, on every dish but the ones the user called finished (kept.ts): fruit baked in or scattered
    * small, not wedges on a muffin. `not`: variants it is not for; `off`: the slot is left out.
    */
-  now?: Partial<Omit<HeroSlot, 'name' | 'now'>> & { not?: string[]; off?: boolean };
+  now?: Partial<Omit<HeroSlot, 'name' | 'now'>> & { not?: string[]; off?: boolean; offIn?: string[] };
   /** For a dessert only: vegetables it may be made with here, as a jam, an icing or an ice, never a piece, and how each reads. */
   sweet?: Record<string, string>;
   /** May be filled by an ingredient another slot already has (the sauce and the topping are both tomato). */
@@ -237,17 +239,17 @@ const asCooked = new Map<string, HeroSpec>();
 /** The hero as it is made for this pick: as it was for a dish the user called finished, else as a cook would (`now`). */
 export function specOf(pick: Pick<HeroPick, 'id' | 'variant' | 'kept'>): HeroSpec {
   const hero = heroById(pick.id);
-  if (pick.kept || !hero.sweet) return hero;
+  if (pick.kept || (!hero.sweet && !hero.slots.some((s) => s.now))) return hero;
   const key = `${pick.id} ${pick.variant}`;
   let spec = asCooked.get(key);
   if (!spec) {
     const slots = hero.slots.flatMap((slot) => {
       if (slot.in?.[pick.variant]) return [slot];
-      const { not, off, ...now } = slot.now ?? {};
+      const { not, off, offIn, ...now } = slot.now ?? {};
       if (not?.includes(pick.variant)) return [slot];
-      if (off) return [];
+      if (off || offIn?.includes(pick.variant)) return [];
       const made: HeroSlot = { ...slot, ...now };
-      return [made.fill === 'heap' ? { ...made, cut: { ...SLICED, ...made.cut } } : made];
+      return [made.fill === 'heap' && hero.sweet ? { ...made, cut: { ...SLICED, ...made.cut } } : made];
     });
     asCooked.set(key, (spec = { ...hero, slots }));
   }

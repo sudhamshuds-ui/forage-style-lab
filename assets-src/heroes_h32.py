@@ -101,7 +101,7 @@ def crumble(h):
     scoop_ = h.part(('fruitFill', heap(5.4, 2.4, 3, 0.3, 44, 9)), ('fruitFill2', slab(oval(6.8, 5.6, 48, rough=0.16, seed=4), 0.26, 0.12, side=0.7, rings=4)))
     h.variant('v03', [On(scoop_), On(top_(4.4, 3.6, 46, 1.4, 2), (0, 0.4, 2.4))], T(-1.2, -3.6, 1.4, 6, 3) + cr(4.8, -2.0, 0.6))
     jar = [(3.5, 0.4), (3.8, 1.2), (3.85, 7.4), (3.4, 8.4), (3.45, 9.6)]
-    h.variant('v04', [On(h.part(*glassware(jar, lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40, n=12), ('fruitFill', layer(jar, 0.85, 5.0, 0.16, 2)), ('crumbs2', layer(jar, 4.9, 6.4, 0.2, 3)))), On(top_(3.0, 3.0, 22, 0.8, 2), (0, 0, 6.7))], T(0, 0, 7.6, 5.6, 5.6) + cr(6.6, -1.6, 0))
+    h.variant('v04', [On(h.part(*glassware(jar, lathe([(0, 0.7), (3.4, 0.7), (3.6, 0.4), (3.3, 0), (0, 0)], seg=32, smoothly=False), 0.16, seg=40, n=12), ('fruitFill', layer(jar, 0.85, 5.0, 0.16, 2)), ('crumbs2', layer(jar, 4.9, 6.4, 0.2, 3)))), On(top_(3.0, 3.0, 22, 0.8, 2), (0, 0, 6.7))], T(0, 0, 7.6, 5.6, 5.6) + [Slot("cream", (0, 0, 8.0), (2.0, 2.0, 1.6))])
 
 
 @hero
@@ -156,7 +156,7 @@ def baked_eggs(h):
     h.variant('v02', set_(-5.8, 0.6, '', 0.92) + set_(5.8, -0.6, '2', 0.92), base(-5.8, 0.6, 3.2, 7.2) + base(5.8, -0.6, 3.2, 7.2))
     coc = h.part(('pot', join(straight(5.6, 4.8, 0.55, 0.6, r2=6.0, seg=48), *[place(slab(oval(1.2, 1.5, 24, 4), 0.6, 0.25, side=0.8, rings=2), (s * 6.4, 0, 3.6)) for s in (1, -1)])), ('cream', level(5.6, 3.9, 0.5, 44, ripple=0.08)))
     lid = h.part(('pot', lathe([(0, 2.3), (0.7, 2.2), (0.8, 1.7), (0.45, 1.4), (2.8, 1.2), (5.4, 0.7), (6.0, 0.2), (5.6, 0), (0, 0.1)], 20, 44)))
-    h.variant('v03', [On(coc), On(bub(4.6), (0, 0, 3.9)), On(egg, (0, 0, 6), scale=1.1, group='egg'), On(lid, (10.2, 3.2, 3.0), roll=52)], base(0, 0, 3.9, 9))
+    h.variant('v03', [On(coc), On(bub(4.6), (0, 0, 3.9)), On(egg, (0, 0, 6), scale=1.1, group='egg'), On(lid, (13.6, 0.6, 0), turn=20)], base(0, 0, 3.9, 9))
 
 
 @hero
@@ -411,7 +411,7 @@ def arancini(h):
     h.variant('v03', [On(pool_(8.0, 7.0, 2)), On(ball, (-3.0, 2.2, 0.1)), On(ball2, (3.0, 2.4, 0.1)), On(ball, (0.0, -2.8, 0.1), turn=80), On(ball2, (0, 0.6, 4.6), turn=30)], lf(5.8, -3.2, 0.2))
     stick = h.part(('wood', tube([(0, 0, 0), (0, 0, 11)], 0.16, 8, 6, smoothly=False)))
     small = [(-5.6, 0.8), (0, -0.4), (5.6, 0.8)]
-    h.variant('v04', [On(pool_(9.0, 4.4, 5))] + [x for a, b in small for x in (On(ball, (a, b, 0.1), scale=0.74), On(ball2, (a, b, 4.2), scale=0.7, turn=60), On(stick, (a, b, 0.4)))], lf(0.4, -4.8, 0.1))
+    h.variant('v04', [On(pool_(9.0, 4.4, 5))] + [x for b, t in ((3.6, 8), (-0.6, -5), (-4.8, 4)) for x in (On(ball, (-2.2 * cos(math.radians(t)), b - 2.2 * sin(math.radians(t)), 0.1), scale=0.74), On(ball2, (1.9 * cos(math.radians(t)), b + 1.9 * sin(math.radians(t)), 0.1), scale=0.72, turn=60), On(stick, (-5.0 * cos(math.radians(t)), b - 5.0 * sin(math.radians(t)), 2.15), turn=t, roll=90))], lf(8.0, -4.6, 0.1))
 
 
 @hero

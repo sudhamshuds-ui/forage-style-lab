@@ -25,7 +25,7 @@ export const HERO_CUES: Partial<Record<HeroId, { cue: string; by: string }[]>> =
   'onigiri': [
     { cue: 'a plump triangle of white rice, its corners nearly round, its grains seen', by: 'onigiriRice' },
     { cue: 'a broad band of near-black seaweed over the lower half of its front and under it', by: 'noriDark' },
-    { cue: 'what is in the middle, where one is cut', by: 'fill' },
+    { cue: 'whole, the filling kept inside: none shows on the outside (the user, 18 Dec)', by: 'noriDark' },
   ],
   'sashimi': [
     { cue: 'slanted slices shingled in a row, pale lines of fat across them', by: 'slot:fish' },

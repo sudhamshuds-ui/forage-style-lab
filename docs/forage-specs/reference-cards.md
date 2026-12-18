@@ -34,7 +34,7 @@ Photos: Commons "Onigiri 001", "Onigiri 002", "Japanese rice balls (onigiri)".
 
 - A plump triangle of white rice, fat through the middle, its corners nearly round, its grains seen (`onigiriRice`)
 - A broad band of near-black seaweed over the lower half of its front and under it (`noriDark`)
-- What is in the middle, where one is opened (`fill`)
+- Whole, the filling kept inside: none shows on the outside (`noriDark`; the user, 18 Dec: "dont have these for the onigiris")
 
 ## full English breakfast
 

@@ -81,7 +81,7 @@ function balance(cells: Cell[], ground: (c: Cell) => number): { over: number; ai
   }
   return { over: Math.max(0, ...reach.map((r) => -r)) / Math.sqrt(cells.length), air: airs.sort((a, b) => a - b)[airs.length >> 1] };
 }
-const hangs = ({ over, air }: { over: number; air: number }) => over > 0.12 && air > 0.7;
+const hangs = ({ over, air }: { over: number; air: number }, most = 0.7) => over > 0.12 && air > most;
 
 /** What lies under a place, for a piece that may be pressed some way into it (an egg in its broth, fruit in leaves). */
 const under = (near: Span[], floor: (x: number, z: number) => number) => (c: Cell) => {
@@ -94,7 +94,7 @@ const under = (near: Span[], floor: (x: number, z: number) => number) => (c: Cel
   return h;
 };
 
-export function unheld(laid: Laid[], floor: (x: number, z: number) => number = () => 0): Unheld[] {
+export function unheld(laid: Laid[], floor: (x: number, z: number) => number = () => 0, most = 0.7): Unheld[] {
   const { boxes, span } = measure(laid);
   const out: Unheld[] = [];
   for (const [l, box] of boxes) {
@@ -103,7 +103,7 @@ export function unheld(laid: Laid[], floor: (x: number, z: number) => number = (
     if (cells.length < 10) continue;
     const near = [...boxes].filter(([o, b]) => o !== l && b.max.x > box.min.x && b.min.x < box.max.x && b.max.z > box.min.z && b.min.z < box.max.z).map(([o]) => span(o));
     const found = balance(cells, under(near, floor));
-    if (hangs(found)) out.push({ l, air: found.air });
+    if (hangs(found, most)) out.push({ l, air: found.air });
   }
   return out;
 }
@@ -112,10 +112,12 @@ export function unheld(laid: Laid[], floor: (x: number, z: number) => number = (
  * Set down whatever is not held up: it goes to the nearest place that holds it, on the food or beside it on the ware
  * (`within`: how far out it may go), and one that has none is left out when its ingredient has others on the dish.
  */
-export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, within: (x: number, z: number) => boolean): void {
+export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, within: (x: number, z: number) => boolean): Set<Laid> {
+  const shifted = new Set<Laid>();
   for (let pass = 0; pass < 6; pass++) {
-    const found = unheld(laid, floor);
-    if (!found.length) return;
+    // (With a margin under what the checks call hanging.)
+    const found = unheld(laid, floor, 0.5);
+    if (!found.length) return shifted;
     const { boxes, span, moved } = measure(laid);
     // (From the top down: what lies on a piece goes before the piece does.)
     for (const { l } of found.sort((a, b) => boxes.get(b.l)!.min.y - boxes.get(a.l)!.min.y)) {
@@ -128,7 +130,7 @@ export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, wi
         for (const [o, b] of boxes) {
           if (group.includes(o) || o.fallen || o.poured || b.min.y < own.min.y || b.max.x < own.min.x || b.min.x > own.max.x || b.max.z < own.min.z || b.min.z > own.max.z) continue;
           const s = span(o);
-          if (mine.filter((c) => Math.abs((s.get(cellOf(c.i, c.j))?.[0] ?? Infinity) - c.high) < 0.2).length < 3) continue;
+          if (!mine.some((c) => Math.abs((s.get(cellOf(c.i, c.j))?.[0] ?? Infinity) - c.high) < 0.25)) continue;
           if (loose(o)) group.push(o);
           else fast = true;
         }
@@ -138,8 +140,9 @@ export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, wi
       const all = group.reduce((g, o) => g.union(boxes.get(o)!), new Box3());
       const far = 7;
       const near = [...boxes].filter(([o, b]) => !group.includes(o) && b.max.x > all.min.x - far && b.min.x < all.max.x + far && b.max.z > all.min.z - far && b.min.z < all.max.z + far).map(([o]) => span(o));
-      let best: { dx: number; dz: number; by: number; cost: number } | undefined;
-      for (let t = 1; t < 196; t++) {
+      let best: { dx: number; dz: number; by: number; cost: number; fine?: boolean } | undefined;
+      // (Where it truly lies first; only if there is no such place, where it lies well enough.)
+      for (const most of [0.25, 0.6]) for (let t = 1; t < 196 && !(most > 0.25 && best?.fine); t++) {
         const [a, r] = [t * 2.39996, 0.5 * Math.sqrt(t)];
         const [di, dj] = [Math.round((Math.cos(a) * r) / CELL), Math.round((Math.sin(a) * r) / CELL)];
         if (best && r > best.cost + 0.5) break;
@@ -154,15 +157,17 @@ export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, wi
           return h;
         });
         if (out) continue;
-        let n = 0;
-        const now = balance(cells.map((c) => ({ ...c, low: c.low - by - 0.04 })), () => tops[n++]);
+        void tops;
+        // (Judged just as \`unheld\` judges it, where it would lie.)
+        const now = balance(cells.map((c) => ({ i: c.i + di, j: c.j + dj, low: c.low - by, high: c.high - by })), under(near, floor));
         const cost = r + Math.max(0, -by) * 1.5;
-        if (!hangs(now) && now.air < 1.2 && (!best || cost < best.cost)) best = { dx: di * CELL, dz: dj * CELL, by: by + 0.04, cost };
+        if (!hangs(now) && now.air < most && (!best || (most < 0.3 && !best.fine) || cost < best.cost)) best = { dx: di * CELL, dz: dj * CELL, by: by + 0.005, cost, fine: most < 0.3 };
       }
       if (best) {
         for (const o of group) {
           for (const { geometry } of o.pieces) geometry.translate(best.dx, -best.by, best.dz);
           moved(o);
+          shifted.add(o);
         }
       } else if (group.length === 1 && laid.some((o) => o !== l && o.what === l.what)) {
         laid.splice(laid.indexOf(l), 1);
@@ -170,4 +175,5 @@ export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, wi
       }
     }
   }
+  return shifted;
 }

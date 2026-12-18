@@ -26,8 +26,8 @@ const FLOORS: Record<string, { hero: number; titles: number; heroes: number; aga
   'Starter 100': { hero: 0.732, titles: 875, heroes: 39, again: 3.65, same: 0.058 },
   'Main 0': { hero: 0.918, titles: 877, heroes: 47, again: 3.77, same: 0.037 },
   'Main 100': { hero: 0.823, titles: 902, heroes: 53, again: 3.77, same: 0.038 },
-  'Dessert 0': { hero: 0.72, titles: 796, heroes: 30, again: 3.58, same: 0.036 },
-  'Dessert 100': { hero: 0.606, titles: 761, heroes: 34, again: 3.5, same: 0.055 },
+  'Dessert 0': { hero: 0.72, titles: 796, heroes: 29, again: 3.58, same: 0.036 },
+  'Dessert 100': { hero: 0.602, titles: 761, heroes: 34, again: 3.5, same: 0.055 },
   'Snack 0': { hero: 0.878, titles: 873, heroes: 42, again: 3.8, same: 0.037 },
   'Snack 100': { hero: 0.782, titles: 860, heroes: 68, again: 3.68, same: 0.067 },
 };

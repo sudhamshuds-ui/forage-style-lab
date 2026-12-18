@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, Plane, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Matrix4, Plane, Vector3 } from 'three';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import { sliced } from '../../ingredients/forms/kit/slices';
@@ -12,7 +12,7 @@ import { assetVariants, dishHerb, foodHerb, foodPieces, heroVariants, type HeroS
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import type { FamilyId } from '../../ingredients/families';
-import { holdUp } from './held';
+import { holdUp, unheld } from './held';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
 import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePart, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
@@ -140,6 +140,8 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   if ((hero.herbs ?? (idea.sweet ? 0 : 5)) > 0) add({ role: 'herb', family: 'leaf' });
   if (hero.flecks && !isKept(idea)) add({ role: 'fleck', ...HERO_LOOKS.fleck });
   if (hero.ware !== 'own' && !hero.bare?.includes(pick.variant)) add(PLATE_LOOK[hero.ware]);
+  // (A small plate for what is beside a dish served in its own vessel.)
+  if (!isKept(idea)) add(PLATE_LOOK.plate);
   return looks;
 }
 
@@ -298,6 +300,25 @@ const LAYERS: Record<string, { part?: string; n: number; len: number; thick: num
 
 /** Glass and ice: how much of them is painted over what is behind (a real glass's parts: kit/crystal.ts). */
 const CLEARLY: Record<string, number> = { glass: 0.22, ice: 0.4, toffeeShine: 0.6, ...CRYSTAL };
+
+/** What a dish is served in, its own vessel: a box, a basket, a tray, a pan, a bowl, a glass, a board. */
+const CONTAINER = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'paperRed', 'slateDish', 'coconut', 'glass2', 'glass']);
+/**
+ * Whether a model is served in a vessel of its own, most of it inside: then it stands on the table, never on a plate as
+ * well (the user, 18 Dec 2026: "never have 2 vessels in the same plating"). A dip's little cup beside it is no vessel.
+ */
+export function servedIn(shells: { role: string; group: string; geometry: BufferGeometry }[]): boolean {
+  const own = shells.filter((s) => s.group !== 'side');
+  const box = (list: typeof own) => list.reduce((b, s) => (s.geometry.computeBoundingBox(), b.union(s.geometry.boundingBox!)), new Box3());
+  const holds = own.filter((s) => CONTAINER.has(s.role.replace(/\d+$/, '')));
+  if (!holds.length) return false;
+  const area = (b: Box3) => Math.max(0, b.max.x - b.min.x) * Math.max(0, b.max.z - b.min.z);
+  // (One of them holds most of the food, its lid beside it or not: three skewer sticks across a plate are no vessel.)
+  const food = own.filter((s) => !CONTAINER.has(s.role.replace(/\d+$/, '')) && !s.role.startsWith('glass'));
+  if (!food.length) return false;
+  const eats = box(food), cover = (b: Box3) => area(new Box3(b.min.clone().max(eats.min), b.max.clone().min(eats.max)));
+  return holds.some((s) => cover(box([s])) >= 0.6 * area(eats));
+}
 
 /** One food piece as laid, for the checks. */
 export interface Laid {
@@ -481,7 +502,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             lay(id, still ? leaf : lowered(leaf, Math.max(dropOnto(leaf, table) + sink, dropOnto(leaf, before) + sink - i * 0.14)), { held: still });
           }
         } else if (loose) {
-          const size = (id: string) => slot.size ?? (SMALL[id] ?? 2.2) * (slot.scale ?? 1);
+          // (A berry is never grown to fill its place.)
+          const size = (id: string) => (slot.size && !kept && ['blueberries', 'grapes'].includes(id) ? Math.min(slot.size, SMALL[id] * 1.15) : slot.size ?? (SMALL[id] ?? 2.2) * (slot.scale ?? 1));
           const mean = parts.reduce((sum, p) => sum + size(p.id), 0) / parts.length;
           const n = slot.n ?? Math.max(3, Math.min(16, Math.round((long * wide * 0.95 * (slot.dense ?? 1)) / mean ** 2)));
           // The outer ones first, then the middle: they lie up on each other as a spoonful does, a layer at
@@ -539,12 +561,15 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
                   if (cost < best.cost - 0.02) best = { by, dx, dz, cost };
                 }
                 for (const p of pieces) p.geometry.translate(best.dx, 0, best.dz);
-                lowered(pieces, best.by + Math.min(sink, PRESSED));
+                // (Pressed in as far as its slot says, into broth or a soft filling, up to a few millimetres.)
+                lowered(pieces, best.by + (slot.sink !== undefined ? Math.min(slot.sink, 0.25) : PRESSED));
                 const b = boxOf(pieces);
                 const least = 0.22 * Math.min(b.x1 - b.x0, b.z1 - b.z0);
                 const under = down.filter((o) => Math.min(o.b.x1, b.x1) - Math.max(o.b.x0, b.x0) > least && Math.min(o.b.z1, b.z1) - Math.max(o.b.z0, b.z0) > least && b.y0 > (o.b.y0 + o.b.y1) / 2);
                 const deep = 1 + Math.max(0, ...under.map((o) => o.deep));
-                if (under.length && (deep > (mean * fit < 2 ? 3 : 2) || under.length < 2)) continue;
+                // (Only berries lie in a second layer, in the hollow of two; anything else lies on what is under the heap.)
+                const berries = parts.every((p) => ['blueberries', 'grapes'].includes(p.id));
+                if (under.length && (slot.one || !berries || deep > 3 || under.length < 2)) continue;
                 down.push({ id, pieces, b, deep });
                 on.add(pieces);
               }
@@ -902,12 +927,48 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           if (pos.getY(i) < 0.6) foot = Math.max(foot, r);
         }
       }
-    const alone = hero.ware === 'own' || hero.bare?.includes(pick.variant);
+    let sidePlated = false;
+    const alone = hero.ware === 'own' || hero.bare?.includes(pick.variant) || (!kept && servedIn(variant.shells));
     // (A pan never stands on a plate: what goes with it lies beside it on the table.)
     const kind = alone ? undefined : (hero.ware as DishIdea['ware']);
     let floor: (x: number, z: number) => number = () => 0;
     let ware: FormPiece[] = [];
     let wareR = Infinity;
+    // (Served in its own vessel, what lies beside it is not left loose on the table: each heap has a small plate of its own.)
+    // (Not by a pan: a pan is the one vessel there, G7.)
+    if (!kind && !kept && !variant.shells.some((s) => ['iron', 'copper', 'granite', 'pot'].includes(s.role))) {
+      const held = boxOf(body.filter((l) => / shell$/.test(l.what)).flatMap((l) => l.pieces));
+      const outside = (bx: Box) => bx.x0 > held.x1 - 0.3 || bx.x1 < held.x0 + 0.3 || bx.z0 > held.z1 - 0.3 || bx.z1 < held.z0 + 0.3;
+      const loose = [...beside.filter((l) => !l.what.endsWith(' side')), ...body.filter((l) => !l.held && !/ shell$/.test(l.what) && !l.what.startsWith(`${pick.id} `) && boxOf(l.pieces).y0 < 0.03 && outside(boxOf(l.pieces)))];
+      // (Heaps near each other share one.)
+      const heaps: Laid[][] = [];
+      for (const l of loose) {
+        const bl = boxOf(l.pieces);
+        const near = heaps.filter((h) => { const bh = boxOf(h.flatMap((o) => o.pieces)); return bl.x0 < bh.x1 + 2.5 && bl.x1 > bh.x0 - 2.5 && bl.z0 < bh.z1 + 2.5 && bl.z1 > bh.z0 - 2.5; });
+        const one = [l, ...near.flat()];
+        for (const h of near) heaps.splice(heaps.indexOf(h), 1);
+        heaps.push(one);
+      }
+      const floors: ((x: number, z: number) => number)[] = [];
+      for (const heap of heaps) {
+        const b = boxOf(heap.flatMap((l) => l.pieces));
+        const r = Math.max(3.2, Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 1.1);
+        const mid: [number, number] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+        // (Clear of the vessel: moved straight away from it.)
+        const [hx, hz] = [(held.x0 + held.x1) / 2, (held.z0 + held.z1) / 2];
+        const d = Math.hypot(mid[0] - hx, mid[1] - hz) || 1;
+        const [ux, uz] = [(mid[0] - hx) / d, (mid[1] - hz) / d];
+        const reach = Math.abs(ux) * (held.x1 - held.x0) / 2 + Math.abs(uz) * (held.z1 - held.z0) / 2;
+        const push = Math.max(0, reach + r + 0.4 - d);
+        if (push) for (const l of heap) for (const p of l.pieces) p.geometry.translate(ux * push, 0, uz * push);
+        const at: [number, number] = [mid[0] + ux * push, mid[1] + uz * push];
+        const w = makeWare({ ...idea, ware: 'plate', base: 'none' }, seed, { at, r, hx: r, hz: r });
+        // (Its height is its own, inside its rim: past it is the table.)
+        floors.push((x, z) => (Math.hypot(x - at[0], z - at[1]) < r ? w.floor(x, z) : 0));
+        ware.push(...w.pieces.map((piece) => ({ ...piece, shadowBelow: Math.min(1, 1 / Math.max(0.5, boxOf([piece]).y1 - boxOf([piece]).y0)) })));
+      }
+      if (floors.length) (floor = (x, z) => Math.max(...floors.map((f) => f(x, z)))), (sidePlated = true);
+    }
     if (kind) {
       const r = Math.min(17, Math.max(9.5, reach + 2, Math.min(reach + 5, foot / 0.6)));
       const fit: WareFit = { at, r: kind === 'round' ? Math.min(16.5, reach + 1.6) : r, hx: Math.min(17, (all.x1 - all.x0) / 2 + 1.8), hz: Math.min(13.5, (all.z1 - all.z0) / 2 + 1.8) };
@@ -926,7 +987,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const whole = (l: Laid) => (l.mass ? [...body, ...beside].filter((o) => o.mass === l.mass) : [l]).flatMap((o) => o.pieces);
     const apart = new Set(hero.cut?.includes(pick.variant) ? [] : body.filter((l) => !l.held && !/ shell$/.test(l.what) && !l.what.startsWith(`${pick.id} `) && boxOf(whole(l)).y0 < 0.03));
     const bodyPieces = body.filter((l) => !apart.has(l)).flatMap((l) => l.pieces);
-    const down = dropOnto([...(ghosts.length ? sized.filter((l) => !apart.has(l)).flatMap((l) => l.pieces) : bodyPieces)], ground);
+    const down = dropOnto([...(ghosts.length ? sized.filter((l) => !apart.has(l)).flatMap((l) => l.pieces) : bodyPieces)], sidePlated ? new Table(() => 0) : ground);
+    // (The dish stands on the table; only what is beside it is on its small plate.)
     lowered(bodyPieces, down);
     const drops = new Map<Laid, number>([...apart, ...beside].map((l) => [l, dropOnto(whole(l), ground) + (l.side ? 0.06 : 0.01)]));
     for (const [l, by] of drops) lowered(l.pieces, by);
@@ -945,8 +1007,22 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       if (!kept) {
         const all2 = [...body, ...beside];
         const own = boxOf(body[0].pieces);
-        holdUp(all2, floor, (x, z) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4));
+        const shifted = holdUp([...all2, { what: 'ware', pieces: ware }], floor, (x, z) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4));
         for (const list of [body, beside]) for (let i = list.length - 1; i >= 0; i--) if (!all2.includes(list[i])) list.splice(i, 1);
+        // (Each set down on what is really under it, point by point: the grid it was found on is coarser.)
+        for (const l of shifted) {
+          const under = new Table(floor, 0.15);
+          for (const o of all2) if (o !== l && !(shifted.has(o) && boxOf(o.pieces).y0 > boxOf(l.pieces).y0)) under.add(o.pieces);
+          // (Down, or up a hair off the ware: on a coarser grid a neighbour's edge can read as under it, a centimetre up.)
+          lowered(l.pieces, Math.max(-0.1, dropFine(l.pieces, under)));
+          // (Never into the table.)
+          const low = boxOf(l.pieces).y0;
+          if (low < 0) lowered(l.pieces, low);
+        }
+        // (A piece with no place to lie, one of several of the same thing, is left off, as a cook would leave the extra berry in the punnet.)
+        for (const { l } of unheld([...all2, { what: 'ware', pieces: ware }], floor, 0.6)) {
+          if (!l.held && !l.what.endsWith(' shell') && all2.filter((o) => o.what === l.what).length > 1) for (const list of [body, beside]) { const i = list.indexOf(l); if (i >= 0) list.splice(i, 1); }
+        }
       }
     }
     yield;
@@ -1010,7 +1086,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       }
     }
 
-    LAST_QA.set(idea.id, heroReport(idea, body, beside, floor, at, kind === 'board' ? undefined : wareR, hover, ground));
+    LAST_QA.set(idea.id, heroReport(idea, body, beside, floor, at, kind === 'board' ? undefined : wareR, hover, sidePlated ? new Table(() => 0) : ground));
     const laidAll = [...body, ...beside];
     if (RESTING.measure) HERO_LAID.set(idea.id, [...laidAll, { what: 'herbs', pieces: parts.slice(laidAll.flatMap((l) => l.pieces).length) }, { what: 'ware', pieces: ware }]);
     const looks = heroLooks(idea);

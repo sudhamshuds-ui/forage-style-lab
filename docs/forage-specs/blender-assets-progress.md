@@ -152,11 +152,49 @@ Skipped: nothing. Seen and left alone, as the request was only the glass: strawb
 
 Blender was run from the command line with the scripts in `assets-src/`: the Blender MCP's background mode did not find the program, and its live mode would have cleared the scene the user had open.
 
-## Picker variety (`claude-prompt-picker-variety.md`)
+## Picker variety (`claude-prompt-picker-variety.md`, 17 and 18 Dec)
 
-Line numbers in the prompt all matched at 3e9291f.
+Line numbers in the prompt all matched at 3e9291f. Everything here is with the assets on; flag-off parity untouched.
 
-- G0, crumble jar: done. `HeroSlot.in` (heroes.ts) lets a slot lay its pieces another way in one variant; crumble v04 fans its fruit in a ring inside the mouth (the slot widened in Blender, `heroes_h32.py`). A fan stood the wedges on their tips and a smaller heap still climbed. Eight fruits checked: nothing floats or sinks, nothing over the rim. v01 to v03 are as they were.
+Done: G0, G1, G2 and Finish. Figma: "Round 65 (picker variety & crumble jar)" beside Round 64.
+Next: the user reviews Round 65; decides on the four locked dishes below; times it on the PC.
+
+### Before and after (965 tables per course and Wild; Cook again over presses 1 to 4)
+
+| Course, Wild | Hero share | Top hero | Titles | Heroes | Dishes in 4 presses | Same as the press before |
+|---|---|---|---|---|---|---|
+| Starter 0 | 81.0% → 81.0% | stuffed-veg 12.1% → 12.1% | 881 → 881 | 36 → 36 | 3.34 → 3.64 | 11% → 5.5% |
+| Starter 100 | 64.5% → 73.3% | soup-bread 12.2% → 9.1% | 871 → 875 | 37 → 39 | 2.45 → 3.65 | 40% → 5.8% |
+| Main 0 | 91.8% → 91.8% | burrito 15.2% → 13.9% | 875 → 877 | 47 → 47 | 3.39 → 3.78 | 9% → 3.7% |
+| Main 100 | 77.7% → 82.4% | traybake 23.8% → 14.5% | 887 → 902 | 51 → 53 | 2.43 → 3.77 | 44% → 3.7% |
+| Dessert 0 | 20.4% → 72.1% | fruit-tart 9.0% → 12.0% | 464 → 796 | 14 → 29 | 3.11 → 3.59 | 8% → 3.5% |
+| Dessert 100 | 13.7% → 60.2% | ice-lolly 2.1% → fruit-loaf 7.6% | 623 → 763 | 26 → 34 | 2.07 → 3.50 | 52% → 5.4% |
+| Snack 0 | 87.9% → 87.9% | burrito 16.1% → 13.8% | 869 → 873 | 42 → 42 | 3.52 → 3.80 | 9% → 3.7% |
+| Snack 100 | 70.1% → 78.2% | sandwich 9.4% → 7.7% | 859 → 860 | 64 → 68 | 2.64 → 3.68 | 34% → 6.7% |
+
+Before: the fallbacks were a world dish served plated, no hero that fits (Dessert: 750 tables, most with a vegetable, meat or rice, turned away by the one-side rule), or, at Wild 100, a plated dish picked though a hero fit. Every dish named every ingredient, apart from 22 traybakes that never named their bread (fixed: "toasted bread").
+
+### How it works (all behind the assets flag, attempt 0 unchanged at Wild 0 except two shares)
+- Desserts made with a vegetable (heroes.ts `sweet` on a slot, `holds` on a hero): cooked in as a jam, an icing, an ice or the batter, never a piece; the crumb takes its colour (`BATTERED` in heroBuild.ts). Meat and fish tables stay plated. They are ordered per table by a hash, so no one dessert takes them all.
+- Unhinged (`wildHero`): another of the table's heroes, the rarer more often (`UNHINGED_RARITY`), never the first; plated only when the table has no other. Shares: burrito main 0.9, snack 0.85; traybake main 0.72.
+- Cook again (`heroMenu`, `againHero` in pick.ts): every hero in turn, then each in its next variant (`pickHero` `step`), a plated dish once a round (another each time, and a world dish not yet served); with one hero only, a plated dish between its variants. A press served as a drink does not use a turn.
+- The check: `heroVariety.qa.test.ts`, floors at the tuned result, most of a course 15%.
+
+### Look fixes the user asked for during the run (18 Dec)
+- "why are u even garnishing muffins with wedges?": on every dish but the locked ones a slot may be made as a cook would (`now` in heroes.ts, `specOf`): fruit studded small on muffins, rice pudding, tiramisu, crumble, panna cotta, scones; thin slices or citrus wheels for the rest; a place on the cupcake's frosting (`stud`, Blender). Memory: plate like a cook.
+- Heaps never climb (heroBuild.ts): a piece lies on what is under the heap or in the hollow of two, never on one; if they do not fit they are cut smaller.
+- "ur not running the levitating checks": the contact check only asked for a touch. `held.ts` now asks whether a piece is held up (`unheld`) and settles what is not (`holdUp`); the pattern test fails on it, and on any dish whose lowest point is not on the table. 1014 dishes swept: about 290 hanging pieces before, none of any size after, the rest leaves and slices a few millimetres off.
+- Falafel pita resculpted from photos (a stuffed pouch); scones closed on flat cream; soup toast on the saucer; baked-eggs lid flat; arancini skewers lying down; tempura onion battered; bao onion slivered; berries never grown.
+- Onigiri: "dont have these for the onigiris" (the filling on the outside): all whole, the filling inside.
+- "never have 2 vessels in the same plating": a dish served mostly inside its own box, basket, tray, pan, bowl, glass or board stands on the table (`servedIn`); what lies beside it gets a small plate of its own.
+- "why are these levitating": the side plate's floor reached past its rim, so the vessel stood on it. Its floor is now only inside the rim, the dish itself always stands on the table, and the check counts the table as ground.
+- Settling finds a true resting place before an almost one (under 5 mm of air, the check's 7 mm), only ever moves a piece down in the fine touch-up, and leaves off a piece with nowhere to lie when others of the same thing stay (one grape of a bunch). Only berries lie in a second layer.
+
+Decisions:
+- Locked dishes are as they were (golden green). Four of them have their own vessel on a plate and would change under the new rule: tomato onion rings 304:22r1c1, avocado deviled eggs 304:22r2c1, cabbage slaw 304:26r1c3, egg crème brûlée 304:34r1c4. Waiting for the user.
+- My own new floors were set at the tuned result twice (the second after the cheesecake jar lost its avocado band, which left its cavity empty). No older limit moved.
+
+Skipped: a table with rice and nothing that makes a sweet (rice alone, rice and broccoli) still cooks its plated rice pudding at every press: no hero takes it honestly.
 
 ## Render links
 
@@ -336,7 +374,7 @@ Looking at shots: `compare.local.html` (kept out of git) showed several dishes s
 
 The heroes are one script each in `assets/heroes/`, read when a dish is first that hero.
 
-`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 17 Dec, after the glass rollout: 1013 tests pass in 50 files, type check and kitchen build clean.
+`node scripts/preview-kitchen.mjs <folder>` writes `<folder>/page`: index.html, assets/app.js, assets/gltf.js and assets/food.js (the GLBs as text, about 2 MB, loaded only with `?assets=1`). Publish those four files to "Forage Kitchen" (https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM). Last full run, 18 Dec, end of the picker variety round: 1022 tests pass in 51 files, type check and kitchen build clean. Before that, 18 Dec, after the picker variety round (see above); before that, 17 Dec, after the glass rollout: 1013 tests pass in 50 files, type check and kitchen build clean.
 
 ## Open
 

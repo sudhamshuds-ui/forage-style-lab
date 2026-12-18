@@ -154,10 +154,11 @@ export function floaters(bodies: Body[], reach = 0.14): { body: Body; gap: numbe
       if (m !== undefined && m !== n) parent[find(n)] = find(m);
     }
   });
-  // (Straight on the table when there is no ware: what stands lowest is the ground.)
+  // (Straight on the table when there is no ware: what stands lowest is the ground. The table itself always is: a dish in its
+  // own bowl stands on it beside the small plate its side is on.)
   const floor = Math.min(...bodies.map((b) => b.min[1]));
   const ware = bodies.some((b) => b.laid.what === 'ware');
-  const ground = new Set(bodies.flatMap((b, n) => (b.laid.what === 'ware' || (!ware && b.min[1] < floor + 0.1) ? [find(n)] : [])));
+  const ground = new Set(bodies.flatMap((b, n) => (b.laid.what === 'ware' || (!ware && b.min[1] < floor + 0.1) || b.min[1] < 0.1 ? [find(n)] : [])));
   const held = bodies.map((_, n) => ground.has(find(n)));
   const out: { body: Body; gap: number }[] = [];
   bodies.forEach((b, n) => {

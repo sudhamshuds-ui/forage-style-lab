@@ -60,8 +60,9 @@ def onigiri(h):
     open_ = h.part(('onigiriRice', up(ball(-0.95))), ('noriDark', up(nori(-0.75, -0.95))), ('fill', place(heart, (0, -0.28, D * 0.97 + 0.75), tip=90)))
     soy = h.part(('dish', vessel(2.3, 1.3, 0.28, 0.3, foot=1.6, round_=0.6, seg=34)), ('gravy', level(1.98, 0.95, 0.4, 30)))
     side = lambda x, y: [Slot('side', (x, y, 0), (4.8, 4.2, 1.5))]
-    h.variant('v01', [On(one, (-5.8, 1.6, 0), turn=16), On(open_, (0.4, -0.6, 0), turn=2), On(two, (6.4, 1.8, 0), turn=-16), On(soy, (4.4, -5.0, 0))], side(-4.6, -4.8))
-    h.variant('v02', [On(one, (-3.6, 1.4, 0), turn=14), On(open_, (3.2, -0.4, 0), turn=-8), On(soy, (0.6, -5.0, 0))], side(-6.2, -4.2))
+    # (Whole, the filling kept inside: the user did not want it shown on the outside, 18 Dec.)
+    h.variant('v01', [On(one, (-5.8, 1.6, 0), turn=16), On(two, (0.4, -0.6, 0), turn=2), On(one, (6.4, 1.8, 0), turn=-16), On(soy, (4.4, -5.0, 0))], side(-4.6, -4.8))
+    h.variant('v02', [On(one, (-3.6, 1.4, 0), turn=14), On(two, (3.2, -0.4, 0), turn=-8), On(soy, (0.6, -5.0, 0))], side(-6.2, -4.2))
 
 
 @hero
