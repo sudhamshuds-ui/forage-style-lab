@@ -8,6 +8,7 @@ import { TRIANGLE_BUDGET, allFinite, bodyPieces, boundsOf, signedVolume, sizeInC
 import type { FormPiece } from './forms/kit/piece';
 import { seedFromId } from './forms/kit/random';
 import { LAYOUT_COUNT } from './layout';
+import { unitsToCm } from './scale';
 import { rawPieces, rawReady, registerRawAsset } from './rawAssets';
 import { RAW_ASSETS } from './rawManifest';
 import { REGISTRY } from './registry';
@@ -43,6 +44,53 @@ describe.each(RAW_ASSETS.filter(({ id }) => typeof entryOf(id).form === 'functio
     expect(named).toEqual(coded);
   });
 });
+
+/** Every separate body in a member's pieces: its points, in cm, bodies split where no face joins them. */
+function bodiesOf(pieces: FormPiece[]): { role: string; points: [number, number, number][] }[] {
+  return pieces.flatMap(({ role, geometry }) => {
+    const p = geometry.getAttribute('position');
+    const index = geometry.getIndex()!;
+    const parent = Array.from({ length: p.count }, (_, i) => i);
+    const root = (i: number): number => {
+      while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+      return i;
+    };
+    const first = new Map<string, number>();
+    for (let i = 0; i < p.count; i++) {
+      const key = `${p.getX(i)},${p.getY(i)},${p.getZ(i)}`;
+      if (first.has(key)) parent[root(i)] = root(first.get(key)!);
+      else first.set(key, i);
+    }
+    for (let t = 0; t < index.count; t += 3) for (const k of [1, 2]) parent[root(index.getX(t))] = root(index.getX(t + k));
+    const bodies = new Map<number, [number, number, number][]>();
+    for (let i = 0; i < p.count; i++) {
+      const key = root(i);
+      if (!bodies.has(key)) bodies.set(key, []);
+      bodies.get(key)!.push([unitsToCm(p.getX(i)), unitsToCm(p.getY(i)), unitsToCm(p.getZ(i))]);
+    }
+    return [...bodies.values()].map((points) => ({ role, points }));
+  });
+}
+
+/** Bodies that touch neither the table nor (through others) anything standing on it. `near`: about one mesh step. */
+function floating(pieces: FormPiece[], near = 0.4): string[] {
+  const bodies = bodiesOf(pieces);
+  const cells = new Map<string, Set<number>>();
+  const cell = (v: number) => Math.floor(v / near);
+  bodies.forEach(({ points }, b) => points.forEach(([x, y, z]) => {
+    const key = `${cell(x)},${cell(y)},${cell(z)}`;
+    if (!cells.has(key)) cells.set(key, new Set());
+    cells.get(key)!.add(b);
+  }));
+  const held = new Set(bodies.flatMap(({ points }, b) => (points.some(([, y]) => y < 0.03) ? [b] : [])));
+  const todo = [...held];
+  while (todo.length) {
+    for (const [x, y, z] of bodies[todo.pop()!].points)
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++)
+        for (const other of cells.get(`${cell(x) + i},${cell(y) + j},${cell(z) + k}`) ?? []) if (!held.has(other)) held.add(other), todo.push(other);
+  }
+  return bodies.filter((_, b) => !held.has(b)).map(({ role, points }) => `${role} at ${points[0].map((v) => v.toFixed(1))}`);
+}
 
 const ready = RAW_ASSETS.filter(({ status }) => status === 'ready');
 describe.each(ready.length ? ready : [undefined])('$id from Blender', (asset) => {
@@ -90,6 +138,7 @@ describe.each(ready.length ? ready : [undefined])('$id from Blender', (asset) =>
         const box = boundsOf([piece]).expandByScalar(0.02);
         expect(pieces.some((other) => other !== piece && boundsOf([other]).intersectsBox(box)), piece.role).toBe(true);
       }
+      expect(floating(pieces)).toEqual([]);
     }
   });
 });

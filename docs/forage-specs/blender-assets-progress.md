@@ -398,5 +398,6 @@ The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and th
 | Step | State |
 |---|---|
 | 0 shared plumbing | done |
+| 1 apple, lemon, orange, lime, pear, peach | done. The pear keeps its locked outline and small waist bulge. The apple has the leaf its spec names (the coded one hides it) |
 
 Skipped: nothing yet.

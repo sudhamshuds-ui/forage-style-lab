@@ -50,14 +50,15 @@ export function createSubject(entry: IngredientEntry, look: StylizedLook): Subje
 }
 
 /**
- * The Blender apple's stem and leaf, which the registry gives no family: the same mixes the coded
- * apple makes (Apple.applyColours), from the red family's light and shadow.
+ * The Blender apple's stem and leaf, which the registry gives no family: the stem as the coded apple
+ * mixes it (Apple.applyColours), the leaf in the green every other fruit's leaf wears.
  */
 function applePart(role: string): Palette | undefined {
-  const own = role === 'stem' ? DEFAULTS.colour.stem : role === 'leaf' ? DEFAULTS.colour.leaf : undefined;
-  if (!own) return undefined;
+  if (role === 'leaf') return FAMILIES.leaf.colours;
+  if (role !== 'stem') return undefined;
+  const { stem } = DEFAULTS.colour;
   const { highlight, shadow } = FAMILIES.red.colours;
-  return { base: own, lit: mixHex(own, highlight, 0.3), shadow: mixHex(own, shadow, role === 'stem' ? 0.6 : 0.55), highlight: mixHex(own, highlight, 0.5), glow: own };
+  return { base: stem, lit: mixHex(stem, highlight, 0.3), shadow: mixHex(stem, shadow, 0.6), highlight: mixHex(stem, highlight, 0.55), glow: stem };
 }
 
 /**
