@@ -384,3 +384,19 @@ The heroes are one script each in `assets/heroes/`, read when a dish is first th
 - Node is in `~/.local/node/bin` on the user's Mac, not on the PATH.
 - Still weak: the round puree's swirl is faint from the low camera; the ripple scoop's groove is faint.
 - For the user to measure: load time, frame time and first Cook with `&assets=1`.
+
+# Raw ingredients (blender-raw-ingredients)
+
+The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and the kitchen (`/kitchen.html`). Started 22 Dec from main at a38828e. Works through Step 0, Groups 1 to 6, then Finish.
+
+- Model: `assets-src/raw_<id>.py` (shared `raw_kit.py`), exported to `public/assets/food/raw-<id>.glb`. One member per variant; clusters have one variant per member.
+- Load: `src/ingredients/rawAssets.ts` (bytes at boot, one file read per idle moment, coded form until then), roles and maps in `rawManifest.ts` (`status: 'ready'` turns one on). Hook: `FormSubject` in `subject.ts`.
+- Switch: `?assets=0` shows every coded form, on both pages.
+- Rule: an ingredient on screen is never swapped. The very first ingredient on each page is built at boot, before any file is read, so it is the coded form until it is next built.
+- Tests: `npx vitest run src/ingredients` (`raw.parity.test.ts` holds the coded forms to a38828e, `raw.assets.test.ts` checks each asset).
+
+| Step | State |
+|---|---|
+| 0 shared plumbing | done |
+
+Skipped: nothing yet.

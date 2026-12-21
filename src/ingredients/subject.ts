@@ -1,5 +1,5 @@
 import { AddEquation, Box3, Color, ConstantAlphaFactor, CustomBlending, Group, Mesh, MeshDepthMaterial, OneFactor, RGBADepthPacking, OneMinusConstantAlphaFactor, Sphere, Vector3, ZeroFactor, type BufferAttribute, type ShaderMaterial } from 'three';
-import type { Settings } from '../params';
+import { DEFAULTS, type Settings } from '../params';
 import { setPalette, softenPalette, type Palette, type StylizedLook } from '../shading/stylizedMaterial';
 import { Apple } from './apple/apple';
 import { mixHex } from '../utils/colour';
@@ -12,6 +12,7 @@ import { MAX_CONTACTS } from '../scene/background';
 import { cmToUnits } from './scale';
 import { PROPS } from './forms/kit/checks';
 import { parsePart, type IngredientEntry } from './registry';
+import { rawPieces, rawReady } from './rawAssets';
 
 /**
  * The subject: whichever ingredient is on stage, ready to paint.
@@ -45,7 +46,18 @@ export interface Subject {
 }
 
 export function createSubject(entry: IngredientEntry, look: StylizedLook): Subject {
-  return entry.form === 'procedural-apple' ? new AppleSubject(entry, look) : new FormSubject(entry, look);
+  return entry.form === 'procedural-apple' && !rawReady(entry.spec.id) ? new AppleSubject(entry, look) : new FormSubject(entry, look);
+}
+
+/**
+ * The Blender apple's stem and leaf, which the registry gives no family: the same mixes the coded
+ * apple makes (Apple.applyColours), from the red family's light and shadow.
+ */
+function applePart(role: string): Palette | undefined {
+  const own = role === 'stem' ? DEFAULTS.colour.stem : role === 'leaf' ? DEFAULTS.colour.leaf : undefined;
+  if (!own) return undefined;
+  const { highlight, shadow } = FAMILIES.red.colours;
+  return { base: own, lit: mixHex(own, highlight, 0.3), shadow: mixHex(own, shadow, role === 'stem' ? 0.6 : 0.55), highlight: mixHex(own, highlight, 0.5), glow: own };
 }
 
 /**
@@ -130,8 +142,14 @@ class FormSubject implements Subject {
     readonly entry: IngredientEntry,
     look: StylizedLook,
   ) {
-    if (typeof entry.form !== 'function') throw new Error(`${entry.spec.id} has no form builder`);
-    const { spec } = entry;
+    const { spec, form } = entry;
+    // The Blender form when its asset is read and the assets are on, else the coded one.
+    const build = (memberSeed: number) => {
+      const pieces = rawPieces(spec.id, memberSeed);
+      if (pieces) return pieces;
+      if (typeof form !== 'function') throw new Error(`${spec.id} has no form builder`);
+      return form({ state: 'whole', seed: memberSeed });
+    };
     this.palette = FAMILIES[spec.family].colours;
     const partFamilies = new Map(spec.parts.map((part) => {
       const { role, family } = parsePart(part);
@@ -144,7 +162,7 @@ class FormSubject implements Subject {
     const members: Group[] = [];
     for (let m = 0; m < LAYOUT_COUNT[spec.layout]; m++) {
       const member = new Group();
-      const pieces = entry.form({ state: 'whole', seed: (seed + m * 7919) >>> 0 });
+      const pieces = build((seed + m * 7919) >>> 0);
       pieces.forEach((piece, index) => {
         const material = look.createMaterial({ doubleSided: piece.doubleSided });
         // A prop lying flat on the table (the butter's paper) sits right on the floor's plane, and
@@ -165,7 +183,7 @@ class FormSubject implements Subject {
         }
         // A part can borrow another family (watermelon rind@green); the rest use the ingredient's own.
         const family = partFamilies.get(piece.role);
-        const palette = family ? FAMILIES[family].colours : this.palette;
+        const palette = (form === 'procedural-apple' ? applePart(piece.role) : undefined) ?? (family ? FAMILIES[family].colours : this.palette);
         // One main highlight per object (board 02): small parts keep theirs close to their own colour.
         // A form with two bodies (the watermelon's pair of wedges) repeats the hero's role: each
         // body gets the hero's highlight and skin.

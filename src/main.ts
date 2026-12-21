@@ -15,6 +15,8 @@ import { FAMILIES } from './ingredients/families';
 import { CARD_FRAMING } from './scene/framing';
 import { REGISTRY, ShuffleDeck, findIngredient, type IngredientEntry } from './ingredients/registry';
 import { createSubject, type Subject } from './ingredients/subject';
+import { onRawReady, parseRawWhenIdle, prefetchRawAssets, rawReady } from './ingredients/rawAssets';
+import { setFoodAssets } from './dishes/assets/foodAssets';
 import { PROPS } from './ingredients/forms/kit/checks';
 import { Painter, type PaintFrame } from './painting/painter';
 import { REVEAL_STARTS, ShuffleTransition, TRANSITION_SECONDS } from './painting/transition';
@@ -35,6 +37,10 @@ import { paintLike } from './randomize';
  */
 
 const settings = defaultSettings();
+
+/** The Blender ingredients (on by default; ?assets=0 shows the coded ones), as in the kitchen. */
+const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.search.slice(1) : location.hash.replace(/^#\??/, ''));
+if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1');
 
 const card = document.getElementById('card') as HTMLElement;
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
@@ -254,6 +260,8 @@ interface Prepared {
   built: Subject;
   /** True once the rehearsal has run (everything first-time is done). */
   ready: boolean;
+  /** Built from its Blender form. */
+  raw: boolean;
 }
 let prepared: Prepared | null = null;
 let preparing = false;
@@ -272,18 +280,22 @@ function whenIdle(job: () => void, timeout = 1500): void {
  * 1. pick and build it, 2. compile its materials (without blocking the screen, where
  * the graphics driver allows), 3. the invisible rehearsal.
  */
-function prepareNext(delay = 1000): void {
-  if (preparing || prepared) return;
+function prepareNext(delay = 1000, again?: IngredientEntry): void {
+  if (preparing || (prepared && !again)) return;
   preparing = true;
   window.setTimeout(() => {
     whenIdle(() => {
       if (transitioning) return void (preparing = false);
+      // (Being made again, but a Shuffle took it meanwhile.)
+      if (again && prepared?.next !== again) return void (preparing = false);
       let t = performance.now();
-      const next = pickNext();
+      const next = again ?? pickNext();
+      const raw = rawReady(next.spec.id);
       const built = createSubject(next, look);
       built.update(settings, true);
       prepTimes.build = performance.now() - t;
-      const job: Prepared = { next, built, ready: false };
+      const job: Prepared = { next, built, ready: false, raw };
+      prepared?.built.dispose();
       prepared = job;
       t = performance.now();
       stage.renderer
@@ -298,11 +310,21 @@ function prepareNext(delay = 1000): void {
             rehearse(built);
             prepTimes.rehearse = performance.now() - t;
             job.ready = true;
+            refreshPrepared();
           });
         });
     });
   }, delay);
 }
+
+/**
+ * The prepared ingredient was built before its Blender form was read: make it again, off screen.
+ * Never the one on stage: it stays as it is until the next Shuffle.
+ */
+function refreshPrepared(): void {
+  if (prepared && !transitioning && prepared.raw !== rawReady(prepared.next.spec.id)) prepareNext(0, prepared.next);
+}
+onRawReady(refreshPrepared);
 
 /** Take the prepared ingredient if it is still a valid pick, otherwise build one now. */
 function takePrepared(): { next: IngredientEntry; built: Subject; ready: boolean } {
@@ -622,6 +644,11 @@ function update(): void {
 reducedMotion.addEventListener('change', () => stage.invalidate());
 
 stage.start(update, () => painter.render(stage.renderer, stage.scene, stage.camera, settings, paintFrame));
+// The Blender ingredients: their bytes now, each read in an idle moment of its own, never mid-Shuffle.
+if (!DISH_REVIEW) {
+  prefetchRawAssets();
+  parseRawWhenIdle(whenIdle, () => transitioning || swapping);
+}
 // Once the first frames are up, compile the Shuffle transition's shaders in the background.
 window.setTimeout(() => {
   if (transitioning) return;
@@ -649,6 +676,8 @@ if (import.meta.env.DEV) {
         settings,
         stage,
         redraw: () => onSettingsChanged(),
+        /** True when an ingredient's Blender form is read (it shows from the next time it is built). */
+        rawReady,
         /** Paint one frame right now and return it as an image URL (for comparing looks). */
         snapshot,
         /** The ingredient on stage now. */

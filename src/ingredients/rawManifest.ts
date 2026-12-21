@@ -1,0 +1,72 @@
+/**
+ * The raw ingredients modelled in Blender (assets-src/raw_<id>.py, exported to
+ * `public/assets/food/raw-<id>.glb`), read by rawAssets.ts. One file each; a file holds ONE member of
+ * the ingredient (one strawberry, one peach) in one variant per member, so the three berries differ.
+ * An ingredient with one member has one variant: its seed never changes.
+ */
+
+/** One role of the coded form: which maps its skin reads, and how its pieces are drawn. */
+export interface RawRole {
+  role: string;
+  /** The piece has a map (uv), its own frame (`ownPos`), a leaf map: only what the coded piece has. */
+  uv?: boolean;
+  own?: boolean;
+  leafMap?: boolean;
+  /** Thin and open (a leaf): painted on both sides. */
+  doubleSided?: boolean;
+  /** A skin lying on another piece, always drawn in front of it (a cheese's rind). */
+  decal?: boolean;
+  seeThrough?: number;
+  noShadow?: boolean;
+}
+
+export interface RawAsset {
+  id: string;
+  /** Under `assets/food/`. */
+  file: string;
+  /** 'off': not modelled yet, or not good enough: the coded form is used. */
+  status: 'off' | 'ready';
+  /** In the coded form's order: the first is the hero. */
+  roles: RawRole[];
+  variants: number;
+}
+
+const leaf: RawRole = { role: 'leaf', uv: true, doubleSided: true };
+const stem: RawRole = { role: 'stem' };
+
+const raw = (id: string, roles: RawRole[], status: RawAsset['status'] = 'off', variants = 1): RawAsset => ({ id, file: `raw-${id}.glb`, status, roles, variants });
+
+export const RAW_ASSETS: RawAsset[] = [
+  // (The coded apple's leaf has no map; this one has, for the leaf skin every other leaf wears.)
+  raw('apple', [{ role: 'skin' }, stem, leaf]),
+  raw('lemon', [{ role: 'peel' }]),
+  raw('orange', [{ role: 'peel' }, { role: 'calyx' }, stem, leaf]),
+  raw('lime', [{ role: 'peel_glow', uv: true, own: true }, stem, leaf]),
+  raw('pear', [{ role: 'skin_glow', uv: true, own: true }, stem, leaf]),
+  raw('peach', [{ role: 'skin_glow', uv: true, own: true }, stem, leaf], 'off', 2),
+  raw('strawberry', [{ role: 'berry_glow' }, { role: 'calyx', uv: true, doubleSided: true }, stem], 'off', 3),
+  raw('grapes', [{ role: 'berry_glow', uv: true }, stem]),
+  raw('blueberries', [{ role: 'berry', uv: true }]),
+  raw('watermelon', [{ role: 'flesh_glow', uv: true }, { role: 'seeds' }]),
+  raw('tomato', [{ role: 'skin_glow', uv: true, own: true }, { role: 'calyx', uv: true, doubleSided: true }, { role: 'star' }, stem]),
+  raw('broccoli', [{ role: 'florets' }, { role: 'stalk' }, leaf]),
+  raw('spinach', [{ role: 'blade', uv: true, own: true }]),
+  raw('romaine', [{ role: 'head', uv: true, own: true, leafMap: true }]),
+  raw('cabbage', [{ role: 'head', uv: true, own: true, leafMap: true }]),
+  raw('avocado', [{ role: 'skin_glow', uv: true, own: true }, stem, { role: 'pit' }]),
+  raw('onion', [{ role: 'bulb_glow', uv: true, own: true }, { role: 'tip' }, { role: 'roots' }]),
+  raw('garlic', [{ role: 'bulb', uv: true, own: true }]),
+  raw('potato', [{ role: 'skin', uv: true, own: true }], 'off', 2),
+  raw('mushroom', [{ role: 'cap', uv: true, own: true }]),
+  raw('pepper', [{ role: 'body_glow', uv: true }, { role: 'calyx' }, stem]),
+  raw('baguette', [{ role: 'crust' }, { role: 'crumb' }]),
+  raw('cheese', [{ role: 'cheese' }, { role: 'rind', doubleSided: true, decal: true }]),
+  raw('butter', [{ role: 'butter' }, { role: 'curl' }, { role: 'paper', doubleSided: true }]),
+  raw('rice', [{ role: 'rice', uv: true }, { role: 'bowl', uv: true }]),
+  raw('milk', [{ role: 'carton', uv: true }, { role: 'cap' }]),
+  raw('sauce', [{ role: 'sauce_glow' }, { role: 'glass' }, { role: 'collar' }, { role: 'cap' }, { role: 'label', uv: true, doubleSided: true }]),
+  raw('steak', [{ role: 'meat', uv: true }, { role: 'bone' }]),
+  raw('chicken', [{ role: 'meat_glow', uv: true }, { role: 'knuckle', uv: true }]),
+  raw('salmon', [{ role: 'flesh_glow', uv: true, own: true }]),
+  raw('eggs', [{ role: 'egg', uv: true, own: true }, { role: 'tray', uv: true }]),
+];

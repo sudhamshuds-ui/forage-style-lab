@@ -20,6 +20,7 @@ import { foodAssetsOn, loadHero, prefetchFoodAssets, preloadFoodAssets, setFoodA
 import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
+import { onRawReady, parseRawWhenIdle, prefetchRawAssets, rawPending, rawReady } from '../ingredients/rawAssets';
 import { PROPS } from '../ingredients/forms/kit/checks';
 import { cmToUnits } from '../ingredients/scale';
 import { Painter, type PaintFrame } from '../painting/painter';
@@ -81,6 +82,8 @@ stage.onResize = (width, height) => {
 interface Item {
   id: string;
   subject: Subject;
+  /** Built from its Blender form (else its coded one, because the asset was not read yet, or is off). */
+  raw: boolean;
   /** Half its width and depth on the table once turned to face the camera (scene units). */
   half: { x: number; z: number };
   /** Its footprint on the table: outline points (x, z) around its own centre, scene units. */
@@ -145,6 +148,7 @@ function makeItem(id: string): Item | null {
 /** Build anything described by an entry: a pantry ingredient, or a finished dish. */
 function makeItemFrom(entry: IngredientEntry): Item {
   const id = entry.spec.id;
+  const raw = rawReady(id);
   const subject = createSubject(entry, look);
   subject.update(settings, true);
   // Each ingredient gets its own highlight spot and shadow settings (the shader shares one set
@@ -182,6 +186,7 @@ function makeItemFrom(entry: IngredientEntry): Item {
   return {
     id,
     subject,
+    raw,
     half: { x: hx, z: hz },
     foot: points.filter((_, i) => i % 3 === 0).map((p) => [p.x, p.z] as [number, number]),
     height,
@@ -205,6 +210,19 @@ function makeItemFrom(entry: IngredientEntry): Item {
 const ready = new Map<string, Item>();
 const queue: string[] = [];
 let preparing = false;
+/** How long the ready-made ingredients wait for their Blender forms to arrive (ms from the page's start). */
+const RAW_WAIT_MS = 2000;
+let waiting = false;
+/** Ready-made, and from its Blender form if that has been read since. */
+const upToDate = (id: string) => ready.has(id) && ready.get(id)!.raw === rawReady(id);
+
+/** A ready-made ingredient (never one on the table) is made again when its Blender form arrives. */
+function refresh(id: string): void {
+  if (!wanted.has(id) || !ready.has(id) || upToDate(id) || queue.includes(id)) return;
+  queue.push(id);
+  prepareNext();
+}
+onRawReady(refresh);
 
 function whenIdle(job: () => void): void {
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(job, { timeout: 1200 });
@@ -213,9 +231,20 @@ function whenIdle(job: () => void): void {
 
 function prepareNext(): void {
   if (preparing) return;
-  const id = queue.shift();
+  // (Those whose Blender form is read go first, and the rest wait for theirs a moment: made twice
+  // they would hold the page twice.)
+  let at = queue.findIndex((id) => !rawPending(id));
+  if (at < 0 && queue.length) {
+    if (performance.now() < RAW_WAIT_MS) {
+      if (!waiting) window.setTimeout(() => ((waiting = false), prepareNext()), 150);
+      waiting = true;
+      return;
+    }
+    at = 0;
+  }
+  const id = queue.splice(at, 1)[0];
   if (id === undefined) return;
-  if (ready.has(id) || items.some((item) => item.id === id)) return prepareNext();
+  if (upToDate(id) || items.some((item) => item.id === id)) return prepareNext();
   preparing = true;
   whenIdle(() => {
     // (R10: not while a dish is cooking or the table is coming back: an ingredient built in one go
@@ -242,8 +271,10 @@ function prepareNext(): void {
       .catch(() => undefined)
       .then(() => {
         // Still wanted? (The tray may have been shuffled meanwhile.)
-        if (wanted.has(id) && !ready.has(id) && !items.some((entry) => entry.id === id)) ready.set(id, item);
-        else item.subject.dispose();
+        if (wanted.has(id) && !upToDate(id) && !items.some((entry) => entry.id === id)) {
+          ready.get(id)?.subject.dispose();
+          ready.set(id, item);
+        } else item.subject.dispose();
         done();
       });
   });
@@ -463,8 +494,10 @@ function addIngredient(id: string, animate = true): boolean {
 function detach(item: Item): void {
   framed.remove(item.subject.group);
   items.splice(items.indexOf(item), 1);
-  if (wanted.has(item.id)) ready.set(item.id, item);
-  else item.subject.dispose();
+  if (wanted.has(item.id)) {
+    ready.set(item.id, item);
+    refresh(item.id);
+  } else item.subject.dispose();
 }
 
 function removeIngredient(id: string): void {
@@ -625,7 +658,12 @@ const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.sea
 if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Number(ASSET_LINK.get('variant')) || undefined);
 // (hero=<id> cooks that hero whenever the table can be one, for the render checks.)
 if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
-if (foodAssetsOn()) void prefetchFoodAssets();
+if (foodAssetsOn()) {
+  // The raw ingredients' bytes too; each is read in an idle moment of its own, the tray's first.
+  prefetchRawAssets();
+  parseRawWhenIdle(whenIdle, () => mode !== 'table' || cooking || trayDragging, () => wanted);
+  void prefetchFoodAssets();
+}
 
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   testTools: TEST_TOOLS,
@@ -1450,6 +1488,11 @@ Object.assign(window, {
     settled: () => mode === 'dish' && !moving() && !painter.roughLast,
     /** How many ready-made ingredients are waiting, and how many paint programs exist (for checks). */
     ready: () => [...ready.keys()],
+    /** Ingredients on the table or ready-made that are built from their Blender form (for checks). */
+    raw: () => [...items, ...ready.values()].filter((item) => item.raw).map((item) => item.id),
+    rawReady,
+    /** The table is still: nothing moves and its last frame was painted in full (for render checks). */
+    still: () => mode === 'table' && !moving() && !painter.roughLast,
     programs: () => stage.renderer.info.programs?.length ?? 0,
     /** Paint like a painter, the brush on (as the brush's menu does), or the brush off with null (for render checks). */
     paintLike: (id: string | null) => {

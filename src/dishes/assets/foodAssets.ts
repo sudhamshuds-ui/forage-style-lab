@@ -43,7 +43,7 @@ export function assetVariants(family: string): ReadonlyMap<string, Variant> | un
 }
 
 /** A mesh's own name: Blender's `.001` and our `__2` (a second mesh of one role) taken off. */
-function meshName(object: Object3D): string {
+export function meshName(object: Object3D): string {
   return String(object.userData.name ?? object.name).replace(/\.\d+$/, '').replace(/__\d+$/, '');
 }
 
