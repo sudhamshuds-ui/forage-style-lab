@@ -38,7 +38,7 @@ const raw = (id: string, roles: RawRole[], status: RawAsset['status'] = 'off', v
 
 export const RAW_ASSETS: RawAsset[] = [
   // (The coded apple's leaf has no map; this one has, for the leaf skin every other leaf wears.)
-  raw('apple', [{ role: 'skin' }, stem, leaf], 'ready'),
+  raw('apple', [{ role: 'skin' }, stem, leaf], 'off'),
   raw('lemon', [{ role: 'peel' }], 'ready'),
   raw('orange', [{ role: 'peel' }, { role: 'calyx' }, stem, leaf], 'ready'),
   raw('lime', [{ role: 'peel_glow', uv: true, own: true }, stem, leaf], 'ready'),
@@ -48,7 +48,7 @@ export const RAW_ASSETS: RawAsset[] = [
   raw('grapes', [{ role: 'berry_glow', uv: true }, stem], 'ready'),
   raw('blueberries', [{ role: 'berry', uv: true }], 'ready'),
   raw('watermelon', [{ role: 'flesh_glow', uv: true }, { role: 'seeds' }], 'ready'),
-  raw('tomato', [{ role: 'skin_glow', uv: true, own: true }, { role: 'calyx', uv: true, doubleSided: true }, { role: 'star' }, stem], 'ready'),
+  raw('tomato', [{ role: 'skin_glow', uv: true, own: true }, { role: 'calyx', uv: true, doubleSided: true }, { role: 'star' }, stem], 'off'),
   raw('broccoli', [{ role: 'florets' }, { role: 'stalk' }, leaf]),
   raw('spinach', [{ role: 'blade', uv: true, own: true }]),
   raw('romaine', [{ role: 'head', uv: true, own: true, leafMap: true }]),

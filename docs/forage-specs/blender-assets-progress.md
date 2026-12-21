@@ -401,4 +401,5 @@ The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and th
 | 1 apple, lemon, orange, lime, pear, peach | done. The pear keeps its locked outline and small waist bulge. The apple has the leaf its spec names (the coded one hides it) |
 | 2 strawberry, grapes, blueberries, watermelon, tomato | done. Berries keep the approved layout; each now has its own calyx, crown or stalk |
 
-Skipped: nothing yet.
+Skipped:
+- apple, tomato: the user prefers the originals ("i like the apple and tomato that were in version 1", 22 Dec). Read as the coded forms from before this pass, so both are `'off'` in `rawManifest.ts`. Their Blender models are kept; `'ready'` turns them back on.
