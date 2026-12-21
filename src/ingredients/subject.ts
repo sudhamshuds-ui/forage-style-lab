@@ -184,20 +184,24 @@ class FormSubject implements Subject {
         }
         // A part can borrow another family (watermelon rind@green); the rest use the ingredient's own.
         const family = partFamilies.get(piece.role);
-        const palette = (form === 'procedural-apple' ? applePart(piece.role) : undefined) ?? (family ? FAMILIES[family].colours : this.palette);
+        const palette = (piece.paint ? FAMILIES[piece.paint.family].colours : undefined) ?? (form === 'procedural-apple' ? applePart(piece.role) : undefined) ?? (family ? FAMILIES[family].colours : this.palette);
         // One main highlight per object (board 02): small parts keep theirs close to their own colour.
         // A form with two bodies (the watermelon's pair of wedges) repeats the hero's role: each
         // body gets the hero's highlight and skin.
         const hero = index === 0 || piece.role === pieces[0].role;
         const loud = (hero && !entry.matte) || !!entry.glossy?.includes(piece.role);
         const quiet = loud ? palette : { ...palette, highlight: mixHex(palette.highlight, palette.base, 0.65) };
-        if (entry.noShine) material.uniforms.uNoShine.value = 1;
+        if (entry.noShine || piece.matte) material.uniforms.uNoShine.value = 1;
         this.painted.push({ material, palette: quiet });
         const ownSkin = entry.partSkins?.[piece.role];
         if (hero) {
           dressSkin(material, entry.skin);
           if (entry.skin.pale) (material.uniforms.uMelonPale.value as Color).set(entry.skin.pale);
           if (entry.skin.green) (material.uniforms.uMelonGreen.value as Color).set(entry.skin.green);
+        }
+        // A Blender form's crystal glass: its own look (rawAssets.ts).
+        else if (piece.paint) {
+          if (piece.paint.skin) dressSkin(material, piece.paint.skin);
         }
         // A dish: each part painted by its own ingredient's skin.
         else if (ownSkin) {

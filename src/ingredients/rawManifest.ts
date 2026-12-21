@@ -18,6 +18,8 @@ export interface RawRole {
   decal?: boolean;
   seeThrough?: number;
   noShadow?: boolean;
+  /** Painted as crystal-white glass (src/dishes/kit/crystal.ts), a solid block of it: its clear white, and a soft silver line where it turns away. */
+  crystal?: boolean;
 }
 
 export interface RawAsset {
@@ -59,12 +61,12 @@ export const RAW_ASSETS: RawAsset[] = [
   raw('potato', [{ role: 'skin', uv: true, own: true }], 'ready', 2),
   raw('mushroom', [{ role: 'cap', uv: true, own: true }], 'ready'),
   raw('pepper', [{ role: 'body_glow', uv: true }, { role: 'calyx' }, stem], 'ready'),
-  raw('baguette', [{ role: 'crust' }, { role: 'crumb' }]),
-  raw('cheese', [{ role: 'cheese' }, { role: 'rind', doubleSided: true, decal: true }]),
-  raw('butter', [{ role: 'butter' }, { role: 'curl' }, { role: 'paper', doubleSided: true }]),
-  raw('rice', [{ role: 'rice', uv: true }, { role: 'bowl', uv: true }]),
-  raw('milk', [{ role: 'carton', uv: true }, { role: 'cap' }]),
-  raw('sauce', [{ role: 'sauce_glow' }, { role: 'glass' }, { role: 'collar' }, { role: 'cap' }, { role: 'label', uv: true, doubleSided: true }]),
+  raw('baguette', [{ role: 'crust' }, { role: 'crumb' }], 'ready'),
+  raw('cheese', [{ role: 'cheese' }, { role: 'rind', doubleSided: true, decal: true }], 'ready'),
+  raw('butter', [{ role: 'butter' }, { role: 'curl' }, { role: 'paper', doubleSided: true }], 'ready'),
+  raw('rice', [{ role: 'rice', uv: true }, { role: 'bowl', uv: true }], 'ready'),
+  raw('milk', [{ role: 'carton', uv: true }, { role: 'cap' }], 'ready'),
+  raw('sauce', [{ role: 'sauce_glow' }, { role: 'glass', crystal: true }, { role: 'collar' }, { role: 'cap' }, { role: 'label', uv: true, doubleSided: true }], 'ready'),
   raw('steak', [{ role: 'meat', uv: true }, { role: 'bone' }]),
   raw('chicken', [{ role: 'meat_glow', uv: true }, { role: 'knuckle', uv: true }]),
   raw('salmon', [{ role: 'flesh_glow', uv: true, own: true }]),

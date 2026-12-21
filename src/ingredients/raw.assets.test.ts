@@ -110,7 +110,8 @@ describe.each(ready.length ? ready : [undefined])('$id from Blender', (asset) =>
   it('is a small file with a variant for each member, and the coded roles', () => {
     expect(kilobytes).toBeLessThanOrEqual(900);
     expect(variants).toBe(LAYOUT_COUNT[spec.layout]);
-    for (const pieces of members) expect([...new Set(pieces.map((piece) => piece.role))]).toEqual(roles.map(({ role }) => role));
+    // (Crystal glass is drawn with its painted line laid over it: `glassEdge...`, copies of the piece itself.)
+    for (const pieces of members) expect([...new Set(pieces.map((piece) => piece.role).filter((role) => !role.startsWith('glassEdge')))]).toEqual(roles.map(({ role }) => role));
     const first = members.map((pieces) => Array.from(pieces[0].geometry.getAttribute('position').array.slice(0, 30)).join());
     expect(new Set(first).size).toBe(members.length);
   });

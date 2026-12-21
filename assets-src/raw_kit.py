@@ -524,6 +524,39 @@ def body(role, outline, rows, seg, shape=None):
     return spun(role, rows, seg, place, 0.35)
 
 
+def turned(role, path, angles, section=None, uv=None):
+    """
+    Turned on a wheel: a path of (radius, height) from axis to axis, set round the upright axis at
+    `angles`. `section(a, y)` scales it (a soft square, ribs). `uv(i)` gives each path point's map.
+    """
+    path = [A(*p) for p in path]
+    a = np.asarray(angles, dtype=float)
+    rings = []
+    for r, y in path[1:-1]:
+        k = r * (section(a, y) if section else np.ones(len(a)))
+        rings.append(np.stack([k * np.cos(a), np.full(len(a), y), k * np.sin(a)], axis=1))
+    P, F = loft(rings, A(0, path[0][1], 0), A(0, path[-1][1], 0))
+    maps = None
+    if uv:
+        m = [uv(i) for i in range(len(path))]
+        maps = np.concatenate([np.repeat([q], len(a), axis=0) for q in m[1:-1]] + [[m[0]], [m[-1]]])
+    return Part(role, P, F, maps)
+
+
+def edged(corners, bevel, n=3):
+    """A path through corners, each cut off with a small round bevel (`bevel`, or one per corner)."""
+    c = [A(*p) for p in corners]
+    out = [c[0]]
+    for i in range(1, len(c) - 1):
+        b = bevel[i - 1] if hasattr(bevel, '__len__') else bevel
+        if not b:
+            out.append(c[i])
+            continue
+        p, q = c[i] + unit(c[i - 1] - c[i]) * b, c[i] + unit(c[i + 1] - c[i]) * b
+        out += [(1 - t) ** 2 * p + 2 * t * (1 - t) * c[i] + t * t * q for t in np.linspace(0, 1, n + 1)]
+    return out + [c[-1]]
+
+
 def height_map(part, flag=None):
     """uv: x the height as a share of the body, y the angle round it (or `flag`); own: its own frame, middle at 0."""
     y = part.P[:, 1]

@@ -1,4 +1,6 @@
 import { Box3, type BufferGeometry } from 'three';
+import type { Skin } from '../../../shading/effects/skinTexture';
+import type { FamilyId } from '../../families';
 import { UNITS_PER_CM } from '../../scale';
 
 /**
@@ -32,6 +34,10 @@ export interface FormPiece {
   /** Only its lowest share (0 to 1 of its own height) casts a shadow: a plate or bowl's foot, so
    * its shadow is a soft contact tight under it, never an offset disc (R7). */
   shadowBelow?: number;
+  /** Painted with this look instead of the registry's (a Blender form's crystal glass). */
+  paint?: { family: FamilyId; skin?: Skin };
+  /** No gloss at all on it (every raw Blender form: the matte painted look). */
+  matte?: boolean;
   /** The Blender asset it came from (`family/variant`), for the checks. */
   asset?: string;
   /** One small piece of a mixed filling: a cut through the dish leaves it whole, on its own side. */

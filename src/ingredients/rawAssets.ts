@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Vector3, type Matrix4, type Mesh } from 'three';
 import { foodAssetsOn, meshName } from '../dishes/assets/foodAssets';
 import { finishPieces, type FormPiece } from './forms/kit/piece';
+import { CRYSTAL, CRYSTAL_LOOKS } from '../dishes/kit/crystal';
 import { RAW_ASSETS, type RawAsset, type RawRole } from './rawManifest';
 
 /**
@@ -127,6 +128,18 @@ export function rawVariants(id: string): readonly (readonly { role: string; geom
 }
 
 /**
+ * A thick block of glass as the approved crystal glass is painted: a clear white body, its soft silver line laid
+ * on it. (The body is solid: see-through, the bottle's own shadow under it read as a gap, and the bottle floated.)
+ */
+function crystalPiece(piece: FormPiece): FormPiece[] {
+  const layer = (as: string, role: string): FormPiece => {
+    const { family, skin } = CRYSTAL_LOOKS.find((look) => look.role === as)!;
+    return { ...piece, role, geometry: role === piece.role ? piece.geometry : piece.geometry.clone(), ...(role === piece.role ? {} : { seeThrough: CRYSTAL[as], noShadow: true }), paint: { family, skin } };
+  };
+  return [layer('glassBase', piece.role), layer('glassEdgeWide', 'glassEdgeWide'), layer('glassEdge', 'glassEdge')];
+}
+
+/**
  * One member's pieces, placed as the coded form's are (lowest point at y = 0, footprint centred),
  * or undefined: build the coded form. Members of a cluster have seeds of their own, so each takes
  * the next variant.
@@ -135,11 +148,11 @@ export function rawPieces(id: string, seed: number): FormPiece[] | undefined {
   const variants = rawReady(id) ? parsed.get(id) : undefined;
   if (!variants) return undefined;
   const meshes = variants[seed % variants.length];
-  const pieces: FormPiece[] = meshes.map(({ look: { role, doubleSided, seeThrough, noShadow }, geometry }) => ({ role, doubleSided, seeThrough, noShadow, keepNormals: true, geometry: geometry.clone() }));
+  const pieces: FormPiece[] = meshes.map(({ look: { role, doubleSided, seeThrough, noShadow }, geometry }) => ({ role, doubleSided, seeThrough, noShadow, keepNormals: true, matte: true, geometry: geometry.clone() }));
   finishPieces(pieces);
   // (From here on keepNormals means a skin lying on another piece, drawn in front of it.)
   pieces.forEach((piece, i) => (piece.keepNormals = meshes[i].look.decal));
-  return pieces;
+  return pieces.flatMap((piece, i) => (meshes[i].look.crystal ? crystalPiece(piece) : [piece]));
 }
 
 /** True when this ingredient can be built from its asset right now. */

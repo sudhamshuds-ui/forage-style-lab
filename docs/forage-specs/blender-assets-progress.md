@@ -402,6 +402,7 @@ The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and th
 | 2 strawberry, grapes, blueberries, watermelon, tomato | done. Berries keep the approved layout; each now has its own calyx, crown or stalk |
 | 3 broccoli, spinach, romaine, cabbage, avocado | done. Every leaf is its own closed skin. The spinach keeps the approved pile; the avocado keeps its rounder top |
 | 4 onion, garlic, potato, mushroom, pepper | done. Mushrooms keep the approved heap, each tilt solved so rim and foot both rest. The kit now turns every body the right way out (also corrected the romaine) |
+| 5 baguette, cheese, butter, rice, milk, sauce | done. Cheese is a firm aged wedge with a rind and small slits, no round holes. The sauce's base is a solid crystal-white block (see-through, its own shadow read as a gap). From here on every raw Blender form is matte: no gloss at all |
 
 Skipped:
 - apple, tomato: the user prefers the originals ("i like the apple and tomato that were in version 1", 22 Dec). Read as the coded forms from before this pass, so both are `'off'` in `rawManifest.ts`. Their Blender models are kept; `'ready'` turns them back on.
