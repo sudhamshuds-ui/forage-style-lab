@@ -411,6 +411,27 @@ def segment(P, a, b):
 
 # ---------- out ----------
 
+def outward(part, at):
+    """Turn every body in the part the right way out, each on its own."""
+    top = list(range(max(at) + 1))
+
+    def find(i):
+        while top[i] != i:
+            top[i] = top[top[i]]
+            i = top[i]
+        return i
+
+    for f in part.F:
+        for i in f[1:]:
+            top[find(at[i])] = find(at[f[0]])
+    volume = {}
+    for f in part.F:
+        body_ = find(at[f[0]])
+        a = part.P[f[0]]
+        volume[body_] = volume.get(body_, 0) + sum(np.dot(a, np.cross(part.P[f[i]], part.P[f[i + 1]])) for i in range(1, len(f) - 1))
+    part.F = [f[::-1] if volume[find(at[f[0]])] < 0 else f for f in part.F]
+
+
 def checked(part):
     """The part turned the right way out; a closed one must be closed."""
     seen = {}
@@ -438,8 +459,7 @@ def checked(part):
             bad.append(f'{open_edges} open or crossed edges')
         if same:
             bad.append(f'{same} edges wound two ways')
-        if bm.calc_volume(signed=True) < 0:
-            part.F = [f[::-1] for f in part.F]
+        outward(part, at)
     bm.free()
     return bad
 
