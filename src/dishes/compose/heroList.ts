@@ -285,7 +285,7 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'kebab', group: 8, name: 'skewers', say: 'Charred on skewers under a spoon of sauce: {}.', courses: 'main snack starter', tables: 265, ware: 'plate', variants: 2, herbs: 11,
     slots: [
-      { name: 'chunk', from: 'steak chicken salmon pepper onion tomato mushroom broccoli potato apple peach watermelon cheese pear', need: true, max: 3, fill: 'tint', tint: 'skewered' },
+      { name: 'chunk', from: 'steak chicken salmon pepper onion tomato mushroom broccoli potato apple peach watermelon cheese pear', need: true, max: 3, fill: 'tint', tint: 'skewered', words: { steak: 'charred steak', chicken: 'golden chicken', salmon: 'seared salmon', pepper: 'sweet pepper', onion: 'soft onion', tomato: 'blistered tomato', mushroom: 'browned mushroom', broccoli: 'charred broccoli', potato: 'crisp potato', apple: 'grilled apple', peach: 'grilled peach', watermelon: 'grilled watermelon', cheese: 'grilled cheese', pear: 'grilled pear' } },
       { name: 'leaf', from: 'romaine spinach cabbage', cut: { romaine: 'salad', spinach: 'salad', cabbage: 'tuft' } },
       { name: 'rice', from: 'rice', fill: 'rice' },
     ],
@@ -294,7 +294,7 @@ export const HEROES: HeroSpec[] = [
   },
   // ---- H9 ----
   {
-    id: 'salad-bowl', group: 9, name: 'salad', say: 'A big tossed bowl of {}, bright with dressing.', courses: 'starter main', tables: 360, ware: 'own', variants: 3, min: 2, herbs: 4,
+    id: 'salad-bowl', group: 9, name: 'salad', say: 'A big tossed bowl of {}, bright with dressing.', into: 'the dressing', courses: 'starter main snack', tables: 360, ware: 'own', carrier: 'milk butter', variants: 3, herbs: 4,
     slots: [
       { name: 'leaf', from: 'romaine spinach cabbage', size: 17.5, sink: 0.9, tint: 'core', cut: { romaine: 'salad', spinach: 'salad', cabbage: 'salad' } },
       { name: 'protein', from: 'steak chicken salmon eggs', sink: 0.9, cut: { salmon: 'sashimi' }, size: 7 },
@@ -302,7 +302,7 @@ export const HEROES: HeroSpec[] = [
       { name: 'pieces', from: 'tomato avocado pepper onion mushroom broccoli potato fruit', max: 3, fill: 'heap', dense: 0.8, sink: 0.7, tint: 'core', cut: { tomato: 'wedge', avocado: 'slice', potato: 'wedge', watermelon: 'wedge' } },
       { name: 'sprinkle', from: 'cheese garlic', max: 2, strew: true, n: 16, scale: 1.2 },
     ],
-    also: (ids) => has(ids, 'romaine spinach cabbage') || has(ids, 'tomato avocado pepper onion mushroom broccoli apple pear peach orange grapes strawberry watermelon lemon lime blueberries', 3),
+    also: (ids) => has(ids, 'romaine spinach cabbage'),
     when: { core: '!leaf' },
   },
   {
@@ -1358,6 +1358,91 @@ export const HEROES: HeroSpec[] = [
       { name: 'rice', from: 'rice', need: true, fill: 'tint', words: { rice: 'creamy rice' } },
       { name: 'mix', from: 'pepper salmon mushroom spinach tomato broccoli onion chicken steak garlic cabbage potato avocado', need: true, max: 2, mass: 'bowl', body: 'risotto', scale: 1, dense: 0.5, cut: { pepper: 'dice', onion: 'dice' } },
       { name: 'over', from: 'cheese', need: true, strew: true, n: 12, words: { cheese: 'grated cheese' } },
+    ],
+  },
+  // ---- H45: dishes for tables that had none (Round 66) ----
+  {
+    id: 'chilled-soup', group: 45, name: 'chilled soup', say: 'Blended smooth and served ice cold: {}.', courses: 'starter main snack', tables: 220, ware: 'own', tall: true, carrier: 'baguette', variants: 3, herbs: 5, share: { starter: 0.75, main: 0.93 },
+    slots: [
+      { name: 'base', from: 'watermelon strawberry peach grapes orange pear apple blueberries lime lemon tomato pepper', need: true, max: 2, fill: 'tint', tint: 'broth', words: { watermelon: 'sweet watermelon', strawberry: 'ripe strawberry', peach: 'ripe peach', grapes: 'ripe grapes', orange: 'bright orange', pear: 'ripe pear', apple: 'crisp apple', blueberries: 'dark blueberries', lime: 'sharp lime', lemon: 'sharp lemon', tomato: 'ripe tomato', pepper: 'sweet pepper' } },
+      { name: 'float', from: 'watermelon strawberry peach grapes orange pear apple blueberries lime lemon tomato pepper', again: true, max: 2, fill: 'heap', n: 4, scale: 0.8, sink: 0.45, one: true, cut: { apple: 'slice', pear: 'slice', peach: 'slice', orange: 'wheel', lemon: 'wheel', lime: 'wheel' } },
+      { name: 'croutons', from: 'baguette', strew: true, n: 7, scale: 1.5, words: { baguette: 'golden bread croutons' } },
+      { name: 'garlic', from: 'garlic', fill: 'tint', words: { garlic: 'a little garlic' } },
+      { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'a swirl of milk' } },
+      { name: 'leaf', from: 'romaine spinach', cut: { romaine: 'tuft', spinach: 'tuft' }, sink: 0.4 },
+    ],
+    // (A soup of ripe fruit, sharpened by a citrus and never made of one alone; nothing stands beside it.)
+    also: (ids) => has(ids, 'watermelon strawberry peach grapes orange pear apple blueberries') && ids.every((id) => has([id], `${FRUITS} tomato pepper garlic milk butter baguette romaine spinach`)),
+    when: { cream: 'milk' },
+  },
+  {
+    id: 'summer-rolls', group: 45, name: 'summer rolls', say: 'Soft rice paper rolled tight and cut to show {}, with a dip.', into: 'the dip', courses: 'starter main snack', tables: 180, ware: 'plate', carrier: 'butter milk', variants: 2, herbs: 6,
+    slots: [
+      { name: 'rice', from: 'rice', need: true, fill: 'tint', words: { rice: 'rice noodles' } },
+      { name: 'filling', from: 'salmon chicken steak eggs avocado pepper mushroom romaine cabbage spinach tomato onion broccoli watermelon peach strawberry apple pear orange grapes lime lemon blueberries', need: true, max: 2, into: true, dense: 1.6, scale: 0.8 },
+      { name: 'garlic', from: 'garlic', fill: 'tint', words: { garlic: 'a garlic dip' } },
+      { name: 'tuft', from: 'romaine spinach cabbage', again: true, cut: { romaine: 'tuft', spinach: 'tuft', cabbage: 'tuft' } },
+    ],
+  },
+  {
+    id: 'congee', group: 45, name: 'congee', say: 'Simmered until it turns to silk: {}.', into: 'the rice', courses: 'starter main snack', tables: 170, ware: 'own', tall: true, carrier: 'butter milk', variants: 3, herbs: 7,
+    slots: [
+      { name: 'rice', from: 'rice', need: true, fill: 'tint', words: { rice: 'soft rice' } },
+      { name: 'egg', from: 'eggs', fill: 'tint', words: { eggs: 'a soft-boiled egg' } },
+      { name: 'over', from: 'chicken salmon steak mushroom spinach cabbage romaine onion pepper tomato broccoli potato avocado cheese', max: 2, fill: 'heap', n: 7, scale: 0.9, sink: 0.35 },
+      { name: 'stick', from: 'baguette', fill: 'tint', words: { baguette: 'crisp bread sticks' } },
+      { name: 'garlic', from: 'garlic', strew: true, n: 9, scale: 1.1, words: { garlic: 'crisp garlic' } },
+    ],
+    when: { stick: 'baguette', egg: 'eggs' },
+  },
+  {
+    id: 'dango', group: 45, name: 'dango', say: 'Chewy dumplings on bamboo sticks, glazed while warm: {}.', into: 'the dough', courses: 'dessert snack', tables: 60, sweet: true, ware: 'plate', variants: 2, min: 1,
+    holds: { spinach: true, broccoli: true, cabbage: true, romaine: true, avocado: true, potato: true, tomato: true, pepper: true, onion: 'a sweet onion glaze', garlic: 'a black garlic glaze', mushroom: 'a mushroom caramel glaze' }, holdsIn: 'mochi',
+    slots: [
+      { name: 'dough', from: 'rice', need: true, fill: 'tint', words: { rice: 'pounded sweet rice' } },
+      { name: 'glaze', from: 'strawberry blueberries peach grapes orange apple pear lemon lime watermelon', max: 2, fill: 'tint', tint: 'glaze', words: { strawberry: 'strawberry glaze', blueberries: 'blueberry glaze', peach: 'peach glaze', grapes: 'grape glaze', orange: 'orange glaze', apple: 'apple glaze', pear: 'pear glaze', lemon: 'lemon glaze', lime: 'lime glaze', watermelon: 'watermelon glaze' } },
+      { name: 'cheese', from: 'cheese', fill: 'tint', tint: 'glaze', words: { cheese: 'a sweet cheese glaze' } },
+    ],
+    // (No fruit: the amber sugar and soy glaze of mitarashi dango.)
+    looks: { glaze: { family: 'caramel' } },
+  },
+  {
+    id: 'brownie', group: 45, name: 'brownies', short: 'brownies', say: 'Fudgy inside under a crackled top, with {}.', into: 'the batter', courses: 'dessert snack', tables: 160, sweet: true, ware: 'plate', carrier: 'butter milk eggs', variants: 3, min: 1,
+    holds: { mushroom: true, spinach: true, broccoli: true, cabbage: true, romaine: true, avocado: true, potato: true, tomato: true, pepper: true, onion: 'a swirl of sweet onion jam', garlic: 'black garlic' },
+    slots: [
+      { name: 'cheese', from: 'cheese', fill: 'tint', words: { cheese: 'a sweet cheese swirl' } },
+      { name: 'fruit', from: 'strawberry blueberries orange peach pear grapes apple', max: 2, fill: 'heap', n: 3 },
+      { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'sweet milk ice cream' } },
+    ],
+    also: (ids) => ids.length === 1 ? ids[0] === 'cheese' || ids[0] === 'butter' : has(ids, 'butter eggs milk cheese'),
+    when: { swirlCheese: 'cheese', scoop: 'milk' },
+  },
+  {
+    id: 'bread-pudding', group: 45, name: 'bread pudding', say: 'Soaked in custard and baked until golden: {}.', into: 'the custard', courses: 'dessert snack', tables: 120, sweet: true, ware: 'plate', bare: ['v01', 'v03'], variants: 3, min: 1,
+    holds: { potato: true, spinach: true, avocado: true, onion: 'sweet onion jam', tomato: 'sweet tomato jam', pepper: 'sweet pepper jam', garlic: 'black garlic', mushroom: 'mushroom caramel' },
+    slots: [
+      { name: 'bread', from: 'baguette', need: true, fill: 'tint', words: { baguette: 'torn baguette' } },
+      { name: 'fruit', from: 'blueberries strawberry apple peach pear orange grapes lemon lime', max: 2, strew: true, n: 9, scale: 1.2 },
+      { name: 'cheese', from: 'cheese', fill: 'tint', words: { cheese: 'sweet cheese' } },
+    ],
+  },
+  {
+    // (Tavuk gogsu, the palace pudding of Istanbul: chicken breast beaten to threads in sweet milk and rice flour. Never a piece of chicken seen.)
+    id: 'chicken-pudding', group: 45, name: 'milk pudding', say: 'Tavuk gogsu, an old Istanbul sweet dusted with cinnamon: {}.', into: 'the pudding', courses: 'dessert', tables: 24, sweet: true, ware: 'plate', variants: 2, min: 1,
+    slots: [
+      { name: 'chicken', from: 'chicken', need: true, fill: 'tint', words: { chicken: 'fine threads of chicken breast' } },
+      { name: 'rice', from: 'rice', fill: 'tint', words: { rice: 'rice flour' } },
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', n: 4 },
+    ],
+  },
+  {
+    // (Mincemeat as it was first made: beef chopped fine with fruit, sugar and spice.)
+    id: 'mince-pie', group: 45, name: 'mince pies', say: 'Old-fashioned sweet mincemeat in crisp pastry, dusted with sugar: {}.', into: 'the pastry', courses: 'dessert', tables: 45, sweet: true, ware: 'plate', carrier: 'butter eggs milk baguette', variants: 2, min: 1,
+    holds: { tomato: 'green tomato mincemeat', potato: true, rice: true },
+    slots: [
+      { name: 'mince', from: 'steak', need: true, fill: 'tint', words: { steak: 'spiced beef mincemeat' } },
+      { name: 'cheese', from: 'cheese', fill: 'tint', words: { cheese: 'a sharp cheese crust' } },
+      { name: 'inside', from: 'apple orange pear lemon grapes peach strawberry blueberries lime', max: 2, fill: 'tint', words: { apple: 'chopped apple', orange: 'orange peel', pear: 'chopped pear', lemon: 'lemon peel', grapes: 'plump grapes', peach: 'chopped peach', strawberry: 'strawberry', blueberries: 'blueberries', lime: 'lime peel' } },
     ],
   },
 ];

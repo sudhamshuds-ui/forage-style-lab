@@ -216,7 +216,7 @@ const solid = (pieces: FormPiece[]): FormPiece[] => {
 };
 
 /** Shell parts that are the vessel, not the food: no garnish is let fall on them. */
-export const VESSEL = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'boxIn', 'paper', 'paperRed', 'foil', 'slateDish', 'coconut', 'glass', 'glassBase', 'glassRim', 'case', 'straw', 'stick']);
+export const VESSEL = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'clay', 'pot', 'wood', 'steel', 'boxOut', 'boxIn', 'paper', 'paperRed', 'foil', 'slateDish', 'coconut', 'glass', 'glassBase', 'glassRim', 'case', 'straw', 'stick']);
 const edible = (pieces: FormPiece[]): FormPiece[] => pieces.filter((p) => !VESSEL.has(p.role.replace(/\d+$/, '')));
 
 const lowered = (pieces: FormPiece[], by: number): FormPiece[] => {
@@ -302,7 +302,7 @@ const LAYERS: Record<string, { part?: string; n: number; len: number; thick: num
 const CLEARLY: Record<string, number> = { glass: 0.22, ice: 0.4, toffeeShine: 0.6, ...CRYSTAL };
 
 /** What a dish is served in, its own vessel: a box, a basket, a tray, a pan, a bowl, a glass, a board. */
-const CONTAINER = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'paperRed', 'slateDish', 'coconut', 'glass2', 'glass']);
+const CONTAINER = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'clay', 'pot', 'wood', 'steel', 'boxOut', 'paperRed', 'slateDish', 'coconut', 'glass2', 'glass']);
 /**
  * Whether a model is served in a vessel of its own, most of it inside: then it stands on the table, never on a plate as
  * well (the user, 18 Dec 2026: "never have 2 vessels in the same plating"). A dip's little cup beside it is no vessel.

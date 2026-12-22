@@ -206,10 +206,41 @@ Done:
   - Strawberry halves lie beside each other, never through one another, on tiramisu v02, panna cotta v02 and rice pudding v03 (`clear` on a slot: `letFall` turns down a place that sinks more than 0.1 cm into another piece). They sank up to 0.51 cm before, 0.10 cm at the most now. These three variants are laid afresh on finished tables too (`RELAID`, kept.ts); the locked variants beside them are as they were.
   - Stemmed drinks: the grey spot under the foot is gone. The floor drew a dark contact core there; a glass's foot now has one soft shade (`soft` on a contact spot).
   - Puree swirl (sauce-marks v07): a deeper furrow, in Blender. Ripple scoop (scoop-set v04): three deep grooves with the mesh run along them. Sizes, lowest points and budgets as before.
+- G2: the plated fallbacks. Why tables had no hero before (965 tables a column):
 
-Next: G2.
+  | | world dish, plated | no hero fits | one hero fits, Wild 100 wants another | served as a drink |
+  |---|---|---|---|---|
+  | Starter, Wild 0 | 59 | 124 | | |
+  | Starter, Wild 100 | 8 | 118 | 100 | 32 |
+  | Main, Wild 0 | 43 | 36 | | |
+  | Main, Wild 100 | 6 | 40 | 124 | |
+  | Dessert, Wild 0 | 19 | 250 | | |
+  | Dessert, Wild 100 | 4 | 251 | 75 | 54 |
+  | Snack, Wild 0 | 60 | 57 | | |
+  | Snack, Wild 100 | 8 | 53 | 76 | 73 |
+
+  Of the 250 desserts, 219 had meat or fish (the dessert side rule); the rest were rice, bread, garlic, cheese and mushroom tables. No hero file was missing, and the share caps left no table plated.
+
+  Eight new heroes (`assets-src/heroes_r66.py`, group 45): `chilled-soup`, `summer-rolls`, `congee`, `dango`, `brownie`, `bread-pudding`, `chicken-pudding` (tavuk gogsu, Istanbul's sweet of chicken breast beaten into milk) and `mince-pie` (mincemeat as it was first made, with beef). The last two are the only sweets with meat, and never show a piece of it.
+
+  Wider rules: salad is a snack too and may be a leaf by itself; a table with one hero serves it in another variant at Wild 100; three world dishes come in a hero's shell (watermelon gazpacho, peach Melba, Key lime pie).
+
+  | | hero share before | after | most one hero | titles | dishes in 4 presses | same again |
+  |---|---|---|---|---|---|---|
+  | Starter, Wild 0 | 81.0% | 92.4% | 12.1% | 881 to 898 | 3.64 to 3.92 | 5.5% to 1.1% |
+  | Starter, Wild 100 | 73.3% | 94.4% | 13.8% | 875 to 913 | 3.65 to 3.89 | 5.8% to 1.9% |
+  | Main, Wild 0 | 91.8% | 94.7% | 13.9% | 877 to 879 | 3.77 to 3.93 | 3.7% to 0.6% |
+  | Main, Wild 100 | 82.4% | 98.5% | 14.6% | 902 to 924 | 3.77 to 3.93 | 3.8% to 0.6% |
+  | Dessert, Wild 0 | 72.1% | 83.6% | 11.7% | 796 to 842 | 3.58 to 3.80 | 3.6% to 0.6% |
+  | Dessert, Wild 100 | 60.2% | 79.1% | 11.3% | 761 to 828 | 3.50 to 3.71 | 5.5% to 2.5% |
+  | Snack, Wild 0 | 87.9% | 93.2% | 13.8% | 873 to 878 | 3.80 to 3.96 | 3.7% to 0.5% |
+  | Snack, Wild 100 | 78.2% | 90.9% | 7.5% | 860 to 877 | 3.68 to 3.82 | 6.7% to 3.6% |
+
+Next: Finish.
 
 Skipped:
+- Dessert at Wild 0 stops at 83.6%, short of 85%. The 144 tables left all have salmon, or chicken or steak with a savoury vegetable or each other: no real dessert is made of them, so they stay plated.
+- Two world dishes stay plated: strawberry pancakes (two of them are locked) and ajoblanco (a white soup, and the chilled soup takes the grape's purple).
 - A third try at the puree swirl (a raised cone) read worse and was put back.
 
 ## Render links
@@ -340,6 +371,14 @@ For the local dev server. On the published preview the host drops everything aft
 - carbonara: `/kitchen.html?table=eggs,cheese,chicken&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=carbonara`
 - shakshuka-toast: `/kitchen.html?table=tomato,eggs,spinach&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=shakshuka-toast`
 - bibimbap: `/kitchen.html?table=rice,eggs,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bibimbap`
+- chilled-soup: `/kitchen.html?table=watermelon,strawberry,milk&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=chilled-soup`
+- summer-rolls: `/kitchen.html?table=rice,salmon,avocado&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=summer-rolls`
+- congee: `/kitchen.html?table=rice,eggs,baguette&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=congee`
+- dango: `/kitchen.html?table=rice,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=dango`
+- brownie: `/kitchen.html?table=mushroom,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=brownie`
+- bread-pudding: `/kitchen.html?table=baguette,eggs,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=bread-pudding`
+- chicken-pudding: `/kitchen.html?table=chicken,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=chicken-pudding`
+- mince-pie: `/kitchen.html?table=steak,apple&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=mince-pie`
 
 ## How it works
 

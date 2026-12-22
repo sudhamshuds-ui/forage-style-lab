@@ -251,6 +251,27 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   fleck: plain('chili-oil'),
   lollyBit: { family: 'berry-sauce', skin: { ...SAUCE_SKIN, amount: 0.3 } },
   zest: plain('lemon-flesh'),
+  // ---- Round 66 ----
+  // (Congee: rice cooked to silk, its swollen grains a shade whiter in it.)
+  congee: { family: 'cream', skin: { kind: 'rice', size_mm: 4.5, amount: 0.3 }, glossy: true },
+  congeeGrain: soft('rice', 0.1),
+  // (Rice paper: white and a little cool.)
+  ricePaper: { family: 'rice', skin: { ...FLESH_SKIN, pale: '#fffefa', green: '#f1ecdc', amount: 0.3 } },
+  noodleWhite: soft('rice', 0.12),
+  // (A brownie: a deep, warm chocolate inside, a paler sugar crust that cracks.)
+  brownieSide: { family: 'chocolate', skin: { ...FLESH_SKIN, pale: '#8a4a2a', green: '#5c2c18', amount: 0.5 } },
+  brownieTop: { family: 'chocolate', skin: { ...FLESH_SKIN, pale: '#c07c48', green: '#8a4c28', amount: 0.5 } },
+  fudge: { family: 'chocolate', skin: { ...FLESH_SKIN, pale: '#6a341c', green: '#54260f' }, glossy: true },
+  swirlCheese: soft('cream', 0.15),
+  // (Bread pudding: crusts toasted where they stand out, soft gold where the custard soaked in.)
+  puddingBread: { family: 'crumb', skin: { ...FLESH_SKIN, pale: '#fff0c4', green: roastHex(0.3), seared: 0.5 } },
+  puddingCut: { family: 'custard', skin: { ...FLESH_SKIN, pale: '#fff0bc', green: '#f8d886', amount: 0.5 } },
+  // (Kazandibi: milk pudding caught on the tray, gold to brown in patches.)
+  scorch: { family: 'brown-butter', skin: { ...FLESH_SKIN, pale: '#f8cf88', green: roastHex(0.7), amount: 0.7 } },
+  clay: plain('pit'),
+  mincemeat: { family: 'jus', skin: { ...FLESH_SKIN, pale: '#9a3f2c', green: '#6a261c', amount: 0.5 }, glossy: true },
+  pastryTop: baked('#ffe9b4', roastHex(0.34), 0.35),
+  pieCut: { family: 'crumb', skin: { ...FLESH_SKIN, pale: '#fff0c8', green: '#f3d39a' } },
 };
 
 /** What the knife shows where it goes through a shell part: bread's crumb, pastry's layers; else its own paint. */
