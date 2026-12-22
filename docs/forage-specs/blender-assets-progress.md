@@ -406,6 +406,8 @@ The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and th
 | 6 steak, chicken, salmon, eggs | done. The salmon's flakes are stepped along the very fat lines its skin paints; the steak now rests on the table (the coded meat sat 0.6 cm up) |
 | Finish | done. 28 of 31 are Blender on both pages, 3 originals kept. 1138 tests pass (raw parity, dish parity, golden, pattern, forms), type check and both builds clean, no limit moved. Contact check on every ingredient on the /kitchen table: nothing floats |
 
+Tray cards (22 Dec, the user: "Repaint them"): `src/kitchen/thumbs/raw/`, 29 pictures from the settled /kitchen table, cropped to each old card's own framing. The 28 Blender ingredients, plus the cheese for its background. `?assets=0` keeps the old cards in `src/kitchen/thumbs/`. Checked by `src/kitchen/thumbs.test.ts`. If an ingredient's model or room changes, its card needs repainting.
+
 Figma: page "Raw ingredients (Blender)", sections "Raw ingredients 1" to "Raw ingredients 6" (one per group, standard Forage above, /kitchen below) and "Raw ingredients: assets=0 strips".
 Preview: https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM (updated 22 Dec). The raw forms load from `assets/raw/`, only the ones that are `'ready'` are published.
 Next: the user reviews, and times it on their PC (first drop on /kitchen right after load, Shuffle on standard Forage, frame rate with several ingredients on the table).
