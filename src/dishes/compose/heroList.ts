@@ -540,7 +540,7 @@ export const HEROES: HeroSpec[] = [
     holds: { mushroom: 'mushroom cocoa', avocado: true, spinach: true, potato: true },
     slots: [
       { name: 'cream', from: 'cheese milk eggs', need: true, fill: 'tint', words: { cheese: 'whipped sweet cheese', milk: 'whipped milk cream', eggs: 'a rich egg custard' } },
-      { name: 'fruit', from: 'strawberry blueberries peach pear apple orange grapes lemon lime', max: 2, fill: 'heap', n: 3, now: { fill: undefined, strew: true, n: 7, scale: 1.35 } },
+      { name: 'fruit', from: 'strawberry blueberries peach pear apple orange grapes lemon lime', max: 2, fill: 'heap', n: 3, now: { fill: undefined, clear: ['v02'], strew: true, n: 7, scale: 1.35 } },
     ],
     also: (ids) => ids.includes('cheese') || (ids.includes('milk') && ids.includes('eggs')),
   },
@@ -1211,7 +1211,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'pudding', from: 'rice', need: true, fill: 'tint', words: { rice: 'soft rice' } },
       { name: 'milk', from: 'milk', need: true, fill: 'tint', words: { milk: 'sweet milk' } },
-      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', n: 4, tint: 'jam', sweet: { tomato: 'tomato jam', pepper: 'sweet pepper jam', onion: 'sweet onion jam' }, now: { fill: undefined, strew: true, n: 7, scale: 1.35 } },
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', n: 4, tint: 'jam', sweet: { tomato: 'tomato jam', pepper: 'sweet pepper jam', onion: 'sweet onion jam' }, now: { fill: undefined, clear: ['v03'], strew: true, n: 7, scale: 1.35 } },
       { name: 'beside', from: 'fruit', again: true, max: 2, fill: 'heap', now: { off: true } },
     ],
     when: { jam: 'fruit' },

@@ -50,6 +50,9 @@ export const KEPT_DISHES: ReadonlySet<string> = new Set([
 ]);
 
 export const isKeptTable = (hero: string, table: string[]): boolean => KEPT_DISHES.has(`${hero}: ${[...table].sort().join(' ')}`);
+/** A finished table made in a variant that was never locked: its fruit is set down beside each other, as on every other dish. */
+const RELAID: Record<string, string> = { tiramisu: 'v02', 'panna-cotta': 'v02', 'rice-pudding': 'v03' };
+export const isRelaid = (idea: DishIdea): boolean => !!idea.hero && RELAID[idea.hero.id] === idea.hero.variant;
 export const isKept = (idea: DishIdea): boolean => !!idea.hero && isKeptTable(idea.hero.id, idea.table ?? []);
 
 /**

@@ -198,7 +198,12 @@ void main() {
   for (int i = 0; i < ${MAX_CONTACTS}; i++) {
     if (i >= uContactCount) break;
     vec2 fromPiece = floorPos - uContacts[i].xy;
-    float d = length(fromPiece) / uContacts[i].z;
+    float d = length(fromPiece) / abs(uContacts[i].z);
+    // (Below zero: a soft one, under clear glass: a faint even shade that fades out past the foot.)
+    if (uContacts[i].z < 0.0) {
+      contact = max(contact, 0.42 * (1.0 - smoothstep(0.45, 1.2, d)));
+      continue;
+    }
     float awayFromLight = smoothstep(-0.2, 0.5, dot(fromPiece / max(length(fromPiece), 1e-4), -lightFlat));
     float contactReach = mix(0.25, 0.45, awayFromLight);
     contact = max(contact, 1.0 - smoothstep(contactReach - 0.08, contactReach, d));

@@ -68,6 +68,8 @@ export interface HeroSlot {
   in?: Record<string, Partial<Pick<HeroSlot, 'fill' | 'n' | 'size' | 'sink'>>>;
   /** A heap of one layer only (what floats on a soup). */
   one?: boolean;
+  /** Strewn pieces lie beside each other in these variants, touching but never pressed into one another. */
+  clear?: string[];
   /** Set on another of the model's places, where it has one by this name. */
   place?: string;
   /**

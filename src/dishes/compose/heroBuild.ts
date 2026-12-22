@@ -17,7 +17,7 @@ import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from '
 import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePart, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
 import { cover, intoEachOther } from './contact';
-import { isKept, isUnplated } from './kept';
+import { isKept, isUnplated, isRelaid } from './kept';
 import { copyOf, dropCrumbs, restLoose, standEach } from './settle';
 import { TURNS, scatter, settled } from './scatter';
 import { heroParts } from './heroIdea';
@@ -350,6 +350,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const random = seededRandom(seed ^ 0x4e40);
     // (A dish the user called finished keeps its scatter; every other is let fall anew, from numbers of its own.)
     const kept = isKept(idea);
+    const relaid = isRelaid(idea);
     const unplated = isUnplated(idea);
     const fall = seededRandom(seed ^ 0x5ca7);
     const order = [...(hero.stack ?? []), ...hero.slots.map((s) => s.name).filter((name) => !hero.stack?.includes(name))];
@@ -446,7 +447,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           const own = slot.apart ? [mass[place % mass.length]] : mass;
           const [x, y, z] = [s.size.x, s.size.y, s.size.z];
           const [long, wide] = [Math.max(x, z), Math.min(x, z)];
-          if (slot.strew || (!slot.mass && !still && own.every((id) => id === 'cheese' || id === 'garlic'))) layMass((kept ? strewn : letFall)({ size: [x, z], ids: own, random: kept ? random : fall, pose: s.pose, on: kept ? table : fineTable(), n: slot.n && slot.n * 2, bits: slot.scale, forms: slot.cut, food: () => edibleTable() }));
+          if (slot.strew || (!slot.mass && !still && own.every((id) => id === 'cheese' || id === 'garlic'))) layMass((kept ? strewn : letFall)({ size: [x, z], ids: own, random: kept ? random : fall, pose: s.pose, on: kept ? table : fineTable(), n: slot.n && slot.n * 2, bits: slot.scale, forms: slot.cut, food: () => edibleTable(), clear: slot.clear?.includes(pick.variant) }));
           else {
             const shape: MassShape = slot.mass ?? (long / wide > 2 ? 'strip' : y / wide > 0.62 ? 'heap' : 'mound');
             const across = shape === 'strip' && x > z;
@@ -527,7 +528,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             return { id, e, scale, rx, rz, pieces: put(e, s.pose, { at: [Math.cos(a) * f * rx, 0.01, Math.sin(a) * f * rz], turn: a * 1.7 + r[1], tip: r[2] * 0.18, roll: r[3] * 0.18, scale }) };
           };
           if (still) for (let i = 0; i < n; i++) lay(each[i].id, falling(i, 1).pieces, { held: true });
-          else if (kept)
+          else if (kept && !relaid)
             for (let i = 0; i < n; i++) {
               const { id, e, scale, pieces } = falling(i, 1);
               const layer = Math.floor(i / fits) * Math.min(e.h, e.w) * scale * 0.6;

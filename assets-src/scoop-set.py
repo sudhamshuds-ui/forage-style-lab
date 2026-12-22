@@ -12,7 +12,7 @@ start()
 END = 124  # how far round the ball goes before the skirt takes over (degrees from the top)
 
 
-def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24, lean=0.0, ridge=0.045):
+def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, along=None, segments=44, rows=24, lean=0.0, ridge=0.045):
     """A scoop: a ball pressed a little flat, over the ragged skirt the scoop's edge left behind."""
     sink = height - R * 0.93
     body = 17
@@ -20,6 +20,8 @@ def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24
     foot = [(0.93, 0.8), (1.02, 0.78), (1.08, 0.55), (1.07, 0.24), (0.96, 0.04), (0.6, 0.0)]
 
     def base(k, a):
+        if along:
+            a = along(a, min(1, k / body) * math.radians(END))
         c, s = math.cos(a), math.sin(a)
         if k <= body:
             phi = (k / body) * math.radians(END)
@@ -36,7 +38,7 @@ def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24
             # The scoop's drag: fine ridges running one way over the dome, as its edge shaved it.
             n += ridge * math.sin(8.5 * (z * 0.8 + y * 0.6) + 0.8 * wob(x * 0.7, y * 0.7, z * 0.7, seed + 8)) * smooth(0.05, 0.3, k / body)
             if groove:
-                n -= 0.26 * groove(a, phi)
+                n -= 0.62 * groove(a, phi)
             d = max(0.0, 1 + n / R)
             return (x * d, y * d, sink + (z - sink) * d, n)
         if k == rows:
@@ -55,7 +57,8 @@ def ball(R, height, seed, crag=0.0, skirt=1.0, groove=None, segments=44, rows=24
         if k > body:
             return (0.82 if k < rows - 1 else 0.4, 0)
         deep = base(k, a)[3]
-        g = groove(a, (k / body) * math.radians(END)) if groove else 0
+        phi = (k / body) * math.radians(END)
+        g = groove(along(a, phi) if along else a, phi) if groove else 0
         return (min(0.9, max(0.0, 0.5 + deep * 1.6)) * (1 - g), 0)
 
     return spun(rows, segments, point, uv)
@@ -98,17 +101,19 @@ def quenelle(length, width, height):
 new_variant('v03', [('scoop', fitted(flat_foot(quenelle(6.3, 3.1, 3.0), 0.1), 6.2, 3.2, 2.9))])
 
 
-# v04 Ripple: two sauce ribbons folded through the ball, cut in as soft grooves.
+# v04 Ripple: three sauce ribbons folded through the ball, cut in as deep grooves, so one always faces the
+# camera. The mesh runs along them, its points close together at their walls: a clean edge from low down.
 def ribbon(a, phi):
-    g = 0.0
-    for shift, slope in ((0.4, 1.5), (2.9, 1.15)):
-        d = (a - shift - slope * phi - 0.35 * math.sin(phi * 3 + shift)) % TAU
-        d = min(d, TAU - d) * max(0.25, math.sin(phi))
-        g = max(g, math.exp(-((d / 0.13) ** 2)))
-    return g * smooth(0.12, 0.4, phi)
+    d = (a - 0.4 - 0.75 * phi - 0.12 * math.sin(phi * 3 + 0.4)) % (TAU / 3)
+    d = min(d, TAU / 3 - d) * max(0.5, math.sin(phi))
+    return math.exp(-((d / 0.19) ** 4)) * smooth(0.2, 0.55, phi) * (1 - smooth(math.radians(END - 10), math.radians(END), phi))
 
 
-new_variant('v04', [('scoop', ball(2.0, 3.8, 4.1, groove=ribbon, segments=52, rows=24))])
+def with_ribbon(a, phi):
+    return a - 0.2 * math.sin(3 * (a - 0.4)) + 0.75 * phi + 0.12 * math.sin(phi * 3 + 0.4)
+
+
+new_variant('v04', [('scoop', ball(2.03, 3.84, 4.1, groove=ribbon, along=with_ribbon, segments=52, rows=24, ridge=0.02))])
 
 # v05 Two scoops, the second leaning on the first.
 new_variant('v05', [('scoop', join(

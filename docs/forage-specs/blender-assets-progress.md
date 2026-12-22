@@ -202,10 +202,15 @@ Branch `dish-fallbacks-polish`, from origin/main at 9d0ce88 (a38828e plus the ra
 
 Done:
 - G0: a different dish on every fresh visit. `src/kitchen/attempts.ts` (tests beside it) keeps each table's press in `forage:cookAttempts`, the latest 100 tables; a table new to the browser starts at 0 to 11. Test links (`?table=`, `seed`, `shot`) and the test sheet use their own attempt and write nothing. The dish built ahead asks the same function. With `?assets=0` presses count as before, on the page only, from 0.
+- G1: small polish.
+  - Strawberry halves lie beside each other, never through one another, on tiramisu v02, panna cotta v02 and rice pudding v03 (`clear` on a slot: `letFall` turns down a place that sinks more than 0.1 cm into another piece). They sank up to 0.51 cm before, 0.10 cm at the most now. These three variants are laid afresh on finished tables too (`RELAID`, kept.ts); the locked variants beside them are as they were.
+  - Stemmed drinks: the grey spot under the foot is gone. The floor drew a dark contact core there; a glass's foot now has one soft shade (`soft` on a contact spot).
+  - Puree swirl (sauce-marks v07): a deeper furrow, in Blender. Ripple scoop (scoop-set v04): three deep grooves with the mesh run along them. Sizes, lowest points and budgets as before.
 
-Next: G1.
+Next: G2.
 
-Skipped: nothing yet.
+Skipped:
+- A third try at the puree swirl (a raised cone) read worse and was put back.
 
 ## Render links
 

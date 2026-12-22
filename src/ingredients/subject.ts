@@ -14,6 +14,13 @@ import { PROPS } from './forms/kit/checks';
 import { parsePart, type IngredientEntry } from './registry';
 import { rawPieces, rawReady } from './rawAssets';
 
+/** Where a piece meets the table. `soft`: a wide, faint shade with no dark core (under clear glass). */
+export interface ContactSpot {
+  centre: Vector3;
+  radius: number;
+  soft?: boolean;
+}
+
 /**
  * The subject: whichever ingredient is on stage, ready to paint.
  *
@@ -34,7 +41,7 @@ export interface Subject {
    */
   readonly turn: number;
   /** Where each piece meets the table (local centre and radius), for its soft contact shadow. */
-  readonly contacts: { centre: Vector3; radius: number }[];
+  readonly contacts: ContactSpot[];
   /** Centre and rough radius of the main body (local), used to place highlights and the room. */
   readonly centre: Vector3;
   radius: number;
@@ -76,7 +83,7 @@ const RADIUS_FACTOR = 0.88;
 class AppleSubject implements Subject {
   readonly group = new Group();
   readonly turn: number;
-  readonly contacts: { centre: Vector3; radius: number }[] = [];
+  readonly contacts: ContactSpot[] = [];
   readonly centre = new Vector3();
   radius = 1;
   private readonly apple: Apple;
@@ -130,7 +137,7 @@ class AppleSubject implements Subject {
 class FormSubject implements Subject {
   readonly group = new Group();
   readonly turn: number;
-  readonly contacts: { centre: Vector3; radius: number }[] = [];
+  readonly contacts: ContactSpot[] = [];
   readonly centre = new Vector3();
   radius = 1;
   private readonly palette: Palette;
@@ -399,7 +406,7 @@ function dressSkin(material: ShaderMaterial, skin: Skin): void {
  * sliver of the table, grouped by place (points close together on the table belong together),
  * each group with its own spots following its footprint. Nothing under the parts in the air.
  */
-export function feetSpots(member: Group, most: number): { centre: Vector3; radius: number }[] {
+export function feetSpots(member: Group, most: number): ContactSpot[] {
   const gather = (props: boolean): Vector3[] => {
     const out: Vector3[] = [];
     for (const object of member.children) {
@@ -429,8 +436,10 @@ export function feetSpots(member: Group, most: number): { centre: Vector3; radiu
   let foot = all.filter((p) => p.y < low + Math.max(size.x, size.y, size.z) * 0.03);
   // A glass stands on a round foot: one soft spot centred under it (sampled as a ring it broke into
   // small grey blobs round the stem, Group 3). Fruit beside it keeps its own spots.
-  const glassMesh = member.children.find((o): o is Mesh => o instanceof Mesh && (o.name === 'glassFoot' || o.name === 'glass'));
-  const spots: { centre: Vector3; radius: number }[] = [];
+  // (A stemmed drink in crystal has its foot as `glassBase`: the dark core of a spot showed through it as a grey pebble, so its spot is a soft one.)
+  const stemmed = member.children.some((o) => o.name === 'drink') && member.children.some((o) => o.name === 'glassBase');
+  const glassMesh = member.children.find((o): o is Mesh => o instanceof Mesh && (o.name === 'glassFoot' || o.name === 'glass' || (stemmed && o.name === 'glassBase')));
+  const spots: ContactSpot[] = [];
   if (glassMesh) {
     const position = glassMesh.geometry.getAttribute('position') as BufferAttribute;
     const pts: Vector3[] = [];
@@ -440,7 +449,7 @@ export function feetSpots(member: Group, most: number): { centre: Vector3; radiu
     if (base.length) {
       const c = base.reduce((sum, p) => sum.add(p), new Vector3()).multiplyScalar(1 / base.length);
       const r = Math.max(...base.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
-      spots.push({ centre: new Vector3(c.x, low, c.z), radius: r * 1.15 });
+      spots.push({ centre: new Vector3(c.x, low, c.z), radius: r * 1.15, ...(stemmed ? { soft: true } : {}) });
       foot = foot.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) > r * 1.1);
       most -= 1;
       if (!foot.length || most <= 0) return spots;

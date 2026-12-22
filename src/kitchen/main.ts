@@ -1354,9 +1354,10 @@ function update(): void {
       [...item.subject.contacts]
         .sort((a, b) => b.radius - a.radius)
         .slice(0, each)
-        .map(({ centre, radius }) => {
+        .map(({ centre, radius, soft }) => {
           const spot = centre.clone().applyMatrix4(item.subject.group.matrixWorld);
-          return new Vector3(spot.x, spot.z, radius * view.scale * item.pop);
+          // (Below zero: a soft one, see the floor's shader.)
+          return new Vector3(spot.x, spot.z, radius * view.scale * item.pop * (soft ? -1 : 1));
         }),
     );
     context.objectColours = list[0].subject.colours(settings);
