@@ -490,7 +490,7 @@ What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the a
 |---|---|
 | G1 compression | done |
 | G2 lazy families | done |
-| Finish | next |
+| Finish | done, waiting for the user's timings |
 
 ## G1: compression
 
@@ -510,3 +510,11 @@ What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the a
 - Every dish the kitchen cooks (Cook, Cook again, built ahead at idle, test links) goes through `withFamilies` in `makeDish`; Back only shows the table again. The boards and tests read every file from disk first, as before. The style lab's `styleLab.cook` (dev only) never read the files and still does not.
 - Checked over 512 dishes (every board, `ASSET_DISHES`, 260 mixed tables): no family missed. A dish uses 0 to 6 of the 14, most 2 or 3. Example, eggs and mushroom as a savoury main (an omelette): mushroom-cut, fill-bits, fill-mass, herb-garnish.
 - Test: `families.test.ts` (12 dishes that use all 14 families between them: the same points, maps, triangles and paint on a fresh page, all at once, in another order and two at once; a missing file; a family nobody named; assets off).
+
+## Finish
+
+- Full suite: 57 files, 1168 tests, all pass (solid, assets, placed, golden, pattern and parity among them). Type check, `build`, `build:kitchen` and `preview-kitchen.mjs` clean. No limit moved; `parity.test.ts` and `golden.qa.test.ts` untouched. `?assets=0` as before.
+- Preview updated once, 22 Dec: "Forage Kitchen", https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM. The poke bowl was cooked on the published page: the hero shows, so the decoder runs there.
+- Bytes sent for page load and one poke bowl, local build: 11,475,020 before, 5,778,500 after.
+- Skipped: nothing.
+- Next, on the user's PC (not measured here): the first load, the first ingredient dropped right after it, the first Cook, and the load on mobile data. Not merged.
