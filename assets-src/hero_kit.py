@@ -814,6 +814,8 @@ class Hero:
             self.bad.append(f'the file is {size:.0f} KB, over {KILOBYTES}')
         if self.bad:
             os.remove(path)
+        else:
+            lib.compress(path)
         for what in self.bad:
             print(f'FAILED hero-{self.id}: {what}')
         return not self.bad

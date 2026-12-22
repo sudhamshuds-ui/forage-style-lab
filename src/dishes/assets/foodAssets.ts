@@ -99,15 +99,14 @@ function kitchenGeometry(mesh: Mesh, pose: Matrix4): BufferGeometry {
 
 /** Read family files already in memory (by file name). A broken one is left out: its pieces stay coded. */
 export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer>): Promise<void> {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { readGlb } = await import('./glb');
   for (const family of FOOD_ASSETS) {
     const bytes = bytesByFile[family.file];
     if (!bytes) continue;
     // (In the browser, give the page a turn between families so the Cook button paints and nothing freezes.)
     if (typeof document !== 'undefined') await new Promise((resolve) => setTimeout(resolve, 0));
     try {
-      const { scene } = await new GLTFLoader().parseAsync(bytes, '');
-      scene.updateMatrixWorld(true);
+      const scene = await readGlb(bytes);
       const variants = new Map<string, Variant>();
       for (const empty of scene.children) {
         const byName = new Map<string, BufferGeometry[]>();
@@ -212,9 +211,8 @@ export function heroVariants(id: string): ReadonlyMap<string, HeroVariant> | und
 
 /** Read a hero's file already in memory. */
 export async function registerHero(id: string, bytes: ArrayBuffer): Promise<void> {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { scene } = await new GLTFLoader().parseAsync(bytes, '');
-  scene.updateMatrixWorld(true);
+  const { readGlb } = await import('./glb');
+  const scene = await readGlb(bytes);
   const variants = new Map<string, HeroVariant>();
   for (const root of scene.children) {
     const out: HeroVariant = { shells: [], slots: [], triangles: 0 };

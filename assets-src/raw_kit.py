@@ -21,6 +21,8 @@ import bmesh
 import bpy
 import numpy as np
 
+from lib import compress
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'public', 'assets', 'food')
 TAU = math.pi * 2
@@ -501,6 +503,7 @@ def save(id, variants, kilobytes=700):
     print(f'raw-{id}.glb: {size:.0f} KB')
     if size > kilobytes:
         bad.append(f'the file is {size:.0f} KB, over {kilobytes}')
+    compress(path)
     if bad:
         print('\n'.join('FAILED ' + b for b in bad))
         sys.exit(1)

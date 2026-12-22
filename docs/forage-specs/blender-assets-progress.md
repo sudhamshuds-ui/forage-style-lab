@@ -478,3 +478,26 @@ Next: the user reviews, and times it on their PC (first drop on /kitchen right a
 Skipped:
 - apple, tomato: the user prefers the originals ("i like the apple and tomato that were in version 1", 22 Dec). Read as the coded forms from before this pass, so both are `'off'` in `rawManifest.ts`. Their Blender models are kept; `'ready'` turns them back on.
 - cheese: the user prefers the original ("i liked the coded cheese better", 22 Dec). Also `'off'`: the coded wedge with its round holes shows. Its Blender model (no holes) is kept.
+
+# GLB compression & lazy loading (glb-compression-lazy)
+
+Smaller files and less read before a Cook, with nothing on screen changed. Started 22 Dec from main at e699b5e (the raw ingredients and the eight new heroes are in it).
+
+Baseline (e699b5e, bytes on disk in `public/assets/food/`): 183 files, 48,012,716 (families 14: 2,837,336; heroes 138: 36,372,976; raw 31: 8,802,404).
+What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the app, both through `readGlb` in `src/dishes/assets/glb.ts`; in the tests `boards.ts`, `assets`, `solid`, `placed`, `hero.qa`, `families` and `raw.assets`, through those two, and `packed.test.ts`. `scripts/preview-kitchen.mjs` only copies the bytes.
+
+| Step | State |
+|---|---|
+| G1 compression | done |
+| G2 lazy families | next |
+| Finish | next |
+
+## G1: compression
+
+- `node scripts/compress-glbs.mjs` packs every GLB in place with meshopt (`EXT_meshopt_compression`): no filter, no quantizing, no simplifying, no reordering, so the data comes back byte for byte. It checks that before it writes, and skips a file already packed. Dev dependency: `meshoptimizer` (gltf-transform was not needed: it rewrites the file's structure, and here only the buffer views change). Draco was not used: it rounds the points.
+- Triangles are packed as rows of whole triangles (the extension's ATTRIBUTES mode), which is exact and almost half the size of its INDICES mode. Its TRIANGLES mode may turn a triangle's corners round, so it is only kept where it comes back exact.
+- After: 22,712,288 bytes, 47% of before (families 1,675,652; heroes 16,838,512; raw 4,198,124).
+- The Blender exporters pack what they write (`compress` in `lib.py`; families, heroes and raw). Their size limits are still checked on the unpacked file. Without Node they say so and leave the file unpacked; `packed.test.ts` then fails.
+- The decoder comes with the loader, in one chunk (`glb-*.js`), fetched when the first file is read, never at boot.
+- Checked: all 183 files read through the app's loader against the originals, 12,513 arrays, every name, node, place and array identical. One family, one hero and one raw ingredient exported again from Blender: the same bytes as the packed files. In the browser, a poke bowl, a burger, the chilled soup and Lemon Butter Salmon against main: every point of the dish identical, and the pictures look the same.
+- Not taken: `KHR_meshopt_compression` (its newer coding, still a release candidate) would save about 1.4 MB more.
