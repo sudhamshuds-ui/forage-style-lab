@@ -62,7 +62,7 @@ export const RAW_ASSETS: RawAsset[] = [
   raw('mushroom', [{ role: 'cap', uv: true, own: true }], 'ready'),
   raw('pepper', [{ role: 'body_glow', uv: true }, { role: 'calyx' }, stem], 'ready'),
   raw('baguette', [{ role: 'crust' }, { role: 'crumb' }], 'ready'),
-  raw('cheese', [{ role: 'cheese' }, { role: 'rind', doubleSided: true, decal: true }], 'ready'),
+  raw('cheese', [{ role: 'cheese' }, { role: 'rind', doubleSided: true, decal: true }], 'off'),
   raw('butter', [{ role: 'butter' }, { role: 'curl' }, { role: 'paper', doubleSided: true }], 'ready'),
   raw('rice', [{ role: 'rice', uv: true }, { role: 'bowl', uv: true }], 'ready'),
   raw('milk', [{ role: 'carton', uv: true }, { role: 'cap' }], 'ready'),
