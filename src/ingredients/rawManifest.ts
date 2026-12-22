@@ -67,8 +67,8 @@ export const RAW_ASSETS: RawAsset[] = [
   raw('rice', [{ role: 'rice', uv: true }, { role: 'bowl', uv: true }], 'ready'),
   raw('milk', [{ role: 'carton', uv: true }, { role: 'cap' }], 'ready'),
   raw('sauce', [{ role: 'sauce_glow' }, { role: 'glass', crystal: true }, { role: 'collar' }, { role: 'cap' }, { role: 'label', uv: true, doubleSided: true }], 'ready'),
-  raw('steak', [{ role: 'meat', uv: true }, { role: 'bone' }]),
-  raw('chicken', [{ role: 'meat_glow', uv: true }, { role: 'knuckle', uv: true }]),
-  raw('salmon', [{ role: 'flesh_glow', uv: true, own: true }]),
-  raw('eggs', [{ role: 'egg', uv: true, own: true }, { role: 'tray', uv: true }]),
+  raw('steak', [{ role: 'meat', uv: true }, { role: 'bone' }], 'ready'),
+  raw('chicken', [{ role: 'meat_glow', uv: true }, { role: 'knuckle', uv: true }], 'ready'),
+  raw('salmon', [{ role: 'flesh_glow', uv: true, own: true }], 'ready'),
+  raw('eggs', [{ role: 'egg', uv: true, own: true }, { role: 'tray', uv: true }], 'ready'),
 ];
