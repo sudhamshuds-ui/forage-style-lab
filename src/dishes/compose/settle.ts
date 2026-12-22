@@ -282,8 +282,16 @@ const isCrumb = (p: { role: string; geometry: BufferGeometry }): boolean => CRUM
 /** Each crumb in the air comes down onto what is under it (a crumb that lies is left as it is). */
 export function dropCrumbs(shell: FormPiece[], rest: FormPiece[], floor: (x: number, z: number) => number, least = 0.08, only?: string): void {
   const crumbs = shell.filter((p) => isCrumb(p) && (!only || p.role === only));
+  letDown(crumbs, [...shell.filter((p) => !crumbs.includes(p)), ...rest], floor, least);
+}
+
+/** Strewn pieces let fall once more, each by itself, onto what is under them now. */
+export function fallAgain(strewn: FormPiece[], rest: FormPiece[], floor: (x: number, z: number) => number): void {
+  letDown(strewn, rest, floor, 0.08);
+}
+
+function letDown(crumbs: FormPiece[], others: FormPiece[], floor: (x: number, z: number) => number, least: number): void {
   if (!crumbs.length) return;
-  const others = [...shell.filter((p) => !crumbs.includes(p)), ...rest];
   const levels = columns(others, floor);
   const ground = new Table(() => -Infinity, 0.15);
   const down: { g: BufferGeometry; points: Uint32Array; y: number }[] = [];

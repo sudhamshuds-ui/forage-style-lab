@@ -236,11 +236,19 @@ Done:
   | Snack, Wild 0 | 87.9% | 93.2% | 13.8% | 873 to 878 | 3.80 to 3.96 | 3.7% to 0.5% |
   | Snack, Wild 100 | 78.2% | 90.9% | 7.5% | 860 to 877 | 3.68 to 3.82 | 6.7% to 3.6% |
 
-Next: Finish.
+- Finish: Figma "Round 66 (fallbacks & small polish)" (node 408:2): the polish before and after, 14 newly covered tables, one table cooked on three fresh visits. Every dish on it passed the contact check. The check was also run on all 970 newly covered dishes, and on 723 salads (every table a salad can be made of, in each of the three bowls).
+  - Salads hung in 41 of 482 at first: a mound of leaves was let down at whatever turn it had and stopped where one tip met the wall. `seat` (held.ts, on the leaf and protein slots) turns and nudges it until the bowl holds it all round with no tip past the rim, a turn a step (about 0.2 s in all, no step over 20 ms). A mound with no such place in its bowl is made 7% smaller and tried again. For every dish: taking a piece off is followed by another look at what lay on it, strewn pieces fall again when what they lay on has moved, and a moved piece stays inside its bowl's own outline (an onion ring had been put on the table, in the corner of the square round the bowl). None of the 723 hang now.
+  - For the next check of this kind: set `RESTING.measure = true`, or the dish's pieces come merged by colour and one that hangs is hidden among them. The first sweeps lacked it.
+  - The eight models are in `heroGroups.json`.
+  - Tests on the final code: 1134 of 1134 and all 27 pattern tests (golden, parity, variety and heroVariety among them), type check and kitchen build clean, no limit moved. Five timed out in the full run when the Mac slept, and passed when run again on the same code.
+  - Chilled soup, the user on 22 Dec: "for chilled soups....just have ice in them...not around them in a seperate bowl". The outer bowl of broken ice (v02) is gone: it is a deep bowl on the table. Each serving (soup plate, bowl, two glasses) has true-size ice cubes afloat in the soup, modelled in Blender. Then: "the ice needs to look more natural btw....look for reference of organic shapes and ice cubes and sculpt them accordingly". The first cubes were sharp glass boxes with outlined edges. Studied: ice in iced coffee and in a spritz (Wikimedia Commons, "Category:Ice cubes"). Now (`melted`, `cubes` in `heroes_r66.py`) no two alike: corners melted round, one shoulder further gone, faces dished and wavy, narrower below; a clear skin (`ice`) over a cloudy heart in two soft layers (`iceHeart`), short wet lights on the shoulder (`iceEdge`), and the soup drawn up in a small rim where the ice breaks its surface. (One hard-edged heart read as a poached egg in jelly: the cloud must fade.)
+
+Next: the user reviews Round 66; reloads /kitchen and cooks the same table a few times; times a busy plate on the PC.
 
 Skipped:
 - Dessert at Wild 0 stops at 83.6%, short of 85%. The 144 tables left all have salmon, or chicken or steak with a savoury vegetable or each other: no real dessert is made of them, so they stay plated.
 - Two world dishes stay plated: strawberry pancakes (two of them are locked) and ajoblanco (a white soup, and the chilled soup takes the grape's purple).
+- A drink of apple, spinach and blueberries (Snack, Wild 100) has its spinach leaf standing out from the rim: a plated drink as it was before this round, not touched.
 - A third try at the puree swirl (a raised cone) read worse and was put back.
 
 ## Render links

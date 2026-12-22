@@ -49,6 +49,8 @@ export interface HeroSlot {
   apart?: boolean;
   /** How deep a piece settles into what is under it (cm). */
   sink?: number;
+  /** A broad soft thing: turned and nudged in its vessel until that holds it all round. */
+  seat?: boolean;
   /** Stays just where the model puts it (a piece standing in a glass, a fan on a tilted face). */
   fixed?: boolean;
   /** This shell part takes the ingredient's colour (a glaze, a sauce, a scoop). */

@@ -296,8 +296,8 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'salad-bowl', group: 9, name: 'salad', say: 'A big tossed bowl of {}, bright with dressing.', into: 'the dressing', courses: 'starter main snack', tables: 360, ware: 'own', carrier: 'milk butter', variants: 3, herbs: 4,
     slots: [
-      { name: 'leaf', from: 'romaine spinach cabbage', size: 17.5, sink: 0.9, tint: 'core', cut: { romaine: 'salad', spinach: 'salad', cabbage: 'salad' } },
-      { name: 'protein', from: 'steak chicken salmon eggs', sink: 0.9, cut: { salmon: 'sashimi' }, size: 7 },
+      { name: 'leaf', from: 'romaine spinach cabbage', size: 17.5, sink: 0.9, seat: true, tint: 'core', cut: { romaine: 'salad', spinach: 'salad', cabbage: 'salad' } },
+      { name: 'protein', from: 'steak chicken salmon eggs', sink: 0.9, cut: { salmon: 'sashimi' }, size: 7, seat: true },
       { name: 'crunch', from: 'baguette', strew: true, n: 11, scale: 1.7, words: { baguette: 'golden bread croutons' } },
       { name: 'pieces', from: 'tomato avocado pepper onion mushroom broccoli potato fruit', max: 3, fill: 'heap', dense: 0.8, sink: 0.7, tint: 'core', cut: { tomato: 'wedge', avocado: 'slice', potato: 'wedge', watermelon: 'wedge' } },
       { name: 'sprinkle', from: 'cheese garlic', max: 2, strew: true, n: 16, scale: 1.2 },

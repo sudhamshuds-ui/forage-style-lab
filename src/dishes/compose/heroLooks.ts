@@ -215,6 +215,9 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   straw: plain('red'),
   glass: plain('glass', true),
   ice: plain('ice', true),
+  // (The cloud every tray cube has at its heart, and the wet light on its shoulder, painted.)
+  iceHeart: plain('ice'),
+  iceEdge: plain('ice'),
   // (Real glass: kit/crystal.ts.)
   ...Object.fromEntries(CRYSTAL_LOOKS.map(({ role, ...look }) => [role, look])),
   // (Set toffee: deep amber-red glass.)

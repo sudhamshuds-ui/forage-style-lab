@@ -25,28 +25,98 @@ def drops(n, r, z, seed, size=0.24, inner=0.45):
     return join(*out)
 
 
+def melted(size, seed):
+    """
+    One ice cube a few minutes into its soup, as a function from a direction to its surface. From photographs
+    of ice in iced coffee and in a spritz: a tray cube gone soft, its corners melted round and no two alike,
+    its faces a little dished and wavy, narrower below, one shoulder further gone than the rest.
+    """
+    c = chance(seed)
+    k = size / 2
+    sx, sy, sz = k * c.uniform(1.0, 1.16), k * c.uniform(0.88, 1.02), k * c.uniform(0.8, 0.94)
+    a, e = c.uniform(0, TAU), c.uniform(0.35, 0.8)
+    gone = Vector((cos(a) * cos(e), sin(a) * cos(e), sin(e)))
+    p, skew = c.uniform(3.7, 4.5), c.uniform(-0.14, 0.14)
+
+    def at(x, y, z):
+        d = Vector((x, y, z)).normalized()
+        r = (abs(d.x) ** p + abs(d.y) ** p + abs(d.z) ** p) ** (-1 / p)
+        flat = max(abs(d.x), abs(d.y), abs(d.z))
+        r *= 1 + 0.085 * wob(d.x * 1.3, d.y * 1.3, d.z * 1.3, seed) + 0.03 * wob(d.x * 3.4, d.y * 3.4, d.z * 3.4, seed + 3)
+        r *= 1 - 0.05 * smooth(0.86, 1.0, flat) - 0.17 * smooth(0.6, 1.0, d.dot(gone))
+        n = 1 + 0.13 * d.z * r
+        return Vector((d.x * r * sx * n + skew * d.z * r * sz, d.y * r * sy * n, d.z * r * sz))
+
+    return at
+
+
+def cubes(places, z, seed, size=2.4):
+    """
+    Ice afloat in a soup, `places` its (x, y): a clear melted skin, the cloudy heart every tray cube has, two
+    wet lights painted on its shoulder, and the soup drawn up round it where it breaks the surface.
+    """
+    c = chance(seed)
+    ice, heart, light, wet = [], [], [], []
+    for i, (x, y) in enumerate(places):
+        at = melted(size * c.uniform(0.88, 1.08), seed * 7 + i)
+        turn = c.uniform(0, 360)
+        how = dict(turn=turn, tip=c.uniform(-15, 15), roll=c.uniform(-15, 15))
+        put = lambda part: place(part, (x, y, z + size * 0.1), **how)
+        ball = lambda rows, seg, k, off=0.0: spun(rows, seg, lambda r, a: tuple(at(sin(pi * r / rows) * cos(a), sin(pi * r / rows) * sin(a), cos(pi * r / rows)) * k + Vector((0, 0, off))) , lambda r, a: (1.0, a / TAU))
+        body = put(ball(17, 28, 1.0))
+        ice.append(body)
+        # (The heart: where the last of the water froze, full of air. It has no edge: one cloud inside another.)
+        for k, sag in ((0.78, 0.02), (0.5, 0.05)):
+            heart.append(put(bent(ball(8, 12, k, -sag * size), lambda a, b, d: (a * (1 + 0.1 * sin(b * 2 + i)), b * (1 + 0.1 * sin(a * 2 + i)), d))))
+        # (The lights: along the melted edge of its top, on the side that faces the light, whichever way it has turned.)
+        def gleam(a0, a1, w):
+            way = [math.radians(a0 + (a1 - a0) * t - turn) for t in np.linspace(0, 1, 7)]
+            over = lambda a: (lambda m: at(cos(a) / m, sin(a) / m, 0.98))(max(abs(cos(a)), abs(sin(a))) ** 0.55)
+            return tube([tuple(over(a) * 0.985) for a in way], lambda t: w * size / 2.6 * (0.15 + 0.85 * sin(pi * t ** 0.75)), 12, 6)
+        light += [put(gleam(178, 246, 0.13)), put(gleam(262, 276, 0.085))]
+        # (Where it breaks the surface.)
+        points, faces, _ = body
+        cut = []
+        for f in faces:
+            for a, b in zip(f, list(f[1:]) + [f[0]]):
+                (p, q) = (points[a], points[b])
+                if (p[2] - z) * (q[2] - z) < 0:
+                    t = (z - p[2]) / (q[2] - p[2])
+                    cut.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        reach = []
+        for n in range(36):
+            a = TAU * n / 36
+            reach.append(max(px * 1.0 for px in [math.hypot(u - x, v - y) for u, v in cut if abs((math.atan2(v - y, u - x) - a + pi) % TAU - pi) < 0.13] or [0]))
+        shape = lambda a: (lambda f: reach[int(f) % 36] * (1 - f % 1) + reach[(int(f) + 1) % 36] * (f % 1))((a % TAU) / TAU * 36)
+        rim = [(-0.08, 0.07), (0.02, 0.095), (0.09, 0.045), (0.22, -0.02), (0.1, -0.08), (-0.08, -0.08)]
+        points = [(x + (shape(a) + o) * cos(a), y + (shape(a) + o) * sin(a), z + u) for a in [TAU * n / 30 for n in range(30)] for o, u in rim]
+        faces = [((n * 6 + m), ((n + 1) % 30) * 6 + m, ((n + 1) % 30) * 6 + (m + 1) % 6, n * 6 + (m + 1) % 6) for n in range(30) for m in range(6)]
+        wet.append((points, faces, [(0.9, n / 30) for n in range(30) for _ in rim]))
+    return ('ice', join(*ice)), ('iceHeart', join(*heart)), ('iceEdge', join(*light)), ('broth', join(*wet))
+
+
 @hero
 def chilled_soup(h):
+    # Served ice cold: the ice is in the soup (the user, 22 Dec), never in a bowl round it.
     # A wide rimmed soup plate.
     Z = 3.2
     wide = h.part(('dish', lathe([(0, 0), (5, 0), (6.2, 0.8), (8.0, 3.1), (11.0, 4.1), (11.3, 4.35), (11.0, 4.42), (7.8, 3.6), (6.5, 1.5), (4, 0.8), (0, 0.8)], 26, 56)))
-    S = lambda x, y, z, w: [Slot('float', (x + 0.3, y - 0.4, z), (w, w * 0.8, 1.5)), Slot('croutons', (x, y, z), (w * 1.35, w * 1.25, 1.2)), Slot('leaf', (x - w * 0.42, y + w * 0.34, z), (w * 0.6, w * 0.55, 1.4))]
+    S = lambda x, y, z, w: [Slot('float', (x + 1.5, y + 0.5, z), (w, w * 0.8, 1.5)), Slot('croutons', (x + 0.8, y + 0.4, z), (w * 1.2, w * 1.1, 1.2)), Slot('leaf', (x - w * 0.36, y + w * 0.62, z), (w * 0.6, w * 0.55, 1.4))]
     soup, thread, oil, k = h.part(('broth', level(7.35, Z, 0.6, 44, ripple=0.04))), h.part(('cream', curl(5.5, Z + 0.05))), h.part(('oil', drops(11, 6.2, Z + 0.03, 3))), 6.5 / 7.35
-    h.variant('v01', [On(wide), On(soup), On(thread), On(oil)], S(0, 0, Z, 5.4))
-    # Kept cold: its bowl sunk in a bigger one of broken ice.
-    c = chance(5)
-    outer = h.part(('dish', bowl(10.2, 5.6, 5.4, seg=60)))
-    chip = lambda i: (lambda a, r: place(slab(rounded([(-0.95, -0.8), (0.8, -0.95), (1.0, 0.7), (-0.6, 0.95)], 0.2, 9), 1.15, 0.22, side=0.8, rings=1), (r * cos(a), r * sin(a), 4.35 + 0.35 * (i % 3)), turn=c.uniform(0, 360), tip=c.uniform(-34, 34), roll=c.uniform(-34, 34)))(i * TAU / 21 + c.uniform(-0.05, 0.05), 8.55 + 0.45 * (i % 2 * 2 - 1))
-    ice = h.part(('ice', many(21, chip)), ('icing', level(9.4, 4.3, 0.8, 48, ripple=0.12, seed=2)))
-    inner = h.part(('dish', bowl(7.3, 5.4, 3.4, seg=52)))
-    h.variant('v02', [On(outer), On(ice), On(inner, (0, 0, 2.1)), On(soup, (0, 0, 6.5 - Z), scale=(k, k, 1)), On(thread, (0, 0, 6.5 - Z), turn=80, scale=(k, k, 1)), On(oil, (0, 0, 6.5 - Z), turn=40, scale=(k, k, 1))], S(0, 0, 6.5, 4.6))
+    ice = h.part(*cubes([(-5.0, 0.9), (-2.4, -3.6), (1.3, -4.8)], Z, 5))
+    h.variant('v01', [On(wide), On(soup), On(thread), On(oil), On(ice)], S(0, 0, Z, 5.0))
+    # A deep bowl.
+    B = 4.4
+    deep = h.part(('dish', bowl(7.3, 5.4, 3.4, seg=52)))
+    ice2 = h.part(*cubes([(-4.1, -1.0), (-0.7, -4.0), (-2.9, 2.9)], B, 9))
+    h.variant('v02', [On(deep), On(soup, (0, 0, B - Z), scale=(k, k, 1)), On(thread, (0, 0, B - Z), turn=80, scale=(k, k, 1)), On(oil, (0, 0, B - Z), turn=40, scale=(k, k, 1)), On(ice2)], S(0, 0, B, 4.3))
     # Two small glasses, as it is handed round.
     tum = [(2.75, 0.5), (2.95, 1.6), (3.35, 5.6), (3.5, 7.6)]
     foot_ = lathe([(0, 0.7), (2.65, 0.7), (2.85, 0.4), (2.65, 0), (0, 0)], seg=32, smoothly=False)
     glass_ = h.part(*glassware(tum, foot_, 0.16, seg=32, n=14), ('broth', layer(tum, 0.85, 6.3, 0.03, 2)))
-    top_ = h.part(('cream', curl(2.1, 6.36, 1.3, 0.12, 0.2)), ('oil', drops(5, 2.4, 6.34, 4, 0.16)))
+    top_ = h.part(('cream', curl(2.1, 6.36, 1.3, 0.12, 0.2)), ('oil', drops(5, 2.4, 6.34, 4, 0.16)), *cubes([(-1.05, -0.95)], 6.3, 4, 2.1))
     two = ((-4.3, 0.9), (4.1, -0.9))
-    h.variant('v03', [On(p, (x, y, 0)) for x, y in two for p in (glass_, top_)], [Slot(n, (x, y, 6.35), (w, w, 1.2)) for x, y in two for n, w in (('float', 3.0),)] + [Slot('croutons', (two[0][0], two[0][1], 6.35), (4.2, 4.2, 1.0)), Slot('leaf', (0.4, -5.2, 0), (4.0, 3.4, 1.4))])
+    h.variant('v03', [On(p, (x, y, 0)) for x, y in two for p in (glass_, top_)], [Slot(n, (x + 0.5, y + 0.5, 6.35), (w, w, 1.2)) for x, y in two for n, w in (('float', 2.8),)] + [Slot('croutons', (two[0][0] + 0.4, two[0][1] + 0.4, 6.35), (3.6, 3.6, 1.0)), Slot('leaf', (0.4, -5.2, 0), (4.0, 3.4, 1.4))])
 
 
 def porridge(r, z, seed=1, seg=52):
