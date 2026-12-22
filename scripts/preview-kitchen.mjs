@@ -24,7 +24,7 @@ const named = `(() => { const links = ${JSON.stringify(links)}; const name = loc
 
 let page = readFileSync(join(built, 'kitchen.html'), 'utf8');
 const script = page.match(/src="\.\/assets\/([^"]+\.js)"/)[1];
-const loader = readdirSync(join(built, 'assets')).find((name) => /^GLTFLoader.*\.js$/.test(name));
+const loader = readdirSync(join(built, 'assets')).find((name) => /^glb-.*\.js$/.test(name));
 const styles = page.match(/<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+\.css)"[^>]*>/);
 page = page
   .replace(styles[0], () => `<style>${readFileSync(join(built, 'assets', styles[1]), 'utf8')}</style>`)

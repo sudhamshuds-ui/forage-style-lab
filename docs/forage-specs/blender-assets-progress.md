@@ -478,3 +478,43 @@ Next: the user reviews, and times it on their PC (first drop on /kitchen right a
 Skipped:
 - apple, tomato: the user prefers the originals ("i like the apple and tomato that were in version 1", 22 Dec). Read as the coded forms from before this pass, so both are `'off'` in `rawManifest.ts`. Their Blender models are kept; `'ready'` turns them back on.
 - cheese: the user prefers the original ("i liked the coded cheese better", 22 Dec). Also `'off'`: the coded wedge with its round holes shows. Its Blender model (no holes) is kept.
+
+# GLB compression & lazy loading (glb-compression-lazy)
+
+Smaller files and less read before a Cook, with nothing on screen changed. Started 22 Dec from main at e699b5e (the raw ingredients and the eight new heroes are in it).
+
+Baseline (e699b5e, bytes on disk in `public/assets/food/`): 183 files, 48,012,716 (families 14: 2,837,336; heroes 138: 36,372,976; raw 31: 8,802,404).
+What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the app, both through `readGlb` in `src/dishes/assets/glb.ts`; in the tests `boards.ts`, `assets`, `solid`, `placed`, `hero.qa`, `families` and `raw.assets`, through those two, and `packed.test.ts`. `scripts/preview-kitchen.mjs` only copies the bytes.
+
+| Step | State |
+|---|---|
+| G1 compression | done |
+| G2 lazy families | done |
+| Finish | done, waiting for the user's timings |
+
+## G1: compression
+
+- `node scripts/compress-glbs.mjs` packs every GLB in place with meshopt (`EXT_meshopt_compression`): no filter, no quantizing, no simplifying, no reordering, so the data comes back byte for byte. It checks that before it writes, and skips a file already packed. Dev dependency: `meshoptimizer` (gltf-transform was not needed: it rewrites the file's structure, and here only the buffer views change). Draco was not used: it rounds the points.
+- Triangles are packed as rows of whole triangles (the extension's ATTRIBUTES mode), which is exact and almost half the size of its INDICES mode. Its TRIANGLES mode may turn a triangle's corners round, so it is only kept where it comes back exact.
+- After: 22,712,288 bytes, 47% of before (families 1,675,652; heroes 16,838,512; raw 4,198,124).
+- The Blender exporters pack what they write (`compress` in `lib.py`; families, heroes and raw). Their size limits are still checked on the unpacked file. Without Node they say so and leave the file unpacked; `packed.test.ts` then fails.
+- The decoder comes with the loader, in one chunk (`glb-*.js`), fetched when the first file is read, never at boot.
+- Checked: all 183 files read through the app's loader against the originals, 12,513 arrays, every name, node, place and array identical. One family, one hero and one raw ingredient exported again from Blender: the same bytes as the packed files. In the browser, a poke bowl, a burger, the chilled soup and Lemon Butter Salmon against main: every point of the dish identical, and the pictures look the same.
+- Not taken: `KHR_meshopt_compression` (its newer coding, still a release candidate) would save about 1.4 MB more.
+
+## G2: only the families a dish needs
+
+- Page boot is as it was: bytes only, nothing read. A Cook now picks the dish, reads its hero file, asks `dishFamilies` (`src/dishes/compose/families.ts`) which families it uses, and reads only those, one after another with a turn for the page between them, before the dish is built. Before, the first Cook read all 14.
+- How it knows: `dishLooks` already names every part a dish paints, and each part's manifest entry names its family; herbs, garnish, a poured sauce, a filling's soft body and painted glass are added by the same rules the builder has. Picking a dish uses no family.
+- It cannot go wrong quietly: while a family may still arrive, a builder that asks for it stops (`FamilyNeeded`), it is read, and the dish is built again from the start. A coded piece never stands in for one that is only late. A file that failed gives the coded form, as before.
+- Every dish the kitchen cooks (Cook, Cook again, built ahead at idle, test links) goes through `withFamilies` in `makeDish`; Back only shows the table again. The boards and tests read every file from disk first, as before. The style lab's `styleLab.cook` (dev only) never read the files and still does not.
+- Checked over 512 dishes (every board, `ASSET_DISHES`, 260 mixed tables): no family missed. A dish uses 0 to 6 of the 14, most 2 or 3. Example, eggs and mushroom as a savoury main (an omelette): mushroom-cut, fill-bits, fill-mass, herb-garnish.
+- Test: `families.test.ts` (12 dishes that use all 14 families between them: the same points, maps, triangles and paint on a fresh page, all at once, in another order and two at once; a missing file; a family nobody named; assets off).
+
+## Finish
+
+- Full suite: 57 files, 1168 tests, all pass (solid, assets, placed, golden, pattern and parity among them). Type check, `build`, `build:kitchen` and `preview-kitchen.mjs` clean. No limit moved; `parity.test.ts` and `golden.qa.test.ts` untouched. `?assets=0` as before.
+- Preview updated once, 22 Dec: "Forage Kitchen", https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM. The poke bowl was cooked on the published page: the hero shows, so the decoder runs there.
+- Bytes sent for page load and one poke bowl, local build: 11,475,020 before, 5,778,500 after.
+- Skipped: nothing.
+- Next, on the user's PC (not measured here): the first load, the first ingredient dropped right after it, the first Cook, and the load on mobile data. Not merged.

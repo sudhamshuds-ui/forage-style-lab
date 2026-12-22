@@ -16,7 +16,8 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { composedDish } from '../dishes/compose/build';
-import { foodAssetsOn, loadHero, prefetchFoodAssets, preloadFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
+import { withFamilies } from '../dishes/compose/families';
+import { foodAssetsOn, loadHero, prefetchFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
 import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
@@ -663,7 +664,7 @@ if (foodAssetsOn()) {
   // The raw ingredients' bytes too; each is read in an idle moment of its own, the tray's first.
   prefetchRawAssets();
   parseRawWhenIdle(whenIdle, () => mode !== 'table' || cooking || trayDragging, () => wanted);
-  void prefetchFoodAssets();
+  prefetchFoodAssets();
 }
 
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
@@ -1220,26 +1221,24 @@ async function makeDish(ids: string[], choices: CookChoices, seed: number, attem
   };
   await next();
   stop();
-  // (The assets are read before the dish is planned, so the same link always gives the same dish.)
-  if (foodAssetsOn()) {
-    await preloadFoodAssets();
-    stop();
-  }
   let idea = pickDish(ids, choices, seed, { attempt });
   // (A hero's own file, read when it is first cooked; without it the table is plated as before.)
   if (idea.hero && !(await loadHero(idea.hero.id))) idea = pickDish(ids, choices, seed, { attempt, heroes: false });
-  const dish = composedDish(idea);
-  if (dish.prebuild) {
-    const steps = dish.prebuild(SLICE_MS);
-    for (let done = false; !done; ) {
-      const end = performance.now() + budget;
-      do done = !!steps.next().done;
-      while (!done && performance.now() < end);
-      await next();
-      stop();
+  // (The asset families it uses are read before it is built, so the same link always gives the same dish.)
+  const { dish, item } = await withFamilies(idea, async () => {
+    const dish = composedDish(idea);
+    if (dish.prebuild) {
+      const steps = dish.prebuild(SLICE_MS);
+      for (let done = false; !done; ) {
+        const end = performance.now() + budget;
+        do done = !!steps.next().done;
+        while (!done && performance.now() < end);
+        await next();
+        stop();
+      }
     }
-  }
-  const item = makeItemFrom(dish.entry);
+    return { dish, item: makeItemFrom(dish.entry) };
+  }, stop);
   await next();
   if (job.cancelled) {
     item.subject.dispose();

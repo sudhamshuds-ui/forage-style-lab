@@ -105,9 +105,8 @@ function rawGeometry(mesh: Mesh, look: RawRole): BufferGeometry {
 export async function registerRawAsset(id: string, data: ArrayBuffer): Promise<void> {
   const asset = BY_ID.get(id);
   if (!asset) throw new Error(`no raw asset ${id}`);
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { scene } = await new GLTFLoader().parseAsync(data, '');
-  scene.updateMatrixWorld(true);
+  const { readGlb } = await import('../dishes/assets/glb');
+  const scene = await readGlb(data);
   const variants = new Map<string, RawMesh[]>();
   for (const empty of scene.children) {
     const found = new Map<string, Mesh[]>();

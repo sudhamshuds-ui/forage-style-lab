@@ -10,6 +10,8 @@ Nothing random is used but seeded noise, so a script always writes the same file
 """
 import math
 import os
+import shutil
+import subprocess
 import sys
 
 import bmesh
@@ -383,6 +385,16 @@ def triangles(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
+def compress(path):
+    """Pack a written GLB without changing what it holds (scripts/compress-glbs.mjs). Sizes are checked before this."""
+    node = shutil.which('node') or os.path.expanduser('~/.local/node/bin/node')
+    script = os.path.join(HERE, '..', 'scripts', 'compress-glbs.mjs')
+    if not os.path.exists(node):
+        print(f'NOT PACKED: Node was not found. Run: node scripts/compress-glbs.mjs {path}')
+        return
+    subprocess.run([node, script, path], check=True)
+
+
 def check_and_export(family, budget, kilobytes=300, thin=(), normals=True):
     """Check every variant (`thin`: open leaf shells, not solid), write the GLB, then (with `-- --sheet file.png`) draw the family from 3 sides."""
     bad = []
@@ -407,6 +419,7 @@ def check_and_export(family, budget, kilobytes=300, thin=(), normals=True):
     print(f'{family}.glb: {size:.0f} KB')
     if size > kilobytes:
         bad.append(f'the file is {size:.0f} KB, over {kilobytes}')
+    compress(path)
     if '--sheet' in argv:
         contact_sheet(argv[argv.index('--sheet') + 1])
     if bad:
