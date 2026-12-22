@@ -196,6 +196,17 @@ Decisions:
 
 Skipped: a table with rice and nothing that makes a sweet (rice alone, rice and broccoli) still cooks its plated rice pudding at every press: no hero takes it honestly.
 
+## Round 66 (fallbacks & small polish) (`claude-prompt-fallbacks-and-polish.md`, 22 Dec)
+
+Branch `dish-fallbacks-polish`, from origin/main at 9d0ce88 (a38828e plus the raw ingredients). Works through G0, G1, G2, Finish without stopping.
+
+Done:
+- G0: a different dish on every fresh visit. `src/kitchen/attempts.ts` (tests beside it) keeps each table's press in `forage:cookAttempts`, the latest 100 tables; a table new to the browser starts at 0 to 11. Test links (`?table=`, `seed`, `shot`) and the test sheet use their own attempt and write nothing. The dish built ahead asks the same function. With `?assets=0` presses count as before, on the page only, from 0.
+
+Next: G1.
+
+Skipped: nothing yet.
+
 ## Render links
 
 For the local dev server. On the published preview the host drops everything after `?`, and `#key=value` too: there, add `#heroes` to the page's link to turn the heroes on, or `#hero-<id>` (`#hero-burger`) to open that hero's link below. Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.
