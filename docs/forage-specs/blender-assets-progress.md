@@ -404,6 +404,11 @@ The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and th
 | 4 onion, garlic, potato, mushroom, pepper | done. Mushrooms keep the approved heap, each tilt solved so rim and foot both rest. The kit now turns every body the right way out (also corrected the romaine) |
 | 5 baguette, cheese, butter, rice, milk, sauce | done. Cheese modelled too, then switched back to the coded one (see Skipped). The sauce's base is a solid crystal-white block (see-through, its own shadow read as a gap). From here on every raw Blender form is matte: no gloss at all |
 | 6 steak, chicken, salmon, eggs | done. The salmon's flakes are stepped along the very fat lines its skin paints; the steak now rests on the table (the coded meat sat 0.6 cm up) |
+| Finish | done. 28 of 31 are Blender on both pages, 3 originals kept. 1138 tests pass (raw parity, dish parity, golden, pattern, forms), type check and both builds clean, no limit moved. Contact check on every ingredient on the /kitchen table: nothing floats |
+
+Figma: page "Raw ingredients (Blender)", sections "Raw ingredients 1" to "Raw ingredients 6" (one per group, standard Forage above, /kitchen below) and "Raw ingredients: assets=0 strips".
+Preview: https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM (updated 22 Dec). The raw forms load from `assets/raw/`, only the ones that are `'ready'` are published.
+Next: the user reviews, and times it on their PC (first drop on /kitchen right after load, Shuffle on standard Forage, frame rate with several ingredients on the table).
 
 Skipped:
 - apple, tomato: the user prefers the originals ("i like the apple and tomato that were in version 1", 22 Dec). Read as the coded forms from before this pass, so both are `'off'` in `rawManifest.ts`. Their Blender models are kept; `'ready'` turns them back on.
