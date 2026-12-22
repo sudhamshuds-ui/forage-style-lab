@@ -489,7 +489,7 @@ What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the a
 | Step | State |
 |---|---|
 | G1 compression | done |
-| G2 lazy families | next |
+| G2 lazy families | done |
 | Finish | next |
 
 ## G1: compression
@@ -501,3 +501,12 @@ What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the a
 - The decoder comes with the loader, in one chunk (`glb-*.js`), fetched when the first file is read, never at boot.
 - Checked: all 183 files read through the app's loader against the originals, 12,513 arrays, every name, node, place and array identical. One family, one hero and one raw ingredient exported again from Blender: the same bytes as the packed files. In the browser, a poke bowl, a burger, the chilled soup and Lemon Butter Salmon against main: every point of the dish identical, and the pictures look the same.
 - Not taken: `KHR_meshopt_compression` (its newer coding, still a release candidate) would save about 1.4 MB more.
+
+## G2: only the families a dish needs
+
+- Page boot is as it was: bytes only, nothing read. A Cook now picks the dish, reads its hero file, asks `dishFamilies` (`src/dishes/compose/families.ts`) which families it uses, and reads only those, one after another with a turn for the page between them, before the dish is built. Before, the first Cook read all 14.
+- How it knows: `dishLooks` already names every part a dish paints, and each part's manifest entry names its family; herbs, garnish, a poured sauce, a filling's soft body and painted glass are added by the same rules the builder has. Picking a dish uses no family.
+- It cannot go wrong quietly: while a family may still arrive, a builder that asks for it stops (`FamilyNeeded`), it is read, and the dish is built again from the start. A coded piece never stands in for one that is only late. A file that failed gives the coded form, as before.
+- Every dish the kitchen cooks (Cook, Cook again, built ahead at idle, test links) goes through `withFamilies` in `makeDish`; Back only shows the table again. The boards and tests read every file from disk first, as before. The style lab's `styleLab.cook` (dev only) never read the files and still does not.
+- Checked over 512 dishes (every board, `ASSET_DISHES`, 260 mixed tables): no family missed. A dish uses 0 to 6 of the 14, most 2 or 3. Example, eggs and mushroom as a savoury main (an omelette): mushroom-cut, fill-bits, fill-mass, herb-garnish.
+- Test: `families.test.ts` (12 dishes that use all 14 families between them: the same points, maps, triangles and paint on a fresh page, all at once, in another order and two at once; a missing file; a family nobody named; assets off).

@@ -154,6 +154,15 @@ function mixed(slot: HeroSlot, ids: string[]): string[] {
 /** Everything in a filling: its own ingredients, then those of the slots that join it. */
 const filling = (idea: DishIdea, slot: HeroSlot): string[] => [...new Set([slot, ...specOf(idea.hero!).slots.filter((s) => s.join === slot.name)].flatMap((s) => mixed(s, idea.hero!.fills[s.name] ?? [])))];
 
+/** The asset families a hero uses besides those of its parts (families.ts): its poured sauce, its fillings' soft bodies. */
+export function heroFamilies(idea: DishIdea): string[] {
+  const pick = idea.hero!;
+  const hero = specOf(pick);
+  const parts = [...heroParts(pick).map((p) => p.part), ...pick.sides.map((id) => sidePart(id).part)];
+  const mass = !!hero.layers || hero.slots.some((s) => !s.into && filling(idea, s).length > 0) || parts.some((part) => part && BIT_FORMS.has(readPart(part).form));
+  return [...((hero.pours ?? []).some((p) => pours(idea, p)) ? ['sauce-pour'] : []), ...(mass ? ['fill-mass'] : [])];
+}
+
 interface Box {
   x0: number;
   x1: number;

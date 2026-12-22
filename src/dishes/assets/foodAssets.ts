@@ -8,8 +8,9 @@ import { FOOD_ASSETS, type AssetFamily, type AssetForm } from './manifest';
  * The Blender food assets in the kitchen. On unless the page turns them off (`?assets=0`, the
  * kill-switch), and even then each piece falls back to its coded form when its asset is missing or broken.
  *
- * The files are read once, before the first dish is planned (a dish is built in time slices and
- * cannot wait half way). From then on a piece is a copy out of memory.
+ * A family file is read once, when the first dish that uses it is about to be built (a dish is built in
+ * time slices and cannot wait half way): `loadFamilies` with what `dishFamilies` (compose/families.ts)
+ * says it needs. From then on a piece is a copy out of memory.
  */
 
 /** The build's default: on (`?assets=0` turns them off). */
@@ -25,7 +26,40 @@ interface Variant {
 let on = ON_BY_DEFAULT;
 let forced: string | undefined;
 const loaded = new Map<string, Map<string, Variant>>();
-let preloading: Promise<void> | undefined;
+
+/** Families whose file may still arrive and is not read yet. Empty wherever nothing is fetched (the tests). */
+const waiting = new Set<string>();
+/** While `familiesAsked` runs: every family it asked for. */
+let asked: Set<string> | undefined;
+
+/**
+ * Thrown when a dish being built asks for a family that is still to be read. Its coded form must not stand
+ * in for it: the same table would then cook another dish by what was read before. Read it and build again.
+ */
+export class FamilyNeeded extends Error {
+  constructor(readonly family: string) {
+    super(`the food asset family ${family} is not read yet`);
+  }
+}
+
+/** A family's variants, for a dish: undefined only when its file is not to be had (then the piece is coded). */
+function familyVariants(id: string): Map<string, Variant> | undefined {
+  if (asked) asked.add(id);
+  else if (waiting.has(id)) throw new FamilyNeeded(id);
+  return loaded.get(id);
+}
+
+/** Every family `run` asks for, for its pieces or only for a part's looks. Nothing is read. */
+export function familiesAsked(run: () => void): Set<string> {
+  const before = asked;
+  const found = (asked = new Set<string>());
+  try {
+    run();
+  } finally {
+    asked = before;
+  }
+  return found;
+}
 
 export function foodAssetsOn(): boolean {
   return on;
@@ -37,9 +71,9 @@ export function setFoodAssets(value: boolean, variant?: number): void {
   forced = variant && variant > 0 ? `v${String(variant).padStart(2, '0')}` : undefined;
 }
 
-/** A variant's meshes by family and name (the checks read them). */
+/** A variant's meshes by family and name. */
 export function assetVariants(family: string): ReadonlyMap<string, Variant> | undefined {
-  return loaded.get(family);
+  return familyVariants(family);
 }
 
 /** A mesh's own name: Blender's `.001` and our `__2` (a second mesh of one role) taken off. */
@@ -127,56 +161,78 @@ export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer
     } catch (error) {
       console.warn(`Food asset ${family.file} left out:`, error);
     }
+    waiting.delete(family.id);
   }
 }
 
-/** The raw files as they came over the network (the browser), or the packed preview's text, not yet read. */
-let fetched: { files?: Record<string, ArrayBuffer>; packed?: Record<string, string> } | undefined;
-let prefetching: Promise<void> | undefined;
+/** Each family's bytes on their way over the network (or, in the packed preview, its base64 text), by id. */
+const fetching = new Map<string, Promise<ArrayBuffer | string | undefined>>();
+const reading = new Map<string, Promise<void>>();
+let prefetched = false;
 
 /**
  * Fetch every ready family's bytes once (the browser), and nothing more: no parsing at page boot, so the
  * first ingredient dropped on the table is not held up. Never fails: what does not arrive stays coded.
  */
-export function prefetchFoodAssets(): Promise<void> {
-  prefetching ??= (async () => {
-    // (The published preview carries the files as text in a script of its own, scripts/preview-kitchen.mjs.)
-    const packed = (window as { forageFood?: string }).forageFood;
-    if (packed) {
-      const { default: text } = (await import(/* @vite-ignore */ new URL(packed, document.baseURI).href).catch((error) => (console.warn('Food assets did not load:', error), { default: {} }))) as { default: Record<string, string> };
-      fetched = { packed: text };
-      return;
+export function prefetchFoodAssets(): void {
+  if (prefetched) return;
+  prefetched = true;
+  // (The published preview carries the files as text in a script of its own, scripts/preview-kitchen.mjs.)
+  const packed = typeof window === 'undefined' ? undefined : (window as { forageFood?: string }).forageFood;
+  const text: Promise<Record<string, string>> | undefined = packed
+    ? import(/* @vite-ignore */ new URL(packed, document.baseURI).href).then((script) => script.default, (error) => (console.warn('Food assets did not load:', error), {}))
+    : undefined;
+  for (const { id, file, status } of FOOD_ASSETS) {
+    if (status !== 'ready') continue;
+    waiting.add(id);
+    if (text) {
+      fetching.set(id, text.then((files) => files[file]));
+      continue;
     }
-    const files: Record<string, ArrayBuffer> = {};
-    await Promise.all(
-      FOOD_ASSETS.filter((family) => family.status === 'ready').map(async ({ file }) => {
+    fetching.set(
+      id,
+      (async () => {
         try {
           const answer = await fetch(`${import.meta.env.BASE_URL}assets/food/${file}`);
           if (!answer.ok) throw new Error(String(answer.status));
-          files[file] = await answer.arrayBuffer();
+          return await answer.arrayBuffer();
         } catch (error) {
           console.warn(`Food asset ${file} did not load:`, error);
+          return undefined;
         }
-      }),
+      })(),
     );
-    fetched = { files };
-  })();
-  return prefetching;
+  }
 }
 
-/** Fetch (if not yet) and read every ready family once (the browser), before the first dish. Never fails. */
-export function preloadFoodAssets(): Promise<void> {
-  preloading ??= (async () => {
-    await prefetchFoodAssets();
-    let files = fetched?.files ?? {};
-    if (fetched?.packed) {
-      files = {};
-      for (const [file, base64] of Object.entries(fetched.packed)) files[file] = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer;
+/**
+ * Read these families (by id), each once, one after another with a turn for the page between them. Never
+ * fails: one that did not arrive or is broken stays coded, for every dish from then on.
+ */
+export async function loadFamilies(ids: Iterable<string>): Promise<void> {
+  prefetchFoodAssets();
+  const wanted = new Set(ids);
+  for (const { id, file } of FOOD_ASSETS) {
+    if (!wanted.has(id) || !fetching.has(id)) continue;
+    let job = reading.get(id);
+    if (!job) {
+      job = (async () => {
+        const data = await fetching.get(id);
+        fetching.set(id, Promise.resolve(undefined));
+        if (data) await registerFoodAssets({ [file]: typeof data === 'string' ? Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer : data }).catch((error) => console.warn('Food assets left out:', error));
+        waiting.delete(id);
+      })();
+      reading.set(id, job);
     }
-    fetched = undefined;
-    await registerFoodAssets(files).catch((error) => console.warn('Food assets left out:', error));
-  })();
-  return preloading;
+    await job;
+  }
+}
+
+/** Forget every family read or fetched (tests only: each dish then starts as on a fresh page). */
+export function forgetFamilies(): void {
+  for (const map of [loaded, fetching, reading]) map.clear();
+  waiting.clear();
+  prefetched = false;
 }
 
 // ---------- The hero dishes (heroes.ts): one file each, read when a dish first needs it ----------
@@ -298,7 +354,7 @@ export function foodPieces(part: { ingredient: string; form: string; count?: num
   const entry = entryOf(part);
   if (!entry || entry.family.status !== 'ready') return undefined;
   const { form } = entry;
-  const variants = loaded.get(entry.family.id);
+  const variants = familyVariants(entry.family.id);
   const names = form.variants.filter((name) => variants?.has(name) && (part.count === 1 || !form.single?.includes(name)));
   if (!variants || !names.length) return undefined;
 
@@ -333,7 +389,8 @@ export function foodPieces(part: { ingredient: string; form: string; count?: num
 /** A part's looks with its asset's own changes, when the asset will be used; else as they are. */
 export function assetLooks(part: { ingredient: string; form: string }, looks: RoleLook[]): RoleLook[] {
   const entry = on ? entryOf(part) : undefined;
-  if (!entry?.form.looks || entry.family.status !== 'ready' || !loaded.has(entry.family.id)) return looks;
+  if (entry?.family.status === 'ready') asked?.add(entry.family.id);
+  if (!entry?.form.looks || entry.family.status !== 'ready' || !familyVariants(entry.family.id)) return looks;
   return looks.map((look, i) => ({ ...look, ...entry.form.looks![i] }));
 }
 
