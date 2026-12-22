@@ -28,15 +28,19 @@ const loader = readdirSync(join(built, 'assets')).find((name) => /^GLTFLoader.*\
 const styles = page.match(/<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+\.css)"[^>]*>/);
 page = page
   .replace(styles[0], () => `<style>${readFileSync(join(built, 'assets', styles[1]), 'utf8')}</style>`)
-  .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, () => `<script>${named} window.forageFood = "assets/food.js"; window.forageHeroes = "assets/heroes/";</script>\n    <script type="module" src="./assets/app.js"></script>`);
+  .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, () => `<script>${named} window.forageFood = "assets/food.js"; window.forageHeroes = "assets/heroes/"; window.forageRaw = "assets/raw/";</script>\n    <script type="module" src="./assets/app.js"></script>`);
 writeFileSync(join(out, 'page', 'index.html'), page);
 // (The two scripts name each other: both get plain names, so a new preview replaces the last one's files.)
 const renamed = (name) => readFileSync(join(built, 'assets', name), 'utf8').replaceAll(script, 'app.js').replaceAll(loader, 'gltf.js');
 writeFileSync(join(out, 'page', 'assets', 'app.js'), renamed(script));
 writeFileSync(join(out, 'page', 'assets', 'gltf.js'), renamed(loader));
-const food = Object.fromEntries(readdirSync('public/assets/food').filter((f) => f.endsWith('.glb') && !f.startsWith('hero-')).map((f) => [f, readFileSync(join('public/assets/food', f)).toString('base64')]));
+const food = Object.fromEntries(readdirSync('public/assets/food').filter((f) => f.endsWith('.glb') && !f.startsWith('hero-') && !f.startsWith('raw-')).map((f) => [f, readFileSync(join('public/assets/food', f)).toString('base64')]));
 writeFileSync(join(out, 'page', 'assets', 'food.js'), `export default ${JSON.stringify(food)};\n`);
 // The hero dishes, one script each, read when a dish is first that hero.
 mkdirSync(join(out, 'page', 'assets', 'heroes'));
 for (const f of readdirSync('public/assets/food').filter((name) => name.startsWith('hero-')))
   writeFileSync(join(out, 'page', 'assets', 'heroes', `${f.slice(5, -4)}.js`), `export default ${JSON.stringify(readFileSync(join('public/assets/food', f)).toString('base64'))};\n`);
+// The raw ingredients (src/ingredients/rawAssets.ts), one script each, fetched at boot.
+mkdirSync(join(out, 'page', 'assets', 'raw'));
+for (const f of readdirSync('public/assets/food').filter((name) => name.startsWith('raw-')))
+  writeFileSync(join(out, 'page', 'assets', 'raw', `${f.slice(4, -4)}.js`), `export default ${JSON.stringify(readFileSync(join('public/assets/food', f)).toString('base64'))};\n`);

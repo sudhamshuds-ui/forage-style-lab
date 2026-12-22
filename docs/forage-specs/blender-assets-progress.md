@@ -384,3 +384,34 @@ The heroes are one script each in `assets/heroes/`, read when a dish is first th
 - Node is in `~/.local/node/bin` on the user's Mac, not on the PATH.
 - Still weak: the round puree's swirl is faint from the low camera; the ripple scoop's groove is faint.
 - For the user to measure: load time, frame time and first Cook with `&assets=1`.
+
+# Raw ingredients (blender-raw-ingredients)
+
+The 31 raw pantry ingredients as Blender models, on standard Forage (`/`) and the kitchen (`/kitchen.html`). Started 22 Dec from main at a38828e. Works through Step 0, Groups 1 to 6, then Finish.
+
+- Model: `assets-src/raw_<id>.py` (shared `raw_kit.py`), exported to `public/assets/food/raw-<id>.glb`. One member per variant; clusters have one variant per member.
+- Load: `src/ingredients/rawAssets.ts` (bytes at boot, one file read per idle moment, coded form until then), roles and maps in `rawManifest.ts` (`status: 'ready'` turns one on). Hook: `FormSubject` in `subject.ts`.
+- Switch: `?assets=0` shows every coded form, on both pages.
+- Rule: an ingredient on screen is never swapped. The very first ingredient on each page is built at boot, before any file is read, so it is the coded form until it is next built.
+- Tests: `npx vitest run src/ingredients` (`raw.parity.test.ts` holds the coded forms to a38828e, `raw.assets.test.ts` checks each asset).
+
+| Step | State |
+|---|---|
+| 0 shared plumbing | done |
+| 1 apple, lemon, orange, lime, pear, peach | done. The pear keeps its locked outline and small waist bulge. The apple has the leaf its spec names (the coded one hides it) |
+| 2 strawberry, grapes, blueberries, watermelon, tomato | done. Berries keep the approved layout; each now has its own calyx, crown or stalk |
+| 3 broccoli, spinach, romaine, cabbage, avocado | done. Every leaf is its own closed skin. The spinach keeps the approved pile; the avocado keeps its rounder top |
+| 4 onion, garlic, potato, mushroom, pepper | done. Mushrooms keep the approved heap, each tilt solved so rim and foot both rest. The kit now turns every body the right way out (also corrected the romaine) |
+| 5 baguette, cheese, butter, rice, milk, sauce | done. Cheese modelled too, then switched back to the coded one (see Skipped). The sauce's base is a solid crystal-white block (see-through, its own shadow read as a gap). From here on every raw Blender form is matte: no gloss at all |
+| 6 steak, chicken, salmon, eggs | done. The salmon's flakes are stepped along the very fat lines its skin paints; the steak now rests on the table (the coded meat sat 0.6 cm up) |
+| Finish | done. 28 of 31 are Blender on both pages, 3 originals kept. 1138 tests pass (raw parity, dish parity, golden, pattern, forms), type check and both builds clean, no limit moved. Contact check on every ingredient on the /kitchen table: nothing floats |
+
+Tray cards (22 Dec, the user: "Repaint them"): `src/kitchen/thumbs/raw/`, 29 pictures from the settled /kitchen table, cropped to each old card's own framing. The 28 Blender ingredients, plus the cheese for its background. `?assets=0` keeps the old cards in `src/kitchen/thumbs/`. Checked by `src/kitchen/thumbs.test.ts`. If an ingredient's model or room changes, its card needs repainting.
+
+Figma: page "Raw ingredients (Blender)", sections "Raw ingredients 1" to "Raw ingredients 6" (one per group, standard Forage above, /kitchen below) and "Raw ingredients: assets=0 strips".
+Preview: https://claude.ai/artifact/JLcyCs7ptNQ6jEJGxFtEhM (updated 22 Dec). The raw forms load from `assets/raw/`, only the ones that are `'ready'` are published.
+Next: the user reviews, and times it on their PC (first drop on /kitchen right after load, Shuffle on standard Forage, frame rate with several ingredients on the table).
+
+Skipped:
+- apple, tomato: the user prefers the originals ("i like the apple and tomato that were in version 1", 22 Dec). Read as the coded forms from before this pass, so both are `'off'` in `rawManifest.ts`. Their Blender models are kept; `'ready'` turns them back on.
+- cheese: the user prefers the original ("i liked the coded cheese better", 22 Dec). Also `'off'`: the coded wedge with its round holes shows. Its Blender model (no holes) is kept.

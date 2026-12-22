@@ -1,4 +1,5 @@
 import { EASE, gsap, prefersReducedMotion } from '../motion';
+import { foodAssetsOn } from '../dishes/assets/foodAssets';
 import { TEST_CHECKS, type TestCheck } from './testSheet';
 
 /**
@@ -17,7 +18,10 @@ import { TEST_CHECKS, type TestCheck } from './testSheet';
 
 /** Every thumbnail, by ingredient id (small paintings made from the approved ones). */
 const THUMBS = import.meta.glob('./thumbs/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-export const thumb = (id: string) => THUMBS[`./thumbs/${id}.webp`] ?? '';
+/** The same cards painted from the Blender ingredients (and today's rooms); one without a picture here keeps the one above. */
+const RAW_THUMBS = import.meta.glob('./thumbs/raw/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** `?assets=0` shows the coded ingredients, so it keeps their cards. */
+export const thumb = (id: string) => (foodAssetsOn() ? RAW_THUMBS[`./thumbs/raw/${id}.webp`] : undefined) ?? THUMBS[`./thumbs/${id}.webp`] ?? '';
 
 /** How many tiles the row shows. */
 const TILES = 5;
