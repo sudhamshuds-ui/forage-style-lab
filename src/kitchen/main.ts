@@ -27,6 +27,7 @@ import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
 import { mountCookPanel, type CookChoices } from './panel';
+import { CookAttempts } from './attempts';
 import { mountStyleBar } from '../ui/styleBar';
 import { paintLike } from '../randomize';
 
@@ -1055,10 +1056,12 @@ const NEARLY_PAINTED = 0.85;
 /**
  * Cook (the composable dishes spec, step 7): the ingredients on the table and the cooking choices
  * become one plated dish (`pickDish`), built by the composer with real physics, then painted in.
- * Cooking the same table again gives another plating (each press is a new attempt); the last
+ * Cooking the same table again gives another plating (each press is a new attempt, counted across visits); the last
  * few dishes are kept, so Back and Cook again with the same seed are instant.
  */
-const cookAttempts = new Map<string, number>();
+const cookAttempts = new CookAttempts(() => window.localStorage);
+/** The attempt the next Cook of this table is, the same for the dish built ahead and the press itself. (With the assets off, as ever: counted on this page only, from 0.) */
+const nextAttempt = (key: string): number => (foodAssetsOn() ? cookAttempts.next(key) : cookAttempts.held(key));
 const cooked = new Map<number, { dish: Dish; item: Item }>();
 let cooking = false;
 
@@ -1067,8 +1070,10 @@ function cook(choices: CookChoices, fixedAttempt?: number): void {
   const ids = staying().map((entry) => entry.id);
   const key = [...ids].sort().join('+') + `|${choices.course}|${choices.taste}|${choices.wild}`;
   // (A test link's seed is the Cook press it stands for: 0 the first, 1 the second, and so on.)
-  const attempt = fixedAttempt ?? cookAttempts.get(key) ?? 0;
-  cookAttempts.set(key, attempt + 1);
+  // (Its own count is kept on this page only: nothing of a test link is saved.)
+  const attempt = fixedAttempt ?? nextAttempt(key);
+  if (fixedAttempt !== undefined || !foodAssetsOn()) cookAttempts.hold(key, attempt + 1);
+  else cookAttempts.cooked(key, attempt);
   const seed = cookSeed(ids, choices, attempt);
   cooking = true;
   cookPanel.setBusy(true);
@@ -1164,7 +1169,7 @@ window.setInterval(() => {
   }
   // Settled for a moment, and the tray's own ingredients made first.
   if (now - settledSince < 1500 || building || queue.length || preparing) return;
-  const attempt = cookAttempts.get(key) ?? 0;
+  const attempt = nextAttempt(key);
   const seed = cookSeed(ids, choices, attempt);
   if (cooked.has(seed)) return;
   const flags = { urgent: false, cancelled: false };
@@ -1349,9 +1354,10 @@ function update(): void {
       [...item.subject.contacts]
         .sort((a, b) => b.radius - a.radius)
         .slice(0, each)
-        .map(({ centre, radius }) => {
+        .map(({ centre, radius, soft }) => {
           const spot = centre.clone().applyMatrix4(item.subject.group.matrixWorld);
-          return new Vector3(spot.x, spot.z, radius * view.scale * item.pop);
+          // (Below zero: a soft one, see the floor's shader.)
+          return new Vector3(spot.x, spot.z, radius * view.scale * item.pop * (soft ? -1 : 1));
         }),
     );
     context.objectColours = list[0].subject.colours(settings);

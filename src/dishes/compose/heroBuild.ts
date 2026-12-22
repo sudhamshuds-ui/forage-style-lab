@@ -12,13 +12,13 @@ import { assetVariants, dishHerb, foodHerb, foodPieces, heroVariants, type HeroS
 import type { DishIdea } from '../catalog';
 import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import type { FamilyId } from '../../ingredients/families';
-import { holdUp, unheld } from './held';
+import { holdUp, seat, unheld } from './held';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
 import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePart, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
 import { cover, intoEachOther } from './contact';
-import { isKept, isUnplated } from './kept';
-import { copyOf, dropCrumbs, restLoose, standEach } from './settle';
+import { isKept, isUnplated, isRelaid } from './kept';
+import { copyOf, dropCrumbs, fallAgain, restLoose, standEach } from './settle';
 import { TURNS, scatter, settled } from './scatter';
 import { heroParts } from './heroIdea';
 import { CUT_FACE, HERO_LOOKS } from './heroLooks';
@@ -216,7 +216,7 @@ const solid = (pieces: FormPiece[]): FormPiece[] => {
 };
 
 /** Shell parts that are the vessel, not the food: no garnish is let fall on them. */
-export const VESSEL = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'boxIn', 'paper', 'paperRed', 'foil', 'slateDish', 'coconut', 'glass', 'glassBase', 'glassRim', 'case', 'straw', 'stick']);
+export const VESSEL = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'clay', 'pot', 'wood', 'steel', 'boxOut', 'boxIn', 'paper', 'paperRed', 'foil', 'slateDish', 'coconut', 'glass', 'glassBase', 'glassRim', 'case', 'straw', 'stick']);
 const edible = (pieces: FormPiece[]): FormPiece[] => pieces.filter((p) => !VESSEL.has(p.role.replace(/\d+$/, '')));
 
 const lowered = (pieces: FormPiece[], by: number): FormPiece[] => {
@@ -299,10 +299,10 @@ const LAYERS: Record<string, { part?: string; n: number; len: number; thick: num
 };
 
 /** Glass and ice: how much of them is painted over what is behind (a real glass's parts: kit/crystal.ts). */
-const CLEARLY: Record<string, number> = { glass: 0.22, ice: 0.4, toffeeShine: 0.6, ...CRYSTAL };
+const CLEARLY: Record<string, number> = { glass: 0.22, ice: 0.5, iceHeart: 0.3, iceEdge: 0.7, toffeeShine: 0.6, ...CRYSTAL };
 
 /** What a dish is served in, its own vessel: a box, a basket, a tray, a pan, a bowl, a glass, a board. */
-const CONTAINER = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'pot', 'wood', 'steel', 'boxOut', 'paperRed', 'slateDish', 'coconut', 'glass2', 'glass']);
+const CONTAINER = new Set(['dish', 'stone', 'iron', 'copper', 'granite', 'clay', 'pot', 'wood', 'steel', 'boxOut', 'paperRed', 'slateDish', 'coconut', 'glass2', 'glass']);
 /**
  * Whether a model is served in a vessel of its own, most of it inside: then it stands on the table, never on a plate as
  * well (the user, 18 Dec 2026: "never have 2 vessels in the same plating"). A dip's little cup beside it is no vessel.
@@ -350,6 +350,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     const random = seededRandom(seed ^ 0x4e40);
     // (A dish the user called finished keeps its scatter; every other is let fall anew, from numbers of its own.)
     const kept = isKept(idea);
+    const relaid = isRelaid(idea);
     const unplated = isUnplated(idea);
     const fall = seededRandom(seed ^ 0x5ca7);
     const order = [...(hero.stack ?? []), ...hero.slots.map((s) => s.name).filter((name) => !hero.stack?.includes(name))];
@@ -446,7 +447,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           const own = slot.apart ? [mass[place % mass.length]] : mass;
           const [x, y, z] = [s.size.x, s.size.y, s.size.z];
           const [long, wide] = [Math.max(x, z), Math.min(x, z)];
-          if (slot.strew || (!slot.mass && !still && own.every((id) => id === 'cheese' || id === 'garlic'))) layMass((kept ? strewn : letFall)({ size: [x, z], ids: own, random: kept ? random : fall, pose: s.pose, on: kept ? table : fineTable(), n: slot.n && slot.n * 2, bits: slot.scale, forms: slot.cut, food: () => edibleTable() }));
+          if (slot.strew || (!slot.mass && !still && own.every((id) => id === 'cheese' || id === 'garlic'))) layMass((kept ? strewn : letFall)({ size: [x, z], ids: own, random: kept ? random : fall, pose: s.pose, on: kept ? table : fineTable(), n: slot.n && slot.n * 2, bits: slot.scale, forms: slot.cut, food: () => edibleTable(), clear: slot.clear?.includes(pick.variant) }));
           else {
             const shape: MassShape = slot.mass ?? (long / wide > 2 ? 'strip' : y / wide > 0.62 ? 'heap' : 'mound');
             const across = shape === 'strip' && x > z;
@@ -485,7 +486,15 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           const e = yield* element(part, k++);
           const scale = Math.min(long / e.l, wide / e.w, slot.size ? slot.size / e.l : real * 1.1);
           const tall = Math.min(scale, s.size.y / e.h);
-          settle(id, put(e, s.pose, { at: [0, 0, 0], turn: quarter + signed(random) * 0.08, scale: [scale, tall, scale] }));
+          const whole = put(e, s.pose, { at: [0, 0, 0], turn: quarter + signed(random) * 0.08, scale: [scale, tall, scale] });
+          if (slot.seat && !kept && !still)
+            // (Too broad to lie anywhere in its bowl, it is made a little smaller, as a cook would put in fewer leaves.)
+            for (let k = 0; k < 4 && !(yield* seat(whole, laid.flatMap((l) => l.pieces), (x, z) => table.height(x, z), sink, skinOf)); k++) {
+              const b = boxOf(whole);
+              const [x, z] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+              for (const { geometry } of whole) geometry.translate(-x, 0, -z).scale(0.93, 0.93, 0.93).translate(x, 0, z);
+            }
+          settle(id, whole);
         } else if (kind === 'leaves') {
           // (Each leaf a little over the last: set on their tips alone they climbed into a tower.)
           const before = table.clone();
@@ -527,7 +536,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             return { id, e, scale, rx, rz, pieces: put(e, s.pose, { at: [Math.cos(a) * f * rx, 0.01, Math.sin(a) * f * rz], turn: a * 1.7 + r[1], tip: r[2] * 0.18, roll: r[3] * 0.18, scale }) };
           };
           if (still) for (let i = 0; i < n; i++) lay(each[i].id, falling(i, 1).pieces, { held: true });
-          else if (kept)
+          else if (kept && !relaid)
             for (let i = 0; i < n; i++) {
               const { id, e, scale, pieces } = falling(i, 1);
               const layer = Math.floor(i / fits) * Math.min(e.h, e.w) * scale * 0.6;
@@ -1008,7 +1017,11 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       if (!kept || unplated) {
         const all2 = [...body, ...beside];
         const own = boxOf(body[0].pieces);
-        const shifted = holdUp([...all2, { what: 'ware', pieces: ware }], floor, (x, z) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4));
+        // (In its own vessel, inside that vessel's outline: the corners of the square round a bowl are the bare table. A dish the user called finished keeps what it had.)
+        const outline = new Table(() => -1);
+        outline.add(body[0].pieces);
+        const inside = (x: number, z: number) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 && (kept || [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, b]) => outline.height(x + a, z + b) > -1)) : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4);
+        const shifted = holdUp([...all2, { what: 'ware', pieces: ware }], floor, inside);
         for (const list of [body, beside]) for (let i = list.length - 1; i >= 0; i--) if (!all2.includes(list[i])) list.splice(i, 1);
         // (Each set down on what is really under it, point by point: the grid it was found on is coarser.)
         for (const l of shifted) {
@@ -1021,8 +1034,22 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           if (low < 0) lowered(l.pieces, low);
         }
         // (A piece with no place to lie, one of several of the same thing, is left off, as a cook would leave the extra berry in the punnet.)
-        for (const { l } of unheld([...all2, { what: 'ware', pieces: ware }], floor, 0.6)) {
-          if (!l.held && !l.what.endsWith(' shell') && all2.filter((o) => o.what === l.what).length > 1) for (const list of [body, beside]) { const i = list.indexOf(l); if (i >= 0) list.splice(i, 1); }
+        // (One at a time, from the top: what lay on it may hang once it is gone.)
+        // (What was strewn on a piece that has moved falls again, before anything is said to lie on it.)
+        const strewnDown = () => {
+          const strewn = [...body, ...beside].filter((l) => l.fallen);
+          if (strewn.length) fallAgain(strewn.flatMap((l) => l.pieces), [...body, ...beside].filter((l) => !l.fallen).flatMap((l) => l.pieces), floor);
+        };
+        if (shifted.size) strewnDown();
+        for (let k = 0; k < 12; k++) {
+          const left = [...body, ...beside];
+          const found = unheld([...left, { what: 'ware', pieces: ware }], floor, 0.6).filter(({ l }) => !l.held && !l.what.endsWith(' shell') && left.filter((o) => o.what === l.what).length > 1);
+          if (!found.length) break;
+          const top = found.reduce((a, b) => (boxOf(b.l.pieces).y0 > boxOf(a.l.pieces).y0 ? b : a)).l;
+          for (const list of [body, beside]) { const i = list.indexOf(top); if (i >= 0) list.splice(i, 1); }
+          // (There may be a place for another now.)
+          for (const l of holdUp([...body, ...beside, { what: 'ware', pieces: ware }], floor, inside)) shifted.add(l);
+          strewnDown();
         }
       }
     }

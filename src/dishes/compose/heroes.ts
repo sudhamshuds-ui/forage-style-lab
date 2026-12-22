@@ -49,6 +49,8 @@ export interface HeroSlot {
   apart?: boolean;
   /** How deep a piece settles into what is under it (cm). */
   sink?: number;
+  /** A broad soft thing: turned and nudged in its vessel until that holds it all round. */
+  seat?: boolean;
   /** Stays just where the model puts it (a piece standing in a glass, a fan on a tilted face). */
   fixed?: boolean;
   /** This shell part takes the ingredient's colour (a glaze, a sauce, a scoop). */
@@ -68,6 +70,8 @@ export interface HeroSlot {
   in?: Record<string, Partial<Pick<HeroSlot, 'fill' | 'n' | 'size' | 'sink'>>>;
   /** A heap of one layer only (what floats on a soup). */
   one?: boolean;
+  /** Strewn pieces lie beside each other in these variants, touching but never pressed into one another. */
+  clear?: string[];
   /** Set on another of the model's places, where it has one by this name. */
   place?: string;
   /**
@@ -318,7 +322,7 @@ export function heldIn(hero: HeroSpec, pick: Pick<HeroPick, 'fills' | 'tints'>):
 
 /** The first group's own order (asset list, 0.2), most specific first; the broad ones come after the rest. */
 const FIRST: HeroId[] = ['eggs-benedict', 'burger', 'burrito-cut', 'taco', 'wrap', 'pizza', 'sushi-roll', 'ramen', 'dumplings', 'quiche-pie', 'shakshuka', 'stuffed-vegetable', 'sundae', 'parfait', 'croissant', 'waffle', 'pancake-stack', 'muffin', 'cake-slice', 'fruit-tart', 'baked-fruit'];
-const BROAD: HeroId[] = ['sandwich', 'omelette', 'grain-bowl', 'loaded-potato', 'caprese-stack', 'fruit-cheese-board', 'kebab', 'salad-bowl', 'soup-bread', 'traybake'];
+const BROAD: HeroId[] = ['sandwich', 'omelette', 'grain-bowl', 'loaded-potato', 'caprese-stack', 'fruit-cheese-board', 'kebab', 'salad-bowl', 'soup-bread', 'traybake', 'chilled-soup'];
 
 /**
  * Where a hero stands in line. Two named stars first (0.6), then 0.2's order; the later one-star
@@ -400,14 +404,16 @@ function variantsOf(id: HeroId, ids: string[]): string[] {
 }
 
 /**
- * Unhinged's hero (the first press): one of the table's others, never its first. Undefined when it has no other. A
+ * Unhinged's hero (the first press): one of the table's others, never its first. A table that can only be one dish is
+ * that dish made another way (`step`): a real dish rather than a plain plate. Undefined when there is no other way. A
  * hero held back by its `share` gives way to the next, or to the first made another way (`step`) when there is none.
  */
 export function wildHero(heroes: HeroLayoutId[], ids: string[], course: string, taste: string): { id: HeroId; step: number } | undefined {
   const table = [...ids].sort().join(',');
   const [other, next] = shuffled(heroes.slice(1), `${table}|${course}|${taste}`).map((id) => id.slice(5) as HeroId);
-  if (!other) return undefined;
+  if (!heroes.length) return undefined;
   const first = heroes[0].slice(5) as HeroId;
+  if (!other) return variantsOf(first, ids).length > 1 ? { id: first, step: 1 } : undefined;
   const often = heroById(other).share?.[course] ?? 1;
   if (often < 1 && hash(`${table}|wild ${other}`) % 1000 >= often * 1000) {
     if (next) return { id: next, step: 0 };
@@ -453,6 +459,7 @@ const WORLD_HEROES: Record<string, HeroId> = {
   'salmon-avocado-toast': 'avocado-toast', 'roasted-broccoli-lemon': 'charred-broccoli', 'indian-rice-kheer': 'rice-pudding', 'roz-bel-laban': 'rice-pudding',
   'turkish-sutlac': 'rice-pudding', 'shish-taouk': 'kebab', 'chicken-yakitori': 'kebab', 'steak-mushroom-skewer': 'kebab',
   'joojeh-kabab': 'kebab', 'salmon-grape-skewer': 'kebab', 'grape-yogurt-bowl': 'granola-bowl',
+  'watermelon-gazpacho': 'chilled-soup', 'peach-melba': 'sundae', 'key-lime-pie': 'fruit-tart',
 };
 
 /** The hero a world dish is served as, when the table fills it; undefined with the assets off. */

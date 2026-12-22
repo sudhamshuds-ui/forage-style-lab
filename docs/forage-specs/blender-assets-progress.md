@@ -196,6 +196,61 @@ Decisions:
 
 Skipped: a table with rice and nothing that makes a sweet (rice alone, rice and broccoli) still cooks its plated rice pudding at every press: no hero takes it honestly.
 
+## Round 66 (fallbacks & small polish) (`claude-prompt-fallbacks-and-polish.md`, 22 Dec)
+
+Branch `dish-fallbacks-polish`, from origin/main at 9d0ce88 (a38828e plus the raw ingredients). Works through G0, G1, G2, Finish without stopping.
+
+Done:
+- G0: a different dish on every fresh visit. `src/kitchen/attempts.ts` (tests beside it) keeps each table's press in `forage:cookAttempts`, the latest 100 tables; a table new to the browser starts at 0 to 11. Test links (`?table=`, `seed`, `shot`) and the test sheet use their own attempt and write nothing. The dish built ahead asks the same function. With `?assets=0` presses count as before, on the page only, from 0.
+- G1: small polish.
+  - Strawberry halves lie beside each other, never through one another, on tiramisu v02, panna cotta v02 and rice pudding v03 (`clear` on a slot: `letFall` turns down a place that sinks more than 0.1 cm into another piece). They sank up to 0.51 cm before, 0.10 cm at the most now. These three variants are laid afresh on finished tables too (`RELAID`, kept.ts); the locked variants beside them are as they were.
+  - Stemmed drinks: the grey spot under the foot is gone. The floor drew a dark contact core there; a glass's foot now has one soft shade (`soft` on a contact spot).
+  - Puree swirl (sauce-marks v07): a deeper furrow, in Blender. Ripple scoop (scoop-set v04): three deep grooves with the mesh run along them. Sizes, lowest points and budgets as before.
+- G2: the plated fallbacks. Why tables had no hero before (965 tables a column):
+
+  | | world dish, plated | no hero fits | one hero fits, Wild 100 wants another | served as a drink |
+  |---|---|---|---|---|
+  | Starter, Wild 0 | 59 | 124 | | |
+  | Starter, Wild 100 | 8 | 118 | 100 | 32 |
+  | Main, Wild 0 | 43 | 36 | | |
+  | Main, Wild 100 | 6 | 40 | 124 | |
+  | Dessert, Wild 0 | 19 | 250 | | |
+  | Dessert, Wild 100 | 4 | 251 | 75 | 54 |
+  | Snack, Wild 0 | 60 | 57 | | |
+  | Snack, Wild 100 | 8 | 53 | 76 | 73 |
+
+  Of the 250 desserts, 219 had meat or fish (the dessert side rule); the rest were rice, bread, garlic, cheese and mushroom tables. No hero file was missing, and the share caps left no table plated.
+
+  Eight new heroes (`assets-src/heroes_r66.py`, group 45): `chilled-soup`, `summer-rolls`, `congee`, `dango`, `brownie`, `bread-pudding`, `chicken-pudding` (tavuk gogsu, Istanbul's sweet of chicken breast beaten into milk) and `mince-pie` (mincemeat as it was first made, with beef). The last two are the only sweets with meat, and never show a piece of it.
+
+  Wider rules: salad is a snack too and may be a leaf by itself; a table with one hero serves it in another variant at Wild 100; three world dishes come in a hero's shell (watermelon gazpacho, peach Melba, Key lime pie).
+
+  | | hero share before | after | most one hero | titles | dishes in 4 presses | same again |
+  |---|---|---|---|---|---|---|
+  | Starter, Wild 0 | 81.0% | 92.4% | 12.1% | 881 to 898 | 3.64 to 3.92 | 5.5% to 1.1% |
+  | Starter, Wild 100 | 73.3% | 94.4% | 13.8% | 875 to 913 | 3.65 to 3.89 | 5.8% to 1.9% |
+  | Main, Wild 0 | 91.8% | 94.7% | 13.9% | 877 to 879 | 3.77 to 3.93 | 3.7% to 0.6% |
+  | Main, Wild 100 | 82.4% | 98.5% | 14.6% | 902 to 924 | 3.77 to 3.93 | 3.8% to 0.6% |
+  | Dessert, Wild 0 | 72.1% | 83.6% | 11.7% | 796 to 842 | 3.58 to 3.80 | 3.6% to 0.6% |
+  | Dessert, Wild 100 | 60.2% | 79.1% | 11.3% | 761 to 828 | 3.50 to 3.71 | 5.5% to 2.5% |
+  | Snack, Wild 0 | 87.9% | 93.2% | 13.8% | 873 to 878 | 3.80 to 3.96 | 3.7% to 0.5% |
+  | Snack, Wild 100 | 78.2% | 90.9% | 7.5% | 860 to 877 | 3.68 to 3.82 | 6.7% to 3.6% |
+
+- Finish: Figma "Round 66 (fallbacks & small polish)" (node 408:2): the polish before and after, 14 newly covered tables, one table cooked on three fresh visits. Every dish on it passed the contact check. The check was also run on all 970 newly covered dishes, and on 723 salads (every table a salad can be made of, in each of the three bowls).
+  - Salads hung in 41 of 482 at first: a mound of leaves was let down at whatever turn it had and stopped where one tip met the wall. `seat` (held.ts, on the leaf and protein slots) turns and nudges it until the bowl holds it all round with no tip past the rim, a turn a step (about 0.2 s in all, no step over 20 ms). A mound with no such place in its bowl is made 7% smaller and tried again. For every dish: taking a piece off is followed by another look at what lay on it, strewn pieces fall again when what they lay on has moved, and a moved piece stays inside its bowl's own outline (an onion ring had been put on the table, in the corner of the square round the bowl). None of the 723 hang now.
+  - For the next check of this kind: set `RESTING.measure = true`, or the dish's pieces come merged by colour and one that hangs is hidden among them. The first sweeps lacked it.
+  - The eight models are in `heroGroups.json`.
+  - Tests on the final code: 1134 of 1134 and all 27 pattern tests (golden, parity, variety and heroVariety among them), type check and kitchen build clean, no limit moved. Five timed out in the full run when the Mac slept, and passed when run again on the same code.
+  - Chilled soup, the user on 22 Dec: "for chilled soups....just have ice in them...not around them in a seperate bowl". The outer bowl of broken ice (v02) is gone: it is a deep bowl on the table. Each serving (soup plate, bowl, two glasses) has true-size ice cubes afloat in the soup, modelled in Blender. Then: "the ice needs to look more natural btw....look for reference of organic shapes and ice cubes and sculpt them accordingly". The first cubes were sharp glass boxes with outlined edges. Studied: ice in iced coffee and in a spritz (Wikimedia Commons, "Category:Ice cubes"). Now (`melted`, `cubes` in `heroes_r66.py`) no two alike: corners melted round, one shoulder further gone, faces dished and wavy, narrower below; a clear skin (`ice`) over a cloudy heart in two soft layers (`iceHeart`), short wet lights on the shoulder (`iceEdge`), and the soup drawn up in a small rim where the ice breaks its surface. (One hard-edged heart read as a poached egg in jelly: the cloud must fade.)
+
+Next: the user reviews Round 66; reloads /kitchen and cooks the same table a few times; times a busy plate on the PC.
+
+Skipped:
+- Dessert at Wild 0 stops at 83.6%, short of 85%. The 144 tables left all have salmon, or chicken or steak with a savoury vegetable or each other: no real dessert is made of them, so they stay plated.
+- Two world dishes stay plated: strawberry pancakes (two of them are locked) and ajoblanco (a white soup, and the chilled soup takes the grape's purple).
+- A drink of apple, spinach and blueberries (Snack, Wild 100) has its spinach leaf standing out from the rim: a plated drink as it was before this round, not touched.
+- A third try at the puree swirl (a raised cone) read worse and was put back.
+
 ## Render links
 
 For the local dev server. On the published preview the host drops everything after `?`, and `#key=value` too: there, add `#heroes` to the page's link to turn the heroes on, or `#hero-<id>` (`#hero-burger`) to open that hero's link below. Drop `&assets=1` for the dish as it was; drop `&hero=...` to let the picker choose.
@@ -324,6 +379,14 @@ For the local dev server. On the published preview the host drops everything aft
 - carbonara: `/kitchen.html?table=eggs,cheese,chicken&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=carbonara`
 - shakshuka-toast: `/kitchen.html?table=tomato,eggs,spinach&course=snack&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=shakshuka-toast`
 - bibimbap: `/kitchen.html?table=rice,eggs,spinach&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=bibimbap`
+- chilled-soup: `/kitchen.html?table=watermelon,strawberry,milk&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=chilled-soup`
+- summer-rolls: `/kitchen.html?table=rice,salmon,avocado&course=starter&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=summer-rolls`
+- congee: `/kitchen.html?table=rice,eggs,baguette&course=main&taste=savoury&wild=0&seed=0&shot=1&assets=1&hero=congee`
+- dango: `/kitchen.html?table=rice,strawberry&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=dango`
+- brownie: `/kitchen.html?table=mushroom,butter&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=brownie`
+- bread-pudding: `/kitchen.html?table=baguette,eggs,blueberries&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=bread-pudding`
+- chicken-pudding: `/kitchen.html?table=chicken,milk&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=chicken-pudding`
+- mince-pie: `/kitchen.html?table=steak,apple&course=dessert&taste=sweet&wild=0&seed=0&shot=1&assets=1&hero=mince-pie`
 
 ## How it works
 

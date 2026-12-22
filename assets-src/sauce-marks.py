@@ -96,19 +96,26 @@ def quenelle(rows=28, segments=36):
 new_variant('v06', [('sauce', quenelle())])
 
 
-# v07 A round of puree turned with the spoon: one spiral ridge climbing out of a well.
-def swirl(rows=23, segments=44):
+# v07 A round of puree turned with the spoon: one fat ribbon climbing out of a well, a deep narrow furrow
+# between its turns (a gentle wave, as it was, read as flat from the kitchen's low camera).
+def swirl(rows=28, segments=44):
+    TURN = 9.5
+
+    def furrow(a, t):
+        """0 on the ribbon's back, 1 at the bottom of the furrow, its outer wall the steeper."""
+        d = ((a - t * TURN + 0.6 - math.pi) / TAU + 0.5) % 1 - 0.5
+        return math.exp(-abs(d / (0.13 if d > 0 else 0.2)) ** 1.7) * smooth(0.12, 0.3, t) * (1 - 0.35 * smooth(0.82, 1, t))
+
     def point(k, a):
         if k == rows:
             return (0, 0, 0)
         t = k / (rows - 1)
         r = 2.05 * t * (1 + 0.05 * math.cos(3 * a + 1))
-        spiral = math.cos(a - t * 9.5 + 0.6)
-        z = 0.22 + 0.6 * smooth(0.12, 0.5, t) * (1 - 0.35 * smooth(0.55, 0.95, t)) + 0.27 * spiral * smooth(0.1, 0.3, t)
-        z *= (1 - max(0, (t - 0.72) / 0.28) ** 2.2) ** 0.6 if t < 1 else 0
+        z = 0.24 + 0.73 * smooth(0.1, 0.42, t) * (1 - 0.3 * smooth(0.6, 0.95, t)) - 0.7 * furrow(a, t)
+        z *= (1 - max(0, (t - 0.76) / 0.24) ** 2.2) ** 0.6 if t < 1 else 0
         return (r * math.cos(a), r * math.sin(a), max(0, z))
 
-    return spun(rows, segments, point, lambda k, a: (0.35 + 0.3 * math.cos(a - k / (rows - 1) * 9.5 + 0.6) * smooth(0.1, 0.35, k / rows) + 0.3 * smooth(0.8, 1, k / rows), 0))
+    return spun(rows, segments, point, lambda k, a: (min(1, max(0, 0.62 - 0.6 * furrow(a, k / (rows - 1)) + 0.25 * smooth(0.85, 1, k / rows))), 0))
 
 
 new_variant('v07', [('sauce', swirl())])

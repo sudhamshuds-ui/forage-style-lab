@@ -1796,9 +1796,9 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   // within the sweet rules (they follow the Wild band, which this never raises to Unhinged).
   const varied = attempt % 2 === 1 && choices.wild < 30 ? { ...choices, wild: 45 } : choices;
   // A second press at Classic takes the next archetype in line when there is one.
-  // (Unhinged: another hero of this table's, when it has one and no world dish is served.)
+  // (Unhinged: another hero of this table's, or its only one made another way, when no world dish is served.)
   const unhinged = withHeroes && !again && !world && !forcedHero() && band(choices.wild) === 2 ? heroCandidates(table, choices.course.toLowerCase(), choices.taste) : [];
-  const other = unhinged.length > 1 ? wildHero(unhinged, table, choices.course.toLowerCase(), choices.taste) : undefined;
+  const other = unhinged.length ? wildHero(unhinged, table, choices.course.toLowerCase(), choices.taste) : undefined;
   if (other) return heroIdea(other.id, table, choices.course.toLowerCase() as Course, choices.taste, seed, undefined, other.step);
   const candidates = again ? [again.plate] : withHeroes ? layoutCandidates(table, choices.course.toLowerCase() as Course, choices.taste) : platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste);
   const archetype = attempt > 0 && choices.wild < 30 && candidates.length > 1 ? layoutById(candidates[attempt % candidates.length])! : pickArchetype(table, varied, random, candidates);

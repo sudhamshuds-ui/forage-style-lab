@@ -131,6 +131,7 @@ export type FamilyId =
   | 'shaving-white'
   | 'porcelain'
   | 'caramel'
+  | 'chocolate'
   | 'green-gravy'
   | 'rice-red'
   | 'rice-gold'
@@ -754,6 +755,11 @@ export const FAMILIES: Record<FamilyId, ColourFamily> = {
   caramel: {
     name: 'Caramel',
     colours: { lit: '#ffc45e', base: '#d9822a', shadow: '#7a3a3c', glow: '#f08a2a', highlight: '#fff0cc' },
+    rooms: [],
+  },
+  chocolate: {
+    name: 'Chocolate',
+    colours: { lit: '#b06a3e', base: '#6b3820', shadow: '#36192a', glow: '#944c26', highlight: '#ffe6d0' },
     rooms: [],
   },
   // Cooked chicken (item C: the raw poultry pink read as ham, or as croutons when cubed): warm

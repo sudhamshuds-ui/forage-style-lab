@@ -177,3 +177,62 @@ export function holdUp(laid: Laid[], floor: (x: number, z: number) => number, wi
   }
   return shifted;
 }
+
+/**
+ * Turn and nudge a broad thing (a mound of leaves, a piece of fish on it) so what it lies on holds it all round, not by
+ * one wall. `height`: the ground it comes down on; `sink`: how far it is then pressed in. The caller lets it down.
+ * Says whether there was such a place. (A turn a step, so that no frame waits for all of them.)
+ */
+export function* seat(pieces: FormPiece[], on: FormPiece[], height: (x: number, z: number) => number, sink: number, skinOf: (pieces: FormPiece[]) => [number, number, number][]): Generator<void, boolean> {
+  const near = [spanOf(on)];
+  // (No tip of it past the edge of what it goes in.)
+  const within = new Set([...near[0].keys()].filter((k) => [1, -1, 8192, -8192].every((d) => near[0].has(k + d))));
+  const past = (cells: Cell[], di: number, dj: number) => cells.some((c) => !within.has(cellOf(c.i + di, c.j + dj)));
+  const box = pieces.reduce((b, { geometry }) => (geometry.computeBoundingBox(), b.union(geometry.boundingBox!)), new Box3());
+  const [cx, cz] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+  const turned = (a: number) => { for (const { geometry } of pieces) geometry.translate(-cx, 0, -cz).rotateY(a).translate(cx, 0, cz); };
+  const [turns, step] = [24, Math.PI / 12];
+  interface Place { cost: number; turn: number; di: number; dj: number; r: number }
+  const costOf = (cells: Cell[], all: number, { di, dj, r }: Omit<Place, 'cost' | 'turn'>, by: number) => {
+    const { over, air } = balance(cells.map((c) => ({ i: c.i + di, j: c.j + dj, low: c.low - by, high: c.high - by })), under(near, () => 0));
+    // (`over` is a share of the size, by the number of cells looked at.)
+    return Math.max(0, over * Math.sqrt(cells.length / all) - 0.08) * 6 + Math.max(0, air - 0.4) * 0.5 + r * 0.15;
+  };
+  // Every place, roughly: by the lowest point over each cell, and its balance by some of them.
+  const places: Place[] = [];
+  for (let turn = 0; turn < turns; turn++) {
+    const cells = cellsOf(spanOf(pieces));
+    const some = cells.length > 1200 ? cells.filter((c) => (c.i + c.j * 2) % 5 === 0) : cells;
+    for (let t = 0; t < 14; t++) {
+      const [a, r] = [t * 2.39996, 0.3 * Math.sqrt(t)];
+      const at = { di: Math.round((Math.cos(a) * r) / CELL), dj: Math.round((Math.sin(a) * r) / CELL), r };
+      let by = Infinity;
+      for (const c of cells) by = Math.min(by, c.low - height((c.i + at.di) * CELL, (c.j + at.dj) * CELL));
+      places.push({ ...at, turn, cost: costOf(some, cells.length, at, by + sink) + (past(cells, at.di, at.dj) ? 3 : 0) });
+    }
+    turned(step);
+    yield;
+  }
+  // The likeliest of them exactly, as it will come down (one leaf's tip on the rim is all it takes), until one holds.
+  let best: Place = { cost: Infinity, turn: 0, di: 0, dj: 0, r: 0 };
+  let now = turns;
+  let held = false;
+  for (const place of places.sort((a, b) => a.cost - b.cost).slice(0, 24)) {
+    turned((place.turn - now) * step);
+    now = place.turn;
+    const cells = cellsOf(spanOf(pieces));
+    let by = Infinity;
+    for (const [x, y, z] of skinOf(pieces)) by = Math.min(by, y - height(x + place.di * CELL, z + place.dj * CELL));
+    yield;
+    const out = past(cells, place.di, place.dj);
+    const cost = costOf(cells, cells.length, place, by + sink) + (out ? 3 : 0);
+    if (cost < best.cost) best = { ...place, cost };
+    // (Held all round: what is left of the cost is only the hollow under a mound and how far it moved.)
+    const { over } = balance(cells.map((c) => ({ i: c.i + place.di, j: c.j + place.dj, low: c.low - by - sink, high: c.high - by - sink })), under(near, () => 0));
+    if (over < 0.08 && !out) { best = place; held = true; break; }
+    yield;
+  }
+  turned((best.turn - now) * step);
+  for (const { geometry } of pieces) geometry.translate(best.di * CELL, 0, best.dj * CELL);
+  return held;
+}
