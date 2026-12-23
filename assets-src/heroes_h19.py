@@ -107,7 +107,7 @@ def soft_egg_soldiers(h):
     egg = h.part(('dish', cup_), ('eggShell', shell()), ('eggYolk', yolk))
     lid = h.part(('eggShell', lathe([(0, 1.5), (0.8, 1.35), (1.45, 0.7), (1.62, 0.05), (1.45, 0.0), (1.2, 0.6), (0, 1.1)], 18, 30, bump=lambda x, y, z: 0.1 * sin(math.atan2(y, x) * 9) if z < 0.2 else 0)))
     stick = rounded([(-1.0, -4.2), (1.0, -4.2), (1.0, 4.2), (-1.0, 4.2)], 0.3, 36)
-    soldier = h.part(*bread(stick, 1.4, toasted=0.4))
+    soldier = h.part(*toast(stick, 1.4, toasted=0.4))
     gold = h.part(('butterPat', bent(slab([(x * 0.8, y * 0.9) for x, y in stick], 0.16, 0.07, side=0.6, rings=3, top=lambda x, y: 0.06 * wob(x * 2, y, 0, 2)), lambda x, y, z: (x, y, z + 1.45))))
     def fan(x, y, t0, n=4):
         out = []

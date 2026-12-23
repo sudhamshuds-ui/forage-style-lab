@@ -58,7 +58,7 @@ import { ROAST_GLSL } from '../roastRamp';
  */
 
 /** The skin kinds. The shader receives the position in this list. */
-export const SKIN_KINDS = ['none', 'pebbled', 'pores', 'streaks', 'seeds', 'leaf', 'florets', 'crust', 'crumb', 'label', 'melon', 'melonRind', 'marbled', 'poultry', 'knuckle', 'onion', 'pepper', 'avocado', 'grape', 'blueberry', 'spinach', 'romaine', 'cabbage', 'salmon', 'egg', 'rice', 'glaze', 'carton', 'tomato', 'pear', 'peach', 'potato', 'lime', 'garlic', 'mushroom', 'eggshell', 'pulp', 'yolk', 'ceramic', 'flesh', 'sauce', 'charred', 'steak', 'rim'] as const;
+export const SKIN_KINDS = ['none', 'pebbled', 'pores', 'streaks', 'seeds', 'leaf', 'florets', 'crust', 'crumb', 'label', 'melon', 'melonRind', 'marbled', 'poultry', 'knuckle', 'onion', 'pepper', 'avocado', 'grape', 'blueberry', 'spinach', 'romaine', 'cabbage', 'salmon', 'egg', 'rice', 'glaze', 'carton', 'tomato', 'pear', 'peach', 'potato', 'lime', 'garlic', 'mushroom', 'eggshell', 'pulp', 'yolk', 'ceramic', 'flesh', 'sauce', 'charred', 'steak', 'rim', 'dough'] as const;
 export type SkinKind = (typeof SKIN_KINDS)[number];
 
 export interface Skin {
@@ -1769,7 +1769,7 @@ if (kind > 0 && amount > 0.0) {
     lab = mix(lab, cream, film * 0.85 * amount);
     lab = mix(lab, vec3(lab.x - 0.03, lab.y + 0.03, lab.z - 0.05), shadeSide * 0.35 * (1.0 - film) * amount);
     highlightOwn = max(highlightOwn, film);
-  } else if (kind >= 38 && kind <= 42) {
+  } else if ((kind >= 38 && kind <= 42) || kind == 44) {
     // Dishes (2026-11-18): tableware, cut flesh and sauces, for every dish to share.
     vec3 cm = objectPos * 3.8169;
     float NdotL = dot(N, L);
@@ -1804,7 +1804,7 @@ if (kind > 0 && amount > 0.0) {
       vec3 bare = linearToOklab(uMelonPale);
       lab = mix(lab, vec3(bare.x + tone * 0.8, bare.y, bare.z), foot * 0.7 * amount);
       lab = mix(lab, vec3(lab.x - 0.025, lab.y + 0.012, lab.z - 0.045), shadeSide * 0.45 * amount);
-    } else if (kind == 39 || kind == 41 || kind == 42) {
+    } else if (kind == 39 || kind == 41 || kind == 42 || kind == 44) {
       // Cut flesh (a peach's wedge, a tomato's half): uv.x 0 at the core, 1 at the skin. Deeper and
       // warmer toward the core (uMelonPale: a peach's red by its stone), fibres fanning out from
       // the core, a soft band of the skin's colour (uMelonGreen) at the rim, never a hard line;
@@ -1818,13 +1818,16 @@ if (kind > 0 && amount > 0.0) {
       vec3 core = linearToOklab(uMelonPale);
       core.x += tone * 0.8;
       lab = mix(lab, core, (1.0 - smoothstep(0.0, 0.5, r + wander)) * 0.7 * amount);
-      float fibre = valueNoise3(vec3(around * 9.0, r * 2.5, q.y * 0.6 + 2.0));
-      lab.x += (fibre - 0.5) * 0.08 * smoothstep(0.1, 0.4, r) * amount;
+      // (Dough, bread and cake, kind 44: no core, so no fibres; they fanned out over a slice as rays.)
+      if (kind != 44) {
+        float fibre = valueNoise3(vec3(around * 9.0, r * 2.5, q.y * 0.6 + 2.0));
+        lab.x += (fibre - 0.5) * 0.08 * smoothstep(0.1, 0.4, r) * amount;
+      }
       vec3 skinLab = linearToOklab(uMelonGreen);
       skinLab.x += tone * 0.8;
       // Citrus (a lime wheel): uv.y counts the segments round the middle; thin pale membranes
       // between them, softly broken, and a pale pith ring just inside the peel.
-      if (vSurfaceUv.y > 0.0) {
+      if (kind != 44 && vSurfaceUv.y > 0.0) {
         float seg = abs(fract(vSurfaceUv.y) - 0.5) * 2.0;
         float membrane = smoothstep(0.8, 0.97, seg + (fbm3(cm * 3.0) - 0.5) * 0.12) * smoothstep(0.12, 0.3, r) * (1.0 - smoothstep(0.78, 0.86, r));
         vec3 pithLab = vec3(0.95 + tone * 0.5, -0.01, 0.05);

@@ -66,6 +66,9 @@ const PAINT: Record<string, Paint> = {
   watermelon: flesh('melon', '#ff8a96', '#ff4e62', 0, true),
 };
 
+/** The skin a cut fruit shows in a pile, where the colour above is too shy. */
+const SKINS: Record<string, string> = { apple: '#d8412f', pear: '#a9b437', peach: '#ee6a3c' };
+
 /** The looks of the forms the final round adds (never of an older form: undefined for those). */
 export function newFormLooks(ingredient: string, form: string, role: string): RoleLook[] | undefined {
   if (ingredient === 'salmon' && (form === 'sashimi' || form === 'nigiri'))
@@ -77,6 +80,8 @@ export function newFormLooks(ingredient: string, form: string, role: string): Ro
   if (!paint) return undefined;
   // (A steak sliced and cooked through to a warm rose-brown: never raw pink beside an egg.)
   if (ingredient === 'steak' && form === 'done') return [{ role, family: 'steak-cut', skin: { ...FLESH_SKIN, pale: '#d08f7c', green: roastHex(0.97), seared: 0.6, amount: 1.3 } }];
+  // (Cut fruit in a pile of its own: here and there a face is its skin, so it is known by more than its flesh.)
+  if (form === 'sticks' || form === 'heaped') return [{ role, ...paint, skin: { ...FLESH_SKIN, ...paint.skin, amount: 2, ...(SKINS[ingredient] ? { green: SKINS[ingredient] } : {}) } }];
   if (form === 'sheet') return [{ role, family: 'cheese', skin: { ...SAUCE_SKIN, amount: 0.25 }, glossy: true }];
   if (BIT_FORMS.has(form) || ['frill', 'frillsquare', 'salad', 'tuft', 'scramble'].includes(form)) return [{ role, ...paint }];
   return undefined;

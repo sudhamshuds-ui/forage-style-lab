@@ -215,6 +215,19 @@ export const FOOD_ASSETS: AssetFamily[] = [
       'eggs:scramble': { variants: ['v08'], roleMap: { base: 0 }, turn: 180 },
     },
   },
+  // (A leftover beside a dish, in one neat small pile: matchsticks of apple and pear, small dice of other fruit.)
+  {
+    id: 'side-piles',
+    file: 'side-piles.glb',
+    status: 'ready',
+    triangles: 6000,
+    sizeCm: { v01: [5.90, 5.70, 2.17], v02: [5.33, 5.15, 1.92] },
+    islands: { v01: 73, v02: 59 },
+    forms: {
+      '*:sticks': { variants: ['v01'], roleMap: { pile: 0 }, turn: 180 },
+      '*:heaped': { variants: ['v02'], roleMap: { pile: 0 }, turn: 180 },
+    },
+  },
   {
     id: 'leaf-forms',
     file: 'leaf-forms.glb',

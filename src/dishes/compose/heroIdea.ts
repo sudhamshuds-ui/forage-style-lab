@@ -1,6 +1,6 @@
 import type { DishIdea } from '../catalog';
 import type { HeroId } from './layouts';
-import { SUBTLE, specOf, heroSweet, pickHero, sidePart, slotPart, type HeroPick, type HeroSpec } from './heroes';
+import { SUBTLE, specOf, heroSweet, pickHero, sidePile, slotPart, type HeroPick, type HeroSpec } from './heroes';
 import { NOUN, TITLE_MAX, namedIn, piecePhrase } from './pick';
 import { readPart } from './layout';
 
@@ -92,11 +92,12 @@ function heroCaption(hero: Words, pick: HeroPick): string {
   const made = baked.length ? ` ${cap(listOf(baked.map(noun)))} ${baked.length > 1 ? 'go' : 'goes'} into ${hero.into ?? (hero.sweet ? 'the batter' : 'its crust')}.` : '';
   const main = phrases.length ? hero.say.replace('{}', listOf(phrases)) : hero.say.replace(/,? (with|under|over|and) \{\}/, '').replace('{}', 'nothing but itself');
   const side = pick.sides.map((id) => {
-    const { part, count } = sidePart(id);
-    const { form } = readPart(part);
-    return piecePhrase({ id, form, count });
+    const pile = sidePile(id);
+    if (!pile) return `a squeeze of ${noun(id)} over it`;
+    const { form } = readPart(pile.part);
+    return `a small pile of ${piecePhrase({ id, form, count: 3 })}${pile.honey ? ' with honey' : ''} on the side`;
   });
-  return side.length ? `${main.replace(/\.$/, '')}, ${listOf(side)} on the side.${made}` : main + made;
+  return side.length ? `${main.replace(/\.$/, '')}, ${listOf(side)}.${made}` : main + made;
 }
 
 /** The dish a table makes as this hero. */
@@ -106,9 +107,9 @@ export function heroIdea(id: HeroId, table: string[], course: DishIdea['course']
   const parts = heroParts(pick).filter((p) => p.part);
   const words = wordsFor(hero, pick, table);
   const description = heroCaption(words, pick);
-  const sides = pick.sides.map((s) => sidePart(s));
+  const sides = pick.sides.flatMap((s) => sidePile(s)?.part ?? []);
   const heroes = [...table, ...table, ...table].slice(0, 3) as [string, string, string];
-  const inShell = [...new Set([...pick.tints, ...heroParts(pick).filter((p) => !p.part || p.part.split(':')[0] !== p.id).map((p) => p.id)])];
+  const inShell = [...new Set([...pick.tints, ...pick.sides.filter((id) => !sidePile(id)), ...heroParts(pick).filter((p) => !p.part || p.part.split(':')[0] !== p.id).map((p) => p.id)])];
   return {
     id: `gen-${table.slice().sort().join('-')}-${seed.toString(36)}-${id}`,
     title: world ? world.name : heroTitle(words, pick, table),
@@ -119,7 +120,7 @@ export function heroIdea(id: HeroId, table: string[], course: DishIdea['course']
     base: `hero:${id}`,
     big: parts[0]?.part ?? `${table[0]}:puree`,
     medium: parts.slice(1).map((p) => p.part!),
-    small: sides.map((s) => `${s.part}*${s.count}`),
+    small: sides.map((part) => `${part}*1`),
     layout: `hero-${id}`,
     seed,
     archetype: `hero-${id}`,

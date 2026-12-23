@@ -86,7 +86,7 @@ def diamond(k=1.0):
 @hero
 def sandwich(h):
     turned = diamond()
-    slice_ = h.part(*bread(turned, 1.25, toasted=0.3))
+    slice_ = h.part(*toast(turned, 1.25, toasted=0.3))
     h.variant('v01', [On(slice_), On(slice_, (0, 0, 8), group='top')])
     h.variant('v02', [On(slice_, scale=(1, 1, 1.15)), On(slice_, (0, 0, 8), turn=180, scale=(1, 1, 1.15), group='top')])
     # (The polish round: no picks through a sandwich.)
@@ -100,7 +100,7 @@ def sandwich(h):
 
 @hero
 def club_sandwich(h):
-    slice_ = h.part(*bread(diamond(), 1.1, toasted=0.35))
+    slice_ = h.part(*toast(diamond(), 1.1, toasted=0.35))
     pile = h.part(('fries', fries_pile(3.6, 6.2, 5, 5)))
     three = [On(slice_), On(slice_, (0, 0, 6), group='mid'), On(slice_, (0, 0, 12), group='top')]
     h.variant('v01', three + [On(pile, (12, 0, 0), group='side')])
@@ -111,7 +111,7 @@ def club_sandwich(h):
 @hero
 def croque_monsieur(h):
     sq = slice_shape(0.98, 50)
-    low = h.part(*bread(sq, 1.5, toasted=0.4))
+    low = h.part(*toast(sq, 1.5, toasted=0.4))
     egg = h.part(*fried(3.2, 3))
     both_ = [On(low, turn=12), On(low, (0, 0, 8), turn=12, group='top')]
     h.variant('v01', both_, [Slot('stack', (0, 0, 1.5), (9.2, 9.2, 1), turn=12)])
@@ -140,13 +140,13 @@ def hot_dog(h):
 
 @hero
 def mushroom_toast(h):
-    big = h.part(*bread(slice_shape(1.05), 1.7, toasted=0.4))
+    big = h.part(*toast(slice_shape(1.05), 1.7, toasted=0.4))
     egg = h.part(('eggWhite', poached(2.7, 2.2, 4)))
     one = lambda x, y, t, k='': ([On(big, (x, y, 0), turn=t), On(egg, (x + 0.2, y + 0.2, 8), turn=t, group='egg' + k)], [Slot('leaf', (x, y, 1.8), (8.4, 8.4, 1), turn=t), Slot('mushroom', (x, y, 1.8), (8.0, 8.2, 1.5), turn=t)])
     h.variant('v01', *one(0, 0, 10))
     (a, b), (c, d) = one(-5.5, 0.8, 10), one(5.5, -0.8, -8, '2')
     h.variant('v02', a + c, b + d)
-    piece = h.part(*bread(oval(2.7, 4.7, 48, 2.5, 0.03, 2), 1.5, toasted=0.4))
+    piece = h.part(*toast(oval(2.7, 4.7, 48, 2.5, 0.03, 2), 1.5, toasted=0.4))
     board = h.part(('wood', BOARD(11.6, 6.4)))
     sp = [(-6.4, 0.2, 8), (0, 0, 0), (6.4, -0.2, -8)]
     h.variant('v03', [On(board)] + [On(piece, (x, y, 1.2), turn=t) for x, y, t in sp] + [On(egg, (x, y, 8), scale=0.72, group='egg' + k) for (x, y, t), k in zip(sp, ('', '2', '3'))], [s for x, y, t in sp for s in (Slot('leaf', (x, y, 2.7), (4.4, 7.8, 1), turn=t), Slot('mushroom', (x, y, 2.7), (4.2, 7.6, 1.2), turn=t))])
@@ -154,7 +154,7 @@ def mushroom_toast(h):
 
 @hero
 def shakshuka_toast(h):
-    big = h.part(*bread(slice_shape(1.06), 1.7, toasted=0.4))
+    big = h.part(*toast(slice_shape(1.06), 1.7, toasted=0.4))
     e = h.part(*fried(3.0, 5))
     one = lambda x, y, t, k='': ([On(big, (x, y, 0), turn=t), On(e, (x, y + 0.2, 8), turn=t, group='egg' + k)], [Slot('sauce', (x, y, 1.7), (8, 8, 1), turn=t), Slot('tomato', (x, y, 2.2), (7.4, 7.4, 1), turn=t), Slot('side', (x, y, 2.4), (7.6, 7.6, 1), turn=t)])
     h.variant('v01', *one(0, 0, 10))

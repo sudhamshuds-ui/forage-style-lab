@@ -37,6 +37,8 @@ export interface TrayOptions {
   /** True while this ingredient is on the table (its tile is greyed out). */
   isUsed: (id: string) => boolean;
   onDragState: (dragging: boolean) => void;
+  /** A tile is held down, or let go: nothing heavy may run meanwhile (it would freeze the picture in the hand). */
+  onPress?: (held: boolean) => void;
   /** A greyed tile was clicked: point at that ingredient on the table. */
   onUsedClick: (id: string) => void;
   /** The tiles changed (at the start and after each shuffle): the ids now showing, and the next
@@ -257,7 +259,9 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
   });
 
   function wireDrag(tile: HTMLButtonElement): void {
-    let start: { x: number; y: number; id: number } | null = null;
+    let start: { x: number; y: number; id: number; mouse: boolean } | null = null;
+    /** Where the pointer last was with its button down. */
+    let held = { clientX: 0, clientY: 0 };
     let ghost: HTMLElement | null = null;
     let offset = { x: 0, y: 0 };
     let lastX = 0;
@@ -311,7 +315,18 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
       tile.toggleAttribute('data-out', !overTray(event.clientX, event.clientY));
     };
 
-    const settle = (event: PointerEvent) => {
+    /** Put it on the table. If that goes wrong the picture still goes home, never left hanging. */
+    const added = (id: string): boolean => {
+      try {
+        return options.add(id);
+      } catch (error) {
+        console.error('Could not add', id, error);
+        return false;
+      }
+    };
+
+    /** Let go at `event`'s place; without one (the drag was broken off) it goes home. */
+    const settle = (event: { clientX: number; clientY: number } | null) => {
       if (!ghost) return;
       const flying = ghost;
       ghost = null;
@@ -326,7 +341,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
         refresh();
       };
       flying.removeAttribute('data-ready');
-      if (overCard(event.clientX, event.clientY) && options.add(id)) {
+      if (event && overCard(event.clientX, event.clientY) && added(id)) {
         // Dropped on the table: the ghost melts into it while the ingredient fades in.
         refresh();
         flying.setAttribute('data-dropped', '');
@@ -365,12 +380,53 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
         easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
         fill: 'forwards',
       });
-      flight.finished.then(land, land);
+      // (Whatever becomes of the animation, it lands: in a window put away meanwhile it may never finish.)
+      let landed = false;
+      const once = () => {
+        if (!landed) (landed = true), land();
+      };
+      flight.finished.then(once, once);
+      window.setTimeout(once, 700);
+    };
+
+    /** The press is over, however it ended. */
+    const finish = (at: { clientX: number; clientY: number } | null) => {
+      start = null;
+      watch(false);
+      options.onPress?.(false);
+      settle(at);
+    };
+    // A release can be missed (the user, 2026-12-23, in Chrome on a Mac: "it does get stuck sometimes"): let go
+    // outside the window, in another app, or under a menu. So while a tile is held, the page watches for it too.
+    const missed = (event: PointerEvent) => {
+      if (start && event.pointerId === start.id && event.pointerType === 'mouse' && event.buttons === 0) finish(held);
+    };
+    const broken = () => {
+      if (start) finish(null);
+    };
+    // (On a phone a long press asks for a menu too, and the finger is still dragging.)
+    const menu = () => {
+      if (start?.mouse) finish(null);
+    };
+    const hidden = () => {
+      if (document.hidden) broken();
+    };
+    const watch = (on: boolean) => {
+      const turn = on ? 'addEventListener' : 'removeEventListener';
+      window[turn]('pointermove', missed as EventListener, true);
+      window[turn]('blur', broken);
+      window[turn]('contextmenu', menu, true);
+      document[turn]('visibilitychange', hidden);
     };
 
     tile.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || tile.hasAttribute('data-used')) return;
-      start = { x: event.clientX, y: event.clientY, id: event.pointerId };
+      // (Control and click is a Mac's right click: its menu takes the pointer, and no release ever comes.)
+      if (event.button !== 0 || event.ctrlKey || tile.hasAttribute('data-used')) return;
+      if (start) finish(null);
+      start = { x: event.clientX, y: event.clientY, id: event.pointerId, mouse: event.pointerType === 'mouse' };
+      held = { clientX: event.clientX, clientY: event.clientY };
+      watch(true);
+      options.onPress?.(true);
       dragged = false;
       // Keep getting the pointer's moves even when it leaves the tile. (Some browsers refuse if
       // the pointer has already gone, a quick tap on a phone: the drag still works without it.)
@@ -382,19 +438,24 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
     });
     tile.addEventListener('pointermove', (event) => {
       if (!start || event.pointerId !== start.id) return;
+      if (event.pointerType === 'mouse' && event.buttons === 0) return finish(held);
+      held = { clientX: event.clientX, clientY: event.clientY };
       if (!ghost && Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_START) {
         dragged = true;
         lift(event);
       }
       follow(event);
     });
-    const end = (event: PointerEvent) => {
-      if (!start || event.pointerId !== start.id) return;
-      start = null;
-      settle(event);
-    };
-    tile.addEventListener('pointerup', end);
-    tile.addEventListener('pointercancel', end);
+    tile.addEventListener('pointerup', (event) => {
+      if (start && event.pointerId === start.id) finish(event);
+    });
+    tile.addEventListener('pointercancel', (event) => {
+      if (start && event.pointerId === start.id) finish(null);
+    });
+    // (After a release it is already finished; before one, the browser took the pointer away.)
+    tile.addEventListener('lostpointercapture', (event) => {
+      if (start && event.pointerId === start.id) finish(null);
+    });
     // A plain click (or Enter on the keyboard) adds it straight away.
     tile.addEventListener('click', () => {
       if (dragged) return void (dragged = false);

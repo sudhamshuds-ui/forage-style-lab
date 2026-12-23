@@ -518,3 +518,13 @@ What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the a
 - Bytes sent for page load and one poke bowl, local build: 11,475,020 before, 5,778,500 after.
 - Skipped: nothing.
 - Next, on the user's PC (not measured here): the first load, the first ingredient dropped right after it, the first Cook, and the load on mobile data. Not merged.
+
+# Bread, bao, side piles and the stuck card (23 Dec 2026)
+
+Branch `sandwich-bread-sides`, from `main` after the compression round.
+
+- **Lines on bread and buns.** They were the `flesh` skin's fruit fibres, which fan out from a piece's middle. Everything made of dough, batter, egg or milk now takes a skin of its own, `dough` (`skinTexture.ts`, chosen in `heroLooks`). The sliced breads also have an even crumb (`crumb` and `toast` in `hero_kit.py`).
+- **Beside the dish.** What no slot takes, and what only goes with a dish (`now: { pile: true }`: pretzel, egg soldiers, onigiri, fajitas, chicken and waffles, Scotch egg, fish and chips, steak frites), is one small pile with a herb, and honey on fruit (`sidePile`, `piles`). New family `side-piles`: matchsticks and dice. A lemon or a lime there is squeezed over. A `lemon` slot (fish, wings, tempura) keeps its wedge. Beside a dish over 17 cm long on a plate the pile lies in front of its right end: beside it, it pushed the dish up the plate's rim.
+- **Bao.** v02 and v04 lean on each other as before, and are set where each one's back rests on the next, measured on the meshes, so they touch and do not cut in. The filling is heaped along the fold (`stuffed`).
+- **The stuck card.** A release the tile never heard (outside the window, in another app, under a menu) left the dragged picture hanging for good. `tray.ts` now ends the drag in each of those cases, and nothing heavy is built while a tile is held (`trayHeld` in `main.ts`).
+- Locked dishes keep their paint, their pieces and their places, so the locked bao and breads still have the old skin.

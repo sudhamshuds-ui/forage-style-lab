@@ -18,6 +18,7 @@ import sys
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
@@ -421,6 +422,88 @@ def bread(outline, t=1.35, crust='loaf', face='breadCut', seed=1.0, toasted=0.0)
     rough = lambda s: (lambda x, y: 0.05 * wob(x * 2.2, y * 2.2, 0, s))
     inner = [(x * 0.955, y * 0.955) for x, y in outline]
     return (crust, slab(outline, t, 0.28, (0.9, 0.9), 1.0, rings=1)), (face, join(place(slab(inner, 0.2, 0.09, (0.25 + toasted, 0.6 + toasted), 0.7, rings=4, top=rough(seed)), (0, 0, t - 0.12)), place(slab(inner, 0.2, 0.09, (0.25, 0.6), 0.7, rings=1), (0, 0, -0.08))))
+
+
+def crumb(outline, h, edge=0.09, face=(0.25, 0.6), side=0.7, seed=1.0, rough=0.05, step=0.62):
+    """
+    The crumb of a slice, as `slab` but with even small triangles over its faces instead of a wheel of long
+    ones: nothing runs out from the middle, in its shape or its colour. Paler over its whole middle, toasted
+    toward the crust and in soft patches.
+    """
+    n = len(outline)
+    cx, cy = sum(p[0] for p in outline) / n, sum(p[1] for p in outline) / n
+    line = np.array(outline, dtype=float)
+    a, b = line, np.roll(line, -1, axis=0)
+
+    def off(x, y):
+        """How far a point is from the edge."""
+        ab, ap = b - a, np.array([x, y]) - a
+        t = np.clip((ap * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-9), 0, 1)
+        return float(np.min(np.linalg.norm(ap - ab * t[:, None], axis=1)))
+
+    def ring(d):
+        out = []
+        for x, y in outline:
+            l = math.hypot(x - cx, y - cy) or 1
+            out.append((cx + (x - cx) * (1 - d / l), cy + (y - cy) * (1 - d / l)))
+        return out
+
+    colour = lambda x, y: face[0] + (face[1] - face[0]) * smooth(1.7, 0.0, off(x, y)) + 0.05 * wob(x * 0.55, y * 0.55, 3, seed)
+    rim = ring(edge)
+    # The points inside: a honeycomb, each a little off its place, clear of the rim.
+    r = chance(seed * 7 + 3)
+    xs, ys = [p[0] for p in rim], [p[1] for p in rim]
+    inner = []
+    row = 0
+    y = min(ys)
+    while y < max(ys):
+        x = min(xs) + (step / 2 if row % 2 else 0)
+        while x < max(xs):
+            q = (x + r.uniform(-0.1, 0.1) * step, y + r.uniform(-0.1, 0.1) * step)
+            if inside(q, rim) and off(*q) > edge + step * 0.5:
+                inner.append(q)
+            x += step
+        y += step * 0.866
+        row += 1
+    flat = [Vector(p) for p in rim + inner]
+    got, _, tris, was, _, _ = delaunay_2d_cdt(flat, [], [list(range(n))], 1, 1e-7)
+    if len(got) != len(flat):
+        raise ValueError('crumb: the faces do not keep their points')
+    back = [w[0] for w in was]
+    tris = [tuple(back[i] for i in f) for f in tris]
+    points, uvs, faces = [], [], []
+    # Both faces, then the rings of the edge between their rims.
+    for z, up in ((h, True), (0.0, False)):
+        at = len(points)
+        for i, (x, y) in enumerate(rim + inner):
+            lift = rough * wob(x * 1.5, y * 1.5, 0, seed) * smooth(0, 0.9, off(x, y) - edge) if up else 0
+            points.append((x, y, z + lift))
+            uvs.append((colour(x, y), 0.0))
+        faces += [tuple(at + i for i in (f if up else f[::-1])) for f in tris]
+    m = len(rim) + len(inner)
+    loops = [0]
+    for t in (0.35, 0.7, 1.0):
+        loops.append(len(points))
+        for x, y in ring(edge * (1 - sin(t * pi / 2))):
+            points.append((x, y, h - edge * (1 - cos(t * pi / 2))))
+            uvs.append((side, 0.0))
+    for t in (1.0, 0.7, 0.35):
+        loops.append(len(points))
+        for x, y in ring(edge * (1 - sin(t * pi / 2))):
+            points.append((x, y, edge * (1 - cos(t * pi / 2))))
+            uvs.append((side, 0.0))
+    loops.append(m)
+    for p, q in zip(loops, loops[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((p + i, q + i, q + j, p + j))
+    return points, faces, uvs
+
+
+def toast(outline, t=1.35, crust='loaf', face='breadCut', seed=1.0, toasted=0.0):
+    """`bread` with an even crumb (23 Dec 2026: the old one's faces showed as rays). `bread` stays for the dishes that are locked."""
+    inner = [(x * 0.955, y * 0.955) for x, y in outline]
+    return (crust, slab(outline, t, 0.28, (0.9, 0.9), 1.0, rings=1)), (face, join(place(crumb(inner, 0.2, 0.09, (0.25 + toasted, 0.6 + toasted), 0.7, seed), (0, 0, t - 0.12)), place(crumb(inner, 0.2, 0.09, (0.25, 0.6), 0.7, seed + 1, rough=0), (0, 0, -0.08))))
 
 
 def scoop(r=2.6, seed=1.0):

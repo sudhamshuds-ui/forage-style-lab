@@ -104,7 +104,7 @@ def bao(h):
     def one(x, y, turn, z=0.0, lean=-14):
         m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(-lean), 4, 'X')
         put_ = lambda n, p, size: Slot(n, tuple(m @ Vector(p)), size, turn=turn)
-        return [On(bun, (x, y, z), turn=turn, tip=-lean), On(core, (x, y, z), turn=turn, tip=-lean)], [put_('filling', (0, 0, 3.0), (6.4, 1.9, 1.5)), put_('pickle', (0, -0.1, 3.8), (6.0, 2.0, 1.4))]
+        return [On(bun, (x, y, z), turn=turn, tip=-lean), On(core, (x, y, z), turn=turn, tip=-lean)], [put_('filling', (0, 0, 3.0), (6.4, 1.9, 1.5)), put_('pickle', (0, -0.1, 3.8), (6.0, 2.0, 1.4)), Slot('stuffed', tuple(m @ Vector((0, 0, 1.15))), (7.3, 2.9, 2.9), turn=turn, tip=-lean)]
     def several(*list_):
         shells, slots = [], []
         for i in list_:
@@ -114,10 +114,12 @@ def bao(h):
         return shells, slots
     h.variant('v01', *several((-4.6, 1.4, 12), (4.4, -0.8, -10)))
     steamer = h.part(('wood', join(vessel(9.6, 4.2, 0.5, 0.5, foot=9.6, round_=0.1, seg=64), lathe([(0, 0.56), (4, 0.56), (9.0, 0.56), (9.0, 0.4), (0, 0.4)], seg=48, smoothly=False), hoop_of([(9.5, 1.3), (9.85, 1.35), (9.85, 2.3), (9.5, 2.35)], 64))), ('paper', place(slab(oval(8.5, count=44), 0.08, 0.03, side=0.5, rings=2), (0, 0, 0.6))))
-    s, t = several((-0.4, 4.2, 4, 0.7), (-3.6, -2.6, 24, 0.7), (4.4, -2.0, -22, 0.7))
+    # (They lean on each other, as the user likes them, and only touch: each is set where its back rests on the
+    # one before, measured on the meshes; a little closer and they cut into each other.)
+    s, t = several((-1.35, 4.69, 13, 0.7, -22), (0.08, 0.02, 10, 0.7, -22), (1.27, -4.71, 7, 0.7, -22))
     h.variant('v02', [On(steamer)] + s, t)
     h.variant('v03', *several((0, 0, 6)))
-    h.variant('v04', *several((-3.4, 2.8, 10), (1.4, 0.2, 2), (5.8, -2.8, -8)))
+    h.variant('v04', *several((-4.87, 3.98, 13, 0, -22), (0.12, 0.14, 8, 0, -22), (4.76, -4.12, 3, 0, -22)))
 
 
 @hero

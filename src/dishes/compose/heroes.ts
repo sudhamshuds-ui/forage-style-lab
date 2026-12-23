@@ -72,6 +72,8 @@ export interface HeroSlot {
   one?: boolean;
   /** Strewn pieces lie beside each other in these variants, touching but never pressed into one another. */
   clear?: string[];
+  /** What it takes lies beside the dish as one small pile (`sidePile`), never as loose wedges or slices on a place of its own. */
+  pile?: boolean;
   /** Set on another of the model's places, where it has one by this name. */
   place?: string;
   /**
@@ -479,7 +481,19 @@ export function pickHero(id: HeroId, ids: string[], course: string, taste: strin
   const list = variantsOf(id, ids);
   const asked = forcedVariant();
   const variant = asked && list.includes(asked) ? asked : list[(hash(`${[...ids].sort().join(',')}|${course}|${taste}|${id}`) % list.length + step) % list.length];
-  return { id, variant, kept: isKeptTable(id, ids), ...given };
+  const kept = isKeptTable(id, ids);
+  if (!kept) {
+    // (What only goes with the dish is a pile beside it, as what no slot takes is; a bed of rice stays where it is.)
+    const hero = specOf({ id, variant, kept });
+    for (const slot of hero.slots) {
+      if (!slot.pile || !given.fills[slot.name]) continue;
+      const aside = given.fills[slot.name].filter((one) => slotPart(slot, one));
+      given.sides.push(...aside.filter((one) => !given.sides.includes(one)));
+      given.fills[slot.name] = given.fills[slot.name].filter((one) => !aside.includes(one));
+      if (!given.fills[slot.name].length) delete given.fills[slot.name];
+    }
+  }
+  return { id, variant, kept, ...given };
 }
 
 // ---------- The cuts ----------
@@ -516,10 +530,27 @@ export function slotPart(slot: HeroSlot, id: string): string | undefined {
   return cut.includes(':') ? cut : `${id}:${cut}`;
 }
 
-/** A side beside the hero: two or three pieces of it. */
-export function sidePart(id: string): { part: string; count: number } {
-  const form = { steak: 'steak', salmon: 'flakes', chicken: 'slice', eggs: 'scramble', rice: 'grain', strawberry: 'half', watermelon: 'morsel', potato: 'wedge', orange: 'wedge', apple: 'wedge', peach: 'wedge', tomato: 'wedge', baguette: 'toast' }[id] ?? CUTS.heap[id] ?? 'dice';
-  return { part: `${id}:${form}`, count: ['steak', 'salmon', 'chicken', 'baguette', 'rice', 'onion', 'eggs'].includes(id) ? 1 : 3 };
+/** The fruit that takes a thread of honey over its pile; everything else takes a herb alone. */
+const HONEYED = ['apple', 'pear', 'peach', 'orange', 'strawberry', 'watermelon', 'grapes', 'blueberries'];
+
+/** The cut a leftover is heaped in, where its small piece in a filling would not read by itself. */
+const PILED: Record<string, string> = { cabbage: 'tuft', romaine: 'tuft', spinach: 'tuft', apple: 'sticks', pear: 'sticks', peach: 'heaped', strawberry: 'heaped', orange: 'heaped', watermelon: 'heaped' };
+
+/** What a leftover is beside the hero. */
+export interface SidePile {
+  /** The ingredient and its cut. */
+  part: string;
+  honey: boolean;
+}
+
+/**
+ * What no slot takes, beside the hero: always one neat, small pile, dressed with a herb (and a fruit with a
+ * thread of honey), as the shredded cabbage beside a kebab is; never loose slices or wedges laid out for
+ * garnish (the user, 2026-12-23). A lemon or a lime is squeezed over instead, and leaves no piece.
+ */
+export function sidePile(id: string): SidePile | undefined {
+  if (id === 'lemon' || id === 'lime') return undefined;
+  return { part: `${id}:${PILED[id] ?? bitForm(id)}`, honey: HONEYED.includes(id) };
 }
 
 /** The colour an ingredient gives a glaze, a sauce, a scoop or a drink. */
