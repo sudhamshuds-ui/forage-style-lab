@@ -59,6 +59,12 @@ vec3 five(float f, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e){
 `;
 
 const PAINT = `${HEAD}
+// Six colours in a ring, each melting into the next: no edges, and no end to run out of.
+vec3 ring(float f, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, vec3 g){
+  f = fract(f) * 6.;
+  vec3 from = f < 1. ? a : f < 2. ? b : f < 3. ? c : f < 4. ? d : f < 5. ? e : g;
+  vec3 to = f < 1. ? b : f < 2. ? c : f < 3. ? d : f < 4. ? e : f < 5. ? g : a;
+  float t = fract(f); return mix(from, to, t * t * (3. - 2. * t)); }
 void main(){
   vec2 p = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr;
   float cy = uTrack.z, R = uTrack.w, T = uT;
@@ -86,19 +92,23 @@ void main(){
     }
   }
 
-  // The colour: a flow folded into itself. Calm, it is one soft wash; wild, five colours marble.
-  float k = mix(.010, .021, uE);
+  // The colour: a gradient running along the track, bent by a slow flow. Calm, it is one soft wash;
+  // wild, six warm colours chase each other and blend (the user, 2026-12-23: "some blending gradientish").
+  float k = .011;
   vec2 q = vec2(fbm(dab * k + vec2(T * .10, T * .06)), fbm(dab * k + vec2(5.2 - T * .08, 1.3 + T * .11)));
-  vec2 w = vec2(fbm(dab * k + 2.6 * uE * q + vec2(1.7, 9.2 + T * .13)), fbm(dab * k + 2.6 * uE * q + vec2(8.3 - T * .12, 2.8)));
-  float f = smoothstep(.24, .74, fbm(dab * k * vec2(.8, 1.5) + mix(.8, 3.6, uE) * w));
-  vec3 calm = five(f, RGB(222,212,247), RGB(214,202,245), RGB(203,189,241), RGB(217,205,245), RGB(228,219,249));
-  vec3 stir = five(f, RGB(203,189,241), RGB(246,190,166), RGB(251,210,138), RGB(246,169,143), RGB(190,170,240));
-  vec3 mad  = five(f, RGB(111,87,230), RGB(240,85,61), RGB(255,188,52), RGB(47,163,107), RGB(255,150,182));
-  vec3 col = mix(mix(calm, stir, smoothstep(.06, .34, uE)), mad, smoothstep(.45, .85, uE));
+  vec2 w = vec2(fbm(dab * k + 1.5 * uE * q + vec2(1.7, 9.2 + T * .13)), fbm(dab * k + 1.5 * uE * q + vec2(8.3 - T * .12, 2.8)));
+  float f = smoothstep(.24, .74, fbm(dab * k * vec2(.8, 1.5) + mix(.8, 1.8, uE) * w));
+  float run = (dab.x - uTrack.x) / (uTrack.y - uTrack.x);
+  vec3 calm = mix(RGB(205,192,242), RGB(226,216,249), f);
+  // (Curious runs lavender to rose to apricot inside the filled part, however far that reaches.)
+  float part = clamp((dab.x - uTrack.x) / max(uX - uTrack.x, 40.), 0., 1.) + (f - .5) * .6;
+  vec3 stir = mix(mix(RGB(201,184,243), RGB(246,180,200), smoothstep(.1, .55, part)), RGB(252,202,146), smoothstep(.5, 1., part));
+  vec3 mad = ring(run * .85 + (f - .5) * .75 + (w.y - .5) * .9 - T * .11, RGB(146,122,240), RGB(205,128,226), RGB(248,120,158), RGB(251,134,100), RGB(253,194,104), RGB(250,158,160));
+  vec3 col = mix(mix(calm, stir, smoothstep(.06, .34, uE)), mad, smoothstep(.45, .8, uE));
 
   // Bristle streaks along the flow, a darker pigment edge where the paint dries, and paper grain.
   float turn = (w.x - .5) * 5. * uE; mat2 m = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)); vec2 s = m * p;
-  col += (noise(vec2(s.x * .035, s.y * .42)) - .5) * mix(.045, .11, uE);
+  col += (noise(vec2(s.x * .035, s.y * .42)) - .5) * mix(.045, .07, uE);
   col *= mix(.90, 1., smoothstep(0., 5., -d));
   col += (hash(floor(gl_FragCoord.xy)) - .5) * .03;
 

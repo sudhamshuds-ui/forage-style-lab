@@ -112,28 +112,12 @@ export function mountCookPanel(
   const setWord = (button: HTMLButtonElement, text: string, delay: number) => {
     if (button.dataset.word === text) return;
     button.dataset.word = text;
+    if (button.dataset.key === 'wild') button.dataset.band = String(wildBand(choices.wild));
     button.setAttribute('aria-label', `${LABELS[button.dataset.key as ChoiceKey]}: ${text}`);
     const word = document.createElement('span');
     word.className = 'order-word';
-    if (button.dataset.key === 'wild' && wildBand(choices.wild) === 2) {
-      // Unhinged: the letters will not stand straight. (Each its own box, so each can lean.)
-      let i = 0;
-      for (const part of text.split(' ')) {
-        if (i) word.append(' ');
-        const whole = document.createElement('span');
-        whole.className = 'order-loose';
-        for (const letter of part) {
-          const span = document.createElement('span');
-          span.textContent = letter;
-          span.style.setProperty('--i', String(i));
-          span.style.setProperty('--lean', `${[-9, 7, -4, 12, -7, 5, -12, 8, -5, 10][i % 10]}deg`);
-          span.style.setProperty('--lift', `${[1, -3, 2, -1, 4, -4, 1, -2, 3, -3][(i * 3) % 10]}px`);
-          whole.append(span);
-          i += 1;
-        }
-        word.append(whole);
-      }
-    } else word.textContent = text;
+    // (Unhinged: its colours flow, see .order-choice[data-band='2'] in kitchen.css.)
+    word.textContent = text;
     button.replaceChildren(word);
     arrive(word, delay);
   };

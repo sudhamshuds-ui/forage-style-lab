@@ -521,7 +521,7 @@
   line-height: 1.2;
   text-align: left;
   cursor: pointer;
-  /* The underline: a drawn line, so it also runs under letters that lean (Unhinged). */
+  /* The underline: a drawn line, so it stays ink while the word's own colours flow (Unhinged). */
   background: linear-gradient(#cfcbc3, #cfcbc3) 0 100% / 100% 2px no-repeat;
   -webkit-tap-highlight-color: transparent;
 }
@@ -541,24 +541,26 @@
     background-image: linear-gradient(var(--ink), var(--ink));
   }
 }
-/* Unhinged: the letters lean every way, and while the slider is open they will not keep still. */
-.order-loose {
-  display: inline-block;
-  white-space: nowrap;
+/*
+ * Unhinged: the slider's own paint runs through the word (the same six colours, a shade deeper so they read as text; wildPaint.ts), slowly,
+ * and faster while the slider is open. The gradient is twice as wide as the word and ends on the colour
+ * it began with, so moving it by its own width loops without a seam.
+ */
+.order-choice[data-band='2'] .order-word {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+  color: transparent;
+  background: linear-gradient(90deg, #7a60e8, #b75fd6, #e4588c, #ea6544, #dc8a1e, #e4607c, #7a60e8) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: flow 9s linear infinite;
 }
-.order-loose > span {
-  display: inline-block;
-  transform: translateY(var(--lift)) rotate(var(--lean));
+.order[data-open='wild'] .order-choice[data-band='2'] .order-word {
+  animation-duration: 4s;
 }
-.order[data-open='wild'] .order-loose > span {
-  animation: loose 900ms ease-in-out calc(var(--i) * -130ms) infinite alternate;
-}
-@keyframes loose {
-  from {
-    transform: translateY(var(--lift)) rotate(var(--lean));
-  }
+@keyframes flow {
   to {
-    transform: translateY(calc(var(--lift) * -1.2)) rotate(calc(var(--lean) * -0.8));
+    background-position: 200% 0;
   }
 }
 .order-hint {
@@ -800,7 +802,7 @@
   .order-pop {
     transform: none;
   }
-  .order[data-open='wild'] .order-loose > span {
+  .order-choice[data-band='2'] .order-word {
     animation: none;
   }
   .surprise .lid-top,
