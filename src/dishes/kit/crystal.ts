@@ -17,6 +17,7 @@ export const CRYSTAL: Record<string, number> = {
   glassEdgeWide: 0.24,
   glassEdge: 0.6,
   glassStand: 0.6,
+  glassStem: 0.62,
   glassHem: 0.5,
   glassLight2: 0.2,
   glassLight1: 0.38,
@@ -31,6 +32,8 @@ export const CRYSTAL_LOOKS: RoleLook[] = [
   { role: 'glassEdge', family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.28 } },
   // (A foot's flat top is nearly edge-on to the eye: drawn as a wall is, its line broke up over it. Only its stem is.)
   { role: 'glassStand', family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.19 } },
+  // (A dessert glass's short stem, pale on a pale table, seemed not to be there: its sides have a broader line.)
+  { role: 'glassStem', family: 'glass-line', skin: { ...RIM_SKIN, amount: 0.55 } },
   { role: 'glassHem', family: 'glass-line' },
   { role: 'glassRim2', family: 'glass-lip' },
   { role: 'glassLight2', family: 'glass-light' },
@@ -45,6 +48,22 @@ export const isGlassPaint = (role: string): boolean => /^glass(Light|Hem)/.test(
 export function crystalEdges(glass: FormPiece[]): FormPiece[] {
   const line = (role: string, of: string) => glass.filter((p) => p.role === of).map((p) => ({ ...p, role, geometry: p.geometry.clone(), seeThrough: CRYSTAL[role], noShadow: true }));
   return [...line('glassEdgeWide', 'glass2'), ...line('glassEdge', 'glass2'), ...line('glassStand', 'glassBase')];
+}
+
+/** The line down the sides of these glasses' stems: what stands above the spread foot (0.75 cm over the table), and no more. */
+export function stemEdges(glass: FormPiece[]): FormPiece[] {
+  return glass
+    .filter((p) => p.role === 'glassBase')
+    .map((p) => {
+      const geometry = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry.clone();
+      const y = geometry.getAttribute('position');
+      let low = Infinity;
+      for (let i = 0; i < y.count; i++) low = Math.min(low, y.getY(i));
+      const keep: number[] = [];
+      for (let i = 0; i < y.count; i += 3) if (Math.min(y.getY(i), y.getY(i + 1), y.getY(i + 2)) > low + 0.75) keep.push(i, i + 1, i + 2);
+      geometry.setIndex(keep);
+      return { ...p, role: 'glassStem', geometry, seeThrough: CRYSTAL.glassStem, noShadow: true };
+    });
 }
 
 /** A drink's glass (kit/glass.ts) painted the same way; its light is the Blender shapes for its kind, if they are there. */
