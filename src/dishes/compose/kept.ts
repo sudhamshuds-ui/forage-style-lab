@@ -6,8 +6,9 @@ import type { DishIdea } from '../catalog';
  * here, but for the one pass a dish is allowed, which its own code names.
  *
  * On 23 Dec the user opened them for one more ("go over the locked dishes too"): their doughs lost the fruit's
- * fibres (`heroLooks`), and the bao (cabbage, chicken, onion) left this list, to be filled like every other bao. Their
- * manifest entries were written again for that alone.
+ * fibres (`heroLooks`), and the bao (cabbage, chicken, onion) left this list, to be filled like every other bao. Then
+ * the loose pieces beside seven of them became a small pile, or went ("Clear them too": `locked` on a slot, heroes.ts).
+ * Their manifest entries were written again for that alone.
  */
 export const KEPT_DISHES: ReadonlySet<string> = new Set([
   'avocado-toast: avocado salmon',

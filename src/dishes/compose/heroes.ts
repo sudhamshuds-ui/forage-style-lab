@@ -27,6 +27,9 @@ export const HERO_CARRIER_SHELLS = true;
  * leaves laid round, a spoonful, a bed of rice, or only a tint of a shell part. */
 export type Fill = 'lay' | 'heap' | 'fan' | 'ring' | 'row' | 'leaves' | 'rice' | 'tint';
 
+/** How a slot is made another way: `not`, variants it is not for; `off` and `offIn`, left out in all or in these. */
+type Remade = Partial<Omit<HeroSlot, 'name' | 'now' | 'locked'>> & { not?: string[]; off?: boolean; offIn?: string[] };
+
 export interface HeroSlot {
   /** The slot's places in the model are `slot_<name>_<n>`. */
   name: string;
@@ -83,7 +86,9 @@ export interface HeroSlot {
    * How a cook would do it, on every dish but the ones the user called finished (kept.ts): fruit baked in or scattered
    * small, not wedges on a muffin. `not`: variants it is not for; `off`: the slot is left out.
    */
-  now?: Partial<Omit<HeroSlot, 'name' | 'now'>> & { not?: string[]; off?: boolean; offIn?: string[] };
+  now?: Remade;
+  /** The same for a dish the user called finished, and all that is remade on it: its loose pieces beside it became a pile, or went (the user, 23 Dec: "Clear them too"). */
+  locked?: Remade;
   /** For a dessert only: vegetables it may be made with here, as a jam, an icing or an ice, never a piece, and how each reads. */
   sweet?: Record<string, string>;
   /** May be filled by an ingredient another slot already has (the sauce and the topping are both tomato). */
@@ -245,20 +250,21 @@ export function heroById(id: string): HeroSpec {
 /** On a sweet dish fruit is sliced thin, citrus in wheels: a raw wedge is for squeezing or for the lunch box. */
 const SLICED: Record<string, string> = { apple: 'slice', pear: 'slice', peach: 'slice', orange: 'wheel', lemon: 'wheel', lime: 'wheel' };
 const asCooked = new Map<string, HeroSpec>();
-/** The hero as it is made for this pick: as it was for a dish the user called finished, else as a cook would (`now`). */
+/** The hero as it is made for this pick: as it was for a dish the user called finished (but for `locked`), else as a cook would (`now`). */
 export function specOf(pick: Pick<HeroPick, 'id' | 'variant' | 'kept'>): HeroSpec {
   const hero = heroById(pick.id);
-  if (pick.kept || (!hero.sweet && !hero.slots.some((s) => s.now))) return hero;
-  const key = `${pick.id} ${pick.variant}`;
+  const how = pick.kept ? 'locked' : 'now';
+  if ((pick.kept || !hero.sweet) && !hero.slots.some((s) => s[how])) return hero;
+  const key = `${pick.id} ${pick.variant} ${how}`;
   let spec = asCooked.get(key);
   if (!spec) {
     const slots = hero.slots.flatMap((slot) => {
-      if (slot.in?.[pick.variant]) return [slot];
-      const { not, off, offIn, ...now } = slot.now ?? {};
+      if (slot.in?.[pick.variant] || (pick.kept && !slot.locked)) return [slot];
+      const { not, off, offIn, ...now } = slot[how] ?? {};
       if (not?.includes(pick.variant)) return [slot];
       if (off || offIn?.includes(pick.variant)) return [];
       const made: HeroSlot = { ...slot, ...now };
-      return [made.fill === 'heap' && hero.sweet ? { ...made, cut: { ...SLICED, ...made.cut } } : made];
+      return [made.fill === 'heap' && hero.sweet && !pick.kept ? { ...made, cut: { ...SLICED, ...made.cut } } : made];
     });
     asCooked.set(key, (spec = { ...hero, slots }));
   }
@@ -485,7 +491,7 @@ export function pickHero(id: HeroId, ids: string[], course: string, taste: strin
   const asked = forcedVariant();
   const variant = asked && list.includes(asked) ? asked : list[(hash(`${[...ids].sort().join(',')}|${course}|${taste}|${id}`) % list.length + step) % list.length];
   const kept = isKeptTable(id, ids);
-  if (!kept) {
+  if (!kept || heroById(id).slots.some((s) => s.locked)) {
     // (What only goes with the dish is a pile beside it, as what no slot takes is; a bed of rice stays where it is.)
     const hero = specOf({ id, variant, kept });
     const aside = (ids: string[]) => given.sides.push(...ids.filter((one) => !given.sides.includes(one)));

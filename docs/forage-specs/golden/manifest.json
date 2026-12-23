@@ -852,15 +852,9 @@
    "muffin shell/case#1": "93ab536d2f440bf3",
    "muffin shell/frosting#1": "87230ed199b2a53b",
    "muffin shell/muffinTop#1": "12ccbced316a538b",
-   "strawberry#1": "dba754d0c94390be",
-   "strawberry#2": "754617499aabaae7",
-   "strawberry#3": "aa4b5bcf93a799e5",
-   "strawberry#4": "5103e621d29f1b85",
-   "strawberry#5": "4014d931a94a3cef",
-   "strawberry#6": "583d146a53bc76e2",
-   "strawberry#7": "653f0151ffb1bf7b",
+   "strawberry#1": "15af206aedc08e8",
    "herbs#1": "811c9dc51505",
-   "ware#1": "480e3ebf310dd933"
+   "ware#1": "3077006abd97cf90"
   },
   "paint": {
    "case": "57723c257035f2d7",
@@ -935,34 +929,24 @@
   "variant": "v01",
   "title": "Strawberry, peach, milk macarons",
   "groups": {
-   "macarons shell/cream#1": "394a2ac7f5a7e34b",
-   "macarons shell/macaron#1": "16264fbc892eceec",
-   "macarons shell/macaron2#1": "1bed5fa5d7f45fb",
-   "macarons shell/macaron3#1": "49cf2a9055711618",
-   "strawberry#1": "5a335d0583efd845",
-   "peach#1": "560d6fb712f85b01",
-   "strawberry#2": "e6c843c74efbfc2d",
-   "herbs#1": "811c9dc51505",
-   "ware#1": "47ad209c9c3d7f70"
+   "macarons shell/cream#1": "b71b1db2fda5443e",
+   "macarons shell/macaron#1": "73a57b5b3a02a2c3",
+   "macarons shell/macaron2#1": "495e4d0176d0e8e5",
+   "macarons shell/macaron3#1": "331f0a09208943b7",
+   "strawberry#1": "c03fad9ae9bbd2f6",
+   "herbs#1": "fa6fce18d54f09c8",
+   "ware#1": "5f74f1d568210dfd"
   },
   "paint": {
    "cream": "aa7333a4a3055052",
    "macaron": "a5827106f0dbf064",
    "macaron2": "46a32924cbad24da",
    "macaron3": "6e093709863f1137",
-   "strawberryHalf": "39dfb3c0b2c9968e",
-   "peachWedge": "4151503ea207eedc",
+   "strawberryHeaped": "a168a2916ad22d4f",
+   "herb": "3f0422e9d106364d",
+   "honey": "f03133a416e62514",
    "plate": "7014a25284808df6"
-  },
-  "free": [
-   "macarons shell/cream",
-   "macarons shell/macaron",
-   "macarons shell/macaron2",
-   "macarons shell/macaron3",
-   "peach",
-   "strawberry",
-   "ware"
-  ]
+  }
  },
  "304:18r2c4 Cheese and strawberry tiramisu": {
   "hero": "tiramisu",
@@ -1027,18 +1011,18 @@
    "macarons shell/macaron2#1": "b5eedf2a120d9c66",
    "macarons shell/macaron3#1": "8924f66eb405f578",
    "macarons shell/macaron#1": "f497c15f1c3aad",
-   "orange#1": "a63f958060b8d510",
-   "orange#2": "e6c9ca9d5f24f8e7",
-   "orange#3": "823d55cf90748b77",
-   "herbs#1": "811c9dc51505",
-   "ware#1": "a869aa68aafa0340"
+   "orange#1": "a94c822c518dda2",
+   "herbs#1": "7c835d4cb7f366a2",
+   "ware#1": "dce03c3c51b7f6"
   },
   "paint": {
    "cream": "aa7333a4a3055052",
    "macaron2": "46a32924cbad24da",
    "macaron3": "117a9fc7cfd8565b",
    "macaron": "48094604f23c4c8",
-   "orangeWedge": "fea56e1f6421911",
+   "orangeHeaped": "fd958f79ddfd0655",
+   "herb": "3f0422e9d106364d",
+   "honey": "f03133a416e62514",
    "plate": "7014a25284808df6"
   }
  },
@@ -1138,28 +1122,23 @@
   "variant": "v01",
   "title": "Cabbage and milk chicken wings",
   "groups": {
-   "chicken-wings shell/bone#1": "7dd681829cd1880",
-   "chicken-wings shell/dip#1": "b2df683ccd481e82",
-   "chicken-wings shell/dish#1": "c0f53a1c51d35d5a",
-   "chicken-wings shell/sauced#1": "3c34221d2055c11d",
-   "cabbage#1": "4e5c48ccf85d0d0c",
-   "cabbage#2": "5ae01431a3de50b3",
-   "cabbage#3": "763fc4c79668974d",
-   "herbs#1": "9a0e1e36ba5a7b58",
-   "ware#1": "f553a3366e7c2e90"
+   "chicken-wings shell/bone#1": "d0b137feac70640e",
+   "chicken-wings shell/dip#1": "c1f6e7197b9c8801",
+   "chicken-wings shell/dish#1": "ee4778b310c6a71b",
+   "chicken-wings shell/sauced#1": "f6c548a43fd9a8e",
+   "cabbage#1": "e78e7b408bc7d322",
+   "herbs#1": "a0374dbb8b8687ff",
+   "ware#1": "6acbab1e3b0cdb5e"
   },
   "paint": {
    "bone": "f56af6487907ab8c",
    "dip": "c4b9299ffd10a9d1",
    "dish": "f47d91bab1d358ac",
    "sauced": "57f9838843038b9e",
-   "cabbageLeaf": "283f9d245f8255d0",
+   "cabbageTuft": "2e4f539089dcd140",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  },
-  "free": [
-   "herbs"
-  ]
+  }
  },
  "304:22r3c4 Strawberry and milk donut": {
   "hero": "donut",
@@ -1250,11 +1229,8 @@
    "strawberry#2": "1f01125d17015619",
    "strawberry#3": "fdf552eb36f446e9",
    "strawberry#4": "d7c9279bedcb0e5",
-   "strawberry#5": "3016c0209ae6d06c",
-   "strawberry#6": "c2b53f6a52ec0b9c",
-   "strawberry#7": "fa3f19c449fae9a6",
    "herbs#1": "811c9dc51505",
-   "ware#1": "f5375d243e99e200"
+   "ware#1": "667966683b94c830"
   },
   "paint": {
    "cream": "aa7333a4a3055052",
@@ -1445,32 +1421,19 @@
    "scotch-egg shell/eggWhite#1": "4e8a9dafa412e04",
    "scotch-egg shell/eggYolk#1": "68167e3441f3c91",
    "scotch-egg shell/meatRing#1": "4520a881dd484269",
-   "tomato#1": "eafacbc43420f778",
-   "tomato#2": "6e6f95c7d0ad07",
-   "tomato#3": "3eed77c5cff5ad05",
-   "tomato#4": "b9b757d483457ee",
-   "tomato#5": "a0b7cd2111a8533b",
-   "tomato#6": "da95b3ad4a51e787",
-   "tomato#7": "1898ad80bfebf52c",
-   "tomato#8": "82e3d01886cf7f5a",
-   "tomato#9": "fb387fb7d1eaa363",
-   "herbs#1": "419a7c48a79f6a46",
-   "ware#1": "f6fc64a94d045095"
+   "tomato#1": "23d7911b34342d0d",
+   "herbs#1": "b30d6546c3fa168c",
+   "ware#1": "afbc5044bacb9a58"
   },
   "paint": {
    "crumbs": "6460d1c375a57a3",
    "eggWhite": "d7c64f162ada5218",
    "eggYolk": "54df6ba8ae2deadc",
    "meatRing": "420c5cae4b86face",
-   "tomatoWedge": "a76294613b63f16d",
-   "tomato_seed": "f1bf67599fcdb5c5",
-   "tomato_calyx": "cb0b9f207a2fb7cc",
+   "tomatoDice": "b379bb15e4c6a615",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
-  },
-  "free": [
-   "herbs"
-  ]
+  }
  },
  "304:32r3c1 Strawberry and milk rice pudding": {
   "hero": "rice-pudding",
@@ -1504,20 +1467,13 @@
    "spanakopita shell/curd#1": "4e580b8590fc149b",
    "spanakopita shell/pastry#1": "63c2926a3b5f2494",
    "spanakopita shell/spinachFill#1": "211e9a089df37a",
-   "spinach#1": "a61e917359c212bf",
-   "cheese#1": "739dede130c1412d",
-   "spinach#2": "3809ee5d68ecbbe7",
-   "cheese#2": "6da8a9277e676bb1",
-   "spinach#3": "3fcc156db2b16c77",
-   "herbs#1": "55777ab4e416559a",
-   "ware#1": "ac15185aaa8c7a3c"
+   "herbs#1": "3ffd31466bcdfde2",
+   "ware#1": "32cf8de86634fe70"
   },
   "paint": {
    "curd": "73b0563bed0492b3",
    "pastry": "45efb730f5c4d410",
    "spinachFill": "2912aefbdd19e91d",
-   "spinachLeaf": "300106005ae9aa50",
-   "cheeseCrumble": "47737c8ccd09671a",
    "herb": "3f0422e9d106364d",
    "plate": "7014a25284808df6"
   }
@@ -1531,18 +1487,18 @@
    "creme-brulee shell/custard#1": "2817b1fc3252d1e6",
    "creme-brulee shell/dish#1": "b44bd85e538f1f02",
    "creme-brulee shell/steel#1": "5fcb2d0cc8a44928",
-   "strawberry#1": "127fed96ad7502a8",
-   "strawberry#2": "76c128cdb1e92c95",
-   "strawberry#3": "507d96b414cef79e",
-   "herbs#1": "811c9dc51505",
-   "ware#1": "951068541a72bd5a"
+   "strawberry#1": "d3216683e2f38dff",
+   "herbs#1": "70bb911e3859b386",
+   "ware#1": "b4c6a345c3736f79"
   },
   "paint": {
    "burntSugar": "fe4ad726df7230bc",
    "custard": "810871062d62636",
    "dish": "f47d91bab1d358ac",
    "steel": "8d1cca086d37358e",
-   "strawberryHalf": "39dfb3c0b2c9968e",
+   "strawberryHeaped": "a168a2916ad22d4f",
+   "herb": "3f0422e9d106364d",
+   "honey": "f03133a416e62514",
    "plate": "7014a25284808df6"
   }
  },
