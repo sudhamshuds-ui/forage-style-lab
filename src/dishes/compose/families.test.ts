@@ -28,6 +28,7 @@ const DISHES: [string[], string, string, number, string?, number?][] = [
   [['eggs', 'spinach'], 'Main', 'Savoury', 0],
   [['mushroom', 'romaine'], 'Main', 'Savoury', 0],
   [['chicken', 'romaine'], 'Main', 'Savoury', 0, undefined, 1],
+  [['steak', 'mushroom', 'pear'], 'Main', 'Savoury', 0, 'sandwich'],
 ];
 const choicesOf = ([, course, taste, wild]: (typeof DISHES)[number]) => ({ course, taste, wild }) as CookChoices;
 

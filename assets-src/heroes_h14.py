@@ -155,7 +155,7 @@ def watermelon_wedge(h):
 def bruschetta(h):
     def slice_(seed):
         line = oval(2.6, 4.6, 48, 2.5, 0.03, seed)
-        crust, face = bread(line, 1.5, seed=seed, toasted=0.4)
+        crust, face = toast(line, 1.5, seed=seed, toasted=0.4)
         bars = many(4, lambda i: bent(bar(-1.9, -2.6 + i * 1.7, 1.9, -1.9 + i * 1.7, 0.3, 0.08), lambda x, y, z: (x, y, z + 1.55)))
         return h.part(crust, face, ('pastryDark', bars))
     a, b = slice_(1), slice_(4)

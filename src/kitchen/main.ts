@@ -117,6 +117,8 @@ let hovered: Item | null = null;
 let selected: Item | null = null;
 /** True while a tray tile is being dragged (the outline hides, the spin pauses). */
 let trayDragging = false;
+/** A tile of the tray is held down (before it is dragged, too). */
+let trayHeld = false;
 
 const context: FrameContext = {
   lightDirection: new Vector3(),
@@ -231,6 +233,11 @@ function whenIdle(job: () => void): void {
   else window.setTimeout(job, 120);
 }
 
+/** An idle moment with no tile in the hand: a build in one go holds the page a moment, and the picture with it. */
+function whenFree(job: () => void): void {
+  whenIdle(() => (trayHeld ? void window.setTimeout(() => whenFree(job), 120) : job()));
+}
+
 function prepareNext(): void {
   if (preparing) return;
   // (Those whose Blender form is read go first, and the rest wait for theirs a moment: made twice
@@ -248,7 +255,7 @@ function prepareNext(): void {
   if (id === undefined) return;
   if (upToDate(id) || items.some((item) => item.id === id)) return prepareNext();
   preparing = true;
-  whenIdle(() => {
+  whenFree(() => {
     // (R10: not while a dish is cooking or the table is coming back: an ingredient built in one go
     // froze the transition. The tray's next ingredients are made once the table is back.)
     if (mode !== 'table') {
@@ -663,7 +670,7 @@ if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
 if (foodAssetsOn()) {
   // The raw ingredients' bytes too; each is read in an idle moment of its own, the tray's first.
   prefetchRawAssets();
-  parseRawWhenIdle(whenIdle, () => mode !== 'table' || cooking || trayDragging, () => wanted);
+  parseRawWhenIdle(whenIdle, () => mode !== 'table' || cooking || trayDragging || trayHeld, () => wanted);
   prefetchFoodAssets();
 }
 
@@ -678,6 +685,7 @@ const tray = mountTray(document.getElementById('tray') as HTMLElement, {
     trayDragging = dragging;
     stage.invalidate();
   },
+  onPress: (held) => (trayHeld = held),
   onUsedClick: (id) => select(staying().find((item) => item.id === id) ?? null),
   // The tiles showing and the next Shuffle's deal, both made ready ahead (R8: a Shuffle built its
   // new table ingredients on the click and compiled them on the first frame, the lag).
@@ -1212,6 +1220,7 @@ async function makeDish(ids: string[], choices: CookChoices, seed: number, attem
   let budget = SLICE_MS;
   const next = async () => {
     if (job.urgent) return void ((budget = SLICE_MS), await pause());
+    while (trayHeld && !job.urgent && !job.cancelled) await new Promise((resolve) => window.setTimeout(resolve, 80));
     if (typeof window.requestIdleCallback !== 'function') return void ((budget = SLICE_MS), await new Promise((resolve) => window.setTimeout(resolve, 60)));
     const idle = await new Promise<IdleDeadline>((resolve) => window.requestIdleCallback(resolve, { timeout: 600 }));
     budget = idle.didTimeout ? 24 : Math.max(SLICE_MS, idle.timeRemaining() - 2);

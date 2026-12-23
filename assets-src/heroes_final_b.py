@@ -87,7 +87,7 @@ def salad_bowl(h):
     bed = h.part(('core', heap(8.6, 2.2, 2, 0.28, 44, 11, freq=0.8)))
     over = lambda z, k=1.0, deep=4.2: [Slot('leaf', (0, 0, z + 0.6), (18.6 * k, 18.6 * k, deep)), Slot('pieces', (0.3, -1.2, z + 2.6), (12.5 * k, 10 * k, 2.2)), Slot('protein', (-2.4 * k, 2.0 * k, z + 2.8), (7.0, 8.0, 2.2), turn=60), Slot('crunch', (0, 0, z + 2.8), (12 * k, 11 * k, 2)), Slot('sprinkle', (0, -0.6, z + 3), (13 * k, 11 * k, 1))]
     h.variant('v01', [On(wood), On(bed, (0, 0, 3.6))], over(3.4))
-    h.variant('v02', [On(dish), On(bed, (0, 0, 2.5))], over(2.3, 0.97))
+    h.variant('v02', [On(dish), On(bed, (0, 0, 2.5), scale=(0.94, 0.94, 1))], over(2.3, 0.97))
     h.variant('v03', [On(flat), On(bed, (0, 0, 0.7), scale=(0.9, 0.9, 1))], over(0.75, 0.86))
 
 

@@ -67,9 +67,9 @@ def onigiri(h):
 
 @hero
 def breakfast_plate(h):
-    """The full English: the plate covered, each thing against the next."""
+    """The full English: the plate covered, each thing against the next and none in another."""
     e = h.part(*fried(3.3, 2))
-    toast_ = h.part(*bread(rounded([(0, 4.0), (-4.0, -2.4), (4.0, -2.4)], [0.6, 0.8, 0.8], 40), 1.2, toasted=0.45))
+    toast_ = h.part(*toast(rounded([(0, 4.0), (-4.0, -2.4), (4.0, -2.4)], [0.6, 0.8, 0.8], 40), 1.2, toasted=0.45))
     banger = lambda s: tube([(-3.0, 0.15, 0.98), (-1.2, -0.12, 1.0), (1.2, -0.12, 1.0), (3.0, 0.2, 0.98)], lambda t: 0.98 * (0.9 + 0.12 * sin(pi * t)), 20, 16, section=lambda t, a: 1 + 0.03 * wob(t * 8, cos(a) * 2, sin(a) * 2, s))
     sausage = h.part(('sausage', banger(2)))
     c = chance(6)
@@ -93,10 +93,10 @@ def breakfast_plate(h):
     S_ = lambda n, x, y, w, d, t=0, z=2.4: Slot(n, (x, y, 0), (w, d, z), turn=t)
     h.variant('v01', [On(e, (-0.9, -2.3, 0.02)), On(e, (4.0, -0.6, 0.05), turn=80, scale=0.92),
                       On(toast_, (-5.8, 6.4, 0), turn=18), On(toast_, (-3.2, 7.6, 1.05), turn=-12, roll=-13),
-                      On(sausage, (0.2, 3.0, 0), turn=16), On(sausage, (2.6, 5.4, 0), turn=-24),
+                      On(sausage, (1.4, 6.4, 0), turn=75), On(sausage, (3.7, 6.5, 0), turn=72),
                       On(pool, (8.0, 4.4, 0)), On(bean, (8.0, 4.4, 0)),
                       On(tom, (8.6, -1.9, 0)), On(tom, (6.4, -5.6, 0), turn=50)],
-              [S_('tomato', -6.0, -7.0, 4.6, 4.4), S_('mushroom', 1.6, -7.2, 6.4, 4.2, 0, 1.8), S_('meat', -6.9, -0.6, 5.4, 9.0, 16), S_('potato', 10.6, -0.2, 4.6, 4.2, 0, 1.7), S_('leaf', -9.6, 5.0, 4.6, 4.4, 0, 1.6)])
+              [S_('tomato', -6.0, -7.0, 4.6, 4.4), S_('mushroom', 1.6, -7.8, 6.0, 3.8, 0, 1.8), S_('meat', -7.1, -1.7, 5.4, 8.2, 16), S_('potato', 1.6, -7.8, 4.8, 3.9, 0, 1.7), S_('leaf', -9.6, 5.0, 4.6, 4.4, 0, 1.6)])
 
 
 @hero
