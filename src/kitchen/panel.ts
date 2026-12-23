@@ -1,5 +1,5 @@
 import { EASE, gsap, prefersReducedMotion } from '../motion';
-import { orderRows, orderText, wildBand, tasteWord, courseWord, WORDINGS, type OrderPart, type Wording } from './order';
+import { orderRows, wildBand, tasteWord, courseWord, type OrderPart } from './order';
 import { createWildSlider } from './wildSlider';
 
 /**
@@ -74,11 +74,10 @@ type ChoiceKey = 'taste' | 'course' | 'wild';
 
 export function mountCookPanel(
   root: HTMLElement,
-  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void; wording?: Wording; pickWording?: boolean },
+  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void },
 ): CookPanel {
   const choices: CookChoices = { ...DEFAULT_CHOICES };
   let names: string[] = [];
-  let wording: Wording = options.wording ?? 'dish';
 
   /* ---------- The sentence ---------- */
 
@@ -140,15 +139,12 @@ export function mountCookPanel(
   };
 
   function write(): void {
-    const rows = orderRows(names, choices, wording);
-    order.dataset.wording = wording;
-    // (The mood does not count: it has a row of its own, and the size must not change under the slider.)
-    order.dataset.long = String(orderText(names, { ...choices, wild: 0 }, wording).length > 74);
+    const rows = orderRows(names, choices);
     order.dataset.both = String(choices.taste === 'Both');
-    const table = `${wording}|${names.join('|')}`;
+    const table = names.join('|');
     let step = 0;
-    // The words round the choices are only built again when the table (or the wording) changed.
-    if (table !== wrote) {
+    // The words round the choices are only built again when the table changed.
+    if (table !== wrote || !order.childNodes.length) {
       const before = new Set(wrote.toLowerCase().split('|'));
       const focused = document.activeElement;
       order.replaceChildren(
@@ -349,29 +345,6 @@ export function mountCookPanel(
   error.className = 'cook-error';
   error.setAttribute('role', 'status');
   root.append(order, hint, foot, error, pop);
-
-  /* ---------- Preview only: try the ways to write it (goes away once one is picked) ---------- */
-
-  if (options.pickWording) {
-    const picker = document.createElement('div');
-    picker.className = 'look-picker';
-    picker.setAttribute('role', 'group');
-    picker.setAttribute('aria-label', 'Preview: how the order is written');
-    picker.innerHTML = '<span>Wording</span>';
-    for (const { id, name } of WORDINGS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = name;
-      button.setAttribute('aria-pressed', String(id === wording));
-      button.addEventListener('click', () => {
-        for (const other of picker.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
-        wording = id;
-        write();
-      });
-      picker.append(button);
-    }
-    document.body.append(picker);
-  }
 
   write();
   slider.set(choices.wild);

@@ -28,6 +28,13 @@ const TILES = 5;
 /** How far the pointer moves before a press becomes a drag (px). */
 const DRAG_START = 6;
 
+/** A small shake says no: the table is full. With less motion asked for, it dims for a moment instead. */
+function shakeNo(element: HTMLElement): void {
+  gsap.killTweensOf(element);
+  if (prefersReducedMotion()) return void gsap.fromTo(element, { opacity: 0.35 }, { opacity: 0.6, duration: 0.28, ease: EASE.fade, clearProps: 'opacity' });
+  gsap.fromTo(element, { x: 0 }, { keyframes: { x: [0, -4, 4, -2, 0] }, duration: 0.28, ease: EASE.out, clearProps: 'transform' });
+}
+
 export interface TrayOptions {
   pantry: { id: string; name: string }[];
   /** The card: a drop anywhere on it adds the ingredient. */
@@ -124,7 +131,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
     pick.append(img, label);
     pick.addEventListener('click', () => {
       if (options.isUsed(entry.id) || !options.add(entry.id)) {
-        gsap.fromTo(pick, { x: 0 }, { keyframes: { x: [0, -4, 4, -2, 0] }, duration: 0.28, ease: 'power1.out', clearProps: 'transform' });
+        shakeNo(pick);
         return;
       }
       refresh();
@@ -404,7 +411,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
       if (options.isUsed(id)) return options.onUsedClick(id);
       if (!options.add(id)) {
         // A full table: a small shake says no.
-        gsap.fromTo(tile, { x: 0 }, { keyframes: { x: [0, -4, 4, -2, 0] }, duration: 0.28, ease: 'power1.out', clearProps: 'transform' });
+        shakeNo(tile);
         return;
       }
       refresh();

@@ -28,7 +28,6 @@ import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
 import { mountCookPanel, randomChoices, type CookChoices } from './panel';
-import { WORDINGS } from './order';
 import { CookAttempts } from './attempts';
 import { mountStyleBar } from '../ui/styleBar';
 import { paintLike } from '../randomize';
@@ -642,6 +641,19 @@ window.addEventListener('keydown', (event) => {
 
 const emptyHint = document.getElementById('empty-hint') as HTMLElement;
 const trayHint = document.getElementById('tray-hint') as HTMLElement;
+/** The line under the tray: the old words fade out quickly, the new ones fade in (no movement). */
+function setHint(text: string): void {
+  if (trayHint.dataset.text === text) return;
+  const first = trayHint.dataset.text === undefined;
+  trayHint.dataset.text = text;
+  gsap.killTweensOf(trayHint);
+  if (first) return void (trayHint.textContent = text);
+  gsap
+    .timeline()
+    .to(trayHint, { opacity: 0, duration: 0.09, ease: EASE.fade })
+    .call(() => (trayHint.textContent = text))
+    .to(trayHint, { opacity: 1, duration: 0.18, ease: EASE.fade });
+}
 
 /** The preview's test tools (the ingredient search and the test sheet): only with ?test=1. */
 /** Shot mode (R8, ?shot=1): no side panel and no tray; the dish fills the frame, its title and caption as plain text under it. */
@@ -791,13 +803,9 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-/** The preview's own switcher for how the order is written (?wording=dish, menu, mood, quiet, even); never on the live site. */
-const WORDING_LINK = WORDINGS.find((entry) => entry.id === ASSET_LINK.get('wording'))?.id;
 const cookPanel = mountCookPanel(document.getElementById('cook-panel') as HTMLElement, {
   onCook: (choices) => cook(choices),
   onSurprise: surprise,
-  wording: WORDING_LINK,
-  pickWording: !SHOT && !['forage-style-lab.vercel.app', 'forage-kitchen.vercel.app'].includes(location.hostname),
 });
 
 /**
@@ -858,7 +866,7 @@ function changed(): void {
   cookPanel.setCanCook(count > 0);
   // (Away from the table the sentence keeps the order that was cooked.)
   if (mode === 'table') cookPanel.setTable(staying().map((item) => item.subject.entry.spec.name));
-  trayHint.textContent = count === 0 ? 'Tap or drag an ingredient onto the table' : count >= MAX_ITEMS ? 'The table is full' : count === 1 ? 'Tap or drag to add up to two more' : 'Tap or drag to add one more';
+  setHint(count === 0 ? 'Tap or drag an ingredient onto the table' : count >= MAX_ITEMS ? 'The table is full' : count === 1 ? 'Tap or drag to add up to two more' : 'Tap or drag to add one more');
   emptyHint.dataset.show = String(count === 0);
   card.dataset.full = String(count >= MAX_ITEMS);
   // (R8, for tests: the table's items on the table element.)

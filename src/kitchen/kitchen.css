@@ -249,6 +249,10 @@
 .tile:active {
   cursor: grabbing;
 }
+/* It gives a little under the finger. (After the hover rule, so a press wins over the lift.) */
+.tile:not([data-used]):not([data-blocked]):not([data-homing]):active {
+  transform: scale(0.97);
+}
 /* Lifted: its ghost is in the air, the slot dims. Out of the row, or on the table: greyed out. */
 .tile[data-lifted] {
   opacity: 0.45;
@@ -474,19 +478,12 @@
   display: block;
   text-wrap: pretty;
 }
-.order-row[data-size='even'] {
-  max-width: 340px;
-}
 .order-row[data-size='lead'] {
   margin-bottom: 6px;
   text-wrap: balance;
   color: #6b675f;
   font: 400 17px / 24px 'Geist', var(--font);
   letter-spacing: 0;
-}
-.order-row[data-size='lead'] .order-ingredient,
-.order-row[data-size='tail'] .order-ingredient {
-  color: inherit;
 }
 .order-row[data-size='head'] {
   color: var(--ink);
@@ -502,36 +499,16 @@
 .order-row[data-size='head'] + .order-row {
   margin-top: 8px;
 }
-/* A long table as the headline, "sweet & savoury", or the longest mood: a step down, still well ahead. */
-.order[data-wording='dish'][data-both='true'] .order-row[data-size='head'],
-.order[data-wording='menu'] .order-row[data-size='head'] {
+/* "a sweet & savoury": a step down, so it stays on one line. */
+.order[data-both='true'] .order-row[data-size='head'] {
   font-size: 44px;
-}
-.order[data-wording='menu'][data-long='true'] .order-row[data-size='head'],
-.order[data-wording='mood'] .order-row[data-size='head'] {
-  font-size: 38px;
-}
-.order[data-wording='mood'] .order-row[data-size='tail'] {
-  max-width: 330px;
-  font-size: 24px;
-}
-/* Quiet: one size, and only what you can change is dark. */
-.order[data-wording='quiet'] {
-  font-size: 32px;
-}
-.order[data-wording='quiet'] .order-ingredient {
-  color: inherit;
 }
 .order-row:has([data-key='wild']) {
   white-space: nowrap;
 }
-/* Three ingredients with long names: a size down, so it stays a caption. */
-.order[data-wording='even'][data-long='true'] {
-  font-size: 33px;
-}
+/* (Its own box, so it can rise into place when it lands on the table.) */
 .order-ingredient {
   display: inline-block;
-  color: var(--ink);
 }
 .order-choice {
   display: inline-block;
@@ -598,15 +575,10 @@
   .cook-side {
     margin-bottom: 72px;
   }
-  .order,
-  .order[data-wording='even'][data-long='true'] {
-    font-size: clamp(27px, 8vw, 34px);
-  }
-  .order[data-wording] .order-row[data-size='head'] {
+  .order-row[data-size='head'] {
     font-size: clamp(32px, 10.6vw, 44px);
   }
-  .order[data-wording='mood'] .order-row[data-size='head'],
-  .order[data-wording='dish'][data-both='true'] .order-row[data-size='head'] {
+  .order[data-both='true'] .order-row[data-size='head'] {
     font-size: clamp(29px, 9vw, 38px);
   }
 }
@@ -814,41 +786,6 @@
 .surprise[data-lifted]:hover .lid-top {
   transform: translate(-1px, -6px) rotate(-26deg);
   transition: transform 160ms var(--ease-out);
-}
-
-/* The preview's switcher for the wordings (never on the live site; goes once one is picked). */
-.look-picker {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  z-index: 60;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.7);
-  background: rgba(20, 20, 19, 0.88);
-  font: 400 13px / 1 'Geist', var(--font);
-  white-space: nowrap;
-}
-.look-picker span {
-  padding: 0 8px 0 12px;
-}
-.look-picker button {
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.look-picker button[aria-pressed='true'] {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.16);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1101,7 +1038,20 @@ body[data-mode='dish'] .result-bar {
     backdrop-filter: none;
   }
 }
+/* Less motion: on Cook, and on the way back, the card does not slide or grow. It stays where it is and
+   only fades play. */
 @media (prefers-reduced-motion: reduce) {
+  body[data-mode] .kitchen-main,
+  body[data-mode] .kitchen-main .card,
+  body[data-mode] .kitchen-main .below-card,
+  body[data-mode] .kitchen-main .lab-title {
+    translate: none;
+    scale: none;
+    transition: none;
+  }
+  .tile:not([data-used]):not([data-blocked]):not([data-homing]):hover {
+    transform: none;
+  }
   .dish-text,
   .result-bar,
   body[data-mode='dish'] .result-bar {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderRows, orderText, WORDINGS, wildBand } from './order';
+import { orderRows, orderText, wildBand } from './order';
 
 const choices = { course: 'Main', taste: 'Savoury', wild: 60 };
 
@@ -17,17 +17,13 @@ describe('the order reads as a sentence', () => {
     expect(orderText(['Peach'], { course: 'Drink', taste: 'Sweet', wild: 100 })).toBe('Turn peach into a sweet snack, completely unhinged.');
   });
 
-  it('in every wording: one headline at most, all three choices, and the mood on a row of its own', () => {
-    for (const { id } of WORDINGS)
-      for (const names of [[], ['Spinach'], ['Spinach', 'Lemon', 'Rice']]) {
-        const rows = orderRows(names, choices, id);
-        expect(rows.filter((row) => row.size === 'head').length, id).toBe(id === 'quiet' || id === 'even' ? 0 : 1);
-        expect(rows.flatMap((row) => row.parts).filter((part) => part.kind === 'choice').map((part) => (part as { key: string }).key).sort(), id).toEqual(['course', 'taste', 'wild']);
-        const mood = rows.find((row) => row.parts.some((part) => part.kind === 'choice' && part.key === 'wild'))!;
-        expect(mood.parts.length, id).toBe(2);
-      }
-    expect(orderText(['Spinach', 'Lemon'], choices, 'menu')).toBe('Spinach and lemon as a savoury main, a little wild.');
-    expect(orderText(['Spinach', 'Lemon'], choices, 'mood')).toBe('Make me something a little wild, a savoury main with spinach and lemon.');
+  it('has one headline (the dish), and the mood on a row of its own', () => {
+    for (const names of [[], ['Spinach'], ['Spinach', 'Lemon', 'Rice']]) {
+      const rows = orderRows(names, choices);
+      expect(rows.map((row) => row.size)).toEqual(['lead', 'head', 'tail']);
+      expect(rows[1].parts.flatMap((part) => (part.kind === 'choice' ? [part.key] : []))).toEqual(['taste', 'course']);
+      expect(rows[2].parts.flatMap((part) => (part.kind === 'choice' ? [part.key] : []))).toEqual(['wild']);
+    }
   });
 
   it('changes mood where the recipes do', () => {
