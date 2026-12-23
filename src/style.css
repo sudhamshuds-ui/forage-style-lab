@@ -247,9 +247,10 @@ body {
  * hint below. The old panel is hidden (#panel brings it back).
  */
 @font-face {
-  /* Geist Serif, the Heart cut (Vercel's Geist family, SIL Open Font License: ui/fonts/). */
+  /* Geist Serif, the Regular cut (Vercel's Geist family, SIL Open Font License: ui/fonts/). It was the
+     Heart cut, whose dots are little hearts (the user, 2026-12-23: "dont add hearts instead of dots"). */
   font-family: 'Geist Serif';
-  src: url('./ui/fonts/GeistSerif-Heart.woff2') format('woff2');
+  src: url('./ui/fonts/GeistSerif-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;

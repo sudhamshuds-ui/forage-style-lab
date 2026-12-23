@@ -11,6 +11,9 @@
   /* The tray row is as wide as the card: undo (32) and shuffle (32), two 8px gaps, five tiles with
      four 6px gaps between them. */
   --tile-w: calc((var(--card-w) - 2 * 32px - 2 * 8px - 4 * 6px) / 5);
+  /* The order's column beside the card (panel.ts): wide enough for "completely unhinged" on one line. */
+  --order-w: 372px;
+  --order-gap: 48px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* Moving across the page (the card's morph, both ways): eases in and out. */
   --ease-move: cubic-bezier(0.45, 0, 0.25, 1);
@@ -21,7 +24,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 24px 32px;
+  gap: 24px var(--order-gap);
   padding: 32px 16px 24px;
 }
 .kitchen-main {
@@ -435,174 +438,268 @@
   }
 }
 .kitchen .hint {
+  color: #6b675f;
   text-align: center;
 }
 
-/* ---------- The cooking panel ---------- */
+/* ---------- The order: the side panel ---------- */
 
 /*
- * A small, quiet surface beside the card (about the size of the user's mockup). Spacing on a
- * 4 px grid: 24 round the edge, 24 between groups, 10 from a label to its control.
+ * One sentence beside the painting, with no box round it, level with the middle of the card (the
+ * user, 2026-12-23: "its too bottom now"). The underlined words are the choices.
  */
-/* The small grey line above the panel, and the panel under it, as one column. */
 .cook-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  width: var(--order-w);
+  /* The column beside it is taller below the card (the tray) than above it (the title): this lifts
+     the order back to the card's own middle. */
+  margin-bottom: 98px;
   transition: opacity 240ms ease;
 }
-.cook-caption {
-  margin: 0;
-  color: var(--ink-3);
-  font: 400 12px / 1 'Geist', var(--font);
-  letter-spacing: 0.01em;
-}
 .cook-panel {
-  width: 264px;
-  padding: 24px;
-  /* Left-aligned (centring was tried in round 5 and reverted by the user, 2026-11-16). */
-  border-radius: 16px;
-  background: #f6f5f2;
-  box-shadow: inset 0 0 0 0.5px rgba(31, 30, 28, 0.06);
+  position: relative;
   color: var(--ink);
   font: 400 13px / 1.35 'Geist', var(--font);
 }
-.cook-group {
-  display: block;
-  margin: 0 0 24px;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.cook-group legend,
-.cook-label {
-  display: block;
-  margin-bottom: 10px;
-  padding: 0;
-  color: var(--ink-2);
-  font: 500 12px / 1 'Geist', var(--font);
-  letter-spacing: 0.01em;
-}
-.cook-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chip {
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--ink);
-  font: 500 13px 'Geist', var(--font);
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.1), 0 1px 1px rgba(40, 32, 20, 0.04);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out);
-}
-.chip:active {
-  transform: scale(0.97);
-}
-.chip[data-on] {
-  color: #ffffff;
-  background: rgba(31, 30, 28, 0.92);
-  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.18);
-}
-.chip:focus-visible,
-.cook-reset:focus-visible {
-  outline: 2px solid rgba(31, 30, 28, 0.45);
-  outline-offset: 2px;
-}
-@media (hover: hover) and (pointer: fine) {
-  .chip:not([data-on]):hover {
-    background: #efede8;
-  }
-}
-.cook-slider input {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 20px;
+.order {
   margin: 0;
-  background: transparent;
-  cursor: pointer;
+  color: var(--ink-3);
+  font: 400 38px / 1.36 'Geist Serif', Georgia, serif;
+  letter-spacing: -0.01em;
 }
-.cook-slider input::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--ink) var(--fill, 50%), #dfdcd5 var(--fill, 50%));
+.order-dish,
+.order-mood {
+  display: block;
 }
-.cook-slider input::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--ink) var(--fill, 50%), #dfdcd5 var(--fill, 50%));
+.order-dish {
+  max-width: 340px;
+  text-wrap: pretty;
 }
-.cook-slider input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.16), 0 1px 3px rgba(40, 32, 20, 0.24);
-  transition: transform 120ms var(--ease-out);
+.order-mood {
+  white-space: nowrap;
 }
-.cook-slider input:active::-webkit-slider-thumb {
-  transform: scale(1.12);
+/* Three ingredients with long names, or a long mood: a size down, so it stays a caption. */
+.order[data-long='true'] {
+  font-size: 33px;
 }
-.cook-slider input::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+.order-ingredient {
+  display: inline-block;
+  color: var(--ink);
+}
+.order-choice {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.16), 0 1px 3px rgba(40, 32, 20, 0.24);
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  /* The underline: a drawn line, so it also runs under letters that lean (Unhinged). */
+  background: linear-gradient(#cfcbc3, #cfcbc3) 0 100% / 100% 2px no-repeat;
+  -webkit-tap-highlight-color: transparent;
 }
-.cook-slider input:focus-visible {
+.order-word {
+  display: inline-block;
+}
+.order-choice[aria-expanded='true'] {
+  background-image: linear-gradient(var(--ink), var(--ink));
+}
+.order-choice:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: 3px;
 }
-.cook-slider-ends {
+@media (hover: hover) and (pointer: fine) {
+  .order-choice:hover {
+    background-image: linear-gradient(var(--ink), var(--ink));
+  }
+}
+/* Unhinged: the letters lean every way, and while the slider is open they will not keep still. */
+.order-loose {
+  display: inline-block;
+  white-space: nowrap;
+}
+.order-loose > span {
+  display: inline-block;
+  transform: translateY(var(--lift)) rotate(var(--lean));
+}
+.order[data-open='wild'] .order-loose > span {
+  animation: loose 900ms ease-in-out calc(var(--i) * -130ms) infinite alternate;
+}
+@keyframes loose {
+  from {
+    transform: translateY(var(--lift)) rotate(var(--lean));
+  }
+  to {
+    transform: translateY(calc(var(--lift) * -1.2)) rotate(calc(var(--lean) * -0.8));
+  }
+}
+.order-hint {
+  margin: 16px 0 0;
+  color: #6b675f;
+  font: 400 13px / 18px 'Geist', var(--font);
+}
+
+/* On a phone or a narrow window it sits under the tray, as wide as the card. */
+@media (max-width: 899.98px) {
+  .kitchen {
+    --order-w: var(--card-w);
+  }
+  .cook-side {
+    margin-bottom: 72px;
+  }
+  .order,
+  .order[data-long='true'] {
+    font-size: clamp(27px, 8vw, 34px);
+  }
+}
+
+/* ---------- What opens under a word ---------- */
+
+.order-pop {
+  position: absolute;
+  z-index: 30;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.12), 0 1px 2px rgba(40, 32, 20, 0.06), 0 12px 32px rgba(40, 32, 20, 0.16);
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 140ms ease, transform 140ms var(--ease-out);
+}
+.order-pop[data-open] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 160ms ease, transform 200ms var(--ease-out);
+}
+.order-pop[hidden] {
+  display: none;
+}
+.order-list {
+  min-width: 168px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  outline: 0;
+}
+.order-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font: 400 15px / 20px 'Geist', var(--font);
+  cursor: pointer;
+  outline: 0;
+}
+.order-list li[aria-selected='true'] {
+  font-weight: 500;
+}
+.order-list li:focus-visible,
+.order-list li:focus {
+  background: #f1efea;
+}
+@media (hover: hover) and (pointer: fine) {
+  .order-list li:hover {
+    background: #f1efea;
+  }
+}
+
+/* ---------- The wild slider (wildSlider.ts) ---------- */
+
+.wild {
+  width: min(320px, calc(100vw - 72px));
+  padding: 22px 20px 16px;
+}
+.wild-track {
+  position: relative;
+  height: 40px;
+  border-radius: 999px;
+  background: #efece6;
+}
+.wild-art {
+  position: absolute;
+  pointer-events: none;
+}
+.wild-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.14), 0 2px 6px rgba(40, 32, 20, 0.26);
+  pointer-events: none;
+}
+/* The real control lies on top, unseen: it takes the pointer, the keyboard and the focus. */
+.wild-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.wild-track input:active {
+  cursor: grabbing;
+}
+.wild-track:has(input:focus-visible) {
+  outline: 2px solid rgba(31, 30, 28, 0.45);
+  outline-offset: 3px;
+}
+/* No canvas to paint on: a plain filled track still says where you are. */
+.wild[data-look='none'] .wild-track {
+  background: #d9cdf5;
+}
+.wild-ends {
   display: flex;
   justify-content: space-between;
-  margin-top: 2px;
-  color: var(--ink-2);
-  font-size: 12px;
+  margin-top: 10px;
+  color: #6b675f;
+  font: 400 13px / 18px 'Geist', var(--font);
+  transition: color 150ms ease;
 }
-.cook-note {
-  display: block;
-  margin-top: 8px;
-  color: var(--ink-3);
-  font-size: 12px;
-  line-height: 1.4;
+.wild[data-band='0'] .wild-ends span:first-child,
+.wild[data-band='2'] .wild-ends span:last-child {
+  color: var(--ink);
+  font-weight: 500;
 }
-/* The foot: Cook (the one dark, solid button on the page) and a quiet Reset beside it. */
+
+/* ---------- Cook and Surprise me ---------- */
+
 .cook-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 24px;
 }
 /* As wide as its word needs, not the whole panel (the user, 2026-11-16: "cook button too wide"). */
-.cook-go {
-  height: 40px;
-  padding: 0 22px;
+.cook-go,
+.surprise {
+  height: 44px;
   border: 0;
   border-radius: 999px;
-  color: #ffffff;
-  font: 500 14px 'Geist', var(--font);
+  font: 500 15px 'Geist', var(--font);
   letter-spacing: 0.005em;
-  background: rgba(31, 30, 28, 0.94);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(40, 32, 20, 0.16), 0 6px 16px rgba(40, 32, 20, 0.14);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+.cook-go {
+  padding: 0 26px;
+  color: #ffffff;
+  background: rgba(31, 30, 28, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(40, 32, 20, 0.16), 0 6px 16px rgba(40, 32, 20, 0.14);
   transition: background-color 150ms ease, opacity 200ms ease, box-shadow 200ms ease, transform 140ms var(--ease-out);
 }
-.cook-go:not(:disabled):active {
+.cook-go:not(:disabled):active,
+.surprise:active {
   transform: scale(0.97);
 }
 /* Nothing on the table, nothing to cook. */
@@ -611,30 +708,32 @@
   box-shadow: none;
   cursor: default;
 }
-.cook-reset {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
+.surprise {
+  --lid-fill: #f1efea;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 0 14px;
   color: var(--ink);
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.1), 0 1px 1px rgba(40, 32, 20, 0.04);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity 200ms ease, background-color 150ms ease, transform 140ms var(--ease-out);
+  font-size: 14px;
+  background: #f1efea;
+  transition: background-color 150ms ease, transform 140ms var(--ease-out);
 }
-.cook-reset:disabled {
-  opacity: 0.4;
-  cursor: default;
+.lid {
+  overflow: visible;
 }
-.cook-reset:not(:disabled):active {
-  transform: scale(0.94);
+.lid-out circle {
+  opacity: 0;
 }
-.cook-go:focus-visible {
+.lid-top {
+  transition: none;
+}
+.lid-hover {
+  transform-origin: 6px 19.5px;
+  transition: transform 220ms var(--ease-out);
+}
+.cook-go:focus-visible,
+.surprise:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 2px;
 }
@@ -642,17 +741,67 @@
   .cook-go:not(:disabled):hover {
     background: #000000;
   }
-  .cook-reset:not(:disabled):hover {
-    background: #efede8;
+  .surprise:hover {
+    --lid-fill: #e7e4de;
+    background: #e7e4de;
   }
+  /* A peek under the lid. */
+  .surprise:hover .lid-hover {
+    transform: translateY(-1.5px) rotate(-13deg);
+  }
+}
+
+/* The preview's switcher for the slider's looks (never on the live site; goes once one is picked). */
+.look-picker {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 60;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(20, 20, 19, 0.88);
+  font: 400 13px / 1 'Geist', var(--font);
+  white-space: nowrap;
+}
+.look-picker span {
+  padding: 0 8px 0 12px;
+}
+.look-picker button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.look-picker button[aria-pressed='true'] {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tile,
   .tile-ghost,
-  .remove-item {
+  .remove-item,
+  .order-pop,
+  .order-pop[data-open] {
     transition: opacity 150ms ease;
     animation: none;
+  }
+  .order-pop {
+    transform: none;
+  }
+  .order[data-open='wild'] .order-loose > span,
+  .surprise:hover .lid-hover {
+    animation: none;
+    transform: translateY(var(--lift, 0)) rotate(var(--lean, 0deg));
   }
 }
 
@@ -683,7 +832,7 @@
 }
 @media (min-width: 900px) {
   .kitchen {
-    --to-middle: 148px;
+    --to-middle: calc((var(--order-w) + var(--order-gap)) / 2);
   }
 }
 .kitchen-main {

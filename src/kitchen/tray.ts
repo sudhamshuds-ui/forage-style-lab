@@ -57,6 +57,8 @@ export interface Tray {
   refresh(): void;
   /** The ingredients showing in the tiles, left to right. */
   ids(): string[];
+  /** The next deal, picked ahead and being made ready: none of it is in the tray or on the table. */
+  upcoming(): string[];
   /** Deal exactly these into the tiles (Undo), with the shuffle's motion. */
   setTiles(ids: string[]): void;
   /** The tray's own box (a table item dragged back here is removed). */
@@ -412,5 +414,5 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
   refresh();
   dealAhead(ids());
   options.onDeal(ids(), upcoming);
-  return { refresh, ids, setTiles: dealInto, element: root };
+  return { refresh, ids, upcoming: () => [...upcoming], setTiles: dealInto, element: root };
 }

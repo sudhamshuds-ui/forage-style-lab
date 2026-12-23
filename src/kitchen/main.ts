@@ -27,7 +27,8 @@ import { cmToUnits } from '../ingredients/scale';
 import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
-import { mountCookPanel, type CookChoices } from './panel';
+import { mountCookPanel, randomChoices, type CookChoices } from './panel';
+import { LOOKS } from './wildLooks';
 import { CookAttempts } from './attempts';
 import { mountStyleBar } from '../ui/styleBar';
 import { paintLike } from '../randomize';
@@ -640,6 +641,7 @@ window.addEventListener('keydown', (event) => {
 /* ---------- The controls: tray, Cook, brush, cooking panel ---------- */
 
 const emptyHint = document.getElementById('empty-hint') as HTMLElement;
+const trayHint = document.getElementById('tray-hint') as HTMLElement;
 
 /** The preview's test tools (the ingredient search and the test sheet): only with ?test=1. */
 /** Shot mode (R8, ?shot=1): no side panel and no tray; the dish fills the frame, its title and caption as plain text under it. */
@@ -741,6 +743,8 @@ function replaceTable(nextIds: string[]): void {
 interface Snapshot {
   table: string[];
   tiles: string[];
+  /** Only for a step that changed them too (Surprise me). */
+  choices?: CookChoices;
 }
 const history: Snapshot[] = [];
 const undoButton = document.getElementById('btn-undo') as HTMLButtonElement;
@@ -748,9 +752,9 @@ const undoButton = document.getElementById('btn-undo') as HTMLButtonElement;
 let restoring = false;
 
 /** Keep the table and tray as they are now, before an action changes them (a drop, a removal, a shuffle, a reset). */
-function remember(): void {
+function remember(choices?: CookChoices): void {
   if (restoring || mode !== 'table') return;
-  history.push({ table: staying().map((item) => item.id), tiles: tray.ids() });
+  history.push({ table: staying().map((item) => item.id), tiles: tray.ids(), choices });
   if (history.length > 40) history.shift();
   syncUndo();
 }
@@ -775,6 +779,7 @@ function undo(): void {
     else if (added.length === 0 && back.length === 1) addIngredient(back[0]);
     else replaceTable(last.table);
   }
+  if (last.choices) cookPanel.setChoices(last.choices);
   restoring = false;
   syncUndo();
 }
@@ -786,9 +791,35 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
+/** The preview's own switcher for the wild slider's looks (?slider=paint, toss or flames); never on the live site. */
+const LOOK_LINK = LOOKS.find((look) => look.id === ASSET_LINK.get('slider'))?.id;
 const cookPanel = mountCookPanel(document.getElementById('cook-panel') as HTMLElement, {
   onCook: (choices) => cook(choices),
+  onSurprise: surprise,
+  look: LOOK_LINK,
+  pickLook: !SHOT && !['forage-style-lab.vercel.app', 'forage-kitchen.vercel.app'].includes(location.hostname),
 });
+
+/**
+ * Surprise me (the user, 2026-12-23): two or three new ingredients on the table, a new list and new
+ * choices, as one step for Undo. The ingredients come from the tray's next deal, which is made ready
+ * in the background, so the press never waits. (Shuffle still changes only the list, so you can look
+ * for something to go with what is already on the table.)
+ */
+function surprise(): void {
+  if (mode !== 'table' || cooking) return;
+  const now = cookPanel.choices();
+  remember(now);
+  restoring = true;
+  const deal = tray.upcoming();
+  const table = deal.slice(0, Math.random() < 0.55 ? 2 : 3);
+  // The table's own tiles sit anywhere in the row, not always first.
+  tray.setTiles([...deal].sort(() => Math.random() - 0.5));
+  replaceTable(table);
+  cookPanel.setChoices(randomChoices(now));
+  restoring = false;
+  syncUndo();
+}
 
 /** Reset (the fix list, P3.5): the choices go back to their defaults and the table is cleared. */
 function clearTable(): void {
@@ -825,6 +856,9 @@ function changed(): void {
   // table, and a Cook that greyed out while hidden came back in two steps, a grey pill fading in,
   // then turning dark (the user, 2026-11-16). cook() itself only runs at the table.
   cookPanel.setCanCook(count > 0);
+  // (Away from the table the sentence keeps the order that was cooked.)
+  if (mode === 'table') cookPanel.setTable(staying().map((item) => item.subject.entry.spec.name));
+  trayHint.textContent = count === 0 ? 'Tap or drag an ingredient onto the table' : count >= MAX_ITEMS ? 'The table is full' : count === 1 ? 'Tap or drag to add up to two more' : 'Tap or drag to add one more';
   emptyHint.dataset.show = String(count === 0);
   card.dataset.full = String(count >= MAX_ITEMS);
   // (R8, for tests: the table's items on the table element.)

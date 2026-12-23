@@ -52,15 +52,14 @@
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
               </button>
             </div>
-            <p class="hint">Drag ingredients onto the table, up to three</p>
+            <p class="hint" id="tray-hint">Tap or drag an ingredient onto the table</p>
           </div>
           <p class="dish-text" id="dish-text"></p>
         </div>
       </div>
-      <!-- The cooking choices (panel.ts). -->
+      <!-- The order: what to make of the table, as one sentence, with Cook and Surprise me (panel.ts). -->
       <div class="cook-side">
-        <p class="cook-caption">Cooking parameters</p>
-        <aside class="cook-panel" id="cook-panel" aria-label="Cooking parameters"></aside>
+        <aside class="cook-panel" id="cook-panel" aria-label="Your order"></aside>
       </div>
     </main>
     <script type="module" src="/src/kitchen/main.ts"></script>
