@@ -72,8 +72,11 @@ export interface HeroSlot {
   one?: boolean;
   /** Strewn pieces lie beside each other in these variants, touching but never pressed into one another. */
   clear?: string[];
-  /** What it takes lies beside the dish as one small pile (`sidePile`), never as loose wedges or slices on a place of its own. */
-  pile?: boolean;
+  /**
+   * What it takes lies beside the dish as one small pile (`sidePile`), never as loose wedges or slices on a place of its own:
+   * all of it, or only these ids (a lemon keeps its wedge). A slot that only colours the shell (`fill: 'tint'`) still does.
+   */
+  pile?: boolean | string;
   /** Set on another of the model's places, where it has one by this name. */
   place?: string;
   /**
@@ -485,13 +488,24 @@ export function pickHero(id: HeroId, ids: string[], course: string, taste: strin
   if (!kept) {
     // (What only goes with the dish is a pile beside it, as what no slot takes is; a bed of rice stays where it is.)
     const hero = specOf({ id, variant, kept });
+    const aside = (ids: string[]) => given.sides.push(...ids.filter((one) => !given.sides.includes(one)));
     for (const slot of hero.slots) {
-      if (!slot.pile || !given.fills[slot.name]) continue;
-      const aside = given.fills[slot.name].filter((one) => slotPart(slot, one));
-      given.sides.push(...aside.filter((one) => !given.sides.includes(one)));
-      given.fills[slot.name] = given.fills[slot.name].filter((one) => !aside.includes(one));
-      if (!given.fills[slot.name].length) delete given.fills[slot.name];
+      const all = given.fills[slot.name];
+      if (!slot.pile || !all) continue;
+      // (Several fruits may colour a shell: the first is the one laid beside it.)
+      if (slot.fill === 'tint') {
+        aside(all.filter((one) => !slot.sweet?.[one]).slice(0, 1));
+        continue;
+      }
+      const out = all.filter((one) => slotPart(slot, one) && (slot.pile === true || (slot.pile as string).split(' ').includes(one)));
+      aside(out);
+      const left = all.filter((one) => !out.includes(one));
+      if (left.length) given.fills[slot.name] = left;
+      else delete given.fills[slot.name];
     }
+    // (A slot this variant leaves out may have held the only piece of something: that is not lost, it lies beside.)
+    const there = new Set([...given.tints, ...given.sides, ...hero.slots.flatMap((s) => given.fills[s.name] ?? [])]);
+    for (const slot of heroById(id).slots) if (!hero.slots.some((s) => s.name === slot.name)) aside((given.fills[slot.name] ?? []).filter((one) => !there.has(one)));
   }
   return { id, variant, kept, ...given };
 }

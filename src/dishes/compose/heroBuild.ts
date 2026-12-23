@@ -167,8 +167,10 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   // (A small plate for what is beside a dish served in its own vessel.)
   if (!isKept(idea) || isUnplated(idea)) add(PLATE_LOOK.plate);
   // (What is baked, steamed or fried has no core like a fruit's, so no fibres fan out from its middle: on bread and
-  // on a bun they read as lines, the user, 2026-12-23. A dish they called finished keeps its paint.)
-  return isKept(idea) ? looks : looks.map((l) => (l.skin?.kind === 'flesh' && COOKED_DOUGH.has(l.family) ? { ...l, skin: { ...l.skin, kind: 'dough' } } : l));
+  // on a bun they read as lines, the user, 2026-12-23. The finished dishes too ("go over the locked dishes too"): their
+  // shells alone, not a piece of an ingredient laid on them.)
+  const shells = isKept(idea) ? shellLooks(idea) : undefined;
+  return looks.map((l) => (l.skin?.kind === 'flesh' && COOKED_DOUGH.has(l.family) && (!shells || shells.has(l.role)) ? { ...l, skin: { ...l.skin, kind: 'dough' } } : l));
 }
 
 /** The ingredients of a slot laid as a mixed filling (their small pieces), or none: it is laid piece by piece. */

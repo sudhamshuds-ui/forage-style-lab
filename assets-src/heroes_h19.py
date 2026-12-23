@@ -148,7 +148,8 @@ def ravioli(h):
     tt = tort()
     nine = [(-5.0, 2.6), (-1.4, 3.6), (2.4, 3.0), (5.4, 0.8), (-3.6, -0.8), (0.4, 0.2), (3.0, -2.2), (-1.4, -3.6), (-5.6, -3.0)]
     h.variant('v03', [On(p6)] + [On(tt, (x, y, 0.25), turn=i * 67) for i, (x, y) in enumerate(nine)] + [On(tt, (1.6, 1.4, 1.8), turn=30)], tops(1.8))
-    bowl_ = h.part(('dish', lathe([(0, 0), (5, 0), (6.4, 0.9), (8.4, 3.0), (10.4, 4.0), (10.6, 4.25), (10.3, 4.3), (8.2, 3.5), (6.8, 1.6), (4, 0.8), (0, 0.8)], 26, 56)), ('sauce', level(7.7, 2.7, 0.6)))
+    deep = [(0, 0), (5, 0), (6.4, 0.9), (8.4, 3.0), (10.4, 4.0), (10.6, 4.25), (10.3, 4.3), (8.2, 3.5), (6.8, 1.6), (4, 0.8), (0, 0.8)]
+    bowl_ = h.part(('dish', lathe(deep, 26, 56)), ('sauce', seated(level(7.7, 2.7, 0.6), floor_of(deep, 26))))
     h.variant('v04', [On(bowl_)] + [On(rnd, (x * 0.86, y * 0.86, 2.1), turn=t) for x, y, t in six] + [On(rnd, (-0.4, 0.4, 3.0), turn=30, tip=5)], tops(3.4))
 
 
@@ -165,7 +166,10 @@ def chicken_wings(h):
     side = lambda x, y, n='leaf', w=5, d=5: [Slot(n, (x, y, 0), (w, d, 2))]
     h.variant('v01', pile(heap_) + [On(dip, (9.4, -3.0, 0))], side(9.0, 2.8) + side(-8.4, -3.0, 'lemon', 3.6, 4))
     tub = h.part(('paperRed', lathe([(0, 0), (4.6, 0), (4.8, 0.1), (5.9, 5.6), (6.1, 5.8), (5.8, 5.8), (4.5, 0.4), (0, 0.4)], seg=52, smoothly=False)))
-    h.variant('v02', [On(tub)] + pile([(-2.0, 1.6, 4.2, 30, 10), (2.0, 1.2, 4.2, -30, -8), (-1.6, -2.0, 4.4, 140, 12), (1.8, -1.8, 4.4, 200, 10), (0, 0.4, 5.6, 70, 0), (-0.6, -0.8, 6.4, 170, 12), (0.8, 0.6, 7.2, 20, 0)]) + [On(dip, (9.0, -3.0, 0))], side(-8.6, -2.0) + side(8.8, 2.6, 'lemon', 3.6, 4))
+    # (Each piece where it comes to rest in the bucket when let down on the others, bones over the rim: none through its
+    # side, the user, 2026-12-23. Laid flat, a piece is nearly as long as the bucket is wide.)
+    rest = [(flat_, -3.03, 1.56, 0.82, 53.5, 7.5, 1.5), (flat_, 2.4, -2.59, 0.97, -145.2, 11.5, 0.8), (drum, 1.2, -0.46, 2.8, -23.3, -155.6, 66.9), (flat_, 0.06, 1.49, 4.59, 105.1, 69.2, 22.9), (drum, -1.27, -0.73, 4.43, 18.2, 6.2, -86.3), (drum, 2.95, 2.01, 5.62, -139.5, 1.8, -22.9), (flat_, 1.88, -0.42, 6.43, -55.6, 57.8, 16.3), (drum, -1.68, -2.09, 6.28, -130.2, -3.4, -2.7), (drum, -0.59, 0.9, 8.1, 62.7, -15.9, 7.7)]
+    h.variant('v02', [On(tub)] + [On(p, (x, y, z), turn=t, tip=k, roll=r) for p, x, y, z, t, k, r in rest] + [On(dip, (9.0, -3.0, 0))], side(-8.6, -2.0) + side(8.8, 2.6, 'lemon', 3.6, 4))
     board = h.part(('wood', slab(oval(13, 7.2, 60, 8), 1.2, 0.35, (0.6, 0.7), 0.8, rings=4)))
     h.variant('v03', [On(board)] + [On(s.part, (s.at[0] - 2.4, s.at[1], s.at[2] + 1.2), turn=s.turn, tip=s.tip) for s in pile(heap_[:8])] + [On(dip, (8.4, 2.6, 1.2))], [Slot('leaf', (8.4, -3.2, 1.2), (5, 4.6, 2)), Slot('lemon', (4.4, -5.0, 1.2), (3.6, 3.4, 2))])
     h.variant('v04', [On(drum, (6.4 * sin(math.radians(a)), 5.6 * cos(math.radians(a)) - 3.4, 0), turn=-a) for a in (-72, -44, -16, 12, 40, 68)] + [On(dip, (0, -3.6, 0))], side(-6.0, -4.6) + side(6.0, -4.6, 'lemon', 3.6, 4))

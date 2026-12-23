@@ -5,6 +5,9 @@ const FRUITS = 'strawberry blueberries apple pear peach orange grapes lemon lime
 /** Whether the table has any (or `n`) of these. */
 const has = (ids: string[], list: string, n = 1) => list.split(' ').filter((id) => ids.includes(id)).length >= n;
 
+/** A fruit that only colours the shell is named by itself. */
+const OF_ITSELF: Record<string, string> = { strawberry: 'strawberry', blueberries: 'blueberry', apple: 'apple', pear: 'pear', peach: 'peach', orange: 'orange', grapes: 'grape', lemon: 'lemon', lime: 'lime', watermelon: 'watermelon' };
+
 /** Toast shown in section: a golden crust round a pale crumb, so each slice reads against its filling. */
 const TOASTED: HeroSpec['looks'] = { breadCut: { family: 'crumb', skin: { ...FLESH_SKIN, pale: '#fff6de', green: '#eab264', seared: 0.15 } } };
 
@@ -212,7 +215,7 @@ export const HEROES: HeroSpec[] = [
     id: 'dumplings', group: 6, name: 'dumplings', say: 'Pleated and seared, with a dipping sauce, filled with {}.', into: 'the dough', courses: 'starter main snack', tables: 129, ware: 'plate', carrier: 'butter milk eggs baguette', variants: 4, herbs: 6,
     slots: [
       { name: 'filling', from: 'steak chicken salmon mushroom cabbage spinach onion cheese garlic', need: true, max: 2, fill: 'heap', tint: 'core', scale: 0.75, cut: { salmon: 'flake', steak: 'mince', chicken: 'mince' } },
-      { name: 'extra', from: 'lemon lime tomato pepper broccoli romaine', fill: 'heap', n: 2 },
+      { name: 'extra', from: 'lemon lime tomato pepper broccoli romaine', fill: 'heap', n: 2, now: { pile: 'tomato pepper broccoli romaine' } },
     ],
     also: (ids) => has(ids, 'butter milk eggs baguette'),
   },
@@ -310,7 +313,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'eggs', from: 'eggs', need: true, fill: 'tint', words: { eggs: 'fresh eggs' } },
       { name: 'filling', from: 'cheese mushroom spinach tomato pepper onion broccoli potato steak chicken salmon avocado garlic cabbage romaine', max: 2, fill: 'heap', scale: 0.85, dense: 1.3 },
-      { name: 'spill', from: 'cheese mushroom spinach tomato pepper onion broccoli potato steak chicken salmon avocado cabbage romaine', again: true, max: 2, fill: 'heap', scale: 0.85, n: 5 },
+      { name: 'spill', from: 'cheese mushroom spinach tomato pepper onion broccoli potato steak chicken salmon avocado cabbage romaine', again: true, max: 2, fill: 'heap', scale: 0.85, n: 5, now: { off: true } },
       // (The French fold: a little tucked in its lip, a little over it, none on the plate.)
       { name: 'tucked', from: 'mushroom cheese spinach tomato pepper onion broccoli potato steak chicken salmon avocado garlic cabbage romaine', again: true, max: 2, mass: 'mound', scale: 1.05, dense: 1.2 },
       { name: 'scattered', from: 'mushroom cheese spinach tomato pepper onion broccoli potato steak chicken salmon avocado garlic cabbage romaine', again: true, max: 1, strew: true, n: 3, scale: 1.4 },
@@ -468,7 +471,7 @@ export const HEROES: HeroSpec[] = [
     holds: { spinach: true, potato: true, broccoli: true, cabbage: true, romaine: true, avocado: true, tomato: true, pepper: true }, holdsIn: 'sponge spongeDeep',
     slots: [
       { name: 'within', from: 'apple pear peach blueberries strawberry orange lemon lime grapes', need: true, max: 2, fill: 'tint', tint: 'bitIn bitHalo', sweet: { potato: 'soft potato', broccoli: 'flecks of broccoli', spinach: 'ribbons of spinach', cabbage: 'shredded cabbage', tomato: 'sweet tomato', pepper: 'sweet pepper', avocado: 'ripe avocado' } },
-      { name: 'fruit', from: 'apple pear peach blueberries strawberry orange lemon lime grapes watermelon', again: true, max: 2, fill: 'heap' },
+      { name: 'fruit', from: 'apple pear peach blueberries strawberry orange lemon lime grapes watermelon', again: true, max: 2, fill: 'heap', now: { pile: true } },
       { name: 'butter', from: 'butter', fill: 'tint', words: { butter: 'a pat of butter' } },
       { name: 'glaze', from: 'milk', fill: 'tint', words: { milk: 'a milk icing' } },
     ],
@@ -480,7 +483,7 @@ export const HEROES: HeroSpec[] = [
     // (Stacked into a tower only for the dish the user called finished: the rest lie flat or lean.)
     keptOnly: ['v04'],
     slots: [
-      { name: 'fruit', from: 'fruit', need: true, max: 3, fill: 'heap', tint: 'macaron', sweet: { tomato: 'tomato jam', pepper: 'sweet pepper jam', onion: 'sweet onion jam', avocado: 'avocado cream' } },
+      { name: 'fruit', from: 'fruit', need: true, max: 3, fill: 'heap', tint: 'macaron', sweet: { tomato: 'tomato jam', pepper: 'sweet pepper jam', onion: 'sweet onion jam', avocado: 'avocado cream' }, now: { fill: 'tint', pile: true, words: OF_ITSELF } },
     ],
     also: (ids) => has(ids, 'milk butter eggs'),
   },
@@ -620,7 +623,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'rings', from: 'onion', need: true, fill: 'tint', words: { onion: 'sweet onion' } },
       { name: 'dip', from: 'tomato cheese milk garlic butter', fill: 'tint', tint: 'dip', words: { tomato: 'a tomato dip', cheese: 'a melted cheese dip', milk: 'a creamy milk dip', garlic: 'a garlic dip', butter: 'a melted butter dip' } },
-      { name: 'beside', from: 'lemon lime pepper spinach romaine cabbage', fill: 'heap', n: 3 },
+      { name: 'beside', from: 'lemon lime pepper spinach romaine cabbage', fill: 'heap', n: 3, now: { pile: 'pepper spinach romaine cabbage' } },
     ],
   },
   {
@@ -635,7 +638,7 @@ export const HEROES: HeroSpec[] = [
     id: 'falafel', group: 19, name: 'falafel', say: 'Crisp fritters, one broken open, with a dip and {}.', into: 'the dip', courses: 'main starter snack', tables: 105, ware: 'plate', variants: 4, herbs: 5,
     slots: [
       { name: 'fritter', from: 'spinach broccoli garlic onion', need: true, fill: 'tint', tint: 'core', words: { spinach: 'green spinach', broccoli: 'green broccoli', garlic: 'plenty of garlic', onion: 'sweet onion' } },
-      { name: 'salad', from: 'tomato avocado cabbage romaine pepper onion spinach', need: true, max: 2, fill: 'heap', apart: true, cut: { tomato: 'wedge', avocado: 'slice' } },
+      { name: 'salad', from: 'tomato avocado cabbage romaine pepper onion spinach', need: true, max: 2, fill: 'heap', apart: true, cut: { tomato: 'wedge', avocado: 'slice' }, now: { pile: true, not: ['v02'] } },
       // (In a pita it is pressed in round the falafel, small.)
       { name: 'pocket', from: 'tomato avocado cabbage romaine pepper onion spinach', again: true, max: 2, into: true, dense: 1.5, scale: 1.1 },
       { name: 'dip', from: 'milk cheese', fill: 'tint', tint: 'dip', words: { milk: 'a creamy milk dip', cheese: 'a whipped cheese dip' } },
@@ -691,7 +694,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'wings', from: 'chicken', need: true, fill: 'tint', words: { chicken: 'crisp chicken' } },
       { name: 'dip', from: 'cheese tomato milk garlic butter', fill: 'tint', tint: 'dip', words: { cheese: 'a melted cheese dip', tomato: 'a tomato dip', milk: 'a creamy milk dip', garlic: 'a garlic dip', butter: 'a melted butter dip' } },
-      { name: 'leaf', from: 'cabbage romaine spinach pepper avocado onion', fill: 'heap' },
+      { name: 'leaf', from: 'cabbage romaine spinach pepper avocado onion', fill: 'heap', now: { pile: true } },
       { name: 'lemon', from: 'lemon lime orange', fill: 'heap', n: 2 },
     ],
   },
@@ -731,7 +734,7 @@ export const HEROES: HeroSpec[] = [
     holds: { potato: true, spinach: true, broccoli: true }, holdsIn: 'pastryCut',
     slots: [
       { name: 'top', from: 'strawberry blueberries peach apple pear orange lemon lime grapes', need: true, max: 2, fill: 'heap', n: 2, size: 1.9, tint: 'jam', sweet: { tomato: 'tomato jam', pepper: 'sweet pepper jam', onion: 'sweet onion jam' }, now: { fill: undefined, strew: true, n: 5, scale: 1.2, size: undefined, not: ['v04'] } },
-      { name: 'fruit', from: 'fruit', again: true, max: 2, fill: 'heap' },
+      { name: 'fruit', from: 'fruit', again: true, max: 2, fill: 'heap', now: { off: true } },
     ],
     also: (ids) => has(ids, 'butter milk'),
   },
@@ -797,7 +800,7 @@ export const HEROES: HeroSpec[] = [
     id: 'shawarma', group: 25, name: 'shawarma', say: 'Shaved from the spit under a pale sauce: {}.', into: 'the flatbread', courses: 'main snack', tables: 58, ware: 'plate', carrier: 'baguette', variants: 2, herbs: 7,
     slots: [
       { name: 'meat', from: 'chicken steak', need: true, max: 2, fill: 'tint', tint: 'core', words: { chicken: 'shaved roast chicken', steak: 'shaved roast steak' } },
-      { name: 'veg', from: 'tomato onion cabbage romaine avocado pepper potato spinach mushroom broccoli', need: true, max: 2, fill: 'heap', apart: true, cut: { tomato: 'wedge', onion: 'ring', cabbage: 'shred', avocado: 'slice', potato: 'wedge' } },
+      { name: 'veg', from: 'tomato onion cabbage romaine avocado pepper potato spinach mushroom broccoli', need: true, max: 2, fill: 'heap', apart: true, cut: { tomato: 'wedge', onion: 'ring', cabbage: 'shred', avocado: 'slice', potato: 'wedge' }, now: { pile: true, not: ['v02'] } },
       { name: 'mouth', from: 'chicken steak', again: true, into: true, scale: 1.2, dense: 1.4 },
       { name: 'within', from: 'tomato onion cabbage romaine avocado pepper potato spinach mushroom broccoli', again: true, max: 2, join: 'mouth' },
       { name: 'sauce', from: 'milk cheese garlic', fill: 'tint', words: { milk: 'a creamy milk sauce', cheese: 'a whipped cheese sauce', garlic: 'a garlic sauce' } },
@@ -971,7 +974,8 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'egg', from: 'eggs', need: true, fill: 'tint', words: { eggs: 'two fried eggs' } },
       { name: 'meat', from: 'steak chicken', need: true, cut: { steak: 'done' } },
-      { name: 'tomato', from: 'tomato', cut: { tomato: 'half' } },
+      // (The plate's own two grilled halves are the tomato: a third lay in the steak.)
+      { name: 'tomato', from: 'tomato', fill: 'tint', words: { tomato: 'tomato halves' } },
       { name: 'mushroom', from: 'mushroom', fill: 'heap' },
       { name: 'toast', from: 'baguette', fill: 'tint', words: { baguette: 'buttered toast' } },
       { name: 'potato', from: 'potato', fill: 'heap' },
@@ -1016,7 +1020,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'dome', from: 'milk', need: true, fill: 'tint', words: { milk: 'sweet set milk' } },
       { name: 'fruit', from: 'fruit', need: true, max: 2, fill: 'heap', n: 3, tint: 'coulis', sweet: { tomato: 'a tomato coulis', pepper: 'a sweet pepper coulis', avocado: 'an avocado cream' }, now: { fill: undefined, strew: true, n: 6, scale: 1.25, not: ['v02'] } },
-      { name: 'beside', from: 'fruit', again: true, max: 2, fill: 'heap', n: 3 },
+      { name: 'beside', from: 'fruit', again: true, max: 2, fill: 'heap', n: 3, now: { offIn: ['v02', 'v04'] } },
     ],
     only: { '': ['v01', 'v02'] },
     ghost: { coulis: ['v01'] },
@@ -1111,7 +1115,7 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'lemon-meringue', group: 35, name: 'meringue pie', say: 'Sharp curd under toasted meringue peaks, with {}.', into: 'the crust', courses: 'dessert', tables: 14, sweet: true, ware: 'plate', carrier: 'butter', variants: 2,
     slots: [
-      { name: 'citrus', from: 'lemon lime orange', need: true, max: 2, fill: 'row', n: 2, size: 4, tint: 'lemonCurd', cut: { lemon: 'wheel', lime: 'wheel', orange: 'wheel' } },
+      { name: 'citrus', from: 'lemon lime orange', need: true, max: 2, fill: 'row', n: 2, size: 4, tint: 'lemonCurd', cut: { lemon: 'wheel', lime: 'wheel', orange: 'wheel' }, now: { fill: 'tint', words: OF_ITSELF } },
       { name: 'meringue', from: 'eggs', need: true, fill: 'tint', words: { eggs: 'whipped egg white' } },
     ],
   },
@@ -1250,7 +1254,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'spinach', from: 'spinach', need: true, fill: 'tint', words: { spinach: 'green spinach' } },
       { name: 'cheese', from: 'cheese', need: true, fill: 'tint', words: { cheese: 'crumbled cheese' } },
-      { name: 'spill', from: 'spinach cheese', again: true, max: 2, fill: 'heap', n: 5, scale: 0.7, cut: { cheese: 'crumble' } },
+      { name: 'spill', from: 'spinach cheese', again: true, max: 2, fill: 'heap', n: 5, scale: 0.7, cut: { cheese: 'crumble' }, now: { off: true } },
     ],
   },
   {
@@ -1258,7 +1262,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'steak', from: 'steak', need: true, cut: { steak: 'done' } },
       { name: 'egg', from: 'eggs', need: true, fill: 'tint', words: { eggs: 'two fried eggs' } },
-      { name: 'side', from: 'potato tomato mushroom spinach avocado pepper onion broccoli romaine', strew: true, n: 15, scale: 1.5 },
+      { name: 'side', from: 'potato tomato mushroom spinach avocado pepper onion broccoli romaine', strew: true, n: 15, scale: 1.5, now: { pile: true } },
     ],
   },
   {
@@ -1278,7 +1282,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'custard', from: 'eggs', need: true, fill: 'tint', words: { eggs: 'rich egg yolk' } },
       { name: 'milk', from: 'milk', need: true, fill: 'tint', words: { milk: 'sweet milk' } },
-      { name: 'berries', from: 'strawberry blueberries peach apple pear orange grapes lemon lime watermelon', max: 2, fill: 'row', n: 3, size: 2.6 },
+      { name: 'berries', from: 'strawberry blueberries peach apple pear orange grapes lemon lime watermelon', max: 2, fill: 'row', n: 3, size: 2.6, now: { pile: true, not: ['v01', 'v04'] } },
     ],
   },
   {
@@ -1295,7 +1299,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'rosti', from: 'potato', need: true, fill: 'tint', words: { potato: 'golden potato' } },
       { name: 'egg', from: 'eggs', need: true, fill: 'tint', words: { eggs: 'a fried egg' } },
-      { name: 'topping', from: 'salmon spinach cheese avocado tomato mushroom onion chicken pepper', fill: 'heap', n: 8, scale: 0.8, cut: { salmon: 'ribbon', avocado: 'slice' } },
+      { name: 'topping', from: 'salmon spinach cheese avocado tomato mushroom onion chicken pepper', fill: 'heap', n: 8, scale: 0.8, cut: { salmon: 'ribbon', avocado: 'slice' }, now: { pile: true, not: ['v01', 'v02', 'v04'] } },
     ],
     stack: ['topping', '~egg', '~egg2'],
   },
@@ -1305,7 +1309,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'mash', from: 'potato', need: true, fill: 'tint', words: { potato: 'buttery potato mash' } },
       { name: 'filling', from: 'steak', need: true, fill: 'tint', words: { steak: 'minced steak' } },
-      { name: 'veg', from: 'tomato onion pepper mushroom spinach broccoli cabbage', fill: 'heap', n: 4, scale: 0.8 },
+      { name: 'veg', from: 'tomato onion pepper mushroom spinach broccoli cabbage', fill: 'heap', n: 4, scale: 0.8, now: { pile: true } },
       { name: 'cheese', from: 'cheese', fill: 'heap', n: 12, size: 1, cut: { cheese: 'crumble' } },
     ],
   },
@@ -1411,7 +1415,7 @@ export const HEROES: HeroSpec[] = [
     holds: { mushroom: true, spinach: true, broccoli: true, cabbage: true, romaine: true, avocado: true, potato: true, tomato: true, pepper: true, onion: 'a swirl of sweet onion jam', garlic: 'black garlic' },
     slots: [
       { name: 'cheese', from: 'cheese', fill: 'tint', words: { cheese: 'a sweet cheese swirl' } },
-      { name: 'fruit', from: 'strawberry blueberries orange peach pear grapes apple', max: 2, fill: 'heap', n: 3 },
+      { name: 'fruit', from: 'strawberry blueberries orange peach pear grapes apple', max: 2, fill: 'heap', n: 3, now: { pile: true, not: ['v03'] } },
       { name: 'cream', from: 'milk', fill: 'tint', words: { milk: 'sweet milk ice cream' } },
     ],
     also: (ids) => ids.length === 1 ? ids[0] === 'cheese' || ids[0] === 'butter' : has(ids, 'butter eggs milk cheese'),
@@ -1432,7 +1436,7 @@ export const HEROES: HeroSpec[] = [
     slots: [
       { name: 'chicken', from: 'chicken', need: true, fill: 'tint', words: { chicken: 'fine threads of chicken breast' } },
       { name: 'rice', from: 'rice', fill: 'tint', words: { rice: 'rice flour' } },
-      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', n: 4 },
+      { name: 'fruit', from: 'fruit', max: 2, fill: 'heap', n: 4, now: { pile: true } },
     ],
   },
   {

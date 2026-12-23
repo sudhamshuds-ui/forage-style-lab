@@ -630,8 +630,58 @@ def chance(seed):
 
 # ---------- shared by the final round's dishes ----------
 
-def fries_pile(R=4.2, L=6.4, rows=5, seed=1, w=0.62, chunky=1.0):
-    """A heap of fries as they fall: crossed layers, each lying on the last, a few slid down against its foot."""
+def kept_in(shape, inner, rim, scale=(1, 1, 1), lift=0.0):
+    """
+    The `fit` that keeps each piece inside a box: `shape` its outline (`boxy`), `inner(z)` how far its inside
+    reaches at a height, `rim` its top. A piece that would go through the side slides in until it only touches.
+    `scale` and `lift` are how the heap is set in the box.
+    """
+    def fit(piece):
+        points, faces, uvs = piece
+        real = lambda p: (p[0] * scale[0], p[1] * scale[1], p[2] * scale[2] + lift)
+        if min(real(p)[2] for p in points) > rim:
+            return piece
+        for _ in range(60):
+            worst, push = 0.0, None
+            for p in points:
+                x, y, z = real(p)
+                a, d = math.atan2(y, x), math.hypot(x, y)
+                over = d - shape(a) * inner(min(z, rim))
+                if over > worst:
+                    worst, push = over, (x / d, y / d)
+            if worst < 0.01:
+                break
+            points = [(x - push[0] * worst / scale[0], y - push[1] * worst / scale[1], z) for x, y, z in points]
+        return points, faces, uvs
+    return fit
+
+
+def floor_of(profile, n):
+    """How high the inside of a spun plate or bowl stands at a distance from its middle (`profile`, `n` as `lathe` had them)."""
+    line = soft(profile, n)
+    k = max(range(len(line)), key=lambda i: line[i][0])
+    up = line[k:][::-1]
+    rs, zs = [p[0] for p in up], [p[1] for p in up]
+    return lambda r: float(np.interp(r, rs, zs))
+
+
+def seated(part, floor, base=None):
+    """
+    Food as it lies in a curved plate (`floor_of`), given where it is on it: nothing of it comes out underneath.
+    What is flat below (a nest, a pool) and has its foot at `base` is lifted with the plate as that rises; what
+    still meets the plate (a mound's edge, a sauce) ends inside the plate's own thickness.
+    """
+    def at(x, y, z):
+        f = floor(math.hypot(x, y))
+        return x, y, max(z + (max(0.0, f - base) if base is not None else 0.0), f - 0.12)
+    return bent(part, at)
+
+
+def fries_pile(R=4.2, L=6.4, rows=5, seed=1, w=0.62, chunky=1.0, fit=lambda chip: chip):
+    """
+    A heap of fries as they fall: crossed layers, each lying on the last, a few slid down against its foot.
+    `fit` moves a chip that is where it cannot be (`kept_in`, for a heap in a box).
+    """
     c = chance(seed)
     out = []
     for k in range(rows):
@@ -641,11 +691,11 @@ def fries_pile(R=4.2, L=6.4, rows=5, seed=1, w=0.62, chunky=1.0):
         for i in range(n):
             o = (i - (n - 1) / 2) * w * 1.75 + c.uniform(-0.12, 0.12)
             t = math.radians(turn)
-            out.append(place(fry(L * c.uniform(0.75, 1.05) * (0.82 + 0.18 * f), w * chunky, seed * 31 + k * 9 + i), (o * cos(t), o * sin(t), w * 0.44 + k * w * 0.82), turn=turn + c.uniform(-9, 9), tip=c.uniform(-2.5, 2.5)))
+            out.append(fit(place(fry(L * c.uniform(0.75, 1.05) * (0.82 + 0.18 * f), w * chunky, seed * 31 + k * 9 + i), (o * cos(t), o * sin(t), w * 0.44 + k * w * 0.82), turn=turn + c.uniform(-9, 9), tip=c.uniform(-2.5, 2.5))))
     for i in range(6):
         a = i * 60 + c.uniform(-16, 16)
         d = R * 0.82
-        out.append(place(fry(L * 0.8, w * chunky, seed * 17 + i), (d * cos(math.radians(a)), d * sin(math.radians(a)), w * 1.5), turn=a + c.choice([-1, 1]) * c.uniform(25, 75), tip=-11))
+        out.append(fit(place(fry(L * 0.8, w * chunky, seed * 17 + i), (d * cos(math.radians(a)), d * sin(math.radians(a)), w * 1.5), turn=a + c.choice([-1, 1]) * c.uniform(25, 75), tip=-11)))
     return join(*out)
 
 

@@ -91,12 +91,16 @@ function heroCaption(hero: Words, pick: HeroPick): string {
   for (const id of pick.tints) if (!named.has(id) && !baked.includes(id)) phrases.push(TINTED[id]?.[0] ?? noun(id));
   const made = baked.length ? ` ${cap(listOf(baked.map(noun)))} ${baked.length > 1 ? 'go' : 'goes'} into ${hero.into ?? (hero.sweet ? 'the batter' : 'its crust')}.` : '';
   const main = phrases.length ? hero.say.replace('{}', listOf(phrases)) : hero.say.replace(/,? (with|under|over|and) \{\}/, '').replace('{}', 'nothing but itself');
-  const side = pick.sides.map((id) => {
+  // (Several piles are said together, and what the dish is already said to have, in the same words, is not said again.)
+  const heaps = pick.sides.flatMap((id) => {
     const pile = sidePile(id);
-    if (!pile) return `a squeeze of ${noun(id)} over it`;
-    const { form } = readPart(pile.part);
-    return `a small pile of ${piecePhrase({ id, form, count: 3 })}${pile.honey ? ' with honey' : ''} on the side`;
+    const said = pile && piecePhrase({ id, form: readPart(pile.part).form, count: 3 });
+    return !pile || phrases.includes(said!) ? [] : [`${said}${pile.honey ? ' with honey' : ''}`];
   });
+  const side = [
+    ...(heaps.length ? [`${heaps.length > 1 ? 'small piles' : 'a small pile'} of ${listOf(heaps)} on the side`] : []),
+    ...pick.sides.filter((id) => !sidePile(id)).map((id) => `a squeeze of ${noun(id)} over it`),
+  ];
   return side.length ? `${main.replace(/\.$/, '')}, ${listOf(side)}.${made}` : main + made;
 }
 

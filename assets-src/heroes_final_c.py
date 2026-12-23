@@ -23,10 +23,10 @@ def sundae(h):
     tulip = [(1.1, 2.3), (2.1, 3.0), (3.0, 5.2), (3.5, 7.6), (4.3, 9.3)]
     g = h.part(*glassware(tulip, foot(2.9, 0.5, 2.3), T))
     fill_ = h.part(('scoop', layer(tulip, 2.75, 5.0, 0.16, 2, IN)), ('sauce', layer(tulip, 4.95, 5.7, 0.14, 3, IN)), ('scoop2', layer(tulip, 5.65, 8.5, 0.12, 5, IN)))
-    h.variant('v01', [On(g), On(fill_), On(ball, (-1.55, 0.5, 8.0)), On(ball2, (1.6, 0.3, 8.0)), On(ball, (0, -0.2, 10.6), scale=0.92), On(wafer, (1.6, 1.4, 11.2), turn=14, tip=72), On(nuts, (0, -0.2, 14.0)), On(crown, (-0.1, 0.1, 14.2))], [P(0, -0.2, 14, 4), Slot('fruit', (0, -1.1, 14), (5.4, 4.2, 1))])
+    h.variant('v01', [On(g), On(fill_), On(ball, (-1.4, 0.4, 8.5)), On(ball2, (1.45, 0.2, 8.5)), On(ball, (0, -0.2, 10.75), scale=0.92), On(wafer, (1.6, 1.4, 11.2), turn=14, tip=72), On(nuts, (0, -0.2, 14.0)), On(crown, (-0.1, 0.1, 14.2))], [P(0, -0.2, 14, 4), Slot('fruit', (0, -1.1, 14), (5.4, 4.2, 1))])
     coupe = [(0.8, 3.6), (2.6, 4.0), (4.6, 5.4), (5.3, 7.0)]
     g2 = h.part(*glassware(coupe, foot(3.2, 0.45, 3.6), T))
-    h.variant('v02', [On(g2), On(ball, (-1.8, 0.8, 4.75), scale=0.9), On(ball2, (1.8, 0.8, 4.75), scale=0.93), On(ball, (0, -1.5, 4.75), turn=70, scale=0.9), On(crown, (0, 0.6, 8.6)), On(nuts, (0, -1.2, 8.1)), On(wafer, (2.0, 1.8, 7.6), turn=18, tip=70)], [P(0, -1.5, 8.6, 4), P(-1.8, 0.8, 8.6, 4), Slot('fruit', (0, -0.6, 8.4), (6.4, 5.4, 1))])
+    h.variant('v02', [On(g2), On(ball, (-1.7, 0.7, 4.75), scale=0.9), On(ball2, (1.7, 0.7, 4.75), scale=0.93), On(ball, (0, -1.4, 4.75), turn=70, scale=0.9), On(crown, (0, 0.6, 8.6)), On(nuts, (0, -1.2, 8.1)), On(wafer, (2.0, 1.8, 7.6), turn=18, tip=70)], [P(0, -1.5, 8.6, 4), P(-1.8, 0.8, 8.6, 4), Slot('fruit', (0, -0.6, 8.4), (6.4, 5.4, 1))])
     # A long glass boat, three scoops in a row.
     boat = boxy(1, 0.47, 2.6)
     dish = h.part(('dish', lathe([(0, 0), (4, 0), (6.4, 0.2), (8.2, 1.4), (9.0, 2.9), (8.9, 3.1), (8.6, 2.9), (7.8, 1.6), (6.0, 0.7), (0, 0.6)], 30, 64, shape=boat)))
@@ -89,7 +89,9 @@ def milkshake(h):
     line = soft(tall, 60)
     at = lambda z: float(np.interp(z, [q[1] for q in line], [q[0] for q in line])) - IN + 0.015
     # Jam dragged up the inside of the glass before the shake went in.
-    jam = h.part(('sauce', join(*[tube([(at(z) * cos(a + 0.28 * k + 0.1 * sin(k * 2)), at(z) * sin(a + 0.28 * k + 0.1 * sin(k * 2)), z) for k, z in enumerate(np.linspace(2.8, hi, 7))], lambda t: 0.42 * (1 - t) ** 0.7 + 0.1, 20, 8, flat=1) for a, hi in ((-2.5, 9.4), (-1.6, 7.6), (-0.8, 9.9), (0.2, 7.0), (1.3, 9.2), (2.4, 8.0))])))
+    # (It lies between the glass and the shake: at its full thickness it stood out through the glass.)
+    against = lambda x, y, z: (lambda d, most: (x * min(1, most / d), y * min(1, most / d), z))(math.hypot(x, y), (at(z) + IN - 0.015 - T - 0.01) * flute(math.atan2(y, x)))
+    jam = h.part(('sauce', join(*[bent(tube([(at(z) * cos(a + 0.28 * k + 0.1 * sin(k * 2)), at(z) * sin(a + 0.28 * k + 0.1 * sin(k * 2)), z) for k, z in enumerate(np.linspace(2.8, hi, 7))], lambda t: 0.42 * (1 - t) ** 0.7 + 0.1, 20, 8, flat=1), against) for a, hi in ((-2.5, 9.4), (-1.6, 7.6), (-0.8, 9.9), (0.2, 7.0), (1.3, 9.2), (2.4, 8.0))])))
     crown = h.part(('cream', swirl(2.35, 2.9, 2.6, 9, 46)))
     straw = h.part(('straw', tube([(0, 0, 0), (0.7, 0.25, 7.6)], 0.34, 10, 10, smoothly=False, ends=0)))
     bits = h.part(('biscuit', crumbs(14, 1.9, 0, 4, 0.17, 1.1)))
