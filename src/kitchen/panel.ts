@@ -1,12 +1,13 @@
 import { EASE, gsap, prefersReducedMotion } from '../motion';
-import { orderParts, orderText, wildBand, tasteWord, courseWord, type OrderPart } from './order';
-import { LOOKS, type LookId } from './wildLooks';
+import { orderRows, orderText, wildBand, tasteWord, courseWord, WORDINGS, type OrderPart, type Wording } from './order';
 import { createWildSlider } from './wildSlider';
 
 /**
  * The side panel: the order, as one sentence beside the painting ("Turn spinach and lemon into a
  * savoury main, a little wild."). The underlined words are the choices: tap one to change it.
  * Under it, Cook, and Surprise me (a new table, a new list and new choices).
+ *
+ * One line of it leads and the rest is quieter, so the eye knows where to start (order.ts).
  *
  * It was a small form of chips and a slider until 2026-12-23 (the user chose the sentence, centred,
  * with underlines: Paper file "Forage", v1 B). The choices themselves are the same three as before,
@@ -64,7 +65,7 @@ export function randomChoices(now: CookChoices, random: () => number = Math.rand
 /** A serving dish: the lid and the plate are separate, so the lid can lift. */
 const LID_ICON = `<svg class="lid" viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <g class="lid-out" stroke="none"><circle cx="14" cy="18" r="2" fill="#f0553d"/><circle cx="14" cy="18" r="1.6" fill="#7d63ea"/><circle cx="14" cy="18" r="1.8" fill="#ffbc34"/></g>
-  <g class="lid-hover"><g class="lid-top"><path d="M5.5 19.5a8.5 9 0 0 1 17 0z" fill="var(--lid-fill)"/><circle cx="14" cy="8.6" r="1.7"/></g></g>
+  <g class="lid-top"><path d="M5.5 19.5a8.5 9 0 0 1 17 0z" fill="var(--lid-fill)"/><circle cx="14" cy="8.6" r="1.7"/></g>
   <path d="M3.5 23h21"/>
 </svg>`;
 const TICK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -73,10 +74,11 @@ type ChoiceKey = 'taste' | 'course' | 'wild';
 
 export function mountCookPanel(
   root: HTMLElement,
-  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void; look?: LookId; pickLook?: boolean },
+  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void; wording?: Wording; pickWording?: boolean },
 ): CookPanel {
   const choices: CookChoices = { ...DEFAULT_CHOICES };
   let names: string[] = [];
+  let wording: Wording = options.wording ?? 'dish';
 
   /* ---------- The sentence ---------- */
 
@@ -95,7 +97,8 @@ export function mountCookPanel(
     button.dataset.key = key;
     button.setAttribute('aria-haspopup', key === 'wild' ? 'dialog' : 'listbox');
     button.setAttribute('aria-expanded', 'false');
-    button.addEventListener('click', () => (open === key ? close() : show(key)));
+    // (A click with no pointer behind it came from the keyboard: it opens at once, with no motion.)
+    button.addEventListener('click', (event) => (open === key ? close() : show(key, event.detail === 0)));
     buttons[key] = button;
   }
 
@@ -103,7 +106,7 @@ export function mountCookPanel(
   const arrive = (element: HTMLElement, delay = 0) => {
     if (prefersReducedMotion() || !ready) return;
     gsap.killTweensOf(element);
-    gsap.fromTo(element, { opacity: 0, y: 7, filter: 'blur(4px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.42, delay, ease: EASE.out, clearProps: 'opacity,transform,filter' });
+    gsap.fromTo(element, { opacity: 0, y: 5, filter: 'blur(2px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.26, delay, ease: EASE.out, clearProps: 'opacity,transform,filter' });
   };
   let ready = false;
   let wrote = '';
@@ -137,38 +140,39 @@ export function mountCookPanel(
   };
 
   function write(): void {
-    const parts = orderParts(names, choices);
-    // (The mood does not count: it has a line of its own, and the size must not change under the slider.)
-    order.dataset.long = String(orderText(names, { ...choices, wild: 0 }).length > 74);
-    // Only the words round the choices: they are rebuilt when the table changed.
-    const table = names.join('|');
+    const rows = orderRows(names, choices, wording);
+    order.dataset.wording = wording;
+    // (The mood does not count: it has a row of its own, and the size must not change under the slider.)
+    order.dataset.long = String(orderText(names, { ...choices, wild: 0 }, wording).length > 74);
+    order.dataset.both = String(choices.taste === 'Both');
+    const table = `${wording}|${names.join('|')}`;
     let step = 0;
-    if (table !== wrote || !order.childNodes.length) {
-      const before = new Set(wrote ? wrote.split('|').map((name) => name.toLowerCase()) : []);
-      const nodes = parts.map((part: OrderPart) => {
-        if (part.kind === 'choice') return buttons[part.key];
-        const span = document.createElement('span');
-        span.className = part.kind === 'ingredient' ? 'order-ingredient' : 'order-plain';
-        span.textContent = part.text;
-        if (part.kind === 'ingredient' && !before.has(part.text)) arrive(span, 0.05 * step++);
-        return span;
-      });
+    // The words round the choices are only built again when the table (or the wording) changed.
+    if (table !== wrote) {
+      const before = new Set(wrote.toLowerCase().split('|'));
       const focused = document.activeElement;
-      // The mood always starts a new line, so nothing above it (or the slider under it) moves while
-      // you drag from "by the book" to "completely unhinged".
-      const mood = nodes.indexOf(buttons.wild);
-      const line = (children: HTMLElement[], name: string) => {
-        const span = document.createElement('span');
-        span.className = name;
-        span.append(...children);
-        return span;
-      };
-      order.replaceChildren(line(nodes.slice(0, mood), 'order-dish'), line(nodes.slice(mood), 'order-mood'));
+      order.replaceChildren(
+        ...rows.map((row) => {
+          const line = document.createElement('span');
+          line.className = 'order-row';
+          line.dataset.size = row.size;
+          line.append(
+            ...row.parts.map((part: OrderPart) => {
+              if (part.kind === 'choice') return buttons[part.key];
+              const span = document.createElement('span');
+              span.className = part.kind === 'ingredient' ? 'order-ingredient' : 'order-plain';
+              span.textContent = part.text;
+              if (part.kind === 'ingredient' && !before.has(part.text.toLowerCase())) arrive(span, 0.04 * step++);
+              return span;
+            }),
+          );
+          return line;
+        }),
+      );
       if (focused instanceof HTMLButtonElement && order.contains(focused)) focused.focus({ preventScroll: true });
       wrote = table;
     }
-    for (const part of parts) if (part.kind === 'choice') setWord(buttons[part.key], part.text, 0.05 * step++);
-    buttons.wild.dataset.band = String(wildBand(choices.wild));
+    for (const row of rows) for (const part of row.parts) if (part.kind === 'choice') setWord(buttons[part.key], part.text, 0.04 * step++);
     hint.textContent = names.length ? 'Tap an underlined word to change it' : 'Add an ingredient to start';
   }
 
@@ -183,7 +187,7 @@ export function mountCookPanel(
     choices.wild = value;
     write();
     place();
-  }, options.look ?? 'paint');
+  });
 
   const list = document.createElement('ul');
   list.className = 'order-list';
@@ -239,7 +243,7 @@ export function mountCookPanel(
     pop.style.transformOrigin = `${Math.max(16, word.left + Math.min(word.width, 80) / 2 - left)}px ${above ? '100%' : '0'}`;
   }
 
-  function show(key: ChoiceKey): void {
+  function show(key: ChoiceKey, instant = false): void {
     window.clearTimeout(hiding);
     if (open) buttons[open].setAttribute('aria-expanded', 'false');
     open = key;
@@ -252,6 +256,7 @@ export function mountCookPanel(
     pop.replaceChildren(key === 'wild' ? slider.element : list);
     pop.hidden = false;
     delete pop.dataset.open;
+    pop.toggleAttribute('data-instant', instant);
     place();
     void pop.offsetWidth; // it starts from its small, clear state
     pop.dataset.open = '';
@@ -274,10 +279,23 @@ export function mountCookPanel(
     }, 160);
     if (refocus) button.focus({ preventScroll: true });
   }
-  document.addEventListener('pointerdown', (event) => {
-    const target = event.target as HTMLElement;
-    if (open && !pop.contains(target) && !order.contains(target) && !target.closest?.('.look-picker')) close();
+  // Any press outside closes it: the painting, the tray, the page, and the plain words of the sentence
+  // too. Only the pop-up itself and the underlined words are inside (those open and close it
+  // themselves). Listened for on the way down, so nothing on the page can swallow the press first.
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      const target = event.target as Node;
+      if (open && !pop.contains(target) && !Object.values(buttons).some((button) => button.contains(target))) close();
+    },
+    true,
+  );
+  // Tabbing out of it, or leaving the window, closes it as well.
+  pop.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget as Node | null;
+    if (open && next && !pop.contains(next) && !buttons[open].contains(next)) close();
   });
+  window.addEventListener('blur', () => close());
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && open) {
       event.stopPropagation();
@@ -303,22 +321,27 @@ export function mountCookPanel(
   surprise.type = 'button';
   surprise.className = 'surprise';
   surprise.innerHTML = `${LID_ICON}<span>Surprise me</span>`;
-  const lid = surprise.querySelector('.lid-top') as SVGGElement;
-  const dots = surprise.querySelectorAll('.lid-out circle');
+  const dots = [...surprise.querySelectorAll<SVGCircleElement>('.lid-out circle')];
+  let landing = 0;
   surprise.addEventListener('click', () => {
     close();
-    if (!prefersReducedMotion()) {
-      // The lid flies up, three dabs of colour escape, and it drops back on. A second press starts
-      // again from wherever it is.
-      gsap.killTweensOf([lid, ...dots]);
-      gsap
-        .timeline()
-        .to(lid, { rotation: -26, y: -7, x: -2, svgOrigin: '6 19.5', duration: 0.18, ease: EASE.out })
-        .to(lid, { rotation: 0, y: 0, x: 0, svgOrigin: '6 19.5', duration: 0.42, ease: 'back.out(1.7)' }, 0.34);
+    // The lid flies up and drops back on: two states in CSS (kitchen.css) with a transition between
+    // them, so it can only ever come to rest on its plate, however fast it is pressed.
+    surprise.dataset.lifted = '';
+    window.clearTimeout(landing);
+    landing = window.setTimeout(() => delete surprise.dataset.lifted, 260);
+    // Three dabs of colour escape from under it.
+    if (!prefersReducedMotion())
       dots.forEach((dot, i) => {
-        gsap.fromTo(dot, { x: 0, y: 0, opacity: 1, scale: 1, transformOrigin: '50% 50%' }, { x: [-7, 1, 9][i], y: [-15, -20, -14][i], opacity: 0, scale: 0.6, duration: 0.55, delay: 0.05 + i * 0.03, ease: EASE.out });
+        for (const running of dot.getAnimations()) running.cancel();
+        dot.animate(
+          [
+            { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+            { transform: `translate(${[-7, 1, 9][i]}px, ${[-15, -20, -14][i]}px) scale(0.6)`, opacity: 0 },
+          ],
+          { duration: 480, delay: 40 + i * 30, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+        );
       });
-    }
     options.onSurprise();
   });
   foot.append(cook, surprise);
@@ -327,23 +350,23 @@ export function mountCookPanel(
   error.setAttribute('role', 'status');
   root.append(order, hint, foot, error, pop);
 
-  /* ---------- Preview only: try the slider's looks (goes away once one is picked) ---------- */
+  /* ---------- Preview only: try the ways to write it (goes away once one is picked) ---------- */
 
-  if (options.pickLook) {
+  if (options.pickWording) {
     const picker = document.createElement('div');
     picker.className = 'look-picker';
     picker.setAttribute('role', 'group');
-    picker.setAttribute('aria-label', 'Preview: the wild slider');
-    picker.innerHTML = '<span>Wild slider</span>';
-    for (const { id, name } of LOOKS) {
+    picker.setAttribute('aria-label', 'Preview: how the order is written');
+    picker.innerHTML = '<span>Wording</span>';
+    for (const { id, name } of WORDINGS) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
-      button.setAttribute('aria-pressed', String(id === (options.look ?? 'paint')));
+      button.setAttribute('aria-pressed', String(id === wording));
       button.addEventListener('click', () => {
         for (const other of picker.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
-        slider.setLook(id);
-        if (open !== 'wild') show('wild');
+        wording = id;
+        write();
       });
       picker.append(button);
     }

@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from '../motion';
 import { WILD_NAMES, wildBand } from './order';
-import { createLook, type Look, type LookId } from './wildLooks';
+import { paintLook, type Look } from './wildPaint';
 
 /**
  * The wild slider: from Classic to Unhinged. Underneath it is an ordinary range input (so the
@@ -13,7 +13,6 @@ export interface WildSlider {
   set(value: number): void;
   /** Start painting (it is on show) or stop (it is not). */
   run(on: boolean): void;
-  setLook(id: LookId): void;
 }
 
 /** How awake each value is: quiet up to Unhinged, then a clear step up that keeps rising to the end. */
@@ -25,7 +24,7 @@ const ROOM = { side: 34, top: 104, bottom: 24 };
 const TRACK = 40;
 const THUMB = 28;
 
-export function createWildSlider(onInput: (value: number) => void, first: LookId): WildSlider {
+export function createWildSlider(onInput: (value: number) => void, makeLook: (canvas: HTMLCanvasElement) => Look | null = paintLook): WildSlider {
   const element = document.createElement('div');
   element.className = 'wild';
   element.innerHTML = `
@@ -38,9 +37,8 @@ export function createWildSlider(onInput: (value: number) => void, first: LookId
   const track = element.querySelector('.wild-track') as HTMLElement;
   const thumb = element.querySelector('.wild-thumb') as HTMLElement;
   const input = element.querySelector('input') as HTMLInputElement;
-  let canvas = element.querySelector('canvas') as HTMLCanvasElement;
+  const canvas = element.querySelector('canvas') as HTMLCanvasElement;
   let look: Look | null = null;
-  let lookId = first;
 
   let value = 60;
   let energy = wildEnergy(value);
@@ -121,19 +119,6 @@ export function createWildSlider(onInput: (value: number) => void, first: LookId
     onInput(value);
   });
 
-  const setLook = (id: LookId) => {
-    lookId = id;
-    look?.dispose();
-    // A canvas keeps the kind of drawing it started with, so each look gets a fresh one.
-    const fresh = canvas.cloneNode() as HTMLCanvasElement;
-    canvas.replaceWith(fresh);
-    canvas = fresh;
-    look = createLook(id, canvas);
-    element.dataset.look = look ? id : 'none';
-    measure();
-    wake();
-  };
-
   put(value);
   return {
     element,
@@ -141,11 +126,13 @@ export function createWildSlider(onInput: (value: number) => void, first: LookId
     run(on) {
       running = on;
       if (!on) return void (cancelAnimationFrame(frame), (frame = 0));
-      if (!look) setLook(lookId);
+      if (!look && element.dataset.look !== 'none') {
+        look = makeLook(canvas);
+        element.dataset.look = look ? 'on' : 'none';
+      }
       measure();
       paint(0);
       wake();
     },
-    setLook,
   };
 }

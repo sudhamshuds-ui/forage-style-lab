@@ -28,7 +28,7 @@ import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
 import { mountCookPanel, randomChoices, type CookChoices } from './panel';
-import { LOOKS } from './wildLooks';
+import { WORDINGS } from './order';
 import { CookAttempts } from './attempts';
 import { mountStyleBar } from '../ui/styleBar';
 import { paintLike } from '../randomize';
@@ -791,13 +791,13 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-/** The preview's own switcher for the wild slider's looks (?slider=paint, toss or flames); never on the live site. */
-const LOOK_LINK = LOOKS.find((look) => look.id === ASSET_LINK.get('slider'))?.id;
+/** The preview's own switcher for how the order is written (?wording=dish, menu, mood, quiet, even); never on the live site. */
+const WORDING_LINK = WORDINGS.find((entry) => entry.id === ASSET_LINK.get('wording'))?.id;
 const cookPanel = mountCookPanel(document.getElementById('cook-panel') as HTMLElement, {
   onCook: (choices) => cook(choices),
   onSurprise: surprise,
-  look: LOOK_LINK,
-  pickLook: !SHOT && !['forage-style-lab.vercel.app', 'forage-kitchen.vercel.app'].includes(location.hostname),
+  wording: WORDING_LINK,
+  pickWording: !SHOT && !['forage-style-lab.vercel.app', 'forage-kitchen.vercel.app'].includes(location.hostname),
 });
 
 /**

@@ -466,19 +466,67 @@
   font: 400 38px / 1.36 'Geist Serif', Georgia, serif;
   letter-spacing: -0.01em;
 }
-.order-dish,
-.order-mood {
+/*
+ * One row leads. Three sizes far enough apart to be read in order at a glance (17, 48, 28), and one
+ * tone to a row instead of grey and black by turns: that flicker is what gave the eye nowhere to start.
+ */
+.order-row {
   display: block;
-}
-.order-dish {
-  max-width: 340px;
   text-wrap: pretty;
 }
-.order-mood {
+.order-row[data-size='even'] {
+  max-width: 340px;
+}
+.order-row[data-size='lead'] {
+  margin-bottom: 6px;
+  text-wrap: balance;
+  color: #6b675f;
+  font: 400 17px / 24px 'Geist', var(--font);
+  letter-spacing: 0;
+}
+.order-row[data-size='lead'] .order-ingredient,
+.order-row[data-size='tail'] .order-ingredient {
+  color: inherit;
+}
+.order-row[data-size='head'] {
+  color: var(--ink);
+  font-size: 48px;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+.order-row[data-size='tail'] {
+  color: #6b675f;
+  font-size: 28px;
+  line-height: 1.4;
+}
+.order-row[data-size='head'] + .order-row {
+  margin-top: 8px;
+}
+/* A long table as the headline, "sweet & savoury", or the longest mood: a step down, still well ahead. */
+.order[data-wording='dish'][data-both='true'] .order-row[data-size='head'],
+.order[data-wording='menu'] .order-row[data-size='head'] {
+  font-size: 44px;
+}
+.order[data-wording='menu'][data-long='true'] .order-row[data-size='head'],
+.order[data-wording='mood'] .order-row[data-size='head'] {
+  font-size: 38px;
+}
+.order[data-wording='mood'] .order-row[data-size='tail'] {
+  max-width: 330px;
+  font-size: 24px;
+}
+/* Quiet: one size, and only what you can change is dark. */
+.order[data-wording='quiet'] {
+  font-size: 32px;
+}
+.order[data-wording='quiet'] .order-ingredient {
+  color: inherit;
+}
+.order-row:has([data-key='wild']) {
   white-space: nowrap;
 }
-/* Three ingredients with long names, or a long mood: a size down, so it stays a caption. */
-.order[data-long='true'] {
+/* Three ingredients with long names: a size down, so it stays a caption. */
+.order[data-wording='even'][data-long='true'] {
   font-size: 33px;
 }
 .order-ingredient {
@@ -551,8 +599,15 @@
     margin-bottom: 72px;
   }
   .order,
-  .order[data-long='true'] {
+  .order[data-wording='even'][data-long='true'] {
     font-size: clamp(27px, 8vw, 34px);
+  }
+  .order[data-wording] .order-row[data-size='head'] {
+    font-size: clamp(32px, 10.6vw, 44px);
+  }
+  .order[data-wording='mood'] .order-row[data-size='head'],
+  .order[data-wording='dish'][data-both='true'] .order-row[data-size='head'] {
+    font-size: clamp(29px, 9vw, 38px);
   }
 }
 
@@ -571,7 +626,11 @@
 .order-pop[data-open] {
   opacity: 1;
   transform: none;
-  transition: opacity 160ms ease, transform 200ms var(--ease-out);
+  transition: opacity 160ms ease, transform 180ms var(--ease-out);
+}
+/* Opened from the keyboard: there at once. */
+.order-pop[data-instant] {
+  transition: none;
 }
 .order-pop[hidden] {
   display: none;
@@ -725,12 +784,12 @@
 .lid-out circle {
   opacity: 0;
 }
+/* The lid, hinged at its left edge (in the drawing's own units). At rest it has no transform at all. */
 .lid-top {
-  transition: none;
-}
-.lid-hover {
+  transform-box: view-box;
   transform-origin: 6px 19.5px;
-  transition: transform 220ms var(--ease-out);
+  /* Dropping back on: a small bounce, the one playful curve on the page. */
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .cook-go:focus-visible,
 .surprise:focus-visible {
@@ -746,12 +805,18 @@
     background: #e7e4de;
   }
   /* A peek under the lid. */
-  .surprise:hover .lid-hover {
+  .surprise:hover .lid-top {
     transform: translateY(-1.5px) rotate(-13deg);
+    transition: transform 200ms var(--ease-out);
   }
 }
+.surprise[data-lifted] .lid-top,
+.surprise[data-lifted]:hover .lid-top {
+  transform: translate(-1px, -6px) rotate(-26deg);
+  transition: transform 160ms var(--ease-out);
+}
 
-/* The preview's switcher for the slider's looks (never on the live site; goes once one is picked). */
+/* The preview's switcher for the wordings (never on the live site; goes once one is picked). */
 .look-picker {
   position: fixed;
   left: 50%;
@@ -798,10 +863,14 @@
   .order-pop {
     transform: none;
   }
-  .order[data-open='wild'] .order-loose > span,
-  .surprise:hover .lid-hover {
+  .order[data-open='wild'] .order-loose > span {
     animation: none;
-    transform: translateY(var(--lift, 0)) rotate(var(--lean, 0deg));
+  }
+  .surprise .lid-top,
+  .surprise:hover .lid-top,
+  .surprise[data-lifted] .lid-top {
+    transform: none;
+    transition: none;
   }
 }
 
