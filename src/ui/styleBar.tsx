@@ -27,9 +27,10 @@ export interface StyleBarApi {
   /** Listen for the busy state (a swap playing); returns a stop function. */
   onBusy: (listener: (busy: boolean) => void) => () => void;
   painterly: () => boolean;
-  painter: () => string;
   setPainterly: (on: boolean) => void;
-  setPainter: (id: string) => void;
+  /** The painters' menu beside the brush. Left out, the brush is a plain on and off button (the kitchen). */
+  painter?: () => string;
+  setPainter?: (id: string) => void;
   /** How long the Shuffle transition plays (seconds): the loading state lasts as long. */
   swapSeconds: number;
   /**
@@ -45,42 +46,6 @@ export interface StyleBarApi {
   };
   /** True for the brush alone, with no main button (the kitchen: Cook lives in its side panel). */
   brushOnly?: boolean;
-  /** Which way the painters open from the arrow: up (the default) or down (the brush at the card's top). */
-  menuSide?: 'top' | 'bottom';
-  /** The food's Brush size (0 fine to 100 bold), shown under the painters when given (R8). */
-  brushSize?: () => number;
-  setBrushSize?: (value: number) => void;
-}
-
-/** Brush size (R8): under the painter styles, fine to bold, the middle by default. */
-function BrushSize({ api }: { api: StyleBarApi }) {
-  const [value, setValue] = useState(() => api.brushSize?.() ?? 50);
-  if (!api.setBrushSize) return null;
-  return (
-    <div className="sb-size" onKeyDown={(event) => event.stopPropagation()}>
-      <label className="sb-size-label" htmlFor="sb-size-range">
-        Brush size
-      </label>
-      <input
-        id="sb-size-range"
-        className="sb-size-range"
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={value}
-        onChange={(event) => {
-          const next = Number(event.currentTarget.value);
-          setValue(next);
-          api.setBrushSize?.(next);
-        }}
-      />
-      <div className="sb-size-ends" aria-hidden="true">
-        <span>Fine</span>
-        <span>Bold</span>
-      </div>
-    </div>
-  );
 }
 
 /** The painters in the menu, calmest first; Sargent is today's default. */
@@ -169,7 +134,7 @@ function PrimaryButton({ primary }: { primary: NonNullable<StyleBarApi['primary'
 function StyleBar({ api }: { api: StyleBarApi }) {
   const [busy, setBusy] = useState(false);
   const [on, setOn] = useState(api.painterly);
-  const [painter, setPainter] = useState(api.painter);
+  const [painter, setPainter] = useState(() => api.painter?.() ?? null);
   useEffect(() => api.onBusy(setBusy), [api]);
   const loading = useLoadingPhase(api, busy);
 
@@ -230,7 +195,8 @@ function StyleBar({ api }: { api: StyleBarApi }) {
           type="button"
           className="sb-brush"
           aria-pressed={on}
-          aria-label="Painterly"
+          aria-label="Painted look"
+          title={on ? 'Plain look' : 'Painted look'}
           onClick={() => {
             api.setPainterly(!on);
             setOn(!on);
@@ -238,6 +204,7 @@ function StyleBar({ api }: { api: StyleBarApi }) {
         >
           <BrushIcon />
         </button>
+        {api.setPainter && (
         <div className="sb-more-wrap" inert={!on}>
           <div className="sb-more-clip">
             <Menu.Root>
@@ -245,12 +212,12 @@ function StyleBar({ api }: { api: StyleBarApi }) {
                 <Chevron />
               </Menu.Trigger>
               <Menu.Portal>
-                <Menu.Positioner side={api.menuSide ?? 'top'} align="end" sideOffset={10}>
+                <Menu.Positioner side="top" align="end" sideOffset={10}>
                   <Menu.Popup className="sb-menu">
                     <Menu.RadioGroup
                       value={on ? painter : null}
                       onValueChange={(id: string) => {
-                        api.setPainter(id);
+                        api.setPainter?.(id);
                         setPainter(id);
                         setOn(true);
                       }}
@@ -262,13 +229,13 @@ function StyleBar({ api }: { api: StyleBarApi }) {
                         </Menu.RadioItem>
                       ))}
                     </Menu.RadioGroup>
-                    <BrushSize api={api} />
                   </Menu.Popup>
                 </Menu.Positioner>
               </Menu.Portal>
             </Menu.Root>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

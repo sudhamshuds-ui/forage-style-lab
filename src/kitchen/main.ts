@@ -876,54 +876,23 @@ function changed(): void {
 }
 
 /*
- * The brush on the card (the Style Lab's own control, ui/styleBar.tsx): it switches the painterly
- * look, and its arrow opens the painters. Cook lives in the side panel.
+ * The brush on the card (the Style Lab's own control, ui/styleBar.tsx), as one button: the painted
+ * look on, or off. The painters' menu and its Brush size are gone from here (the user, 2026-12-23:
+ * "remove the artist styles, lets keep one...to many things"); the Style Lab keeps its painters.
  */
-/** Where the food's Brush size is kept (R8). */
-const BRUSH_SIZE_KEY = 'forage.brushSize';
-try {
-  const saved = Number(localStorage.getItem(BRUSH_SIZE_KEY));
-  if (localStorage.getItem(BRUSH_SIZE_KEY) !== null && Number.isFinite(saved)) painter.foodBrush = Math.max(0, Math.min(100, saved));
-} catch {
-  // Storage blocked: the middle size.
-}
-/** The painter last picked from the brush's menu (kept while the brush is off). */
-let lastPainter: string | null = null;
 mountStyleBar(document.getElementById('bar-root') as HTMLElement, {
   shuffle: () => undefined,
   onBusy: () => () => undefined,
   painterly: () => settings.brush.classic,
-  painter: () => settings.brush.painter,
-  // Off puts every brush setting back as it was before any painter (R4: a painter's stroke size and
-  // brush stayed in the glaze's edges and the cook transition after switching back, and made later
-  // screens slow); on again brings back the painter last chosen.
+  // Off puts every brush setting back as it was.
   setPainterly: (on) =>
     crossfade(() => {
-      if (on) Object.assign(settings.brush, lastPainter ? paintLike(lastPainter) : {});
-      else Object.assign(settings.brush, structuredClone(DEFAULTS.brush));
+      Object.assign(settings.brush, structuredClone(DEFAULTS.brush));
       settings.brush.classic = on;
     }, 0.22),
-  setPainter: (id) =>
-    crossfade(() => {
-      lastPainter = id;
-      Object.assign(settings.brush, paintLike(id));
-      settings.brush.classic = true;
-    }, 0.22),
   swapSeconds: 0,
-  // The brush alone, at the card's top right; its painters open downward.
+  // The brush alone, at the card's top right.
   brushOnly: true,
-  menuSide: 'bottom',
-  // The food's Brush size (R8), kept in this browser across visits and painters.
-  brushSize: () => painter.foodBrush,
-  setBrushSize: (value) => {
-    painter.foodBrush = value;
-    try {
-      localStorage.setItem(BRUSH_SIZE_KEY, String(value));
-    } catch {
-      // Storage blocked: the size holds for this visit only.
-    }
-    stage.invalidate();
-  },
 });
 
 /* ---------- Cooking: from the table to the dish, and back ---------- */
