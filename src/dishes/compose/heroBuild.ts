@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, Matrix4, Plane, Vector3 } from '
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import { sliced } from '../../ingredients/forms/kit/slices';
-import { CRYSTAL, CRYSTAL_LOOKS, crystalEdges, isGlassPaint } from '../kit/crystal';
+import { CRYSTAL, CRYSTAL_LOOKS, crystalEdges, isGlassPaint, stemEdges } from '../kit/crystal';
 import { cutPieces, withFrame } from '../kit/cut';
 import { Table, plate, posed } from '../kit/place';
 import { pool } from '../kit/pool';
@@ -1222,8 +1222,12 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       const is = boxOf([on.p]);
       p.geometry.translate(is.x0 - on.was.x0, is.y0 - on.was.y0, is.z0 - on.was.z0);
     }
-    const edges = crystalEdges(parts.filter((p) => p.role === 'glass2' || p.role === 'glassBase'));
-    const finished = [...parts, ...edges, ...lights, ...ware].filter((p) => rank.has(p.role));
+    // (In a glass on a foot the food casts no shadow of its own, as in the kitchen's stemmed drinks: under the clear foot it
+    // was a hard dark patch, and the glass seemed to hang over it. What lies on the table beside it keeps its own.)
+    const footed = lights.some((p) => p.role === 'glassHem');
+    const edges = [...crystalEdges(parts.filter((p) => p.role === 'glass2' || p.role === 'glassBase')), ...(footed ? stemEdges(parts) : [])];
+    const lit = footed ? parts.map((p) => (boxOf([p]).y0 > 0.6 ? { ...p, noShadow: true } : p)) : parts;
+    const finished = [...lit, ...edges, ...lights, ...ware].filter((p) => rank.has(p.role));
     finished.sort((a, b) => rank.get(a.role)! - rank.get(b.role)!);
     const width = Math.max(all.x1 - all.x0, all.z1 - all.z0);
     PIECE_SHARE.set(idea.id, Math.min(0.5, 4 / Math.max(4, width)));

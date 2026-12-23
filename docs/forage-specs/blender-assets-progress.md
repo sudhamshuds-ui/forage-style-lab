@@ -542,3 +542,10 @@ The user: "yes go over the locked dishes too, also just to clarify, we never sho
 - Looked at and left as they are: shakshuka toast, pretzel, onigiri, steak frites. Egg and soldiers was dropped in the final round and is never cooked.
 - `heroGroups.json` was written again (`WRITE_GROUPS=1`) for the two re-posed dishes, the wings' bucket and the breakfast plate. All 1,173 tests pass, no limit moved, and both builds pass.
 - **Loose pieces beside the locked dishes.** The user: "Clear them too". A slot may now say how it is made on a locked dish (`locked` in `heroes.ts`), and nothing else of that dish follows `now`. A small pile: Scotch egg (tomato), macarons (strawberry, and orange), creme brulee (strawberry, on its small plate), wings (cabbage). Gone, as the same is on or in the dish: scone, spanakopita, frosted strawberry muffin (its frosting keeps its colour). Compared point by point with the round before: 42 of the 50 locked dishes are the same, and on these eight the food kept its shape and place (the wings stand 0.08 cm higher on a larger plate). `manifest.json` was written again for these eight alone.
+
+## Dessert glasses stand on their foot (23 Dec 2026)
+
+The user: "fix the sundae glass stem so it doesnt float". The food in the glass threw a hard dark shadow that showed through the clear foot, and the pale stem was lost on the pale table. No model changed.
+- In a glass on a spread foot (it has a `glassHem`) the food casts no shadow of its own, as in the kitchen's stemmed drinks (`heroBuild.ts`), and each foot has one soft spot (`feetSpots` in `subject.ts`).
+- The stem has its own firmer line down its sides (`glassStem`, `stemEdges` in `kit/crystal.ts`).
+- Changed with it, as they are the same kind of glass: sundae v01 v02, sorbet coupe v01 v02, milkshake v01. Drinks, jars and tumblers are as they were. Test: `footedGlass.test.ts`.
