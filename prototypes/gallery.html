@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Forage my dishes</title>
+    <meta name="claude:search" content="A prototype of the Forage My dishes screen: saved dishes as real 3D paintings standing in one endless, softly coloured room. Drag to move through the room, or press the arrows to glide to the next dish." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <!-- Prototype (2026-12-23): My dishes as one endless room with the dishes standing in it, in 3D. -->
+    <div id="room"><canvas id="canvas" aria-label="Your dishes in one endless room. Drag to move through it."></canvas></div>
+    <button type="button" class="pill back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg><span>Back to the table</span></button>
+    <div class="label">
+      <button type="button" class="arrow" id="before" aria-label="Previous dish"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+      <div class="words" aria-live="polite"><h1></h1><p></p></div>
+      <button type="button" class="arrow" id="next" aria-label="Next dish"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+    </div>
+    <div class="tint" role="group" aria-label="Preview: the room's colour"><span>Room</span><button type="button" data-tint="drift" aria-pressed="true">Each dish's colour</button><button type="button" data-tint="one" aria-pressed="false">Always one</button></div>
+    <script type="module" src="/src/prototypes/gallery/main.ts"></script>
+  </body>
+</html>

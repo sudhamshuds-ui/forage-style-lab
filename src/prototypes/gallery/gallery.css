@@ -1,0 +1,27 @@
+@font-face { font-family: 'Geist Serif'; src: url('../../ui/fonts/GeistSerif-Regular.woff2') format('woff2'); }
+:root { --ink: #1f1e1c; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #d9d2ea; color: var(--ink); font: 400 15px/1.4 'Geist', system-ui, sans-serif; overscroll-behavior: none; }
+#room { position: fixed; inset: 0; }
+#canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#canvas.held { cursor: grabbing; }
+button { border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.78); color: inherit; font: 500 15px 'Geist', system-ui, sans-serif; cursor: pointer; transition: transform 140ms var(--ease-out), background-color 150ms ease; }
+button:active { transform: scale(0.96); }
+button:focus-visible { outline: 2px solid rgba(31, 30, 28, 0.5); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { button:hover { background: #fff; } }
+.back { position: fixed; left: 40px; top: 40px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 14px; font-size: 14px; }
+.label { position: fixed; left: 50%; bottom: 44px; translate: -50% 0; display: flex; align-items: center; justify-content: space-between; width: min(560px, calc(100vw - 32px)); pointer-events: none; }
+.label button { pointer-events: auto; }
+.arrow { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; }
+.words { text-align: center; }
+.words h1 { margin: 0; font: 400 32px/1.2 'Geist Serif', Georgia, serif; letter-spacing: -0.015em; }
+.words p { margin: 4px 0 0; color: rgba(31, 30, 28, 0.74); }
+.tint { position: fixed; right: 40px; top: 40px; display: flex; align-items: center; gap: 2px; height: 40px; padding: 4px; border-radius: 999px; background: rgba(20, 20, 19, 0.86); color: rgba(255, 255, 255, 0.72); font-size: 13px; }
+.tint span { padding: 0 6px 0 12px; }
+.tint button { height: 32px; padding: 0 14px; background: transparent; font: 400 13px 'Geist', sans-serif; }
+.tint button[aria-pressed='true'] { color: #fff; background: rgba(255, 255, 255, 0.18); }
+@media (max-width: 700px) {
+  .back { left: 16px; top: 16px; width: 48px; height: 48px; padding: 0 0 0 14px; } .back span { display: none; }
+  .tint { right: 16px; top: 20px; } .tint span { display: none; }
+  .label { bottom: 36px; } .words h1 { font-size: 25px; } .words p { font-size: 14px; }
+}
