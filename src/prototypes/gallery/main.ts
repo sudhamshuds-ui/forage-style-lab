@@ -114,14 +114,34 @@ function fly(to: Partial<typeof cam>, seconds: number, ease: gsap.EaseString | g
   flight = gsap.to(cam, { ...to, duration: seconds, ease, onUpdate: wake, onComplete: () => { flight = null; done?.(); } });
 }
 
+/** Would a dish standing here be behind the recipe's words, in the view as it is now? */
+function behindWords(p: Place): boolean {
+  v.set(p.x, GROUND + 0.2, p.z).project(camera);
+  if (v.z > 1) return false;
+  const x = v.x, y = v.y, w = Math.abs(v.set(p.x + HALF * Math.cos(cam.yaw), GROUND + 0.2, p.z - HALF * Math.sin(cam.yaw)).project(camera).x - x);
+  return narrow() ? y < -0.05 && y > -1.3 : x + w > 0.12 && x - w < 1 && y < 0.62 && y > -1.05;
+}
+/** Dishes that step aside while the recipe is up. */
+let aside = new Set<string>();
+function clearTheWords(at: Place): void {
+  const was = { ...cam };
+  Object.assign(cam, { x: at.x, z: at.z, ...lockedOn() });
+  place();
+  aside = new Set();
+  for (let j = at.j - 3; j <= at.j + 3; j++) for (let i = at.i - 4; i <= at.i + 4; i++) { const p = fieldPlace(i, j); if (p.key !== at.key && behindWords(p)) aside.add(p.key); }
+  Object.assign(cam, was);
+  place();
+}
+
 /** Lock on to a dish: swoop down beside it, the room takes its colour, its recipe appears. */
-function lock(place: Place): void {
-  if (state === 'locked' && locked?.key === place.key) return;
+function lock(to: Place): void {
+  if (state === 'locked' && locked?.key === to.key) return;
   const from = state;
-  locked = place; state = 'locked'; deaf = performance.now() + 700;
+  locked = to; state = 'locked'; deaf = performance.now() + 700;
+  clearTheWords(to);
   // The snap: quick away, then a long soft landing.
-  fly({ x: place.x, z: place.z, ...lockedOn() }, from === 'locked' ? 1.15 : 0.95, from === 'locked' ? EASE.swap : EASE.out);
-  showRecipe(place.dish);
+  fly({ x: to.x, z: to.z, ...lockedOn() }, from === 'locked' ? 1.15 : 0.95, from === 'locked' ? EASE.swap : EASE.out);
+  showRecipe(to.dish);
   sync();
 }
 /** Let go: back up over the same spot. */
@@ -222,7 +242,10 @@ function wanted(): Place[] {
     const j0 = Math.round((cam.z - field.z) / FIELD.z);
     for (let j = j0 - 4; j <= j0 + 4; j++) {
       const i0 = Math.round((cam.x - field.x) / FIELD.x);
-      for (let i = i0 - 5; i <= i0 + 5; i++) { const p = fieldPlace(i, j); if (inView(p.x, p.z, 0.22)) list.push(p); }
+      for (let i = i0 - 5; i <= i0 + 5; i++) { const p = fieldPlace(i, j);
+        if (state === 'locked' && p.key !== locked?.key && (aside.has(p.key) || (!flight && behindWords(p)))) continue;
+        if (inView(p.x, p.z, 0.22)) list.push(p);
+      }
     }
   }
   return list;
