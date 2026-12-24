@@ -52,7 +52,8 @@ light.shadow.bias = -0.0008;
 light.shadow.normalBias = 0.006;
 scene.add(light, light.target);
 const calm = prefersReducedMotion();
-const narrow = () => box.clientWidth < 760;
+/** A phone held upright: the words go under the dish. (Sideways it is a small wide screen.) */
+const narrow = () => box.clientWidth < 760 && box.clientHeight > box.clientWidth;
 
 /* ---------- Places: the row, and the open field ---------- */
 
