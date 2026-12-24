@@ -25,7 +25,8 @@ button:focus-visible, .pill:focus-visible, .cook:focus-visible { outline: 2px so
 
 /* Community, from above: a name on the floor under each dish. */
 .names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-.names button { position: absolute; left: 0; top: 0; padding: 2px 6px; border-radius: 4px; background: none; font: 400 17px/1.25 'Geist Serif', Georgia, serif; letter-spacing: -0.01em; white-space: nowrap; transition: none; }
+.names button { position: absolute; left: 0; top: 0; padding: 2px 6px; border-radius: 4px; background: none; font: 400 17px/1.25 'Geist Serif', Georgia, serif; letter-spacing: -0.01em; white-space: nowrap; transition: opacity 160ms ease; }
+.names button:focus-visible { opacity: 1 !important; }
 .names button::after { content: ''; position: absolute; inset: auto 6px 0; height: 1.5px; background: var(--ink); opacity: 0; transition: opacity 150ms ease; }
 .names button[data-near]::after { opacity: 1; }
 .hint { position: fixed; left: 50%; bottom: 36px; translate: -50% 0; margin: 0; padding: 9px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.86); color: #57544f; font-size: 14px; white-space: nowrap; pointer-events: none; transition: opacity 240ms ease; }

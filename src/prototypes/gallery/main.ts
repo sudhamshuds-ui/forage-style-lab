@@ -359,13 +359,16 @@ function update(): void {
   nameThem();
 }
 
-/** From above, each dish has its name on the floor beneath it; they fade as you come close. */
+/**
+ * From high up there is only food (the user, 2026-12-24: "dont display names until zoomed"). Coming
+ * closer, each dish's name fades in on the floor beneath it, until one locks on and its recipe takes over.
+ * (With the keyboard, the dish you are at always shows its name: gallery.css.)
+ */
 function nameThem(): void {
-  const show = mode === 'all' ? Math.max(0, Math.min(1, (cam.far / lofty - 19) / 5)) * (state === 'above' ? 1 : 0.0) : 0;
-  labels.style.opacity = String(show);
-  labels.inert = show < 0.5;
+  const show = state === 'above' ? Math.max(0, Math.min(1, (28 - cam.far / lofty) / 4)) : 0;
+  labels.inert = state !== 'above';
   for (const s of stands.values()) {
-    if (show <= 0 && !s.label) continue;
+    if (state !== 'above' && !s.label) continue;
     if (!s.label) {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = DISHES[s.place.dish].name;
@@ -374,7 +377,7 @@ function nameThem(): void {
     }
     v.set(s.place.x, GROUND, s.place.z + HALF * 1.32).project(camera);
     s.label.style.transform = `translate(${((v.x + 1) / 2) * box.clientWidth}px, ${((1 - v.y) / 2) * box.clientHeight}px) translate(-50%, 0)`;
-    s.label.style.opacity = String(Math.max(0, Math.min(1, s.pop * 3 - 2)));
+    s.label.style.opacity = String(show * Math.max(0, Math.min(1, s.pop * 3 - 2)));
     s.label.toggleAttribute('data-near', s === over);
   }
 }
