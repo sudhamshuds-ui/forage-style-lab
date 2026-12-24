@@ -1,43 +1,32 @@
 import './gallery.css';
-import { Color, DirectionalLight, Group, Mesh, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer, type IUniform } from 'three';
+import { Color, DirectionalLight, Euler, PCFShadowMap, PerspectiveCamera, Plane, Quaternion, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { EASE, gsap, prefersReducedMotion } from '../../motion';
 import { defaultSettings } from '../../params';
 import { applyPalette, findPalette } from '../../palettes';
 import { Ground } from '../../scene/ground';
-import { outlinePoints } from '../../scene/framing';
 import { StylizedLook } from '../../shading/stylizedMaterial';
 import { EFFECT_STACK } from '../../shading/effects';
 import type { FrameContext } from '../../shading/effect';
 import { FAMILIES } from '../../ingredients/families';
-import { createSubject, type Subject } from '../../ingredients/subject';
-import { composedDish } from '../../dishes/compose/build';
-import { withFamilies } from '../../dishes/compose/families';
-import { loadHero } from '../../dishes/assets/foodAssets';
-import { cookSeed, pickDish } from '../../dishes/compose/pick';
 import { Painter, type PaintFrame } from '../../painting/painter';
+import { HALF, makeDish, takeCopy, type Copy, type Made } from './dishes';
 import { endlessRoom, roomUniforms, SPOTS } from './room';
+import { ALL, DISHES, MINE, ingredientName } from './sample';
 
 /**
- * My dishes: the saved dishes, each the real 3D dish, standing in one endless painted room. The camera
- * glides from dish to dish (the arrows) or goes where it is dragged. The row of dishes closes into a
- * ring, so there is always a next one. (Sample dishes: nothing is saved yet.)
+ * One endless painted room, seen two ways (the user, 2026-12-24):
+ *
+ *   My dishes   down on the floor, beside your own dishes in a loose row; the arrows glide to the next
+ *   Community   a bird's eye view over everyone's, set well apart. Come close enough to one and the
+ *               camera is drawn to it, swoops down and locks on: the room takes its colour and its
+ *               recipe appears. Pull back and it lets go.
+ *
+ * Switching between them is one move of the same camera, from the dish you were at.
  */
-interface Saved { name: string; made: string; table: string[]; choices: { course: string; taste: string; wild: number } }
-const SAVED: Saved[] = [
-  { name: 'Spinach and lemon salad', made: 'A savoury main, by the book', table: ['spinach', 'lemon'], choices: { course: 'Main', taste: 'Savoury', wild: 0 } },
-  { name: 'Sunday pancakes', made: 'A sweet dessert, by the book', table: ['strawberry', 'milk'], choices: { course: 'Dessert', taste: 'Sweet', wild: 20 } },
-  { name: 'Toast of the gods', made: 'A savoury starter, by the book', table: ['tomato', 'cheese', 'baguette'], choices: { course: 'Starter', taste: 'Savoury', wild: 20 } },
-  { name: 'Blueberry tower', made: 'A sweet snack, completely unhinged', table: ['blueberries', 'butter', 'eggs'], choices: { course: 'Snack', taste: 'Sweet', wild: 90 } },
-  { name: 'Rosti for two', made: 'A savoury main, by the book', table: ['eggs', 'potato', 'onion'], choices: { course: 'Main', taste: 'Savoury', wild: 10 } },
-  { name: 'Peach cloud', made: 'A sweet dessert, by the book', table: ['peach', 'rice', 'milk'], choices: { course: 'Dessert', taste: 'Sweet', wild: 20 } },
-];
-const N = SAVED.length;
-/** Where each place is: a loose, wandering row, so a neighbour always looks in from the side. */
-const STEP = 4.85;
-const DEPTH = [0, -1.0, 0.15, -1.2, 0, -0.9];
-const wrap = (k: number) => ((k % N) + N) % N;
-const placeX = (k: number) => k * STEP;
-const placeZ = (k: number) => DEPTH[wrap(k) % DEPTH.length];
+type Mode = 'mine' | 'all';
+type State = 'row' | 'above' | 'locked';
+let mode: Mode = location.hash === '#my-dishes' ? 'mine' : 'all';
+let state = (mode === 'mine' ? 'row' : 'above') as State;
 
 const settings = defaultSettings();
 settings.scene.idleSpin = false;
@@ -48,241 +37,306 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
-const camera = new PerspectiveCamera(28, 16 / 9, 0.1, 260);
+const camera = new PerspectiveCamera(28, 16 / 9, 0.1, 420);
 const look = new StylizedLook(EFFECT_STACK);
 const painter = new Painter();
 const ground = new Ground();
 const GROUND = 0;
 const { floor, wall } = endlessRoom(GROUND);
-const dishes = new Group();
-scene.add(wall, floor, ground.mesh, dishes);
+scene.add(wall, floor, ground.mesh);
 const light = new DirectionalLight(0xffffff, 1);
 light.castShadow = true;
 light.shadow.mapSize.set(4096, 4096);
 light.shadow.radius = 2;
 light.shadow.bias = -0.0008;
 light.shadow.normalBias = 0.006;
-Object.assign(light.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 30 });
 scene.add(light, light.target);
+const calm = prefersReducedMotion();
+const narrow = () => box.clientWidth < 760;
 
-/* ---------- The dishes ---------- */
+/* ---------- Places: the row, and the open field ---------- */
 
-interface Item { subject: Subject; scale: number; room: string; own: { anchor: IUniform<Vector3>; rimGlints: IUniform<number>; shadowMix: IUniform<number>; size: IUniform<number> }; centre: Vector3; k: number }
-const items: (Item | null)[] = SAVED.map(() => null);
-const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-async function build(i: number): Promise<void> {
-  const { table, choices } = SAVED[i];
-  const seed = cookSeed(table, choices, 0);
-  let idea = pickDish(table, choices, seed, { attempt: 0 });
-  if (idea.hero && !(await loadHero(idea.hero.id))) idea = pickDish(table, choices, seed, { attempt: 0, heroes: false });
-  const dish = await withFamilies(idea, async () => {
-    const made = composedDish(idea);
-    if (made.prebuild) for (const steps = made.prebuild(10); !steps.next().done; ) await pause();
-    return made;
-  });
-  const subject = createSubject(dish.entry, look);
-  subject.update(settings, true);
-  const own: Item['own'] = { anchor: { value: new Vector3() }, rimGlints: { value: 1 }, shadowMix: { value: 1 }, size: { value: 1 } };
-  subject.group.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    const material = object.material as ShaderMaterial;
-    material.uniforms = { ...material.uniforms, uHighlightAnchor: own.anchor, uRimGlints: own.rimGlints, uShadowMix: own.shadowMix, uObjectSize: own.size };
-  });
-  subject.group.rotation.y = (subject.turn * Math.PI) / 180;
-  subject.group.updateMatrixWorld(true);
-  let half = 0.01;
-  // (Plates and boards included: every dish takes the same room on the floor.)
-  for (const p of outlinePoints(subject.group, 600)) half = Math.max(half, Math.abs(p.x));
-  dishes.add(subject.group);
-  items[i] = { subject, scale: 1.62 / half, room: dish.entry.room ?? FAMILIES[dish.entry.spec.family].rooms[0], own, centre: new Vector3(), k: i };
-  wake();
+const ROW_STEP = 4.85;
+const ROW_DEPTH = [0, -1.0, 0.15, -1.2];
+/** The field: well apart, every other line shifted half a step, and each a little off its mark. */
+const FIELD = { x: 8.6, z: 7.4 };
+/** Where each layout starts: moved so that the dish you are at keeps its place when you switch. */
+const row = { x: 0, z: 0, k: 0 };
+const field = { x: 0, z: 0, n: 0 };
+const wrap = (n: number, m: number) => ((n % m) + m) % m;
+const jitter = (i: number, j: number, s: number) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v) - 0.5; };
+interface Place { key: string; dish: number; x: number; z: number; i: number; j: number }
+const rowPlace = (k: number): Place => ({ key: `r${k}`, dish: MINE[wrap(k, MINE.length)], x: row.x + (k - row.k) * ROW_STEP, z: row.z + ROW_DEPTH[wrap(k, 4)] - ROW_DEPTH[wrap(row.k, 4)], i: k, j: 0 });
+const fieldPlace = (i: number, j: number): Place => {
+  const own = i === 0 && j === 0 ? 0 : 1;
+  return { key: `f${field.n}:${i},${j}`, dish: ALL[wrap(fieldShift + i + 4 * j, ALL.length)], x: field.x + (i + (wrap(j, 2) ? 0.5 : 0)) * FIELD.x + own * jitter(i, j, 1) * 1.5, z: field.z + j * FIELD.z + own * jitter(i, j, 2) * 1.3, i, j };
+};
+let fieldShift = 0;
+function nearestField(x: number, z: number): Place {
+  const j0 = Math.round((z - field.z) / FIELD.z);
+  let best: Place | null = null, gap = Infinity;
+  for (let j = j0 - 1; j <= j0 + 1; j++) {
+    const i0 = Math.round((x - field.x) / FIELD.x - (wrap(j, 2) ? 0.5 : 0));
+    for (let i = i0 - 1; i <= i0 + 1; i++) { const p = fieldPlace(i, j), d = Math.hypot(p.x - x, p.z - z); if (d < gap) (gap = d), (best = p); }
+  }
+  return best!;
 }
 
-/* ---------- The room's colour ---------- */
+/* ---------- The camera ---------- */
 
-/** One colour for the whole room. `drift`: the colour of the dish you are at; `one`: always the same. */
-let tint: 'drift' | 'one' = new URLSearchParams(location.search).get('tint') === 'one' ? 'one' : 'drift';
-const ONE = 'lavender';
-const mixed = { wall: new Color(), shadow: new Color(), ambient: new Color() };
-const other = { wall: new Color(), shadow: new Color(), ambient: new Color() };
-function coloursAt(k: number, into: typeof mixed): boolean {
-  const item = items[wrap(k)];
-  const palette = findPalette(tint === 'one' ? ONE : item?.room ?? ONE);
-  if (!palette) return false;
-  into.wall.set(palette.colours.wall);
-  into.shadow.set(palette.colours.castShadow);
-  into.ambient.set(palette.colours.ambient);
-  return true;
-}
+/** `sx`, `sy`: how far the view is shifted aside (shares of the picture), to leave the words their side. */
+const cam = { x: 0, z: 0, far: 38, polar: 0.5, yaw: 0, sx: 0, sy: 0, lift: 0 };
+const DEG = Math.PI / 180;
+const fit = (halfWidth: number) => halfWidth / (Math.tan((camera.fov * DEG) / 2) * camera.aspect);
+/** All in one measure: on a narrow screen you hover higher, so there are always several dishes to choose from. */
+let lofty = 1;
+const HIGH = 36; // the bird's eye, and as far as it goes
+const LOCK = 17; // this near, it locks on
+const PULL = 27; // from here on it is drawn to the nearest dish
+const high = () => HIGH * lofty, lockAt = () => LOCK * lofty, pullAt = () => PULL * lofty;
+const above = (far: number) => ({ far, polar: (28 + 16 * Math.max(0, Math.min(1, (high() - far) / (high() - lockAt())))) * DEG, yaw: 0, sx: 0, sy: 0, lift: 0 });
+const beside = () => ({ far: Math.max(9.4, fit(1.95)), polar: 72 * DEG, yaw: 0, sx: 0, sy: 0, lift: narrow() ? -0.7 : -0.12 });
+const lockedOn = () => (narrow() ? { far: fit(1.9), polar: 64 * DEG, yaw: 0, sx: 0, sy: 0.235, lift: 0.1 } : { far: Math.max(10.6, fit(4.1)), polar: 66 * DEG, yaw: 0, sx: 0.19, sy: 0.02, lift: 0.1 });
 
-/* ---------- Where you are ---------- */
-
-const at = new Vector2(placeX(0), placeZ(0));
+let locked: Place | null = null;
+let current = 0; // where you are in the row
+let flight: gsap.core.Tween | null = null;
 const speed = new Vector2();
-let zoom = 1;
-let current = 0;
-let held = false;
-let gliding: gsap.core.Tween | null = null;
+let farGo = HIGH;
+let deaf = 0; // zooming is ignored until then: the last of a swipe must not undo a move
+function fly(to: Partial<typeof cam>, seconds: number, ease: gsap.EaseString | gsap.EaseFunction = EASE.swap, done?: () => void): void {
+  speed.set(0, 0);
+  flight?.kill();
+  // The short way round.
+  cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
+  if (calm) { Object.assign(cam, to); wake(); return done?.(); }
+  flight = gsap.to(cam, { ...to, duration: seconds, ease, onUpdate: wake, onComplete: () => { flight = null; done?.(); } });
+}
 
-const words = document.querySelector('.words') as HTMLElement;
-const title = words.querySelector('h1') as HTMLElement;
-const made = words.querySelector('p') as HTMLElement;
-let saying: gsap.core.Timeline | null = null;
-function say(k: number): void {
+/** Lock on to a dish: swoop down beside it, the room takes its colour, its recipe appears. */
+function lock(place: Place): void {
+  if (state === 'locked' && locked?.key === place.key) return;
+  const from = state;
+  locked = place; state = 'locked'; deaf = performance.now() + 700;
+  // The snap: quick away, then a long soft landing.
+  fly({ x: place.x, z: place.z, ...lockedOn() }, from === 'locked' ? 1.15 : 0.95, from === 'locked' ? EASE.swap : EASE.out);
+  showRecipe(place.dish);
+  sync();
+}
+/** Let go: back up over the same spot. */
+function release(far = 31 * lofty): void {
+  if (state !== 'locked') return;
+  state = 'above'; locked = null; farGo = far; deaf = performance.now() + 500;
+  fly({ x: cam.x, z: cam.z, ...above(far) }, 0.9);
+  hideRecipe(); sync();
+}
+function go(k: number): void {
   current = k;
-  const saved = SAVED[wrap(k)];
-  const put = () => ((title.textContent = saved.name), (made.textContent = saved.made));
+  const p = rowPlace(k);
+  fly({ x: p.x, z: p.z, ...beside() }, 1.1);
+  say(p.dish);
+}
+
+/** From one view to the other, from the dish you are at. */
+function setMode(next: Mode): void {
+  if (next === mode) return;
+  mode = next;
+  history.replaceState(null, '', next === 'mine' ? '#my-dishes' : '#community');
+  deaf = performance.now() + 700;
+  if (next === 'all') {
+    // The dish you are at keeps its place, if it is one you share; the others come up around it.
+    const p = rowPlace(current), at = ALL.indexOf(p.dish);
+    field.x = p.x; field.z = p.z; field.n += 1; fieldShift = Math.max(0, at);
+    state = 'above'; farGo = high();
+    fly({ x: p.x, z: p.z, ...above(high()) }, 1.5);
+    hideRecipe();
+  } else {
+    const p = locked ?? nearestField(cam.x, cam.z), k = MINE.indexOf(p.dish);
+    current = k >= 0 ? k : 0; row.k = current; row.x = p.x; row.z = p.z;
+    state = 'row'; locked = null;
+    fly({ x: p.x, z: p.z, ...beside() }, 1.35);
+    hideRecipe(); say(MINE[wrap(current, MINE.length)]);
+  }
+  sync();
+}
+
+/* ---------- The words ---------- */
+
+const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
+const words = $('.words'), recipe = $('.recipe'), hint = $('.hint');
+let saying: gsap.core.Timeline | null = null;
+function say(d: number): void {
+  const put = () => ((words.querySelector('h1')!.textContent = DISHES[d].name), (words.querySelector('p')!.textContent = DISHES[d].made));
   saying?.kill();
-  if (!title.textContent || prefersReducedMotion()) return void put();
+  if (calm || !words.querySelector('h1')!.textContent) return void put();
   saying = gsap.timeline().to(words, { opacity: 0, y: -3, duration: 0.12, ease: EASE.out }).call(put).fromTo(words, { opacity: 0, y: 5 }, { opacity: 1, y: 0, duration: 0.24, ease: EASE.out });
 }
-/** Glide to a place: one long, even move across the floor. */
-function go(k: number): void {
-  speed.set(0, 0);
-  gliding?.kill();
-  if (k !== current) say(k);
-  if (prefersReducedMotion()) return void (at.set(placeX(k), placeZ(k)), wake());
-  gliding = gsap.to(at, { x: placeX(k), y: placeZ(k), duration: 1.1, ease: EASE.swap, onUpdate: wake, onComplete: () => (gliding = null) });
+const RAW = import.meta.glob('../../kitchen/thumbs/raw/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const PLAIN = import.meta.glob('../../kitchen/thumbs/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const icon = (id: string) => RAW[`../../kitchen/thumbs/raw/${id}.webp`] ?? PLAIN[`../../kitchen/thumbs/${id}.webp`];
+let telling: gsap.core.Tween | null = null;
+function showRecipe(d: number): void {
+  const s = DISHES[d], c = s.choices;
+  recipe.querySelector('.by')!.textContent = s.by === 'you' ? 'Cooked by you' : `Cooked by ${s.by}`;
+  recipe.querySelector('h2')!.textContent = s.name;
+  recipe.querySelector('.made')!.textContent = made[d]?.description ?? '';
+  recipe.querySelector('.order')!.textContent = s.made;
+  recipe.querySelector('ul')!.replaceChildren(...s.table.map((id) => {
+    const li = document.createElement('li'), img = document.createElement('img');
+    img.src = icon(id); img.alt = ''; li.append(img, ingredientName(id)); return li;
+  }));
+  (recipe.querySelector('.cook') as HTMLAnchorElement).href = `https://forage-style-lab.vercel.app/kitchen?table=${s.table.join(',')}&course=${c.course.toLowerCase()}&taste=${c.taste.toLowerCase()}&wild=${c.wild}&cook=0`;
+  recipe.inert = false; recipe.dataset.on = '';
+  telling?.kill();
+  // The lines come in one after another, once the camera is nearly there.
+  if (calm) gsap.set([...recipe.children], { opacity: 1, y: 0 });
+  else telling = gsap.fromTo([...recipe.children], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: EASE.out, stagger: 0.05, delay: 0.38 });
 }
-document.getElementById('next')!.addEventListener('click', () => go(current + 1));
-document.getElementById('before')!.addEventListener('click', () => go(current - 1));
-window.addEventListener('keydown', (event) => {
-  if (event.key === 'ArrowRight') go(current + 1);
-  if (event.key === 'ArrowLeft') go(current - 1);
-});
-
-const ray = new Raycaster();
-const table = new Plane(new Vector3(0, 1, 0), -GROUND);
-const hit = (x: number, y: number) => {
-  ray.setFromCamera(new Vector2((x / box.clientWidth) * 2 - 1, 1 - (y / box.clientHeight) * 2), camera);
-  const p = ray.ray.intersectPlane(table, new Vector3());
-  return p && p.distanceTo(camera.position) < 26 ? p : null;
-};
-let grip: Vector3 | null = null;
-let from = { x: 0, y: 0, t: 0 };
-let moved = 0;
-canvas.addEventListener('pointerdown', (event) => {
-  try { canvas.setPointerCapture(event.pointerId); } catch { /* already gone */ }
-  held = true; moved = 0; speed.set(0, 0); gliding?.kill(); gliding = null;
-  grip = hit(event.clientX, Math.max(event.clientY, box.clientHeight * 0.45));
-  from = { x: event.clientX, y: event.clientY, t: performance.now() };
-  canvas.classList.add('held');
-});
-canvas.addEventListener('pointermove', (event) => {
-  if (!held) return;
-  moved = Math.max(moved, Math.hypot(event.clientX - from.x, event.clientY - from.y));
-  const p = hit(event.clientX, Math.max(event.clientY, box.clientHeight * 0.45));
-  if (!p || !grip) return;
-  const now = performance.now(), dt = Math.max(0.008, (now - from.t) / 1000);
-  const dx = Math.max(-2, Math.min(2, grip.x - p.x)), dz = Math.max(-2, Math.min(2, grip.z - p.z));
-  // Sideways is endless; in and out it grows heavy toward the edges of the row.
-  const out = Math.max(0, at.y + dz - 2, -3.4 - (at.y + dz));
-  at.x += dx; at.y += dz / (1 + out * 2.2);
-  speed.lerp(new Vector2(dx / dt, (dz / dt) * (out > 0 ? 0 : 1)), 0.35).clampLength(0, 22);
-  from.t = now;
-  place(); wake();
-});
-const drop = (event: PointerEvent) => {
-  if (!held) return;
-  held = false; canvas.classList.remove('held');
-  if (performance.now() - from.t > 90 || prefersReducedMotion()) speed.set(0, 0);
-  if (moved < 5 && event.type === 'pointerup') {
-    // A tap on a dish goes to it.
-    const p = hit(event.clientX, event.clientY + box.clientHeight * 0.03);
-    if (p) { const k = Math.round(p.x / STEP); if (Math.hypot(p.x - placeX(k), p.z - placeZ(k)) < 1.9) go(k); }
-  }
+function hideRecipe(): void {
+  recipe.inert = true; delete recipe.dataset.on;
+  telling?.kill();
+  telling = gsap.to([...recipe.children], { opacity: 0, y: 0, duration: 0.14, ease: EASE.out });
+}
+function sync(): void {
+  document.body.dataset.state = state;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.switch button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   wake();
-};
-canvas.addEventListener('pointerup', drop);
-canvas.addEventListener('pointercancel', drop);
-canvas.addEventListener('wheel', (event) => { event.preventDefault(); zoom = Math.max(0.72, Math.min(1.6, zoom * Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.0016))); wake(); }, { passive: false });
-for (const button of document.querySelectorAll<HTMLButtonElement>('.tint button'))
-  button.addEventListener('click', () => {
-    tint = button.dataset.tint as typeof tint;
-    for (const b of document.querySelectorAll('.tint button')) b.setAttribute('aria-pressed', String(b === button));
-    wake();
-  });
+}
+
+/* ---------- The dishes standing in the room ---------- */
+
+const made: (Made | null)[] = DISHES.map(() => null);
+interface Stand { place: Place; copy: Copy; pop: number; grow: number; label: HTMLButtonElement | null }
+const stands = new Map<string, Stand>();
+const labels = $('.names');
+const v = new Vector3(), v2 = new Vector3(), half = new Vector3();
+const inView = (x: number, z: number, room: number) => { v.set(x, GROUND + 0.4, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1 + room && Math.abs(v.y) < 1 + room; };
+
+function wanted(): Place[] {
+  const list: Place[] = [];
+  if (mode === 'mine') {
+    const k0 = Math.round((cam.x - row.x) / ROW_STEP) + row.k;
+    for (let k = k0 - 2; k <= k0 + 2; k++) list.push(rowPlace(k));
+  } else {
+    const j0 = Math.round((cam.z - field.z) / FIELD.z);
+    for (let j = j0 - 4; j <= j0 + 4; j++) {
+      const i0 = Math.round((cam.x - field.x) / FIELD.x);
+      for (let i = i0 - 5; i <= i0 + 5; i++) { const p = fieldPlace(i, j); if (inView(p.x, p.z, 0.22)) list.push(p); }
+    }
+  }
+  return list;
+}
+let arrivals = 0;
+function setStands(): void {
+  const list = wanted();
+  const keep = new Set(list.map((p) => p.key));
+  // After a switch, the dish you are at only changes its name in the list: it never leaves the floor.
+  for (const p of list) {
+    if (stands.has(p.key) || !made[p.dish]) continue;
+    const same = [...stands].find(([key, s]) => !keep.has(key) && s.place.dish === p.dish && Math.hypot(s.place.x - p.x, s.place.z - p.z) < 0.05);
+    if (same) { stands.delete(same[0]); same[1].place = p; same[1].grow = 1; stands.set(p.key, same[1]); continue; }
+    const copy = takeCopy(made[p.dish]!, settings);
+    scene.add(copy.group);
+    // Already in the picture, it settles in, the nearest first; at the edges it is simply there.
+    const seen = inView(p.x, p.z, -0.02) && !calm;
+    stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null });
+  }
+  for (const [key, s] of stands) if (!keep.has(key)) { if (inView(s.place.x, s.place.z, 0.1) && !calm) s.grow = -1; else remove(key, s); }
+}
+function remove(key: string, s: Stand): void {
+  scene.remove(s.copy.group); s.label?.remove();
+  made[s.place.dish]!.spare.push(s.copy); stands.delete(key);
+}
+/** Dishes growing in and shrinking away; true while any still is. */
+function settle(delta: number): boolean {
+  let busy = false;
+  for (const [key, s] of stands) {
+    if (s.grow > 0 && s.pop < 1) { s.pop = Math.min(1, s.pop + delta / 0.5); busy = true; }
+    if (s.grow < 0) { s.pop = Math.max(0, s.pop - delta / 0.2); busy = true; if (s.pop <= 0) remove(key, s); }
+  }
+  return busy;
+}
+const eased = (t: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 4);
 
 /* ---------- Each frame ---------- */
 
 const context: FrameContext = { lightDirection: new Vector3(), cameraPosition: new Vector3(), cameraRight: new Vector3(), objectCentre: new Vector3(), objectRadius: 1.4, groundY: GROUND, objectColours: FAMILIES['cream-crust'].colours, contacts: [], rimGlints: true, shadowTint: 1 };
 const paintFrame: PaintFrame = { lightScreen: new Vector2(0, 1), objectUv: new Vector2(0.5, 0.5), objectRadius: 0.2, objectBase: context.objectColours.base, pieces: [], horizonUv: null };
-const POLAR = (72 * Math.PI) / 180;
-const v = new Vector3(), v2 = new Vector3(), half = new Vector3();
+// The lamp hangs in the room, not on the camera: shadows keep their side as you swoop and turn. Seen
+// from above it hangs lower, off to the far left, so every dish has a shadow to stand on.
+const LOW = new Vector3(-0.78, 0.62, -0.4).normalize();
+const lampFrame = new Quaternion().setFromEuler(new Euler(-(90 - 72) * DEG, 0, 0));
+const BASE = 'lavender'; // Community's own colour, seen from above
+const now = { wall: new Color(), shadow: new Color(), ambient: new Color() }, goal = { wall: new Color(), shadow: new Color(), ambient: new Color() }, mix = { wall: new Color(), shadow: new Color(), ambient: new Color() };
+let coloured = false;
+function coloursOf(room: string, into: typeof now): void {
+  const c = (findPalette(room) ?? findPalette(BASE)!).colours;
+  into.wall.set(c.wall); into.shadow.set(c.castShadow); into.ambient.set(c.ambient);
+}
+function colour(delta: number): boolean {
+  if (state === 'row') {
+    const t = (cam.x - row.x) / ROW_STEP + row.k, a = Math.floor(t), f = t - a, s = f * f * (3 - 2 * f);
+    coloursOf(made[MINE[wrap(a, MINE.length)]]?.room ?? BASE, goal); coloursOf(made[MINE[wrap(a + 1, MINE.length)]]?.room ?? BASE, mix);
+    for (const k of ['wall', 'shadow', 'ambient'] as const) goal[k].lerp(mix[k], s);
+  } else coloursOf(state === 'locked' && locked ? made[locked.dish]?.room ?? BASE : BASE, goal);
+  const near = !coloured || calm ? 1 : 1 - Math.exp(-delta * (state === 'row' && !flight ? 12 : 4.2));
+  coloured = true;
+  let gap = 0;
+  for (const k of ['wall', 'shadow', 'ambient'] as const) { now[k].lerp(goal[k], near); gap = Math.max(gap, Math.abs(now[k].r - goal[k].r) + Math.abs(now[k].g - goal[k].g) + Math.abs(now[k].b - goal[k].b)); }
+  return gap > 0.004;
+}
 
 function place(): void {
-  const tall = box.clientHeight > box.clientWidth;
-  // (On a narrow screen it steps back until the whole plate fits across.)
-  const far = Math.max(9.4, 1.95 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)) * zoom;
-  // The dish stands a little above the middle: its name has the foot of the picture.
-  const lift = tall ? -0.7 : -0.12;
-  camera.position.set(at.x, GROUND + lift + Math.cos(POLAR) * far, at.y + Math.sin(POLAR) * far);
-  camera.lookAt(at.x, GROUND + lift, at.y);
+  const w = box.clientWidth, h = box.clientHeight, s = Math.sin(cam.polar) * cam.far;
+  camera.position.set(cam.x + Math.sin(cam.yaw) * s, GROUND + cam.lift + Math.cos(cam.polar) * cam.far, cam.z + Math.cos(cam.yaw) * s);
+  camera.lookAt(cam.x, GROUND + cam.lift, cam.z);
+  if (cam.sx || cam.sy) camera.setViewOffset(w, h, cam.sx * w, cam.sy * h, w, h); else camera.clearViewOffset();
   camera.updateMatrixWorld();
 }
 
 function update(): void {
   place();
-  const near = Math.round(at.x / STEP);
-  if (!gliding && near !== current) say(near);
-  // The colour of the room: between two dishes it is a mix of theirs.
-  const t = at.x / STEP, a = Math.floor(t), f = t - a, s = f * f * (3 - 2 * f);
-  coloursAt(a, mixed); coloursAt(a + 1, other);
-  for (const key of ['wall', 'shadow', 'ambient'] as const) mixed[key].lerp(other[key], s);
-  const palette = findPalette(ONE)!;
-  applyPalette(settings, { ...palette, colours: { ...palette.colours, wall: `#${mixed.wall.getHexString()}`, castShadow: `#${mixed.shadow.getHexString()}`, ambient: `#${mixed.ambient.getHexString()}` } });
-  roomUniforms.uHue.value.copy(mixed.wall);
-  roomUniforms.uContact.value.copy(mixed.shadow);
+  setStands();
+  const palette = findPalette(BASE)!;
+  applyPalette(settings, { ...palette, colours: { ...palette.colours, wall: `#${now.wall.getHexString()}`, castShadow: `#${now.shadow.getHexString()}`, ambient: `#${now.ambient.getHexString()}` } });
+  roomUniforms.uHue.value.copy(now.wall);
+  roomUniforms.uContact.value.copy(now.shadow);
   roomUniforms.uEye.value.copy(camera.position);
-  roomUniforms.uAt.value.set(at.x, 0, at.y);
-  floor.position.set(at.x, GROUND, at.y); wall.position.copy(camera.position); ground.mesh.position.set(at.x, GROUND, at.y);
-
-  // The same light as the kitchen's, from the camera's own left.
-  context.lightDirection.set(settings.light.direction.x, settings.light.direction.y, 0.5).normalize().applyQuaternion(camera.quaternion);
-  light.target.position.set(at.x, GROUND, at.y);
-  light.position.copy(light.target.position).addScaledVector(context.lightDirection, 14);
+  roomUniforms.uAt.value.set(cam.x, 0, cam.z);
+  roomUniforms.uReach.value = Math.max(1, cam.far / 11);
+  floor.position.set(cam.x, GROUND, cam.z); wall.position.copy(camera.position); ground.mesh.position.set(cam.x, GROUND, cam.z);
+  const wide = Math.max(9, cam.far * Math.max(0.62, camera.aspect * 0.36));
+  ground.mesh.scale.setScalar(Math.max(1, wide / 12));
+  context.lightDirection.set(settings.light.direction.x, settings.light.direction.y, 0.5).normalize().applyQuaternion(lampFrame).lerp(LOW, Math.max(0, Math.min(1, (cam.far / lofty - 13) / 13))).normalize();
+  light.target.position.set(cam.x, GROUND, cam.z);
+  light.position.copy(light.target.position).addScaledVector(context.lightDirection, wide * 1.6 + 6);
+  const sc = light.shadow.camera;
+  if (Math.abs(sc.right - wide) > 0.01) { Object.assign(sc, { left: -wide, right: wide, top: wide, bottom: -wide, near: 0.5, far: wide * 3.6 + 12 }); sc.updateProjectionMatrix(); light.shadow.normalBias = 0.006 * Math.max(1, wide / 9); }
   light.target.updateMatrixWorld();
 
-  const spots: Vector3[] = [];
-  paintFrame.pieces = [];
-  items.forEach((item, i) => {
-    if (!item) return;
-    // The copy of this dish's place that is nearest to where you are.
-    item.k = i + Math.round((at.x / STEP - i) / N) * N;
-    const g = item.subject.group;
-    g.position.set(placeX(item.k), GROUND, placeZ(item.k));
-    g.scale.setScalar(item.scale);
-    g.updateMatrixWorld(true);
-    item.subject.update(settings, false);
-    item.centre.copy(item.subject.centre).applyMatrix4(g.matrixWorld);
-    g.visible = Math.abs(g.position.x - at.x) < STEP * 2.6;
-    const c = [...item.subject.contacts].sort((p, q) => q.radius - p.radius)[0];
-    if (c && g.visible) {
-      v.copy(c.centre).applyMatrix4(g.matrixWorld);
-      const r = c.radius * item.scale * (c.soft ? -1 : 1);
-      spots.push(new Vector3(v.x, v.z, r));
-    }
-  });
-  spots.sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y));
-  context.contacts = spots.slice(0, SPOTS);
+  for (const m of made) m?.subject.update(settings, false);
+  const spots: { v: Vector3; gap: number }[] = [];
+  let main: Stand | null = null, mainGap = Infinity;
+  for (const s of stands.values()) {
+    const m = made[s.place.dish]!, g = s.copy.group, size = m.scale * Math.max(0.001, eased(s.pop));
+    g.position.set(s.place.x, GROUND, s.place.z);
+    g.scale.setScalar(size); g.visible = s.pop > 0.01; g.updateMatrixWorld(true);
+    s.copy.centre.copy(m.subject.centre).applyMatrix4(g.matrixWorld);
+    v.copy(camera.position).sub(s.copy.centre).normalize();
+    half.copy(context.lightDirection).add(v).normalize();
+    s.copy.anchor.value.copy(s.copy.centre).addScaledVector(half, m.subject.radius * size);
+    const gap = Math.hypot(s.place.x - cam.x, s.place.z - cam.z);
+    if (gap < mainGap) (main = s), (mainGap = gap);
+    const c = m.subject.contacts.reduce((a, b) => (b.radius > a.radius ? b : a), m.subject.contacts[0]);
+    if (c && g.visible) { v.copy(c.centre).applyMatrix4(g.matrixWorld); spots.push({ v: new Vector3(v.x, v.z, c.radius * size * (c.soft ? -1 : 1)), gap }); }
+  }
+  spots.sort((a, b) => a.gap - b.gap);
+  context.contacts = spots.slice(0, SPOTS).map((s) => s.v);
   roomUniforms.uSpots.value.forEach((u, i) => (context.contacts[i] ? u.copy(context.contacts[i]) : u.set(0, 0, 0)));
-
-  const main = items[wrap(near)] ?? items.find((x) => x) ?? null;
-  if (main) { context.objectCentre.copy(main.centre); context.objectRadius = main.subject.radius * main.scale; context.objectColours = main.subject.colours(settings); }
+  if (main) { const m = made[main.place.dish]!; context.objectCentre.copy(main.copy.centre); context.objectRadius = m.subject.radius * m.scale; context.objectColours = m.subject.colours(settings); }
   context.cameraPosition.copy(camera.position);
   context.cameraRight.setFromMatrixColumn(camera.matrixWorld, 0);
   look.update(settings, context);
-  for (const item of items) {
-    if (!item) continue;
-    const radius = item.subject.radius * item.scale;
-    v.copy(context.cameraPosition).sub(item.centre).normalize();
-    half.copy(context.lightDirection).add(v).normalize();
-    item.own.anchor.value.copy(item.centre).addScaledVector(half, radius);
-    item.own.rimGlints.value = settings.highlight.rimGlints && item.subject.entry.rimGlints !== false ? 1 : 0;
-    item.own.shadowMix.value = (settings.lighting.shadowColour / 100) * (item.subject.entry.shadowTint ?? 1);
-    item.own.size.value = radius;
-  }
   ground.update(settings.scene, context.lightDirection, true);
   light.castShadow = settings.scene.castShadow;
 
@@ -292,32 +346,180 @@ function update(): void {
   if (paintFrame.lightScreen.lengthSq() < 1e-6) paintFrame.lightScreen.set(0, 1);
   paintFrame.lightScreen.normalize();
   paintFrame.objectUv.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
-  v2.copy(context.objectCentre).addScaledVector(camera.up, context.objectRadius).project(camera);
+  v2.copy(context.objectCentre).addScaledVector(camera.up.set(0, 1, 0).applyQuaternion(camera.quaternion), context.objectRadius).project(camera);
+  camera.up.set(0, 1, 0);
   paintFrame.objectRadius = Math.abs(v2.y - v.y) * 0.5;
   paintFrame.objectBase = context.objectColours.base;
+  const upward = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
   paintFrame.pieces = context.contacts.map((spot) => {
     const foot = new Vector3(spot.x, GROUND, spot.y).project(camera);
-    const above = new Vector3(spot.x, GROUND, spot.y).addScaledVector(camera.up, Math.abs(spot.z)).project(camera);
-    return new Vector3(foot.x * 0.5 + 0.5, foot.y * 0.5 + 0.5, Math.abs(above.y - foot.y) * 0.5);
+    const top = new Vector3(spot.x, GROUND, spot.y).addScaledVector(upward, Math.abs(spot.z)).project(camera);
+    return new Vector3(foot.x * 0.5 + 0.5, foot.y * 0.5 + 0.5, Math.abs(top.y - foot.y) * 0.5);
   });
+  nameThem();
 }
 
-let frame = 0;
-let last = 0;
-function tick(now: number): void {
+/** From above, each dish has its name on the floor beneath it; they fade as you come close. */
+function nameThem(): void {
+  const show = mode === 'all' ? Math.max(0, Math.min(1, (cam.far / lofty - 19) / 5)) * (state === 'above' ? 1 : 0.0) : 0;
+  labels.style.opacity = String(show);
+  labels.inert = show < 0.5;
+  for (const s of stands.values()) {
+    if (show <= 0 && !s.label) continue;
+    if (!s.label) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = DISHES[s.place.dish].name;
+      b.addEventListener('click', () => lock(s.place));
+      labels.append(b); s.label = b;
+    }
+    v.set(s.place.x, GROUND, s.place.z + HALF * 1.32).project(camera);
+    s.label.style.transform = `translate(${((v.x + 1) / 2) * box.clientWidth}px, ${((1 - v.y) / 2) * box.clientHeight}px) translate(-50%, 0)`;
+    s.label.style.opacity = String(Math.max(0, Math.min(1, s.pop * 3 - 2)));
+    s.label.toggleAttribute('data-near', s === over);
+  }
+}
+
+let frame = 0, last = 0;
+function tick(t: number): void {
   frame = 0;
-  const delta = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
-  last = now;
-  if (!held && !gliding && speed.length() > 0.02) {
-    at.x += speed.x * delta;
-    at.y = Math.max(-3.4, Math.min(2, at.y + speed.y * delta));
-    speed.multiplyScalar(Math.exp(-delta * 2.8));
-    wake();
-  } else if (!held) last = 0;
+  const delta = Math.min(0.05, last ? (t - last) / 1000 : 0.016);
+  last = t;
+  let busy = settle(delta);
+  busy = colour(delta) || busy;
+  if (!held && !flight && speed.length() > 0.02) {
+    cam.x += speed.x * delta; cam.z += speed.y * delta;
+    if (state === 'row') cam.z = Math.max(row.z - 3.4, Math.min(row.z + 2, cam.z));
+    speed.multiplyScalar(Math.exp(-delta * 2.8)); busy = true;
+  }
+  if (state === 'above' && !flight && Math.abs(farGo - cam.far) > 0.01) {
+    zoomTo(cam.far + (farGo - cam.far) * (calm ? 1 : 1 - Math.exp(-delta * 11)));
+    busy = true;
+  }
+  if (state === 'row' && !flight) {
+    const k = Math.round((cam.x - row.x) / ROW_STEP) + row.k;
+    if (k !== current) { current = k; say(MINE[wrap(k, MINE.length)]); }
+  }
   update();
   painter.render(renderer, scene, camera, settings, paintFrame);
+  if (busy || flight) wake(); else last = 0;
 }
 function wake(): void { if (!frame) frame = requestAnimationFrame(tick); }
+
+/* ---------- Hands ---------- */
+
+const ray = new Raycaster(), table = new Plane(new Vector3(0, 1, 0), -GROUND);
+const hit = (x: number, y: number) => {
+  ray.setFromCamera(new Vector2((x / box.clientWidth) * 2 - 1, 1 - (y / box.clientHeight) * 2), camera);
+  const p = ray.ray.intersectPlane(table, new Vector3());
+  return p && p.distanceTo(camera.position) < Math.max(26, cam.far * 2.4) ? p : null;
+};
+const pointer = { x: 0, y: 0, on: false };
+/** Zoom towards what you point at, and, nearer, be drawn to the dish there. Near enough: lock on. */
+function zoomTo(far: number): void {
+  const nearer = far < cam.far;
+  place();
+  const before = pointer.on ? hit(pointer.x, pointer.y) : null;
+  const pull = nearer ? Math.max(0, Math.min(1, (pullAt() - far) / (pullAt() - lockAt()))) : 0;
+  const share = 1 - far / cam.far;
+  Object.assign(cam, above(far));
+  if (before) { place(); const after = hit(pointer.x, pointer.y); if (after) { cam.x += (before.x - after.x) * (1 - pull); cam.z += (before.z - after.z) * (1 - pull); } }
+  if (!nearer) return;
+  const aim = nearestField(before && pull < 0.6 ? before.x : cam.x, before && pull < 0.6 ? before.z : cam.z);
+  const draw = Math.min(1, pull * share * 9);
+  cam.x += (aim.x - cam.x) * draw; cam.z += (aim.z - cam.z) * draw;
+  if (far <= lockAt() + 0.4) lock(nearestField(cam.x, cam.z));
+}
+let outward = 0;
+function zoomBy(factor: number): void {
+  if (performance.now() < deaf) return;
+  if (state === 'locked') { outward = Math.max(0, outward + Math.log(factor)); if (outward > 0.16) { outward = 0; release(); } return; }
+  if (state !== 'above' || flight) return;
+  farGo = Math.max(lockAt() - 1, Math.min(high(), farGo * factor));
+  hint.classList.add('gone');
+  wake();
+}
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); Object.assign(pointer, { x: e.clientX, y: e.clientY, on: true }); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0028)); }, { passive: false });
+
+let held = false, moved = 0, pinch = 0, pinched = false;
+let grip: Vector3 | null = null;
+let from = { x: 0, y: 0, t: 0, yaw: 0 };
+let over: Stand | null = null;
+const fingers = new Map<number, { x: number; y: number }>();
+const spread = () => { const [a, b] = [...fingers.values()]; Object.assign(pointer, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, on: true }); return Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); };
+const floorY = (y: number) => (state === 'above' ? y : Math.max(y, box.clientHeight * 0.45));
+function dishAt(x: number, y: number): Stand | null {
+  const p = hit(x, y + (state === 'above' ? 0 : box.clientHeight * 0.03));
+  if (!p) return null;
+  let best: Stand | null = null, gap = HALF * 1.15;
+  for (const s of stands.values()) { const d = Math.hypot(s.place.x - p.x, s.place.z - p.z); if (d < gap && s.pop > 0.6) (best = s), (gap = d); }
+  return best;
+}
+canvas.addEventListener('pointerdown', (e) => {
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { pinch = spread(); pinched = true; return; }
+  held = true; moved = 0; pinched = false; speed.set(0, 0);
+  if (flight && state !== 'locked') { flight.kill(); flight = null; farGo = cam.far; }
+  grip = hit(e.clientX, floorY(e.clientY));
+  from = { x: e.clientX, y: e.clientY, t: performance.now(), yaw: cam.yaw };
+  canvas.classList.add('held');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!held) {
+    if (e.pointerType !== 'mouse') return;
+    const next = state === 'above' && !flight ? dishAt(e.clientX, e.clientY) : null;
+    if (next !== over) { over = next; canvas.classList.toggle('over', !!next); nameThem(); }
+    return;
+  }
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { const s = spread(); zoomBy(pinch / s); pinch = s; return; }
+  if (pinched) return;
+  moved = Math.max(moved, Math.hypot(e.clientX - from.x, e.clientY - from.y));
+  if (moved < 5) return;
+  hint.classList.add('gone');
+  // Locked on, a drag walks you round the dish.
+  if (state === 'locked') { if (!flight) { cam.yaw = from.yaw - ((e.clientX - from.x) / box.clientWidth) * 3.4; wake(); } return; }
+  const p = hit(e.clientX, floorY(e.clientY));
+  if (!p || !grip) return;
+  const t = performance.now(), dt = Math.max(0.008, (t - from.t) / 1000), most = state === 'above' ? 7 : 2;
+  const dx = Math.max(-most, Math.min(most, grip.x - p.x)), dz = Math.max(-most, Math.min(most, grip.z - p.z));
+  let out = 0;
+  if (state === 'row') { const z = cam.z + dz - row.z; out = Math.max(0, z - 2, -3.4 - z); }
+  cam.x += dx; cam.z += dz / (1 + out * 2.2);
+  speed.lerp(new Vector2(dx / dt, out > 0 ? 0 : dz / dt), 0.35).clampLength(0, state === 'above' ? 60 : 22);
+  from.t = t;
+  place(); wake();
+});
+const drop = (e: PointerEvent) => {
+  fingers.delete(e.pointerId);
+  if (!held || fingers.size) return;
+  held = false; canvas.classList.remove('held');
+  if (state === 'locked' || pinched || performance.now() - from.t > 90 || calm) speed.set(0, 0);
+  if (moved < 5 && !pinched && e.type === 'pointerup') {
+    const s = dishAt(e.clientX, e.clientY);
+    if (mode === 'mine') { if (s) go(s.place.i); }
+    else if (s) lock(s.place);
+    else if (state === 'locked') release();
+  }
+  wake();
+};
+canvas.addEventListener('pointerup', drop);
+canvas.addEventListener('pointercancel', drop);
+$('#next').addEventListener('click', () => go(current + 1));
+$('#before').addEventListener('click', () => go(current - 1));
+$('.recipe .away').addEventListener('click', () => release());
+for (const b of document.querySelectorAll<HTMLButtonElement>('.switch button')) b.addEventListener('click', () => setMode(b.dataset.mode as Mode));
+window.addEventListener('hashchange', () => setMode(location.hash === '#my-dishes' ? 'mine' : 'all'));
+window.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (e.key === 'Escape') return release();
+  if (!step) return;
+  if (state === 'row') { if (step[0]) go(current + step[0]); return; }
+  if (state === 'locked' && locked) return lock(fieldPlace(locked.i + step[0], locked.j + step[1]));
+  fly({ x: cam.x + step[0] * FIELD.x, z: cam.z + step[1] * FIELD.z }, 0.6);
+});
+
+/* ---------- Begin ---------- */
 
 new ResizeObserver(() => {
   renderer.setSize(box.clientWidth, box.clientHeight, false);
@@ -325,18 +527,29 @@ new ResizeObserver(() => {
   camera.updateProjectionMatrix();
   const size = renderer.getDrawingBufferSize(new Vector2());
   painter.setSize(size.x, size.y);
+  lofty = Math.max(1, fit(7.4) / HIGH);
+  if (state === 'above' && !flight) { farGo = high(); Object.assign(cam, above(farGo)); }
+  if (state === 'row') Object.assign(cam, beside());
+  if (state === 'locked') Object.assign(cam, lockedOn());
   wake();
 }).observe(box);
-
-say(0);
+hideRecipe();
+(telling as gsap.core.Tween | null)?.progress(1);
+Object.assign(cam, mode === 'mine' ? beside() : above(high()));
+say(MINE[0]);
+sync();
 document.body.dataset.ready = '0';
-// The dish you arrive at first, then its neighbours, then the rest.
+// The dishes nearest the middle of the view first, so the picture fills from where you look.
 void (async () => {
-  for (const i of [0, 1, N - 1, 2, N - 2, 3].filter((x, n, all) => x < N && all.indexOf(x) === n)) {
-    await build(i).catch((error) => console.error('My dishes:', SAVED[i].name, error));
+  const near = wanted().sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z)).map((p) => p.dish);
+  for (const d of new Set([...near, ...MINE, ...ALL])) {
+    made[d] = await makeDish(DISHES[d], look, settings).catch((error) => (console.error('Dish:', DISHES[d].name, error), null));
     document.body.dataset.ready = String(Number(document.body.dataset.ready) + 1);
-    await pause();
+    if ((locked as Place | null)?.dish === d) showRecipe(d);
+    if (stands.size > 2 && !hint.classList.contains('gone')) hint.textContent = hint.dataset.then!;
+    wake();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
 })();
 // (For the Paper stills and the checks.)
-Object.assign(window, { gallery: { jump: (k: number) => { gliding?.kill(); gliding = null; speed.set(0, 0); at.set(placeX(k), placeZ(k)); say(k); wake(); }, where: () => [at.x, at.y, current] } });
+Object.assign(window, { gallery: { lock: (i: number, j: number) => lock(fieldPlace(i, j)), release, go, setMode, where: () => ({ mode, state, x: +cam.x.toFixed(2), z: +cam.z.toFixed(2), far: +cam.far.toFixed(1), stands: stands.size, busy: !!frame, dish: locked ? DISHES[locked.dish].name : null }) } });

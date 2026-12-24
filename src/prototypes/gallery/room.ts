@@ -15,13 +15,14 @@ const uniforms = {
   uContact: { value: new Color() },
   uEye: { value: new Vector3() },
   uAt: { value: new Vector3() },
+  uReach: { value: 1 }, // how far off you are: the floor's gradient opens out as you rise
   uSpots: { value: Array.from({ length: SPOTS }, () => new Vector3(0, 0, 0)) },
 };
 export const roomUniforms = uniforms;
 
 const vertexShader = 'varying vec3 vWorld; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
 const head = `
-uniform vec3 uHue, uContact, uEye, uAt; uniform vec3 uSpots[${SPOTS}]; varying vec3 vWorld;
+uniform vec3 uHue, uContact, uEye, uAt; uniform float uReach; uniform vec3 uSpots[${SPOTS}]; varying vec3 vWorld;
 ${colourGLSL}
 ${noiseGLSL}
 vec3 horizon(){ vec3 lab = linearToOklab(uHue); lab.x += .03; return lab; }
@@ -31,7 +32,7 @@ vec3 ground(){ vec3 lab = linearToOklab(uHue); lab.x = mix(lab.x, .955, .72); la
 
 export function endlessRoom(groundY: number): { floor: Mesh; wall: Mesh } {
   const floor = new Mesh(
-    new PlaneGeometry(240, 240).rotateX(-Math.PI / 2),
+    new PlaneGeometry(420, 420).rotateX(-Math.PI / 2),
     new ShaderMaterial({
       uniforms,
       vertexShader,
@@ -39,11 +40,11 @@ export function endlessRoom(groundY: number): { floor: Mesh; wall: Mesh } {
       void main(){
         vec2 p = vWorld.xz; float away = length(p - uAt.xz), far = length(vWorld - uEye);
         // From the wall's colour far off to the pale floor where you stand: one long, quiet gradient.
-        float near = 1. - smoothstep(1., 30., away + (fbm3(vec3(p * .12, 2.)) - .5) * 7.); near *= near;
+        float near = 1. - smoothstep(1. * uReach, 30. * uReach, away + (fbm3(vec3(p * .12 / uReach, 2.)) - .5) * 7. * uReach); near *= near;
         vec3 lab = mix(horizon(), ground(), near);
         // Broad brush passes and slow drifts, as in the kitchen's room.
-        lab.x += (fbm3(vec3(p * vec2(.10, .34), 5.)) - .5) * .045 * (1. - smoothstep(14., 34., far));
-        lab.x += (fbm3(vec3(p * vec2(.5, 1.7), 9.)) - .5) * .018 * (1. - smoothstep(8., 22., far));
+        lab.x += (fbm3(vec3(p * vec2(.10, .34), 5.)) - .5) * .045 * (1. - smoothstep(14. * uReach, 34. * uReach, far));
+        lab.x += (fbm3(vec3(p * vec2(.5, 1.7), 9.)) - .5) * .018 * (1. - smoothstep(8. * uReach, 22. * uReach, far));
         float turn = (fbm3(vec3(p * .09, 7.3)) - .5) * .35; lab.yz = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * lab.yz;
         float contact = 0.;
         for (int i = 0; i < ${SPOTS}; i++) if (uSpots[i].z > 0.) contact = max(contact, 1. - smoothstep(.30, .46, length(p - uSpots[i].xy) / uSpots[i].z));
@@ -55,7 +56,7 @@ export function endlessRoom(groundY: number): { floor: Mesh; wall: Mesh } {
   );
   floor.position.y = groundY;
   const wall = new Mesh(
-    new SphereGeometry(118, 48, 32),
+    new SphereGeometry(205, 48, 32),
     new ShaderMaterial({
       uniforms,
       vertexShader,
