@@ -258,8 +258,15 @@ function compiled(item: Item): Promise<unknown> {
   stage.renderer.setRenderTarget(painter.underpainting);
   const compiling = stage.renderer.compileAsync(item.subject.group, stage.camera, lit);
   stage.renderer.setRenderTarget(before);
-  return compiling.catch(() => undefined);
+  return inTime(compiling.catch(() => undefined));
 }
+
+/**
+ * How long a paint is waited for (ms). Some graphics chips take seconds over one, and one that never says it is
+ * done once kept the table empty for good (the user, 2026-12-25). After this it is simply drawn.
+ */
+const PAINT_MS = 5000;
+const inTime = (job: Promise<unknown>): Promise<unknown> => Promise.race([job, new Promise((resolve) => window.setTimeout(resolve, PAINT_MS))]);
 
 /** How long each slice of an ingredient built in code may run (ms). */
 const ITEM_SLICE_MS = 12;
@@ -605,7 +612,8 @@ function lay(id: string, animate: boolean): void {
     } else {
       laying = laying.filter((one) => one !== id);
       // (Before the first picture, or behind the endless room, it is simply there.)
-      if (item) putDown(item, animate && shown && !room.isOpen);
+      // (Under its own still picture too: that only fades off it.)
+      if (item) putDown(item, animate && shown && !room.isOpen && still?.id !== id);
       else changed();
     }
     prepareNext();
@@ -652,6 +660,7 @@ function removeIngredient(id: string): void {
     if (!laying.includes(id)) return;
     remember();
     laying = laying.filter((one) => one !== id);
+    if (still?.id === id) dropStill();
     changed();
     return prepareNext();
   }
@@ -1590,7 +1599,7 @@ async function makeDish(ids: string[], choices: CookChoices, seed: number, attem
   stage.renderer.setRenderTarget(painter.underpainting);
   const compiling = stage.renderer.compileAsync(item.subject.group, stage.camera, stage.scene);
   stage.renderer.setRenderTarget(before);
-  await compiling.catch(() => undefined);
+  await inTime(compiling.catch(() => undefined));
   // Without parallel compiling (KHR_parallel_shader_compile), the first frame that draws a new paint
   // waits for it to finish: the compile is sent off now, and the graphics chip is given a few quiet
   // frames to finish it while the strokes cover the card, so the dish's first frame does not wait.
@@ -1878,7 +1887,7 @@ function update(): void {
   // The slow turn rests while you point at, pick or drag an ingredient, so the outline holds still.
   const busy = !!hovered || !!selected || trayDragging || sheet;
   // (R8: the slow turn as on main, on the table and the dish, brush on or off.)
-  stage.setIdleSpin(settings.scene.idleSpin && !reducedMotion.matches && !busy && list.length > 0, settings.scene.spinSpeed);
+  stage.setIdleSpin(settings.scene.idleSpin && !reducedMotion.matches && !busy && list.length > 0 && !still, settings.scene.spinSpeed);
 
   // Where the group sits on the card and which way the light comes from, for the paint pass.
   const centre = context.objectCentre;
@@ -1923,10 +1932,40 @@ function draw(): void {
   painter.render(stage.renderer, stage.scene, stage.camera, settings, paintFrame);
   const t1 = performance.now();
   drawOutline();
+  // (Its ingredient is in this picture now, or was taken off the table.)
+  if (still && (!laying.includes(still.id) || settings.brush.classic !== DEFAULTS.brush.classic)) dropStill();
   if (import.meta.env.DEV) {
     perfLog.push({ paint: Math.round(t1 - t0), outline: Math.round(performance.now() - t1), classic: settings.brush.classic });
     if (perfLog.length > 30) perfLog.shift();
   }
+}
+
+/**
+ * A picture of the first ingredient on its table (scripts/kitchen-stills.mjs), there at once, before anything is
+ * built: on a slow graphics chip the table stood empty for seconds (the user, 2026-12-25). The real one takes its
+ * place as soon as it has been painted, standing just as it does here.
+ */
+const STILLS = import.meta.glob('./stills/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }) as Record<string, string>;
+let still: { id: string; image: HTMLImageElement } | null = null;
+function showStill(id: string): void {
+  const src = foodAssetsOn() && settings.brush.classic === DEFAULTS.brush.classic ? STILLS[`./stills/${id}.webp`] : undefined;
+  if (!src) return;
+  const image = Object.assign(new Image(), { className: 'card-still', alt: '', decoding: 'async', fetchPriority: 'high', src });
+  image.setAttribute('aria-hidden', 'true');
+  crossfadeLayer.after(image);
+  still = { id, image };
+  // (It could not be read: then the painted room shows, as before.)
+  image.addEventListener('error', () => dropStill(false));
+}
+/** The real picture is there, or another one is wanted: it goes, softly if it was seen. */
+function dropStill(softly = true): void {
+  if (!still) return;
+  const { image } = still;
+  still = null;
+  // (The table may turn now.)
+  stage.invalidate();
+  if (!softly || !image.complete || prefersReducedMotion()) return image.remove();
+  gsap.to(image, { opacity: 0, duration: 0.28, ease: EASE.fade, onComplete: () => image.remove() });
 }
 
 /*
@@ -1942,6 +1981,8 @@ function draw(): void {
 const testLink = readTestLink();
 stage.fit();
 restoring = true;
+if (!testLink) showStill(tray.ids()[0]);
+else if (testLink.table.length === 1 && !testLink.cook) showStill(testLink.table[0]);
 for (const id of testLink ? testLink.table : [tray.ids()[0]]) addIngredient(id, !testLink);
 restoring = false;
 opened = true;
@@ -2025,6 +2066,7 @@ Object.assign(window, {
     openRoom,
     closeRoom: () => room.close(),
     shelf,
+    pantry: () => REGISTRY.filter((entry) => !entry.shelved).map((entry) => entry.spec.id),
     table: () => staying().map((item) => item.id),
     /** The dish is on the plate, nothing moves and its last frame was painted in full (for render checks). */
     settled: () => mode === 'dish' && !moving() && !painter.roughLast,
