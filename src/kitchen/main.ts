@@ -41,7 +41,6 @@ import { sharedPlace } from './shared';
 import { dishName } from './dishName';
 import { mountDishScreen } from './dishScreen';
 import { createRoom, type CardView } from './room/room';
-import type { RoomDish } from './room/places';
 import type { RoomMode } from './room/words';
 import { paintLike } from '../randomize';
 
@@ -1691,47 +1690,17 @@ function leaveStill(): void {
   gsap.set(crossfadeLayer, { opacity: 1 });
 }
 
-/**
- * Back at the table, out of sight (the room covers the page): as it was, or with the ingredients of a dish
- * somebody wants to cook. Each one that is not ready is made in a moment of its own.
- */
-async function setTable(dish: RoomDish | null): Promise<void> {
-  const next: Item[] = [];
-  if (dish) {
-    const here = mode === 'table' ? staying() : parked;
-    for (const id of dish.table) {
-      const have = here.find((item) => item.id === id) ?? ready.get(id);
-      if (have) {
-        next.push(have);
-        continue;
-      }
-      const item = await fetchItem(id);
-      if (item) next.push(item);
-    }
-    laying = [];
-    dealing = false;
-    dealt++;
-  }
+/** The room is about to close: behind it the page is at the table again (it may have been at a dish). */
+function atTable(): void {
+  if (mode !== 'dish') return;
   // (No sliding or fading behind the room's back: the card is simply there again.)
   document.body.classList.add('at-once');
-  if (mode === 'dish') {
-    swapStage(parked);
-    parked = [];
-    dishScreen.hide();
-    setWords(null);
-    setMode('table');
-    stage.resetView();
-  }
-  if (dish) {
-    remember(cookPanel.choices());
-    select(null);
-    hovered = null;
-    for (const item of staying()) if (!next.includes(item)) detach(item);
-    for (const item of next) ready.delete(item.id);
-    swapStage(next);
-    cookPanel.setChoices(dish.choices);
-    changed();
-  }
+  swapStage(parked);
+  parked = [];
+  dishScreen.hide();
+  setWords(null);
+  setMode('table');
+  stage.resetView();
   void card.offsetWidth;
   window.setTimeout(() => document.body.classList.remove('at-once'), 60);
 }
@@ -1757,14 +1726,14 @@ const room = createRoom({
     stage.lend();
     page.inert = true;
   },
-  setTable,
+  atTable,
   stale: () => stillOf !== stillKey(),
   still: () => {
     stage.scene.add(stage.keyLight, stage.keyLight.target);
     stage.fit();
     leaveStill();
   },
-  takeBack: (dish) => {
+  takeBack: () => {
     stage.scene.add(stage.keyLight, stage.keyLight.target);
     crossfadeLayer.before(canvas);
     stage.takeBack();
@@ -1775,8 +1744,6 @@ const room = createRoom({
     // (All of them removed: the way in is gone too.)
     dishesPill();
     (dishesButton.hidden ? (tray.element.querySelector('button.tile') as HTMLElement | null) : dishesButton)?.focus({ preventScroll: true });
-    // Somebody's dish, to be cooked here: a moment to see what is in it, then Cook is pressed.
-    if (dish) window.setTimeout(() => cook(dish.choices, dish.attempt, dish.name), prefersReducedMotion() ? 80 : 420);
   },
 });
 

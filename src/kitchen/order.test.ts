@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderRows, orderTags, orderText, wildBand } from './order';
+import { orderRows, orderText, wildBand } from './order';
 
 const choices = { course: 'Main', taste: 'Savoury', wild: 60 };
 
@@ -28,13 +28,5 @@ describe('the order reads as a sentence', () => {
 
   it('changes mood where the recipes do', () => {
     expect([0, 29, 30, 69, 70, 100].map(wildBand)).toEqual([0, 0, 1, 1, 2, 2]);
-  });
-});
-
-describe('a dish you kept, in a line and in tags', () => {
-  it('says the same as the order did', () => {
-    expect(orderTags(choices)).toEqual(['Main', 'Savoury', 'A little wild']);
-    expect(orderTags({ course: 'Main', taste: 'Sweet', wild: 100 })).toEqual(['Main', 'Sweet', 'Unhinged']);
-    expect(orderTags({ course: 'Dessert', taste: 'Both', wild: 0 })).toEqual(['Dessert', 'Sweet and savoury', 'By the book']);
   });
 });

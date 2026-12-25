@@ -68,18 +68,18 @@ export interface RoomHost {
   card(): CardView;
   /** The kitchen stops painting; its card keeps a still of the picture. */
   lend(): void;
-  /** Back at the table when the room closes: with this dish's ingredients on it, or as it was. */
-  setTable(dish: RoomDish | null): Promise<void>;
+  /** The room is about to close: the page behind it is at the table again. */
+  atTable(): void;
   /** Does the card show another table by now, or have another size? Then it wants a fresh still. */
   stale(): boolean;
   still(): void;
-  /** The canvas is back in its card: carry on painting. `cook`: this dish was asked for. */
-  takeBack(cook: RoomDish | null): void;
+  /** The canvas is back in its card: carry on painting. */
+  takeBack(): void;
 }
 
 export interface Room {
   open(mode: RoomMode, options?: { at?: string; fromCard?: boolean; pushed?: boolean }): void;
-  close(cook?: RoomDish | null): Promise<void>;
+  close(): void;
   readonly isOpen: boolean;
   /** Get ready in a quiet moment: the room's own paint, and the dish you would see first. */
   warm(): void;
@@ -164,11 +164,10 @@ export function createRoom(host: RoomHost): Room {
   const leaving = new Map<string, Place>();
 
   const words = createWords({
-    close: () => void close(),
+    close: () => close(),
     out: () => release(),
     mode: (next) => setMode(next),
     step: (by) => step(by),
-    cook: () => aim && void close(aim.dish),
     rename: (name) => rename(name),
     remove: () => remove(),
   });
@@ -312,16 +311,17 @@ export function createRoom(host: RoomHost): Room {
   function framing(place: Place): { far: number; sx: number; sy: number } {
     const up = stacked();
     if (up) recipe.style.left = '';
-    words.oneLine(up ? recipe.clientWidth : w * 0.45);
     // (With arrows at the window's sides, the pair keeps clear of them.)
-    const edge = Math.max(clamp(w * 0.055, 24, 160), up ? 0 : words.reach() + 24);
-    const gap = clamp(w * 0.06, 44, 150);
+    const edge = Math.max(clamp(w * 0.055, 24, 80), up ? 0 : words.reach() + 24);
+    /** (As --u in room.css: a big window does not make them big.) */
+    const u = Math.min(w / 1440, h / 810, 1.35);
+    const gap = Math.max(40, 56 * u);
     const wordsWide = words.width();
     // (The dish stands under the way out, wherever a phone puts that.)
     const bar = up ? out.offsetTop + out.offsetHeight + 8 : 0;
     const free = up ? Math.max(80, recipe.offsetTop - bar - 14) : h;
-    const wide = up ? Math.min(w * 0.9, 900) : Math.min(w * 0.5, w - edge * 2 - gap - wordsWide);
-    const tall = up ? free * 0.92 : h * 0.66;
+    const wide = up ? Math.min(w * 0.9, 900) : Math.min(Math.max(540 * u, 320), w * 0.42, w - edge * 2 - gap - wordsWide);
+    const tall = up ? free * 0.92 : Math.min(Math.max(430 * u, 250), h * 0.64);
     const points = plates.get(place.dish)?.outline ?? PLATE;
     const sin = Math.sin(TILT);
     const cos = Math.cos(TILT);
@@ -456,7 +456,7 @@ export function createRoom(host: RoomHost): Room {
   const toRoom = (dish: KeptDish, by: string): RoomDish => ({ key: dishKey(dish), id: dish.id, name: dish.name, title: dish.title, description: dish.description, by, table: dish.table, choices: dish.choices, attempt: dish.attempt, room: dish.room });
   const NOTHING: RoomDish = { key: 'empty', id: '', name: '', title: '', by: '', table: [], choices: { course: 'Main', taste: 'Savoury', wild: 0 }, attempt: 0, room: 'mist', empty: true };
   function readShelf(): void {
-    const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Cooked by you, shared as ${dish.sharedAs}` : 'Cooked by you'));
+    const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Shared as ${dish.sharedAs}` : 'Cooked by you'));
     row.dishes = mine.length ? mine : [NOTHING];
     readField();
   }
@@ -535,16 +535,28 @@ export function createRoom(host: RoomHost): Room {
     wake();
   }
 
-  /** The first time, one line on how it works. */
-  let shown = { mine: false, all: false };
+  /** Community, the very first time in this browser: one line on how to get about. Your own dishes need none. */
+  const HINT_KEY = 'forage:been-to-community';
+  let been = false;
+  try {
+    been = !!window.localStorage.getItem(HINT_KEY);
+  } catch {
+    /* then it is said once a visit */
+  }
   function wander(): void {
-    if (phase !== 'open' || (state === 'locked' && mode === 'all') || shown[mode] || undoing || (mode === 'mine' && row.dishes[0].empty)) return;
-    if (mode === 'all' && stands.size < 3) return words.hint('Setting out the dishes');
-    words.hint(mode === 'all' ? 'Drag to wander. Zoom in on a dish to see its recipe' : 'Drag the dish to look around it');
+    if (mode !== 'all' || phase !== 'open' || state === 'locked' || undoing) return;
+    if (stands.size < 3) return words.hint('Setting out the dishes');
+    if (been) return words.noHint();
+    words.hint('Drag to wander. Zoom in on a dish to see its recipe');
   }
   function understood(): void {
-    if (shown[mode]) return;
-    shown = { ...shown, [mode]: true };
+    if (been || mode !== 'all') return;
+    been = true;
+    try {
+      window.localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      /* fine */
+    }
     if (!undoing) words.noHint();
   }
 
@@ -1419,7 +1431,7 @@ export function createRoom(host: RoomHost): Room {
 
   window.addEventListener('keydown', (event) => {
     if (phase !== 'open' || event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Escape') return state === 'locked' && mode === 'all' ? release() : void close();
+    if (event.key === 'Escape') return state === 'locked' && mode === 'all' ? release() : close();
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!by) return;
     event.preventDefault();
@@ -1552,13 +1564,10 @@ export function createRoom(host: RoomHost): Room {
     setOut();
   }
 
-  async function close(cook: RoomDish | null = null): Promise<void> {
+  function close(): void {
     if (phase !== 'open') return;
     phase = 'closing';
-    element.toggleAttribute('data-busy', !!cook);
-    // (Not on the table yet: an ingredient may still have to be made.)
-    await host.setTable(cook);
-    element.removeAttribute('data-busy');
+    host.atTable();
     delete element.dataset.open;
     tint('#ffffff');
     words.hush();
@@ -1586,7 +1595,7 @@ export function createRoom(host: RoomHost): Room {
       for (const [key, stand] of stands) takeAway(key, stand);
       document.documentElement.classList.remove('in-room', 'room-over');
       returnLamp();
-      host.takeBack(cook);
+      host.takeBack();
     };
     if (flight) flight.kill();
     flight = null;
@@ -1618,7 +1627,7 @@ export function createRoom(host: RoomHost): Room {
     if (phase !== 'open') return;
     if (next) return setMode(next);
     entered = false;
-    if (state !== 'locked' || mode === 'mine') return void close();
+    if (state !== 'locked' || mode === 'mine') return close();
     release();
     entered = mark('pushState', mode);
   });
