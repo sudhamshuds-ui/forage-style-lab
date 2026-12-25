@@ -97,13 +97,16 @@ export function arrangeCluster(members: Group[], options: ClusterOptions): void 
       const otherParts = placedParts.flat();
       // The bodies already placed, ready to ask "is this point inside one of them?".
       const insideOthers = new BodyGrid(placedSurfaces);
+      // (The same points moved again and again: into one set, not a new one for each try.)
+      const body = bodies[index].map((p) => p.clone());
+      const own = parts[index].map((p) => p.clone());
       // Turn the member to face `facing`, then slide it in until it just touches.
       const placeFacing = (facing: number) => {
         member.rotation.set(0, out ? Math.atan2(out.z, out.x) - facing : signed(random) * Math.PI, 0);
         const clear = (distance: number) => {
           member.position.copy(direction).multiplyScalar(distance);
-          const body = transformed(bodies[index], member);
-          const own = transformed(parts[index], member);
+          transformed(bodies[index], member, body);
+          transformed(parts[index], member, own);
           // Bodies just touch. Parts never sink into a body; soft parts (sepals) may brush each
           // other, solid ones (stalks) may not.
           return (
@@ -237,65 +240,90 @@ export function transformedSurface(surface: Surface, member: Group): Surface {
  * and those are caught here.
  */
 export class BodyGrid {
-  private readonly cells = new Map<string, number[]>();
-  private readonly points: Vector3[] = [];
-  private readonly normals: Vector3[] = [];
+  /** Every surface point and the way it faces, one number after another. */
+  private readonly at: Float64Array;
+  private readonly facing: Float64Array;
+  private readonly count: number;
   private readonly cell: number;
+  /** The box of little boxes: the lowest one's number each way, and how many there are. */
+  private readonly low = [0, 0, 0];
+  private readonly size = [0, 0, 0];
+  /** The points of little box `b`: `order[start[b]]` up to `order[start[b + 1]]`, in the order they came. */
+  private readonly start: Int32Array;
+  private readonly order: Int32Array;
 
   constructor(surfaces: Surface[]) {
-    for (const s of surfaces) {
-      this.points.push(...s.points);
-      this.normals.push(...s.normals);
-    }
+    const points = surfaces.flatMap((s) => s.points);
+    const normals = surfaces.flatMap((s) => s.normals);
+    this.count = points.length;
+    this.at = new Float64Array(this.count * 3);
+    this.facing = new Float64Array(this.count * 3);
     // How far apart neighbouring surface points are, roughly: the box's surface shared out.
     const min = new Vector3(Infinity, Infinity, Infinity);
     const max = new Vector3(-Infinity, -Infinity, -Infinity);
-    for (const p of this.points) {
+    points.forEach((p, i) => {
       min.min(p);
       max.max(p);
-    }
+      p.toArray(this.at, i * 3);
+      normals[i].toArray(this.facing, i * 3);
+    });
     const size = max.clone().sub(min);
     const area = 2 * (size.x * size.y + size.y * size.z + size.z * size.x);
-    const spacing = Math.sqrt(area / Math.max(1, this.points.length));
+    const spacing = Math.sqrt(area / Math.max(1, this.count));
     // A point further than this from every surface point is clear of the surface.
     this.cell = Math.max(spacing * 3, 1e-6);
-    this.points.forEach((p, i) => {
-      const key = this.key(p, 0, 0, 0);
-      const list = this.cells.get(key);
-      if (list) list.push(i);
-      else this.cells.set(key, [i]);
-    });
-  }
-
-  private key(p: Vector3, dx: number, dy: number, dz: number): string {
-    return `${Math.floor(p.x / this.cell) + dx},${Math.floor(p.y / this.cell) + dy},${Math.floor(p.z / this.cell) + dz}`;
+    if (this.count) {
+      min.toArray().forEach((v, k) => (this.low[k] = Math.floor(v / this.cell)));
+      max.toArray().forEach((v, k) => (this.size[k] = Math.floor(v / this.cell) - this.low[k] + 1));
+    }
+    const [nx, ny, nz] = this.size;
+    const boxOf = (i: number) =>
+      ((Math.floor(this.at[i * 3] / this.cell) - this.low[0]) * ny + Math.floor(this.at[i * 3 + 1] / this.cell) - this.low[1]) * nz + Math.floor(this.at[i * 3 + 2] / this.cell) - this.low[2];
+    this.start = new Int32Array(nx * ny * nz + 1);
+    this.order = new Int32Array(this.count);
+    for (let i = 0; i < this.count; i++) this.start[boxOf(i) + 1]++;
+    for (let b = 1; b < this.start.length; b++) this.start[b] += this.start[b - 1];
+    const next = this.start.slice();
+    for (let i = 0; i < this.count; i++) this.order[next[boxOf(i)]++] = i;
   }
 
   /** True if any of `points` is closer than `gap` to a placed body's surface, or inside it. */
   reaches(points: Vector3[], gap: number): boolean {
-    if (this.points.length === 0) return false;
-    const offset = new Vector3();
+    if (this.count === 0) return false;
+    const { at, facing, cell, start, order } = this;
+    const [lx, ly, lz] = this.low;
+    const [nx, ny, nz] = this.size;
     for (const p of points) {
+      const cx = Math.floor(p.x / cell) - lx;
+      const cy = Math.floor(p.y / cell) - ly;
+      const cz = Math.floor(p.z / cell) - lz;
+      // (Far from all of them: most points, while a member is still on its way in.)
+      if (cx < -1 || cy < -1 || cz < -1 || cx > nx || cy > ny || cz > nz) continue;
       let best = Infinity;
       let nearest = -1;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const list = this.cells.get(this.key(p, dx, dy, dz));
-            if (!list) continue;
-            for (const i of list) {
-              const d = p.distanceToSquared(this.points[i]);
-              if (d < best) {
-                best = d;
-                nearest = i;
-              }
+      for (let x = Math.max(0, cx - 1); x <= cx + 1 && x < nx; x++) {
+        for (let y = Math.max(0, cy - 1); y <= cy + 1 && y < ny; y++) {
+          // (The little boxes along z lie one after another.)
+          const row = (x * ny + y) * nz;
+          const from = row + Math.max(0, cz - 1);
+          const to = row + Math.min(nz - 1, cz + 1);
+          if (to < from) continue;
+          for (let k = start[from]; k < start[to + 1]; k++) {
+            const i = order[k];
+            const dx = p.x - at[i * 3];
+            const dy = p.y - at[i * 3 + 1];
+            const dz = p.z - at[i * 3 + 2];
+            const d = dx * dx + dy * dy + dz * dz;
+            if (d < best) {
+              best = d;
+              nearest = i;
             }
           }
         }
       }
       if (nearest < 0) continue;
       // How far outside the surface the point is (negative: inside).
-      const outside = offset.copy(p).sub(this.points[nearest]).dot(this.normals[nearest]);
+      const outside = (p.x - at[nearest * 3]) * facing[nearest * 3] + (p.y - at[nearest * 3 + 1]) * facing[nearest * 3 + 1] + (p.z - at[nearest * 3 + 2]) * facing[nearest * 3 + 2];
       if (outside < gap) return true;
     }
     return false;
@@ -312,10 +340,15 @@ function partsDirection(member: Group): Vector3 | null {
   return out.lengthSq() > 1e-8 ? out.normalize() : null;
 }
 
-/** Points moved by a member's turn, size and position (its children have no transforms of their own). */
-export function transformed(points: Vector3[], member: Group): Vector3[] {
+/**
+ * Points moved by a member's turn, size and position (its children have no transforms of their own).
+ * Into new points, or into `into` where the same ones are moved many times over.
+ */
+export function transformed(points: Vector3[], member: Group, into?: Vector3[]): Vector3[] {
   member.updateMatrix();
-  return points.map((p) => p.clone().applyMatrix4(member.matrix));
+  if (!into) return points.map((p) => p.clone().applyMatrix4(member.matrix));
+  for (let i = 0; i < points.length; i++) into[i].copy(points[i]).applyMatrix4(member.matrix);
+  return into;
 }
 
 /**

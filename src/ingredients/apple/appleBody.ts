@@ -1,6 +1,6 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, IcosahedronGeometry, Vector3 } from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Vector3 } from 'three';
 import type { Settings } from '../../params';
+import { indexArray, samePlace } from '../../utils/samePlace';
 
 /**
  * The apple body, built in code.
@@ -157,6 +157,68 @@ function surfacePoint(
   return out.set(x, y, z);
 }
 
+/** The twenty faces of an icosahedron, and its twelve corners. */
+const T = (1 + Math.sqrt(5)) / 2;
+const CORNERS = [-1, T, 0, 1, T, 0, -1, -T, 0, 1, -T, 0, 0, -1, T, 0, 1, T, 0, -1, -T, 0, 1, -T, T, 0, -1, T, 0, 1, -T, 0, -1, -T, 0, 1];
+const FACES = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
+let sphere: { points: Float32Array; index: Uint16Array | Uint32Array } | null = null;
+
+/**
+ * A finely divided ball, its points shared by neighbouring triangles (that gives smooth shading instead of a
+ * faceted wireframe look). Point for point what three.js makes of `mergeVertices(new IcosahedronGeometry(1,
+ * DETAIL))`, but made once for every apple, and without writing each point down six times first: that held a
+ * phone up for half a second.
+ */
+export function finelyDividedSphere(): { points: Float32Array; index: Uint16Array | Uint32Array } {
+  if (sphere) return sphere;
+  const cols = DETAIL + 1;
+  const perFace = ((cols + 1) * (cols + 2)) / 2;
+  const grid = new Float32Array(20 * perFace * 3);
+  const places = new Float64Array(grid.length);
+  /** Row i of a face's triangle of points starts here. */
+  const row = Array.from({ length: cols + 1 }, (_, i) => i * (cols + 1) - (i * (i - 1)) / 2);
+  const corner = (n: number) => new Vector3().fromArray(CORNERS, FACES[n] * 3);
+  const p = new Vector3();
+  for (let face = 0; face < 20; face++) {
+    const [a, b, c] = [corner(face * 3), corner(face * 3 + 1), corner(face * 3 + 2)];
+    for (let i = 0; i <= cols; i++) {
+      const from = a.clone().lerp(c, i / cols);
+      const to = b.clone().lerp(c, i / cols);
+      const rows = cols - i;
+      for (let j = 0; j <= rows; j++) {
+        p.copy(from);
+        if (rows) p.lerp(to, j / rows);
+        const at = (face * perFace + row[i] + j) * 3;
+        p.normalize().toArray(grid, at);
+        // (Points closer than a ten thousandth are one.)
+        for (let k = 0; k < 3; k++) places[at + k] = Math.trunc(grid[at + k] * 10000 + 0.5);
+      }
+    }
+  }
+  const first = samePlace(places);
+  const number = new Int32Array(first.length).fill(-1);
+  const points: number[] = [];
+  const index: number[] = [];
+  const push = (g: number) => {
+    if (number[first[g]] < 0) {
+      number[first[g]] = points.length / 3;
+      points.push(grid[g * 3], grid[g * 3 + 1], grid[g * 3 + 2]);
+    }
+    index.push(number[first[g]]);
+  };
+  for (let face = 0; face < 20; face++) {
+    const at = (i: number, j: number) => face * perFace + row[i] + j;
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < 2 * (cols - i) - 1; j++) {
+        const k = j >> 1;
+        push(at(i, k + 1));
+        push(j % 2 ? at(i + 1, k + 1) : at(i + 1, k));
+        push(j % 2 ? at(i + 1, k) : at(i, k));
+      }
+  }
+  return (sphere = { points: Float32Array.from(points), index: indexArray(index) });
+}
+
 export class AppleBody {
   readonly geometry: BufferGeometry;
   /** The original sphere directions, kept so we can rebuild from scratch each time. */
@@ -165,17 +227,11 @@ export class AppleBody {
   private readonly temp = new Vector3();
 
   constructor() {
-    const sphere = new IcosahedronGeometry(1, DETAIL);
-    // Remove extra data so points shared by neighbouring triangles can be merged.
-    // Merged points give smooth shading instead of a faceted wireframe look.
-    sphere.deleteAttribute('normal');
-    sphere.deleteAttribute('uv');
-    this.geometry = mergeVertices(sphere);
-    sphere.dispose();
-
-    const position = this.geometry.getAttribute('position') as BufferAttribute;
-    position.setUsage(DynamicDrawUsage);
-    this.directions = new Float32Array(position.array);
+    const { points, index } = finelyDividedSphere();
+    this.directions = points;
+    this.geometry = new BufferGeometry();
+    this.geometry.setAttribute('position', new BufferAttribute(points.slice(), 3).setUsage(DynamicDrawUsage));
+    this.geometry.setIndex(new BufferAttribute(index, 1));
   }
 
   update(shape: AppleShape): void {

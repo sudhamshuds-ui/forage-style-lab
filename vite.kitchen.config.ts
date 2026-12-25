@@ -8,6 +8,8 @@ import react from '@vitejs/plugin-react';
  */
 export default defineConfig({
   plugins: [react()],
+  // The kitchen's cooks (src/kitchen/cooks): dishes are made beside the page, in modules of their own.
+  worker: { format: 'es' },
   build: {
     assetsInlineLimit: 65536,
     outDir: 'dist-kitchen',

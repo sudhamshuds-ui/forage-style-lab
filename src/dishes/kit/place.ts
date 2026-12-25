@@ -159,10 +159,18 @@ function cellsOf(geometry: BufferGeometry, cell: number, key: (q: Vector3) => nu
   const hit = kept.find((c) => c.cell === cell && c.pos === pos && c.version === pos.version && c.index === index);
   if (hit) return hit.cells;
   const cells = new Map<number, number>();
+  // (One sample after another mostly falls into the same cell: its height is still at hand.)
+  let last = NaN;
+  let high = -Infinity;
   Table.sample([{ role: '', geometry }], (q) => {
     const k = key(q);
-    const h = cells.get(k);
-    if (h === undefined || q.y > h) cells.set(k, q.y);
+    if (k !== last) {
+      last = k;
+      const h = cells.get(k);
+      high = h === undefined ? -Infinity : h;
+      if (h === undefined) cells.set(k, (high = q.y));
+    }
+    if (q.y > high) cells.set(k, (high = q.y));
   }, cell);
   CELLS.set(geometry, [...kept.filter((c) => c.cell !== cell), { cell, pos, version: pos.version, index, cells }]);
   return cells;
@@ -230,17 +238,28 @@ export class Table {
       const index = g.getIndex();
       const count = index ? index.count : pos.count;
       const at = (i: number) => (index ? index.getX(i) : i);
+      const small = (cell * 0.7) ** 2 * (1 - 1e-9);
       for (let t = 0; t + 2 < count; t += 3) {
         a.fromBufferAttribute(pos, at(t));
         b.fromBufferAttribute(pos, at(t + 1));
         c.fromBufferAttribute(pos, at(t + 2));
+        // (A small triangle, as most are: only its corners, in the order the steps below take them.)
+        if (a.distanceToSquared(b) < small && b.distanceToSquared(c) < small && c.distanceToSquared(a) < small) {
+          put(p.copy(a));
+          put(p.copy(c));
+          put(p.copy(b));
+          continue;
+        }
         const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
         const n = Math.max(1, Math.ceil(longest / (cell * 0.7)));
         for (let i = 0; i <= n; i++) {
           for (let j = 0; j <= n - i; j++) {
             const u = i / n;
             const v = j / n;
-            p.copy(a).multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v);
+            const w = 1 - u - v;
+            p.x = a.x * w + b.x * u + c.x * v;
+            p.y = a.y * w + b.y * u + c.y * v;
+            p.z = a.z * w + b.z * u + c.z * v;
             put(p);
           }
         }
@@ -276,13 +295,16 @@ export class Table {
         const ax = (i / Math.max(1, steps)) * tilt;
         const az = (j / Math.max(1, steps)) * tilt;
         rotation.makeRotationFromEuler(new Euler(ax, 0, az));
+        // The middle's height once dropped; a hair's preference for staying as designed.
+        const as = (drop: number) => centre.y - drop + (Math.abs(ax) + Math.abs(az)) * 0.01;
         let drop = Infinity;
         for (const point of points) {
           q.copy(point).sub(centre).applyMatrix4(rotation).add(centre);
-          drop = Math.min(drop, q.y - this.height(q.x, q.z));
+          const by = q.y - this.height(q.x, q.z);
+          // (It only ever gets worse from here: once this tip cannot win, the rest of it is not looked at.)
+          if (by < drop && as((drop = by)) >= best.height) break;
         }
-        // The middle's height once dropped; a hair's preference for staying as designed.
-        const height = centre.y - drop + (Math.abs(ax) + Math.abs(az)) * 0.01;
+        const height = as(drop);
         if (height < best.height) best = { height, drop, ax, az };
       }
     }

@@ -1,0 +1,40 @@
+@font-face {
+  font-family: 'Geist Serif';
+  src: url('../../ui/fonts/GeistSerif-Regular.woff2') format('woff2');
+}
+:root { --ink: #1f1e1c; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f3ecf6; color: var(--ink); font: 400 15px/1.35 'Geist', system-ui, sans-serif; overscroll-behavior: none; }
+#table { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#table.held { cursor: grabbing; }
+#table.over { cursor: pointer; }
+header { position: fixed; inset: 32px 40px auto; display: flex; justify-content: space-between; pointer-events: none; }
+header > * { pointer-events: auto; }
+nav, .pill { height: 52px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 6px 18px rgba(60, 45, 90, 0.12); }
+nav { display: flex; padding: 4px; }
+button, .cook { border: 0; border-radius: 999px; padding: 0 20px; background: none; color: inherit; font: 500 15px 'Geist', system-ui, sans-serif; cursor: pointer; transition: transform 140ms var(--ease-out); }
+button:active, .cook:active { transform: scale(0.97); }
+nav button { color: #6b675f; }
+nav [aria-current] { color: #fff; background: var(--ink); }
+.pill { padding: 0 24px; }
+button:focus-visible, .cook:focus-visible { outline: 2px solid rgba(31, 30, 28, 0.5); outline-offset: 2px; }
+.hint { position: fixed; left: 50%; bottom: 28px; translate: -50% 0; margin: 0; padding: 9px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); color: #57544f; font-size: 14px; white-space: nowrap; pointer-events: none; transition: opacity 240ms ease; }
+.hint.gone { opacity: 0; }
+.dish { position: fixed; left: 50%; bottom: 32px; width: min(420px, calc(100vw - 32px)); padding: 22px 24px 20px; border-radius: 20px; background: #fff; box-shadow: 0 2px 4px rgba(50, 50, 100, 0.08), 0 24px 56px rgba(50, 50, 100, 0.22); translate: -50% 0; opacity: 1; transition: opacity 180ms ease, transform 240ms var(--ease-out); }
+.dish[hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(14px); transition: opacity 140ms ease, transform 160ms var(--ease-out), visibility 0s 160ms; }
+.dish h2 { margin: 0; font: 400 30px/1.15 'Geist Serif', Georgia, serif; letter-spacing: -0.015em; }
+.dish p { margin: 4px 0 0; color: #6b675f; }
+.dish ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0 20px; padding: 0; list-style: none; }
+.dish li { display: flex; align-items: center; gap: 8px; }
+.dish img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 62%; }
+.dish footer { display: flex; gap: 8px; }
+.cook { display: grid; place-items: center; height: 46px; padding: 0 26px; background: var(--ink); color: #fff; text-decoration: none; }
+.dish footer button { height: 46px; background: #f1efea; }
+@media (max-width: 600px) {
+  header { inset: 16px 16px auto; }
+  header .pill { font-size: 0; width: 52px; padding: 0; order: -1; }
+  header .pill::before { content: ''; display: block; width: 10px; height: 10px; margin: 0 0 0 22px; border: solid var(--ink); border-width: 0 0 2px 2px; transform: rotate(45deg); }
+  nav button { padding: 0 16px; }
+  .dish { bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .dish, .dish[hidden] { transform: none; } }

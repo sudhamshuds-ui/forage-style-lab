@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Forage community table</title>
+    <meta name="claude:search" content="A prototype of the Forage community table: an endless 3D tabletop with painted dishes on placemats, each with its name and maker. Drag to glide over it, scroll or pinch to zoom, and tap a dish to see what went into it." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <!-- Prototype (2026-12-23): Community as one endless table, dishes set out in a grid (the user: "an infinite 3d table ... not cards"). -->
+    <canvas id="table" aria-label="An endless table of dishes. Drag to move over it."></canvas>
+    <header>
+      <nav aria-label="Dishes"><button type="button">My dishes</button><button type="button" aria-current="page">Community</button></nav>
+      <button type="button" class="pill">Back to the table</button>
+    </header>
+    <p class="hint">Drag to look around. <span>Scroll or pinch</span> to come closer</p>
+    <section class="dish" aria-live="polite" hidden></section>
+    <script type="module" src="/src/prototypes/table/main.ts"></script>
+  </body>
+</html>

@@ -6,22 +6,31 @@
  */
 
 .kitchen {
-  /* A little smaller than the Style Lab's card, so the tray fits under it on a laptop. */
-  --card-w: min(calc(100vw - 32px), calc((100svh - 300px) * 5 / 6), 540px);
+  /* A little smaller than the Style Lab's card, so the tray fits under it on a laptop. It grows with the
+     window: on a big monitor the painting and the order fill the page as they do on a laptop. */
+  --card-w: min(calc(100vw - 32px), calc((100svh - 300px) * 5 / 6), 640px);
   /* The tray row is as wide as the card: undo (32) and shuffle (32), two 8px gaps, five tiles with
      four 6px gaps between them. */
-  --tile-w: calc((var(--card-w) - 2 * 32px - 2 * 8px - 4 * 6px) / 5);
+  --round: 32px;
+  --tile-w: calc((var(--card-w) - 2 * var(--round) - 2 * 8px - 4 * 6px) / 5);
+  /* The order's column beside the card (panel.ts): wide enough for "completely unhinged" on one line. */
+  --order-w: clamp(340px, 41.4svh, 500px);
+  --order-gap: 48px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* Moving across the page (the card's morph, both ways): eases in and out. */
   --ease-move: cubic-bezier(0.45, 0, 0.25, 1);
+  /* The page's quiet button colour. */
+  --soft: #f1efea;
+  --soft-hover: #e7e4de;
 }
 .kitchen-page {
+  position: relative;
   min-height: 100svh;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 24px 32px;
+  gap: 24px var(--order-gap);
   padding: 32px 16px 24px;
 }
 .kitchen-main {
@@ -32,17 +41,83 @@
   width: var(--card-w);
 }
 
+/* "Forage" on the left, the way to My dishes at the painting's right edge (the user picked it, 2026-12-25). */
+.title-line {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title-line .lab-title {
+  align-self: center;
+  font-size: clamp(20px, 3.12svh, 36px);
+}
+.my-dishes {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: 500 clamp(15px, 1.68svh, 19px) 'Geist', var(--font);
+  letter-spacing: 0.005em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms var(--ease-out);
+}
+/* (A finger needs more than the words.) */
+.my-dishes::after {
+  content: '';
+  position: absolute;
+  inset: -8px -12px;
+}
+.my-dishes:active {
+  transform: scale(0.97);
+}
+.my-dishes svg path {
+  transition: transform 200ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  /* The knife and fork close in on the plate. */
+  .my-dishes:hover .fork {
+    transform: translateX(1.4px);
+  }
+  .my-dishes:hover .knife {
+    transform: translateX(-1.4px);
+  }
+}
+.my-dishes:focus-visible {
+  outline: 2px solid rgba(31, 30, 28, 0.45);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
 /* ---------- The card ---------- */
 
 .kitchen .card {
-  /* A ring that shows when a dragged ingredient may be dropped here. */
-  outline: 0 solid rgba(31, 30, 28, 0);
-  transition: outline-color 160ms ease, outline-width 160ms var(--ease-out), outline-offset 160ms var(--ease-out);
-  outline-offset: 0;
+  /* (The frame below stands outside it. Nothing in here reaches past its edge: every layer has its size.) */
+  overflow: visible;
 }
-.kitchen .card[data-drop] {
-  outline: 2px dashed rgba(31, 30, 28, 0.5);
-  outline-offset: 6px;
+.kitchen .card .outline {
+  overflow: hidden;
+}
+/* A dashed frame that shows when a dragged ingredient may be dropped here. It has its place from the start and
+   only fades: as an outline that grew, an iPhone left its whole left side unpainted (the user, 2026-12-25). */
+.kitchen .card::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 2px dashed rgba(31, 30, 28, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  will-change: opacity;
+}
+.kitchen .card[data-drop]::after {
+  opacity: 1;
 }
 .empty-hint {
   position: absolute;
@@ -221,6 +296,9 @@
   background: #ece9e3;
   cursor: grab;
   touch-action: none; /* the drag starts at once on a phone, without scrolling the page */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* (a slow finger is a drag, never the iPhone's own menu) */
   -webkit-tap-highlight-color: transparent;
   transition: opacity 180ms ease, filter 180ms ease, transform 160ms var(--ease-out);
 }
@@ -245,6 +323,10 @@
 }
 .tile:active {
   cursor: grabbing;
+}
+/* It gives a little under the finger. (After the hover rule, so a press wins over the lift.) */
+.tile:not([data-used]):not([data-blocked]):not([data-homing]):active {
+  transform: scale(0.97);
 }
 /* Lifted: its ghost is in the air, the slot dims. Out of the row, or on the table: greyed out. */
 .tile[data-lifted] {
@@ -307,19 +389,35 @@
 .tray {
   position: relative;
 }
+/* Until the page has opened (its tiles come with the script), Undo does not stand there alone. */
+.tray:not(:has(.tile)) .tray-undo {
+  visibility: hidden;
+}
+/* The card before its first picture: an empty table in a quiet room, in the painting's own soft way, that the
+   painting then fades in over (a slow phone showed a flat grey box for seconds). */
+.kitchen .card:not([data-painted]) {
+  background: linear-gradient(177deg, #cfcbd8 0%, #d6d1da 38%, #e4dcdb 53%, #f1e9e1 66%, #f5efe8 100%);
+}
+.kitchen .card #canvas {
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+.kitchen .card[data-painted] #canvas {
+  opacity: 1;
+}
 .tray-undo,
 .tray-shuffle,
 .tray-more {
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--round);
+  height: var(--round);
   padding: 0;
   border: 0;
   border-radius: 50%;
   color: var(--ink);
-  background: #f1efea;
+  background: var(--soft);
   cursor: pointer;
   transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
@@ -435,174 +533,281 @@
   }
 }
 .kitchen .hint {
+  color: #6b675f;
+  font-size: clamp(12px, 1.34svh, 15px);
   text-align: center;
 }
 
-/* ---------- The cooking panel ---------- */
+/* ---------- The order: the side panel ---------- */
 
 /*
- * A small, quiet surface beside the card (about the size of the user's mockup). Spacing on a
- * 4 px grid: 24 round the edge, 24 between groups, 10 from a label to its control.
+ * One sentence beside the painting, with no box round it, level with the middle of the card (the
+ * user, 2026-12-23: "its too bottom now"). The underlined words are the choices.
  */
-/* The small grey line above the panel, and the panel under it, as one column. */
 .cook-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  transition: opacity 240ms ease;
-}
-.cook-caption {
-  margin: 0;
-  color: var(--ink-3);
-  font: 400 12px / 1 'Geist', var(--font);
-  letter-spacing: 0.01em;
+  width: var(--order-w);
+  /* The column beside it is taller below the card (the tray) than above it (the title): this lifts
+     the order back to the card's own middle. */
+  margin-bottom: 98px;
 }
 .cook-panel {
-  width: 264px;
-  padding: 24px;
-  /* Left-aligned (centring was tried in round 5 and reverted by the user, 2026-11-16). */
-  border-radius: 16px;
-  background: #f6f5f2;
-  box-shadow: inset 0 0 0 0.5px rgba(31, 30, 28, 0.06);
+  position: relative;
   color: var(--ink);
   font: 400 13px / 1.35 'Geist', var(--font);
 }
-.cook-group {
-  display: block;
-  margin: 0 0 24px;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.cook-group legend,
-.cook-label {
-  display: block;
-  margin-bottom: 10px;
-  padding: 0;
-  color: var(--ink-2);
-  font: 500 12px / 1 'Geist', var(--font);
-  letter-spacing: 0.01em;
-}
-.cook-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chip {
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--ink);
-  font: 500 13px 'Geist', var(--font);
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.1), 0 1px 1px rgba(40, 32, 20, 0.04);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out);
-}
-.chip:active {
-  transform: scale(0.97);
-}
-.chip[data-on] {
-  color: #ffffff;
-  background: rgba(31, 30, 28, 0.92);
-  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.18);
-}
-.chip:focus-visible,
-.cook-reset:focus-visible {
-  outline: 2px solid rgba(31, 30, 28, 0.45);
-  outline-offset: 2px;
-}
-@media (hover: hover) and (pointer: fine) {
-  .chip:not([data-on]):hover {
-    background: #efede8;
-  }
-}
-.cook-slider input {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 20px;
+.order {
   margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.cook-slider input::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--ink) var(--fill, 50%), #dfdcd5 var(--fill, 50%));
-}
-.cook-slider input::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--ink) var(--fill, 50%), #dfdcd5 var(--fill, 50%));
-}
-.cook-slider input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -7px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.16), 0 1px 3px rgba(40, 32, 20, 0.24);
-  transition: transform 120ms var(--ease-out);
-}
-.cook-slider input:active::-webkit-slider-thumb {
-  transform: scale(1.12);
-}
-.cook-slider input::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.16), 0 1px 3px rgba(40, 32, 20, 0.24);
-}
-.cook-slider input:focus-visible {
-  outline: 2px solid rgba(31, 30, 28, 0.45);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-.cook-slider-ends {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 2px;
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.cook-note {
-  display: block;
-  margin-top: 8px;
   color: var(--ink-3);
-  font-size: 12px;
+  font: 400 38px / 1.36 'Geist Serif', Georgia, serif;
+  letter-spacing: -0.01em;
+}
+/*
+ * One row leads. Three sizes far enough apart to be read in order at a glance (17, 48, 28), and one
+ * tone to a row instead of grey and black by turns: that flicker is what gave the eye nowhere to start.
+ */
+.order-row {
+  display: block;
+  text-wrap: pretty;
+}
+.order-row[data-size='lead'] {
+  margin-bottom: 6px;
+  text-wrap: balance;
+  color: #6b675f;
+  font: 400 clamp(16px, 1.89svh, 22px) / 1.41 'Geist', var(--font);
+  letter-spacing: 0;
+}
+.order-row[data-size='head'] {
+  color: var(--ink);
+  font-size: clamp(42px, 5.34svh, 64px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+.order-row[data-size='tail'] {
+  color: #6b675f;
+  font-size: clamp(25px, 3.12svh, 38px);
   line-height: 1.4;
 }
-/* The foot: Cook (the one dark, solid button on the page) and a quiet Reset beside it. */
+.order-row[data-size='head'] + .order-row {
+  margin-top: 8px;
+}
+/* "a sweet & savoury": a step down, so it stays on one line. */
+.order[data-both='true'] .order-row[data-size='head'] {
+  font-size: clamp(38px, 4.89svh, 58px);
+}
+.order-row:has([data-key='wild']) {
+  white-space: nowrap;
+}
+/* (Its own box, so it can rise into place when it lands on the table.) */
+.order-ingredient {
+  display: inline-block;
+}
+.order-choice {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  /* The underline: a drawn line, so it stays ink while the word's own colours flow (Unhinged). */
+  background: linear-gradient(#cfcbc3, #cfcbc3) 0 100% / 100% 2px no-repeat;
+  -webkit-tap-highlight-color: transparent;
+}
+.order-word {
+  display: inline-block;
+}
+.order-choice[aria-expanded='true'] {
+  background-image: linear-gradient(var(--ink), var(--ink));
+}
+.order-choice:focus-visible {
+  outline: 2px solid rgba(31, 30, 28, 0.45);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .order-choice:hover {
+    background-image: linear-gradient(var(--ink), var(--ink));
+  }
+}
+/*
+ * Unhinged: the slider's own paint runs through the word (the same six colours, a shade deeper so they read as text; wildPaint.ts), slowly,
+ * and faster while the slider is open. The gradient is twice as wide as the word and ends on the colour
+ * it began with, so moving it by its own width loops without a seam.
+ */
+.order-choice[data-band='2'] .order-word {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+  color: transparent;
+  background: linear-gradient(90deg, #7a60e8, #b75fd6, #e4588c, #ea6544, #dc8a1e, #e4607c, #7a60e8) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: flow 9s linear infinite;
+}
+.order[data-open='wild'] .order-choice[data-band='2'] .order-word {
+  animation-duration: 4s;
+}
+@keyframes flow {
+  to {
+    background-position: 200% 0;
+  }
+}
+.order-hint {
+  margin: clamp(14px, 1.78svh, 22px) 0 0;
+  color: #6b675f;
+  font: 400 clamp(13px, 1.45svh, 16px) / 1.4 'Geist', var(--font);
+}
+
+/* ---------- What opens under a word ---------- */
+
+.order-pop {
+  position: absolute;
+  z-index: 30;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.12), 0 1px 2px rgba(40, 32, 20, 0.06), 0 12px 32px rgba(40, 32, 20, 0.16);
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 140ms ease, transform 140ms var(--ease-out);
+}
+.order-pop[data-open] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 160ms ease, transform 180ms var(--ease-out);
+}
+/* Opened from the keyboard: there at once. */
+.order-pop[data-instant] {
+  transition: none;
+}
+.order-pop[hidden] {
+  display: none;
+}
+.order-list {
+  min-width: 168px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  outline: 0;
+}
+.order-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font: 400 15px / 20px 'Geist', var(--font);
+  cursor: pointer;
+  outline: 0;
+}
+.order-list li[aria-selected='true'] {
+  font-weight: 500;
+}
+.order-list li:focus-visible,
+.order-list li:focus {
+  background: #f1efea;
+}
+@media (hover: hover) and (pointer: fine) {
+  .order-list li:hover {
+    background: #f1efea;
+  }
+}
+
+/* ---------- The wild slider (wildSlider.ts) ---------- */
+
+.wild {
+  width: min(320px, calc(100vw - 72px));
+  padding: 22px 20px 16px;
+}
+.wild-track {
+  position: relative;
+  height: 40px;
+  border-radius: 999px;
+  background: #efece6;
+}
+.wild-art {
+  position: absolute;
+  pointer-events: none;
+}
+.wild-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.14), 0 2px 6px rgba(40, 32, 20, 0.26);
+  pointer-events: none;
+}
+/* The real control lies on top, unseen: it takes the pointer, the keyboard and the focus. */
+.wild-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.wild-track input:active {
+  cursor: grabbing;
+}
+.wild-track:has(input:focus-visible) {
+  outline: 2px solid rgba(31, 30, 28, 0.45);
+  outline-offset: 3px;
+}
+/* No canvas to paint on: a plain filled track still says where you are. */
+.wild[data-look='none'] .wild-track {
+  background: #d9cdf5;
+}
+.wild-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: #6b675f;
+  font: 400 13px / 18px 'Geist', var(--font);
+  transition: color 150ms ease;
+}
+.wild[data-band='0'] .wild-ends span:first-child,
+.wild[data-band='2'] .wild-ends span:last-child {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ---------- Cook and Surprise me ---------- */
+
 .cook-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: clamp(20px, 2.67svh, 34px);
 }
 /* As wide as its word needs, not the whole panel (the user, 2026-11-16: "cook button too wide"). */
-.cook-go {
-  height: 40px;
-  padding: 0 22px;
+.cook-go,
+.surprise {
+  height: clamp(44px, 4.9svh, 58px);
   border: 0;
   border-radius: 999px;
-  color: #ffffff;
-  font: 500 14px 'Geist', var(--font);
+  font: 500 clamp(15px, 1.68svh, 20px) 'Geist', var(--font);
   letter-spacing: 0.005em;
-  background: rgba(31, 30, 28, 0.94);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(40, 32, 20, 0.16), 0 6px 16px rgba(40, 32, 20, 0.14);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+.cook-go {
+  padding: 0 1.74em;
+  color: #ffffff;
+  background: rgba(31, 30, 28, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(40, 32, 20, 0.16), 0 6px 16px rgba(40, 32, 20, 0.14);
   transition: background-color 150ms ease, opacity 200ms ease, box-shadow 200ms ease, transform 140ms var(--ease-out);
 }
-.cook-go:not(:disabled):active {
+.cook-go:not(:disabled):active,
+.surprise:active {
   transform: scale(0.97);
 }
 /* Nothing on the table, nothing to cook. */
@@ -611,30 +816,32 @@
   box-shadow: none;
   cursor: default;
 }
-.cook-reset {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
+.surprise {
+  --lid-fill: #f1efea;
+  display: flex;
+  align-items: center;
+  gap: 0.57em;
+  padding: 0 1.43em 0 1em;
   color: var(--ink);
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px rgba(31, 30, 28, 0.1), 0 1px 1px rgba(40, 32, 20, 0.04);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity 200ms ease, background-color 150ms ease, transform 140ms var(--ease-out);
+  font-size: clamp(14px, 1.56svh, 18.5px);
+  background: #f1efea;
+  transition: background-color 150ms ease, transform 140ms var(--ease-out);
 }
-.cook-reset:disabled {
-  opacity: 0.4;
-  cursor: default;
+.lid {
+  overflow: visible;
 }
-.cook-reset:not(:disabled):active {
-  transform: scale(0.94);
+.lid-out circle {
+  opacity: 0;
 }
-.cook-go:focus-visible {
+/* The lid, hinged at its left edge (in the drawing's own units). At rest it has no transform at all. */
+.lid-top {
+  transform-box: view-box;
+  transform-origin: 6px 19.5px;
+  /* Dropping back on: a small bounce, the one playful curve on the page. */
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.cook-go:focus-visible,
+.surprise:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 2px;
 }
@@ -642,17 +849,42 @@
   .cook-go:not(:disabled):hover {
     background: #000000;
   }
-  .cook-reset:not(:disabled):hover {
-    background: #efede8;
+  .surprise:hover {
+    --lid-fill: #e7e4de;
+    background: #e7e4de;
   }
+  /* A peek under the lid. */
+  .surprise:hover .lid-top {
+    transform: translateY(-1.5px) rotate(-13deg);
+    transition: transform 200ms var(--ease-out);
+  }
+}
+.surprise[data-lifted] .lid-top,
+.surprise[data-lifted]:hover .lid-top {
+  transform: translate(-1px, -6px) rotate(-26deg);
+  transition: transform 160ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tile,
   .tile-ghost,
-  .remove-item {
+  .remove-item,
+  .order-pop,
+  .order-pop[data-open] {
     transition: opacity 150ms ease;
     animation: none;
+  }
+  .order-pop {
+    transform: none;
+  }
+  .order-choice[data-band='2'] .order-word {
+    animation: none;
+  }
+  .surprise .lid-top,
+  .surprise:hover .lid-top,
+  .surprise[data-lifted] .lid-top {
+    transform: none;
+    transition: none;
   }
 }
 
@@ -662,253 +894,454 @@
  * The choreography (the choreograph skill; the card is the lead, everything else supports it).
  *
  * Cook is pressed:
- *   0 ms      the tray and the panel fade out together (240 ms); they are leaving, so no stagger
- *   0 ms      the card's column glides to the middle of the page (720 ms, ease-in-out), since
- *             the panel beside it is going. One move, started with the fade, not after it.
- *   ~1.1 s    as the dish starts to be painted in: the title dissolves from "Forage" into the
- *             dish's name (out 260 ms, in 500 ms, main.ts) and, 120 ms behind it, the
- *             description rises in under the card
- *   2.4 s     the painting is done: Cook again and the save button fade up
+ *   0 ms      "Forage", the tray and the order fade out together (240 ms); they are leaving, so no stagger
+ *   0 ms      the painting glides to the middle of the page and up to its place (820 ms, ease-in-out),
+ *             a touch smaller or larger so its words fit under it (placeDish in main.ts). One move,
+ *             started with the fade, not after it. On a phone it stays where it is.
+ *   ~1.1 s    as the dish starts to be painted in, its name rises in under it, then the description, the
+ *             buttons and the switch, 70 ms apart
+ *   2.4 s     the painting is done: the buttons can be pressed
  *
- * Back is pressed: the buttons and the description go at once (exits are quick and together);
- * as the table is painted back in, the title changes back, the column glides home and the tray
- * and the panel return together.
+ * Back is pressed: the words go at once (exits are quick and together), the painting glides home while the
+ * table is painted back in, and "Forage", the tray and the order return together.
  *
  * The page keeps its layout in every mode, so nothing jumps: parts only fade or glide.
  */
-.kitchen {
-  /* How far the card's column moves to reach the middle once the panel is gone: half the
-     panel and the gap. Only where the panel sits beside the card. */
-  --to-middle: 0px;
-}
-@media (min-width: 900px) {
-  .kitchen {
-    --to-middle: 148px;
-  }
-}
-.kitchen-main {
-  /* The card morphs into the middle (the user, 2026-11-16: "instead of moving the viewport to
-     centre, just expand it a bit, sort of morph it into center"): its column eases over while the
-     card grows a little from its top edge, and the words under it move down with its foot, all as
-     one soft motion that starts and settles gently, the same curve both ways. */
-  --grow: 1.08;
-  transition: translate 820ms var(--ease-move);
-}
 .kitchen-main .card {
   transform-origin: 50% 0;
-  transition: scale 820ms var(--ease-move), outline-color 160ms ease, outline-width 160ms var(--ease-out), outline-offset 160ms var(--ease-out);
-}
-.kitchen-main .below-card {
-  transition: translate 820ms var(--ease-move);
-}
-/* The title and the words under the card keep lining up with the card's edges as it grows (the
-   user, 2026-11-16: "the texts are not aligned anymore"): each side moves out by half of what the
-   card grew. */
-.kitchen-main .lab-title {
-  /* Moved, not re-spaced: a move is drawn by the graphics card, a margin re-lays the page every
-     frame while the painting is busy. (GSAP fades the inner .title-words, so it never touches this.) */
-  transition: translate 820ms var(--ease-move);
-}
-.title-words {
-  display: block;
-}
-body[data-mode='cooking'] .kitchen-main .lab-title,
-body[data-mode='dish'] .kitchen-main .lab-title {
-  translate: calc(var(--card-w) * (1 - var(--grow)) / 2) 0;
-}
-body[data-mode='cooking'] .kitchen-main,
-body[data-mode='dish'] .kitchen-main {
-  translate: var(--to-middle) 0;
+  transition: translate 820ms var(--ease-move), scale 820ms var(--ease-move), outline-color 160ms ease, outline-width 160ms var(--ease-out), outline-offset 160ms var(--ease-out);
 }
 body[data-mode='cooking'] .kitchen-main .card,
 body[data-mode='dish'] .kitchen-main .card {
-  scale: var(--grow);
-}
-body[data-mode='cooking'] .kitchen-main .below-card,
-body[data-mode='dish'] .kitchen-main .below-card {
-  /* The card's foot moves down by the extra height it grew (its height is 6/5 of its width). */
-  translate: calc(var(--card-w) * (1 - var(--grow)) / 2) calc(var(--card-w) * 6 / 5 * (var(--grow) - 1));
+  translate: var(--dish-x, 0) var(--dish-y, 0);
+  scale: var(--dish-scale, 1);
 }
 .below-card {
-  position: relative;
   align-self: stretch;
-  display: grid;
-}
-.below-card > * {
-  grid-area: 1 / 1;
 }
 .tray-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  transition: opacity 240ms ease;
 }
-.dish-text {
-  margin: 4px 0 0;
-  color: var(--ink-2);
-  font: 400 14px / 1.5 'Geist', var(--font);
-  text-wrap: pretty;
-  opacity: 0;
-  translate: 0 8px;
-  pointer-events: none;
-  /* Leaving: quick. */
-  transition: opacity 200ms ease, translate 200ms ease;
-}
-/* Arriving: a little after the title, slower, rising into place. */
-body[data-mode='cooking'][data-words='dish'] .dish-text,
-body[data-mode='dish'] .dish-text {
-  opacity: 1;
-  translate: 0 0;
-  transition: opacity 480ms ease 120ms, translate 560ms var(--ease-out) 120ms;
-}
-/* Away while a dish is cooking or showing; back (a beat after the table is painted in) on return. */
-body[data-mode='cooking'] .tray-wrap,
-body[data-mode='cooking'] .cook-side,
-body[data-mode='dish'] .tray-wrap,
-body[data-mode='dish'] .cook-side,
-body[data-mode='returning'] .tray-wrap,
-body[data-mode='returning'] .cook-side {
-  opacity: 0;
-  pointer-events: none;
-}
-body[data-mode='settling'] .tray-wrap,
-body[data-mode='settling'] .cook-side {
-  pointer-events: none;
-}
-/* On the way back, "Forage", the tray, the brush and the panel come in together, once the table
-   is nearly painted in (settling); the card is home by then, so nothing overlaps (the user,
-   2026-11-16). */
-body[data-mode='settling'] .tray-wrap,
-body[data-mode='table'] .tray-wrap,
-body[data-mode='settling'] .cook-side,
-body[data-mode='table'] .cook-side {
+/* The table's own things: away while a dish is cooking or showing. On the way back they come in together,
+   once the table is nearly painted in (settling); the card is home by then, so nothing overlaps (the
+   user, 2026-11-16). */
+.title-line,
+.tray-wrap,
+.cook-side {
   transition: opacity 360ms ease;
 }
-/* The way back: the same ease-in-out as the way there, 820 ms (1.2 s was "very slow", the user,
-   2026-11-16; the ease-out before it was "very snappy"). It starts at the click, like Cook, while
-   the painting plays (starting halfway through made a stop, then a move). */
-body[data-mode='returning'] .kitchen-main,
-body[data-mode='returning'] .kitchen-main .below-card,
-body[data-mode='returning'] .kitchen-main .lab-title,
-body[data-mode='settling'] .kitchen-main,
-body[data-mode='settling'] .kitchen-main .below-card,
-body[data-mode='settling'] .kitchen-main .lab-title {
-  transition: translate 820ms var(--ease-move);
+body:is([data-mode='cooking'], [data-mode='dish'], [data-mode='returning']) :is(.title-line, .tray-wrap, .cook-side) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 240ms ease, visibility 0s 240ms;
 }
-body[data-mode='returning'] .kitchen-main .card,
-body[data-mode='settling'] .kitchen-main .card {
-  transition: scale 820ms var(--ease-move);
+body[data-mode='settling'] :is(.title-line, .tray-wrap, .cook-side) {
+  pointer-events: none;
 }
 body:not([data-mode='table']) .empty-hint {
   opacity: 0;
 }
 
-/* The dish's buttons, at the foot of the card: glass, like the brush. */
-.result-bar {
-  position: absolute;
-  left: 50%;
-  bottom: 28px;
-  translate: -50% 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 200ms ease, translate 200ms var(--ease-out);
-}
-/* The buttons come in with the title and the description, at the swap (the user, 2026-11-16: "the
-   delay looks wrong"), the same timing as the description. */
-body[data-mode='cooking'][data-words='dish'] .result-bar,
-body[data-mode='dish'] .result-bar {
-  opacity: 1;
-  translate: -50% 0;
-  transition: opacity 480ms ease 120ms, translate 560ms var(--ease-out) 120ms;
-}
-body[data-mode='dish'] .result-bar {
-  pointer-events: auto;
-}
-.result-save,
-.result-back {
-  height: 38px;
+/* ---------- The dish's words (dishScreen.ts) ---------- */
+
+/* The page's own buttons: ink for the one to press, a warm grey for the other. */
+.go,
+.soft,
+.back-pill {
+  height: clamp(44px, 4.9svh, 54px);
   border: 0;
   border-radius: 999px;
-  color: var(--ink);
-  font: 500 14px 'Geist', var(--font);
+  font: 500 clamp(14px, 1.6svh, 17px) 'Geist', var(--font);
   letter-spacing: 0.005em;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.06) 60%);
-  background-color: rgba(255, 255, 255, 0.56);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.55),
-    0 0 0 0.5px rgba(31, 30, 28, 0.08),
-    0 1px 2px rgba(40, 32, 20, 0.06),
-    0 6px 18px rgba(40, 32, 20, 0.1);
   transition: background-color 150ms ease, transform 140ms var(--ease-out);
 }
-.result-save {
-  padding: 0 18px;
-  white-space: nowrap;
+.go {
+  padding: 0 24px;
+  color: #ffffff;
+  font-size: clamp(15px, 1.68svh, 18px);
+  background: var(--ink);
 }
-.result-back {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  padding: 0;
+.soft,
+.back-pill {
+  padding: 0 20px;
+  color: var(--ink);
+  background: var(--soft);
 }
-.result-save:active,
-.result-back:active {
+:is(.go, .soft, .back-pill):active {
   transform: scale(0.97);
 }
-.result-save:focus-visible,
-.result-back:focus-visible {
+:is(.go, .soft, .back-pill, .dish-rename, .toggle):focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .result-save:hover,
-  .result-back:hover {
-    background-color: rgba(255, 255, 255, 0.78);
+  .go:hover {
+    background: #000000;
+  }
+  .soft:hover,
+  .back-pill:hover {
+    background: var(--soft-hover);
   }
 }
-@media (prefers-reduced-transparency: reduce) {
-  .result-save,
-  .result-back {
-    background: #ffffff;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+.back-pill {
+  position: absolute;
+  z-index: 2;
+  left: 40px;
+  top: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px 0 14px;
+  font-size: 14px;
+}
+.dish-side {
+  position: absolute;
+  left: 50%;
+  top: var(--dish-words, 640px);
+  translate: -50% 0;
+  width: min(clamp(460px, 58svh, 760px), calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-family: 'Geist', var(--font);
+}
+/* (Not there at all at the table: hidden, it would still make the page longer.) */
+body:not([data-mode]) .dish-side,
+body[data-mode='table'] .dish-side {
+  display: none;
+}
+/* Leaving: quick, and together. */
+.dish-side > *,
+.back-pill {
+  opacity: 0;
+  visibility: hidden;
+}
+.dish-side > * {
+  translate: 0 8px;
+  transition: opacity 180ms ease, translate 180ms ease, visibility 0s 180ms;
+}
+.back-pill {
+  transition: opacity 180ms ease, visibility 0s 180ms, background-color 150ms ease, transform 140ms var(--ease-out);
+}
+/* Arriving: one after another, rising into place. */
+body[data-words='dish']:is([data-mode='cooking'], [data-mode='dish']) :is(.dish-side > *, .back-pill) {
+  opacity: 1;
+  visibility: visible;
+}
+body[data-words='dish']:is([data-mode='cooking'], [data-mode='dish']) .dish-side > * {
+  translate: 0 0;
+  transition: opacity 480ms ease calc(var(--i, 0) * 70ms), translate 560ms var(--ease-out) calc(var(--i, 0) * 70ms);
+}
+body[data-words='dish']:is([data-mode='cooking'], [data-mode='dish']) .back-pill {
+  transition: opacity 480ms ease 210ms, background-color 150ms ease, transform 140ms var(--ease-out);
+}
+.dish-text {
+  --i: 1;
+}
+.dish-buttons {
+  --i: 2;
+}
+.dish-share,
+.dish-note {
+  --i: 3;
+}
+body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
+  pointer-events: none;
+}
+
+.dish-name {
+  position: relative;
+  max-width: 100%;
+  min-height: 1.24em;
+  color: var(--ink);
+  font: 400 clamp(29px, 4svh, 46px) / 1.2 'Geist Serif', Georgia, serif;
+  letter-spacing: -0.02em;
+}
+.dish-name h2 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-wrap: balance;
+  cursor: text;
+}
+/* The pencil hangs after the last word (nameField.ts), so the name itself stays in the middle. */
+.dish-rename {
+  position: absolute;
+  left: 100%;
+  top: 0.6em;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dish-rename:hover {
+    color: var(--ink);
+    background: var(--soft);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dish-text,
-  .result-bar,
-  body[data-mode='dish'] .result-bar {
-    translate: -50% 0;
-    transition: opacity 200ms ease;
+/* Typing: the name on a line of its own, the line drawn out from the middle. */
+.dish-input {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  width: min(400px, calc(100vw - 40px));
+  height: 1.3em;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  caret-color: #7d63ea;
+}
+.dish-input[hidden] {
+  display: none;
+}
+.dish-input::selection {
+  background: #e3dcfb;
+}
+.dish-name::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  translate: -50% 0;
+  width: min(400px, calc(100vw - 40px));
+  height: 2px;
+  background: var(--ink);
+  scale: 0 1;
+  transition: scale 260ms var(--ease-out);
+}
+.dish-name[data-editing]::after {
+  scale: 1 1;
+}
+.dish-name[data-editing] :is(h2, .dish-rename),
+.dish-name[data-fixed] .dish-rename {
+  opacity: 0;
+  pointer-events: none;
+}
+.dish-name[data-fixed] h2 {
+  cursor: default;
+}
+.dish-text {
+  max-width: 24em;
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: clamp(14.5px, 1.67svh, 18px);
+  line-height: 1.46;
+  text-wrap: balance;
+}
+.dish-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: clamp(18px, 2.7svh, 30px);
+}
+
+/* Share with the community, as (your nickname). */
+.dish-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+  margin-top: clamp(16px, 2.4svh, 26px);
+  color: var(--ink-2);
+  font-size: clamp(14px, 1.56svh, 17px);
+  white-space: nowrap;
+  transition-property: opacity, translate;
+}
+.dish-share[hidden] {
+  display: none;
+}
+#share-words {
+  cursor: pointer;
+}
+.dish-share[data-on] #share-words {
+  color: var(--ink);
+}
+/* A long nickname on a phone: "Share as" says enough by then (dishScreen.ts). */
+.dish-share[data-short] .share-with {
+  display: none;
+}
+.toggle {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #d9d5cd;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 200ms ease;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.toggle span {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.2);
+  transition: translate 240ms var(--ease-out), width 160ms var(--ease-out);
+}
+/* It gives a little under the finger. */
+.toggle:active span {
+  width: 21px;
+}
+.toggle[aria-checked='true'] {
+  background: var(--ink);
+}
+.toggle[aria-checked='true'] span {
+  translate: 14px 0;
+}
+.toggle[aria-checked='true']:active span {
+  translate: 11px 0;
+}
+.share-as {
+  display: none;
+  margin-left: -5px;
+  color: var(--ink);
+}
+.dish-share[data-on] .share-as {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+@starting-style {
+  .dish-share[data-on] .share-as {
+    opacity: 0;
+    translate: -4px 0;
   }
-  .dish-text {
-    translate: 0 0;
+}
+.dish-share[data-on] .share-as {
+  transition: opacity 200ms ease, translate 240ms var(--ease-out);
+}
+/* The box is as wide as what is written in it. */
+.nickname {
+  position: relative;
+  display: inline-grid;
+  min-width: 2.4em;
+  box-shadow: 0 2px 0 #cfcbc3;
+  font-weight: 500;
+  transition: box-shadow 150ms ease;
+}
+.nickname:focus-within {
+  box-shadow: 0 2px 0 var(--ink);
+}
+.nickname > * {
+  grid-area: 1 / 1;
+  font: inherit;
+}
+.nickname-size {
+  visibility: hidden;
+  white-space: pre;
+}
+.nickname input {
+  width: 0;
+  min-width: 100%;
+  letter-spacing: inherit;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: none;
+  caret-color: #7d63ea;
+}
+.nickname input::placeholder {
+  color: #8c8880;
+  font-weight: 400;
+}
+.dish-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: clamp(14px, 2.3svh, 24px) 0 0;
+  color: var(--ink-2);
+  font-size: clamp(14px, 1.56svh, 17px);
+}
+.dish-note:empty {
+  display: none;
+}
+.dish-note .tick {
+  color: var(--ink);
+}
+.dish-note .tick path {
+  stroke-dasharray: 1;
+  animation: tick 320ms var(--ease-out) 80ms backwards;
+}
+@keyframes tick {
+  from {
+    stroke-dashoffset: 1;
   }
 }
 
-/* The brush leaves while the painting transition plays, both ways (the user, 2026-11-16). It comes
-   back with the dish's title and description, and on the way back with the panel. */
-.kitchen .bar-root {
-  transition: opacity 480ms ease 120ms;
+/* Set back behind the room's back (main.ts, setTable): everything is simply there. */
+body.at-once .kitchen-page *,
+body.at-once .kitchen-page {
+  transition: none !important;
 }
-body[data-mode='settling'] .bar-root,
-body[data-mode='table'] .bar-root {
+
+/* Less motion: the painting does not slide or grow; it stays in place and only fades play. */
+@media (prefers-reduced-motion: reduce) {
+  body[data-mode] .kitchen-main .card {
+    transition: none;
+  }
+  .tile:not([data-used]):not([data-blocked]):not([data-homing]):hover {
+    transform: none;
+  }
+  body .dish-side > * {
+    translate: none !important;
+    transition: opacity 200ms ease !important;
+  }
+  .my-dishes svg path,
+  .toggle span,
+  .dish-name::after {
+    transition: none;
+  }
+  .dish-note .tick path {
+    animation: none;
+  }
+}
+
+/* The brush leaves while the painting transition plays (it would act on nothing), and is back with the dish
+   or the table: it works on both. */
+.kitchen .bar-root {
   transition: opacity 360ms ease;
 }
-body[data-mode='cooking']:not([data-words='dish']) .bar-root,
-body[data-mode='returning'] .bar-root {
+body:is([data-mode='cooking'], [data-mode='returning']) .bar-root {
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms var(--ease-out);
+  visibility: hidden;
+  transition: opacity 150ms var(--ease-out), visibility 0s 150ms;
 }
 
 /* While a dish is being plated, Cook waits: no spinner and no busy pointer (R10: the pointer stays
@@ -936,23 +1369,21 @@ body[data-mode='returning'] .bar-root {
 }
 body.shot {
   --card-w: min(calc(100vw - 32px), calc((100svh - 150px) * 5 / 6));
-  --to-middle: 0px;
 }
 body.shot .kitchen-page {
   padding: 16px;
 }
 body.shot .cook-side,
 body.shot .below-card,
-body.shot .lab-title,
+body.shot .title-line,
 body.shot .bar-root,
-body.shot .result-bar,
+body.shot .dish-side,
+body.shot .back-pill,
 body.shot .empty-hint,
 body.shot .remove-item {
   display: none !important;
 }
-body.shot .kitchen-main,
-body.shot .kitchen-main .card,
-body.shot .kitchen-main .below-card {
+body.shot .kitchen-main .card {
   translate: none !important;
   scale: none !important;
   transition: none;
@@ -970,4 +1401,417 @@ body.shot .shot-title {
 }
 body.shot .shot-caption {
   margin: 0;
+}
+
+/* ---------- Narrower than a laptop: the order under the painting ---------- */
+
+@media (max-width: 899.98px) {
+  .kitchen {
+    --card-w: max(300px, min(calc(100vw - 48px), calc((100svh - 606px) * 5 / 6), 640px));
+    --order-w: var(--card-w);
+  }
+  .cook-side {
+    margin-bottom: 24px;
+  }
+  .order-row[data-size='head'] {
+    font-size: clamp(34px, 10.8vw, 56px);
+  }
+  .order[data-both='true'] .order-row[data-size='head'] {
+    font-size: clamp(29px, 9.2vw, 50px);
+  }
+  .dish-side {
+    margin-top: 22px;
+  }
+  .back-pill {
+    left: 24px;
+    top: 16px;
+  }
+  .dish-name {
+    font-size: clamp(29px, 5vw, 40px);
+  }
+  .dish-share,
+  .dish-note {
+    font-size: 15px;
+  }
+}
+
+/*
+ * ---------- A phone, held upright ----------
+ * One column with the same air on both sides, and the painting in it at 5 by 6 (the user, 2026-12-25, on
+ * their own phone, 402 by 690: "use this margin and scaling....i like it"). The title, the tray, the order and
+ * the buttons all keep to the painting's edges.
+ *
+ * All of it is on one screen, with no scrolling. What is not the painting takes 300px at the least; a taller
+ * phone shares out the rest (--air), and a shorter one takes it off the painting's height, never its margins.
+ * Once a dish is cooked the painting stays exactly where it is, its words take the tray's and the order's
+ * place, and its two buttons land where Cook and Surprise me were.
+ */
+@media (max-width: 640px) {
+  .kitchen {
+    --card-w: 80.8vw;
+    --card-tall: calc(80.8vw * 1.2);
+    /* What is really free: not under an app's bar, the notch or the home indicator. */
+    --free: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --card-h: clamp(62vw, calc(var(--free) - 300px), var(--card-tall));
+    --air: clamp(0px, calc(var(--free) - 300px - var(--card-tall)), 190px);
+    --order-w: auto;
+    --edge-top: calc(env(safe-area-inset-top, 0px) + 14px + var(--air) * 0.2);
+    --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px + var(--air) * 0.08);
+  }
+  .kitchen-page {
+    flex-flow: column nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+    min-height: 100svh;
+    padding: var(--edge-top) 0 var(--edge-bottom);
+  }
+  .kitchen-main {
+    flex: none;
+    gap: 0;
+  }
+  .title-line {
+    height: 28px;
+    margin-bottom: calc(10px + var(--air) * 0.03);
+  }
+  .title-line .lab-title {
+    font-size: 21.7px;
+  }
+  .my-dishes {
+    gap: 8px;
+    font-size: 15px;
+  }
+  .kitchen .card {
+    height: var(--card-h);
+    aspect-ratio: auto;
+  }
+  .below-card {
+    margin-top: calc(12px + var(--air) * 0.06);
+  }
+  .tray-wrap {
+    gap: 0;
+  }
+  /* (A finger needs more than the circle. Held to the button itself: without that it once covered the whole
+     tray, and every tap on a tile was a Shuffle, 2026-12-25.) */
+  .tray-undo,
+  .tray-shuffle {
+    position: relative;
+  }
+  .tray-undo::after,
+  .tray-shuffle::after {
+    content: '';
+    position: absolute;
+    inset: -8px -6px;
+  }
+  .kitchen .hint,
+  .order-hint {
+    display: none;
+  }
+  /* The order stands in the middle of what is left, the buttons along the bottom. */
+  .cook-side {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: var(--card-w);
+    margin: 0;
+  }
+  .cook-panel {
+    display: flex;
+    flex-direction: column;
+    width: auto;
+  }
+  .order {
+    margin-block: auto;
+    padding-block: 8px 10px;
+  }
+  .order-row[data-size='lead'] {
+    margin-bottom: calc(1px + var(--air) * 0.02);
+    font-size: 15px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  .order-row[data-size='head'] {
+    font-size: calc(9vw + var(--air) * 0.025);
+    line-height: 1.12;
+    white-space: nowrap;
+  }
+  .order[data-both='true'] .order-row[data-size='head'] {
+    font-size: 6.8vw;
+    line-height: 1.48;
+  }
+  .order-row[data-size='head'] + .order-row {
+    margin-top: calc(1px + var(--air) * 0.03);
+  }
+  .order-row[data-size='tail'] {
+    font-size: calc(6vw + var(--air) * 0.02);
+    line-height: 1.26;
+  }
+  .cook-foot {
+    margin-top: 0;
+  }
+  .cook-go,
+  .surprise {
+    flex: 1 1 0;
+    justify-content: center;
+    height: calc(45px + var(--air) * 0.03);
+    padding: 0 8px;
+    font-size: 15px;
+  }
+  .cook-go {
+    box-shadow: none;
+    font-size: 16px;
+  }
+
+  .back-pill {
+    left: calc((100vw - var(--card-w)) / 2 - 4px);
+    top: calc(var(--edge-top) - 5px);
+    width: 38px;
+    height: 38px;
+    padding: 0 0 0 9px;
+  }
+  .back-pill span {
+    display: none;
+  }
+  .dish-side {
+    left: calc((100vw - var(--card-w)) / 2);
+    right: calc((100vw - var(--card-w)) / 2);
+    bottom: var(--edge-bottom);
+    width: auto;
+    margin-top: calc(14px + var(--air) * 0.08);
+    translate: none;
+  }
+  .dish-name {
+    /* (Its pencil hangs into the margin.) */
+    max-width: calc(100% - 12px);
+    font-size: calc(7.2vw + var(--air) * 0.02);
+    line-height: 1.12;
+  }
+  .dish-text {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  /* The two buttons keep to the bottom edge, the switch just above them. */
+  .dish-share,
+  .dish-note {
+    order: 1;
+    margin-top: auto;
+    font-size: 15px;
+  }
+  .dish-buttons {
+    order: 2;
+    align-self: stretch;
+    margin-top: calc(14px + var(--air) * 0.05);
+  }
+  .dish-buttons > * {
+    flex: 1 1 auto;
+    height: calc(45px + var(--air) * 0.03);
+    padding: 0 10px;
+    font-size: 15px;
+  }
+  .dish-share[hidden] + .dish-note:empty {
+    display: block;
+    min-height: 0;
+  }
+  .dish-side .dish-input {
+    width: var(--card-w);
+  }
+  .dish-side .dish-name::after {
+    width: var(--card-w);
+  }
+  /* (There is no room for all of it and a nickname: the switch has said what it does by then.) */
+  .dish-share[data-on] .share-with {
+    display: none;
+  }
+  /* (The iPhone enlarges the page for any box with letters under 16 px.) */
+  .dish-share,
+  .nickname {
+    font-size: 16px;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* What opens under a word comes up from the bottom instead, as a sheet (panel.ts). */
+.order-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: rgba(31, 30, 28, 0.28);
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.order-veil[hidden] {
+  display: none;
+}
+.order-veil[data-open] {
+  opacity: 1;
+}
+.order-pop[data-sheet] {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  padding: 14px 20px max(28px, calc(env(safe-area-inset-bottom) + 16px));
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -8px 32px rgba(40, 32, 20, 0.1);
+  opacity: 1;
+  transform: translateY(105%);
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  touch-action: none;
+}
+.order-pop[data-sheet][data-open] {
+  transform: translateY(0);
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* It follows the finger. */
+.order-pop[data-sheet][data-dragging] {
+  transition: none;
+}
+.order-sheet-head {
+  display: none;
+}
+.order-pop[data-sheet] .order-sheet-head {
+  display: block;
+  margin: 0;
+  padding: 18px 0 14px;
+  color: var(--ink);
+  font: 500 17px / 24px 'Geist', var(--font);
+  text-align: center;
+}
+.order-pop[data-sheet]::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  border-radius: 999px;
+  background: #d9d5cd;
+}
+.order-pop[data-sheet] .order-list {
+  padding: 0;
+}
+.order-pop[data-sheet] .order-list li {
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 18px;
+}
+.order-pop[data-sheet] .wild {
+  width: auto;
+  padding: 0 0 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-pop[data-sheet],
+  .order-pop[data-sheet][data-open] {
+    transition: none;
+  }
+}
+
+/*
+ * ---------- A phone, held sideways ----------
+ * The painting on the left, as high as the screen; everything else in the column beside it.
+ */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .kitchen {
+    --edge: max(16px, env(safe-area-inset-left));
+    --card-h: calc(100svh - 24px);
+    --card-w: calc(var(--card-h) * 0.92);
+    --order-w: auto;
+    --round: 34px;
+    --tile-w: 40px;
+  }
+  .kitchen-page {
+    display: grid;
+    grid-template-columns: var(--card-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 28px;
+    height: 100svh;
+    min-height: 300px;
+    padding: 12px var(--edge);
+  }
+  .kitchen-main,
+  .below-card {
+    display: contents;
+  }
+  .kitchen .card {
+    grid-area: 1 / 1 / 4 / 2;
+    width: var(--card-w);
+    height: var(--card-h);
+    aspect-ratio: auto;
+  }
+  .title-line {
+    grid-area: 1 / 2;
+  }
+  .cook-side {
+    grid-area: 2 / 2;
+    margin: 0;
+  }
+  .tray-wrap {
+    grid-area: 3 / 2;
+    align-items: flex-start;
+  }
+  .kitchen .hint,
+  .order-hint {
+    display: none;
+  }
+  .order-row[data-size='lead'] {
+    margin-bottom: 0;
+    font-size: 15px;
+  }
+  .order-row[data-size='head'],
+  .order[data-both='true'] .order-row[data-size='head'] {
+    font-size: 32px;
+  }
+  .order-row[data-size='head'] + .order-row {
+    margin-top: 0;
+  }
+  .order-row[data-size='tail'] {
+    font-size: 22px;
+  }
+  .cook-foot {
+    margin-top: 10px;
+  }
+  .back-pill {
+    left: calc(var(--edge) + var(--card-w) + 28px);
+    top: 14px;
+    height: 36px;
+  }
+  .dish-side {
+    left: calc(var(--edge) + var(--card-w) + 28px);
+    right: var(--edge);
+    top: 50%;
+    align-items: flex-start;
+    width: auto;
+    margin-top: 18px;
+    text-align: left;
+    translate: 0 -50%;
+  }
+  .dish-name {
+    font-size: 30px;
+  }
+  .dish-input {
+    left: 0;
+    text-align: left;
+    translate: none;
+  }
+  .dish-name::after {
+    left: 0;
+    transform-origin: 0 50%;
+    translate: none;
+  }
+  .dish-text {
+    font-size: 14px;
+  }
+  .dish-buttons {
+    margin-top: 14px;
+  }
+  .dish-share,
+  .dish-note {
+    margin-top: 12px;
+    font-size: 14px;
+  }
 }

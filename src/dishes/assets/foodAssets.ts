@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import type { RoleLook } from '../compose/elements';
 import { FOOD_ASSETS, type AssetFamily, type AssetForm } from './manifest';
+import { indexArray, samePlace } from '../../utils/samePlace';
 
 /**
  * The Blender food assets in the kitchen. On unless the page turns them off (`?assets=0`, the
@@ -91,43 +92,58 @@ function kitchenGeometry(mesh: Mesh, pose: Matrix4): BufferGeometry {
   const leafMap = mesh.geometry.getAttribute('uv1');
   if (!position || !uv) throw new Error(`${mesh.name} has no ${position ? 'map' : 'points'}`);
   const index = mesh.geometry.getIndex();
-  const seen = new Map<string, number>();
-  const at: number[] = [];
-  const points: number[] = [];
-  const own: number[] = [];
-  const map: number[] = [];
-  const leaf: number[] = [];
+  const { count } = position;
+  /** Where each point lies, to a micrometre: two that close are one. */
+  const places = new Float64Array(count * 3);
   const p = new Vector3();
-  for (let i = 0; i < position.count; i++) {
+  for (let i = 0; i < count; i++) {
     p.fromBufferAttribute(position, i);
-    const key = `${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)},${Math.round(p.z * 1e6)}`;
-    let n = seen.get(key);
-    if (n === undefined) {
-      n = points.length / 3;
-      seen.set(key, n);
-      own.push(p.x * 100, p.y * 100, p.z * 100);
-      p.applyMatrix4(pose).multiplyScalar(100);
-      points.push(p.x, p.y, p.z);
-      // (The exporter turned the map upside down, as glTF keeps it.)
-      map.push(uv.getX(i), 1 - uv.getY(i));
-      if (leafMap) leaf.push(leafMap.getX(i), 1 - leafMap.getY(i));
-    }
-    at.push(n);
+    places[i * 3] = Math.round(p.x * 1e6);
+    places[i * 3 + 1] = Math.round(p.y * 1e6);
+    places[i * 3 + 2] = Math.round(p.z * 1e6);
   }
-  if ([...points, ...map].some((v) => !Number.isFinite(v))) throw new Error(`${mesh.name} has a point that is not a number`);
-  const faces: number[] = [];
-  const corners = index ? index.count : position.count;
+  const first = samePlace(places);
+  /** Each point's number once every place has only one. */
+  const at = new Int32Array(count);
+  let kept = 0;
+  for (let i = 0; i < count; i++) at[i] = first[i] === i ? kept++ : at[first[i]];
+  const points = new Float32Array(kept * 3);
+  const own = new Float32Array(kept * 3);
+  const map = new Float32Array(kept * 2);
+  const leaf = leafMap ? new Float32Array(kept * 2) : null;
+  let sound = true;
+  for (let i = 0; i < count; i++) {
+    if (first[i] !== i) continue;
+    const n = at[i];
+    p.fromBufferAttribute(position, i);
+    own[n * 3] = p.x * 100;
+    own[n * 3 + 1] = p.y * 100;
+    own[n * 3 + 2] = p.z * 100;
+    p.applyMatrix4(pose).multiplyScalar(100).toArray(points, n * 3);
+    // (The exporter turned the map upside down, as glTF keeps it.)
+    map[n * 2] = uv.getX(i);
+    map[n * 2 + 1] = 1 - uv.getY(i);
+    if (leaf) (leaf[n * 2] = leafMap!.getX(i)), (leaf[n * 2 + 1] = 1 - leafMap!.getY(i));
+    // (Anything that is no number at all fails this.)
+    sound &&= p.x - p.x === 0 && p.y - p.y === 0 && p.z - p.z === 0 && map[n * 2] - map[n * 2] === 0 && map[n * 2 + 1] - map[n * 2 + 1] === 0;
+  }
+  if (!sound) throw new Error(`${mesh.name} has a point that is not a number`);
+  const corners = index ? index.count : count;
+  const faces = new Uint32Array(corners);
+  let used = 0;
   for (let i = 0; i < corners; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => at[index ? index.getX(i + k) : i + k]);
+    const a = at[index ? index.getX(i) : i];
+    const b = at[index ? index.getX(i + 1) : i + 1];
+    const c = at[index ? index.getX(i + 2) : i + 2];
     // (A pole's flat triangles go with the welding.)
-    if (a !== b && b !== c && c !== a) faces.push(a, b, c);
+    if (a !== b && b !== c && c !== a) (faces[used++] = a), (faces[used++] = b), (faces[used++] = c);
   }
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(map), 2));
-  geometry.setAttribute('ownPos', new BufferAttribute(new Float32Array(own), 3));
-  if (leafMap) geometry.setAttribute('leafMap', new BufferAttribute(new Float32Array(leaf), 2));
-  geometry.setIndex(faces);
+  geometry.setAttribute('position', new BufferAttribute(points, 3));
+  geometry.setAttribute('uv', new BufferAttribute(map, 2));
+  geometry.setAttribute('ownPos', new BufferAttribute(own, 3));
+  if (leaf) geometry.setAttribute('leafMap', new BufferAttribute(leaf, 2));
+  geometry.setIndex(new BufferAttribute(indexArray(faces.subarray(0, used)), 1));
   return geometry;
 }
 
@@ -165,6 +181,9 @@ export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer
   }
 }
 
+/** The page's own address. (A cook, src/kitchen/cooks, has no page: it is told.) */
+const pageAddress = (): string => (globalThis as { forageBase?: string }).forageBase ?? document.baseURI;
+
 /** Each family's bytes on their way over the network (or, in the packed preview, its base64 text), by id. */
 const fetching = new Map<string, Promise<ArrayBuffer | string | undefined>>();
 const reading = new Map<string, Promise<void>>();
@@ -178,9 +197,9 @@ export function prefetchFoodAssets(): void {
   if (prefetched) return;
   prefetched = true;
   // (The published preview carries the files as text in a script of its own, scripts/preview-kitchen.mjs.)
-  const packed = typeof window === 'undefined' ? undefined : (window as { forageFood?: string }).forageFood;
+  const packed = (globalThis as { forageFood?: string }).forageFood;
   const text: Promise<Record<string, string>> | undefined = packed
-    ? import(/* @vite-ignore */ new URL(packed, document.baseURI).href).then((script) => script.default, (error) => (console.warn('Food assets did not load:', error), {}))
+    ? import(/* @vite-ignore */ new URL(packed, pageAddress()).href).then((script) => script.default, (error) => (console.warn('Food assets did not load:', error), {}))
     : undefined;
   for (const { id, file, status } of FOOD_ASSETS) {
     if (status !== 'ready') continue;
@@ -301,10 +320,10 @@ export function loadHero(id: string): Promise<boolean> {
     load = (async () => {
       try {
         // (The published preview carries each hero as text in a script of its own.)
-        const packed = (window as { forageHeroes?: string }).forageHeroes;
+        const packed = (globalThis as { forageHeroes?: string }).forageHeroes;
         let bytes: ArrayBuffer;
         if (packed) {
-          const { default: text } = (await import(/* @vite-ignore */ new URL(`${packed}${id}.js`, document.baseURI).href)) as { default: string };
+          const { default: text } = (await import(/* @vite-ignore */ new URL(`${packed}${id}.js`, pageAddress()).href)) as { default: string };
           bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
         } else {
           const answer = await fetch(`${import.meta.env.BASE_URL}assets/food/hero-${id}.glb`);

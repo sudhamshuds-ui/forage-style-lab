@@ -23,6 +23,8 @@ import type { Vec2 } from '../params';
 const SPIN_RESUME = 1.5;
 /** Seconds the idle spin takes to ease back up to full speed (no sudden jolt). */
 const SPIN_EASE_IN = 1.2;
+/** The slow turn is painted again after this long at the soonest (ms): 60 to 90 times a second on any screen. */
+const SPIN_FRAME_MS = 10.5;
 
 /**
  * How far the camera starts from the table (scene units). 8.6 until 2026-11-11, when the user
@@ -72,6 +74,11 @@ export class Stage {
   private spinSpeed = 0;
   /** While a transition plays, this draws each frame instead (the spin keeps turning). */
   private frozenDraw: ((delta: number) => void) | null = null;
+  private loop: ((now: number) => void) | null = null;
+  /** When the last picture was painted (the page's clock, ms). */
+  private painted = 0;
+  /** Somebody else has the canvas just now (see lend). */
+  private lent = false;
 
   /**
    * `polar`: how far the starting view is from straight overhead, in degrees (75 for the Style Lab:
@@ -142,7 +149,7 @@ export class Stage {
     shadowCamera.far = 20;
     this.scene.add(this.keyLight, this.keyLight.target);
 
-    new ResizeObserver(() => this.resize()).observe(frame);
+    new ResizeObserver(() => this.lent || this.resize()).observe(frame);
   }
 
   private resize(): void {
@@ -219,9 +226,9 @@ export class Stage {
    * settings into the scene and `draw` paints the picture.
    */
   start(update: () => void, draw: () => void): void {
-    this.resize();
+    if (!this.lent) this.resize();
     let last = performance.now();
-    this.renderer.setAnimationLoop((now) => {
+    this.loop = (now) => {
       const elapsed = (now - last) / 1000;
       const delta = Math.min(elapsed, 0.1);
       last = now;
@@ -234,6 +241,7 @@ export class Stage {
       const ease = this.spinRamp * this.spinRamp * (3 - 2 * this.spinRamp);
       this.controls.autoRotate = spinning;
       this.controls.autoRotateSpeed = this.spinSpeed * ease;
+      const asked = this.needsRender;
       const cameraMoved = this.controls.update(delta);
       this.moving = cameraMoved || !!this.frozenDraw;
       this.cameraMoved = cameraMoved;
@@ -245,9 +253,39 @@ export class Stage {
         return;
       }
       if (!cameraMoved && !this.needsRender) return;
+      // Only the slow turn moves: on a fast screen (120 a second) every other frame is painted. It turns less
+      // than a third of a pixel in each of those, so nothing is lost but half of the work.
+      if (spinning && !asked && now - this.painted < SPIN_FRAME_MS) return;
       this.needsRender = false;
+      this.painted = now;
       update();
       draw();
-    });
+    };
+    // (Somebody else has the canvas already: it starts when it is given back.)
+    if (!this.lent) this.renderer.setAnimationLoop(this.loop);
+  }
+
+  /**
+   * Somebody else borrows the canvas and its renderer (the kitchen's endless room, which opens out of the
+   * card): nothing is drawn from here until it is given back.
+   */
+  lend(): void {
+    this.lent = true;
+    this.renderer.setAnimationLoop(null);
+    this.controls.enabled = false;
+  }
+
+  /** The canvas at the size it has here again. */
+  fit(): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resize();
+  }
+
+  /** The canvas is back in its frame: carry on where it was. */
+  takeBack(): void {
+    this.lent = false;
+    this.fit();
+    this.controls.enabled = !this.frozenDraw;
+    this.renderer.setAnimationLoop(this.loop);
   }
 }

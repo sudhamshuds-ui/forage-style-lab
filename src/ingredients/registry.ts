@@ -34,7 +34,6 @@ import { NO_SKIN } from '../shading/effects/skinTexture';
 import type { FormBuilder } from './forms/kit/piece';
 import type { TRIANGLE_BUDGET } from './forms/kit/checks';
 import type { Skin } from '../shading/effects/skinTexture';
-import { DISHES } from '../dishes/dishes';
 
 /**
  * The ingredient registry: one entry per ingredient.
@@ -1046,4 +1045,8 @@ export function parsePart(part: string): { role: string; family?: FamilyId } {
  * Style Lab's Shuffle deals the kitchen's dishes instead of the pantry, so the user can turn
  * through them and review each like an ingredient.
  */
-if (import.meta.env.VITE_COLLECTION === 'dishes') REGISTRY.splice(0, REGISTRY.length, ...DISHES.map((dish) => dish.entry));
+// (Only then are the dishes read at all: every other page would carry, and build, the whole collection for nothing.)
+if (import.meta.env.VITE_COLLECTION === 'dishes') {
+  const { DISHES } = await import('../dishes/dishes');
+  REGISTRY.splice(0, REGISTRY.length, ...DISHES.map((dish) => dish.entry));
+}

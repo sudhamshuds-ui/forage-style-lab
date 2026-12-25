@@ -1,0 +1,12 @@
+.wild-page main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 88px 40px;
+  padding: 140px 24px 60px;
+}
+.wild-page h2 {
+  margin: 0 20px 72px;
+  color: var(--ink);
+  font: 400 28px / 1.2 'Geist Serif', Georgia, serif;
+}

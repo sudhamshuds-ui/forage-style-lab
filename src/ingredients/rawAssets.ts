@@ -3,6 +3,7 @@ import { foodAssetsOn, meshName } from '../dishes/assets/foodAssets';
 import { finishPieces, type FormPiece } from './forms/kit/piece';
 import { CRYSTAL, CRYSTAL_LOOKS } from '../dishes/kit/crystal';
 import { RAW_ASSETS, type RawAsset, type RawRole } from './rawManifest';
+import { indexArray, samePlace } from '../utils/samePlace';
 
 /**
  * The raw pantry ingredients modelled in Blender (assets-src/raw_<id>.py), shared by standard Forage
@@ -49,37 +50,38 @@ function rawGeometry(mesh: Mesh, look: RawRole): BufferGeometry {
   const points = new Float32Array(count * 3);
   const own = new Float32Array(count * 3);
   const map = new Float32Array(count * 2);
+  /** As the file has them, to find the copies of a point. */
+  const places = new Float64Array(count * 3);
   const p = new Vector3();
   // (A form of several bodies, six eggs in a tray, writes each body's own frame itself.)
   const given = attributes._ownpos;
   for (let i = 0; i < count; i++) {
-    p.fromBufferAttribute(position, i);
-    if (given) own.set([given.getX(i), given.getY(i), given.getZ(i)], i * 3);
-    else own.set([p.x * 100, p.y * 100, p.z * 100], i * 3);
+    p.fromBufferAttribute(position, i).toArray(places, i * 3);
+    own[i * 3] = given ? given.getX(i) : p.x * 100;
+    own[i * 3 + 1] = given ? given.getY(i) : p.y * 100;
+    own[i * 3 + 2] = given ? given.getZ(i) : p.z * 100;
     p.applyMatrix4(pose).multiplyScalar(100).toArray(points, i * 3);
     map[i * 2] = uv.getX(i);
     map[i * 2 + 1] = 1 - uv.getY(i);
   }
-  for (const list of [points, own, map]) if (!list.every(Number.isFinite)) throw new Error(`${mesh.name} has a point that is not a number`);
+  for (const list of [points, own, map]) if (!list.every((v) => v - v === 0)) throw new Error(`${mesh.name} has a point that is not a number`);
 
   // Smooth normals, weighted by area, shared by every copy of a point.
-  const first = new Int32Array(count);
-  const seen = new Map<string, number>();
-  for (let i = 0; i < count; i++) {
-    const key = `${position.getX(i)},${position.getY(i)},${position.getZ(i)}`;
-    const at = seen.get(key);
-    if (at === undefined) seen.set(key, i);
-    first[i] = at ?? i;
-  }
+  const first = samePlace(places);
   const sum = new Float32Array(count * 3);
+  const faces = index.array;
   const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
   for (let t = 0; t < index.count; t += 3) {
-    const corners = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-    a.fromArray(points, corners[0] * 3);
-    b.fromArray(points, corners[1] * 3).sub(a);
-    c.fromArray(points, corners[2] * 3).sub(a);
+    a.fromArray(points, faces[t] * 3);
+    b.fromArray(points, faces[t + 1] * 3).sub(a);
+    c.fromArray(points, faces[t + 2] * 3).sub(a);
     b.cross(c);
-    for (const i of corners) for (let k = 0; k < 3; k++) sum[first[i] * 3 + k] += b.getComponent(k);
+    for (let corner = 0; corner < 3; corner++) {
+      const at = first[faces[t + corner]] * 3;
+      sum[at] += b.x;
+      sum[at + 1] += b.y;
+      sum[at + 2] += b.z;
+    }
   }
   const normals = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) a.fromArray(sum, first[i] * 3).normalize().toArray(normals, i * 3);
@@ -94,10 +96,10 @@ function rawGeometry(mesh: Mesh, look: RawRole): BufferGeometry {
     const leaf = attributes.uv1;
     if (!leaf) throw new Error(`${mesh.name} has no leaf map`);
     const flat = new Float32Array(count * 2);
-    for (let i = 0; i < count; i++) flat.set([leaf.getX(i), 1 - leaf.getY(i)], i * 2);
+    for (let i = 0; i < count; i++) (flat[i * 2] = leaf.getX(i)), (flat[i * 2 + 1] = 1 - leaf.getY(i));
     geometry.setAttribute('leafMap', new BufferAttribute(flat, 2));
   }
-  geometry.setIndex(Array.from(index.array));
+  geometry.setIndex(new BufferAttribute(indexArray(index.array), 1));
   return geometry;
 }
 
@@ -181,21 +183,66 @@ async function fetchBytes({ id, file }: RawAsset): Promise<ArrayBuffer> {
   return answer.arrayBuffer();
 }
 
+/** Which files come first, asked again each time there is room for one more. */
+export interface FetchOrder {
+  /** These before anything else, and with nothing beside them: they are waited for on the table. */
+  now?: () => Iterable<string>;
+  /** Then these, before the rest. */
+  soon?: () => Iterable<string>;
+  /** How many travel at once. (Few: on a phone's line all at once means that the first come last.) */
+  atOnce?: number;
+}
+
 let prefetching = false;
-/** Fetch every ready file's bytes once, and nothing more. What does not arrive stays coded. */
-export function prefetchRawAssets(): void {
-  if (prefetching || !foodAssetsOn()) return;
-  prefetching = true;
-  for (const asset of RAW_ASSETS) {
-    if (asset.status !== 'ready') continue;
-    fetchBytes(asset).then(
-      (data) => void bytes.set(asset.id, data),
+/** Not asked for yet, and on their way. */
+const left = new Set<string>();
+const coming = new Set<string>();
+/** (What to do when one has arrived: ask for the next.) */
+let arrived = (): void => undefined;
+function send(id: string): void {
+  left.delete(id);
+  coming.add(id);
+  const asset = BY_ID.get(id)!;
+  void fetchBytes(asset)
+    .then(
+      (data) => void bytes.set(id, data),
       (error) => {
-        failed.add(asset.id);
+        failed.add(id);
         console.warn(`Raw ingredient ${asset.file} did not load:`, error);
       },
-    );
+    )
+    .then(() => {
+      coming.delete(id);
+      arrived();
+    });
+}
+
+/** Fetch every ready file's bytes once, and nothing more. What does not arrive stays coded. */
+export function prefetchRawAssets({ now = () => [], soon = () => [], atOnce = Infinity }: FetchOrder = {}): void {
+  if (prefetching || !foodAssetsOn()) return;
+  prefetching = true;
+  for (const { id, status } of RAW_ASSETS) if (status === 'ready') left.add(id);
+  arrived = () => {
+    const urgent = [...now()].filter((id) => left.has(id) || coming.has(id));
+    for (const id of urgent) if (left.has(id)) send(id);
+    while (!urgent.length && left.size && coming.size < atOnce) send([...soon()].find((id) => left.has(id)) ?? left.values().next().value!);
+  };
+  arrived();
+}
+
+/**
+ * This one now: asked for out of turn if need be, and read as soon as its file is here, before any other and
+ * without waiting for an idle moment. True once it can be built from it; false when there is nothing to wait
+ * for, or it takes more than `most` ms.
+ */
+export async function rawSoon(id: string, most: number): Promise<boolean> {
+  const until = performance.now() + most;
+  if (left.has(id)) send(id);
+  while (rawPending(id) && performance.now() < until) {
+    if (bytes.has(id) || parsing.has(id)) await parseRaw(id);
+    else await new Promise((resolve) => setTimeout(resolve, 15));
   }
+  return rawReady(id);
 }
 
 /** Read one fetched file (once). False when its bytes are not here or it is broken. */
