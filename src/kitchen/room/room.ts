@@ -487,7 +487,7 @@ export function createRoom(host: RoomHost): Room {
       fly(1.35);
       tellRow();
     }
-    history.replaceState(history.state, '', hashOf(next));
+    mark('replaceState', hashOf(next));
     sync();
     void setOut();
   }
@@ -1397,6 +1397,15 @@ export function createRoom(host: RoomHost): Room {
   }
 
   const hashOf = (which: RoomMode) => (which === 'mine' ? '#my-dishes' : '#community');
+  /** The page's address and its history are a nicety: where they may not be touched (some previews), the room works without. */
+  function mark(how: 'pushState' | 'replaceState', address: string): boolean {
+    try {
+      history[how](how === 'pushState' ? { room: true } : history.state, '', address);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   /** The room has an entry of its own in the browser's history, so a phone's Back closes it. */
   let entered = false;
 
@@ -1434,8 +1443,7 @@ export function createRoom(host: RoomHost): Room {
     if (next === 'mine') tellRow();
     sync();
     element.focus({ preventScroll: true });
-    entered = !options.pushed;
-    if (entered) history.pushState({ room: true }, '', hashOf(next));
+    entered = !options.pushed && mark('pushState', hashOf(next));
 
     const settled = () => {
       phase = 'open';
@@ -1488,7 +1496,7 @@ export function createRoom(host: RoomHost): Room {
       measure();
     }
     if (entered) history.back();
-    else if (/^#(my-dishes|community)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    else if (/^#(my-dishes|community)$/.test(location.hash)) mark('replaceState', location.pathname + location.search);
     entered = false;
 
     const done = () => {
@@ -1535,8 +1543,7 @@ export function createRoom(host: RoomHost): Room {
     entered = false;
     if (state !== 'locked') return void close();
     release();
-    history.pushState({ room: true }, '', hashOf(mode));
-    entered = true;
+    entered = mark('pushState', hashOf(mode));
   });
 
   new ResizeObserver(() => {
