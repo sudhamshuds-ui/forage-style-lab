@@ -17,7 +17,7 @@ import type { Pace } from '../cooks/pace';
 import { endlessRoom, roomUniforms, SPOTS } from './floor';
 import { Field, FIELD, Row, type Place, type RoomDish, ROW_STEP } from './places';
 import { HALF, Plates, takeCopy, type Copy } from './plates';
-import { clamp, rubber, smooth, Spring } from './spring';
+import { clamp, pull, rubber, smooth, Spring } from './spring';
 import { createWords, type RoomMode } from './words';
 
 /**
@@ -154,7 +154,15 @@ export function createRoom(host: RoomHost): Room {
    * `above`: over everyone's.
    */
   let state: 'row' | 'above' | 'locked' = 'row';
-  let phase: 'shut' | 'opening' | 'open' | 'closing' = 'shut';
+  let phase: 'shut' | 'open' | 'closing' = 'shut';
+  /**
+   * Still growing out of the card. It is yours from the first moment all the same: whatever you press or turn
+   * meanwhile just happens (it used to wait, and quick presses were lost).
+   */
+  let arriving = false;
+  let arrival: gsap.core.Timeline | gsap.core.Tween | null = null;
+  /** How much of the card's own shape the room still has (1: all of it). */
+  const wide = { t: 0 };
   const locked = () => state === 'locked';
   /** The spot of your row you are at. */
   let current = 0;
@@ -264,12 +272,44 @@ export function createRoom(host: RoomHost): Room {
   }
 
   let flight: gsap.core.Timeline | null = null;
+  const still = () => Object.fromEntries(PARTS.map((part) => [part, 0])) as Record<(typeof PARTS)[number], number>;
+  /** How fast each part of the view goes, while it flies. */
+  let drift = still();
+  /**
+   * The view's own way through a flight. Turned round half way it does not stop dead first: what speed it had
+   * dies away while the new way begins, as a hand would do it.
+   */
+  function glide(line: gsap.core.Timeline, to: Pose, seconds: number, push: typeof drift): void {
+    const from = { ...cam };
+    const go = { t: 0 };
+    const last = { ...cam, at: 0 };
+    drift = still();
+    line.to(
+      go,
+      {
+        t: 1,
+        duration: seconds,
+        ease: 'none',
+        onUpdate: () => {
+          const share = EASE.swap(go.t);
+          const kick = go.t * (1 - go.t) ** 4 * seconds;
+          for (const part of PARTS) cam[part] = mix(from[part], to[part], share) + push[part] * kick;
+          const gone = go.t * seconds - last.at;
+          if (gone < 0.001) return;
+          for (const part of PARTS) drift[part] = (cam[part] - last[part]) / gone;
+          Object.assign(last, cam, { at: go.t * seconds });
+        },
+      },
+      0,
+    );
+  }
   /**
    * The big moves (into the room, out of it, and between My dishes and Community) are one tween each, on the
    * page's own slow-fast-slow curve ("the transition from my dishes to commmunity is lovely", 2026-12-25).
    * The springs already stand where it ends, so it hands over without a seam.
    */
   function fly(seconds: number, done?: () => void, from?: Pose): gsap.core.Timeline | null {
+    const push = flight && !from ? drift : still();
     flight?.kill();
     flight = null;
     for (const part of PARTS) left[part].set(0);
@@ -283,13 +323,12 @@ export function createRoom(host: RoomHost): Room {
       done?.();
       return null;
     }
-    flight = gsap
-      .timeline({ onUpdate: wake, onComplete: () => ((flight = null), done?.(), wake()) })
-      .to(cam, { ...to, duration: seconds, ease: EASE.swap }, 0);
+    flight = gsap.timeline({ onUpdate: wake, onComplete: () => ((flight = null), done?.(), wake()) });
+    glide(flight, to, seconds, push);
     return flight;
   }
-  /** A hand on the glass while it flies: it stops being a film and is yours, from exactly where it is. */
-  function catchFlight(): void {
+  /** A hand on the glass while it flies: it stops being a film and is yours, from exactly where it is. `carry`: at the speed it had. */
+  function catchFlight(carry = false): void {
     if (!flight || phase !== 'open') return;
     flight.kill();
     flight = null;
@@ -298,6 +337,7 @@ export function createRoom(host: RoomHost): Room {
     for (const part of PARTS) {
       left[part].set(0);
       left[part].value = cam[part] - to[part];
+      if (carry) left[part].speed = drift[part];
     }
   }
 
@@ -376,13 +416,27 @@ export function createRoom(host: RoomHost): Room {
     reframe();
   }
 
+  /** With less motion asked for nothing travels: what you saw fades into what you see next. */
+  function dissolve(): void {
+    if (!calm() || phase !== 'open' || arriving) return;
+    draw(false);
+    const was = document.createElement('canvas');
+    was.className = 'room-was';
+    [was.width, was.height] = [canvas.width, canvas.height];
+    was.getContext('2d')?.drawImage(canvas, 0, 0);
+    words.view.querySelector('.room-was')?.remove();
+    canvas.after(was);
+    gsap.to(was, { opacity: 0, duration: 0.24, ease: EASE.fade, onComplete: () => was.remove() });
+  }
+
   /** Lock on: the last of the way by itself, the others clear away, the room takes its colour. */
   function lock(place: Place): void {
     if (place.dish.empty || phase !== 'open') return;
     const again = state === 'locked';
     if (again && aim?.key === place.key) return;
     if (again) words.hush();
-    if (flight) catchFlight();
+    if (flight) catchFlight(true);
+    dissolve();
     if (again && aim && mode === 'mine') leaving.set(aim.key, aim);
     leaving.delete(place.key);
     aimAt(place);
@@ -418,6 +472,7 @@ export function createRoom(host: RoomHost): Room {
   function release(): void {
     if (state !== 'locked' || mode === 'mine') return;
     words.hush();
+    dissolve();
     s.near.to(0, 6);
     s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
     s.yaw.to(0, 6);
@@ -445,10 +500,45 @@ export function createRoom(host: RoomHost): Room {
     const some = row.dishes.length > 1;
     words.steps(mode === 'mine' && some, { before: some && row.has(current - 1), after: some && row.has(current + 1) });
   }
+  const leads = (by: number) => row.dishes.length > 1 && row.has(current + by);
   function step(by: number): void {
-    if (mode !== 'mine' || state !== 'locked' || phase !== 'open' || row.dishes.length < 2 || !row.has(current + by)) return;
-    understood();
+    if (mode !== 'mine' || state !== 'locked' || phase !== 'open' || !leads(by)) return;
+    const speed = swipeSpeed();
+    swipe = [];
     lock(row.place(current + by));
+    // (Swiped there: it goes on as fast as the fingers were, though never so fast that it would fly past.)
+    const gap = Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value);
+    const k = -clamp((speed * cam.far) / lens(), -6 * gap, 6 * gap);
+    if (speed) (s.ax.speed = k * Math.cos(cam.yaw)), (s.az.speed = -k * Math.sin(cam.yaw));
+  }
+
+  /** A swipe over your dishes: how far it has come, and when. The dish goes along with it. */
+  let swipe: { t: number; at: number }[] = [];
+  /** `by`: pixels to the right. Where there is no other dish that way, it only gives a little. */
+  function swipeTo(by: number): void {
+    if (!aim) return;
+    const at = leads(-Math.sign(by)) ? by : rubber(by, 0, 0, 64);
+    const k = (at * cam.far) / lens();
+    s.ax.set(aim.x - k * Math.cos(cam.yaw));
+    s.az.set(aim.z + k * Math.sin(cam.yaw));
+    swipe.push({ t: performance.now(), at });
+    while (swipe.length > 2 && swipe[swipe.length - 1].t - swipe[0].t > 90) swipe.shift();
+    hands = performance.now();
+    wake();
+  }
+  /** Pixels per second. */
+  function swipeSpeed(): number {
+    const [first, last] = [swipe[0], swipe[swipe.length - 1]];
+    if (!first || first === last || performance.now() - last.t > 70 || calm()) return 0;
+    return ((last.at - first.at) / Math.max(16, last.t - first.t)) * 1000;
+  }
+  /** Not far enough for the next one: back to its place. */
+  function swipeBack(): void {
+    if (!swipe.length || !aim) return;
+    swipe = [];
+    s.ax.to(aim.x, 9);
+    s.az.to(aim.z, 9);
+    wake();
   }
 
   /* ---------- My dishes and Community ---------- */
@@ -480,14 +570,12 @@ export function createRoom(host: RoomHost): Room {
   /** On the way up from the empty plate: it stays until you are well away from it. */
   let guest: Place | null = null;
 
-  /** Pressed while the room was still opening: done as soon as it is. */
-  let pressed: RoomMode | null = null;
   function setMode(next: RoomMode): void {
-    if (phase === 'opening') pressed = next;
     if (next === mode || phase !== 'open') return;
     const from = state === 'locked' && aim ? aim : mode === 'mine' ? row.place(current) : null;
     words.hush();
     words.noHint();
+    dissolve();
     settleHands();
     mode = next;
     aim = null;
@@ -689,7 +777,7 @@ export function createRoom(host: RoomHost): Room {
       scene.add(copy.group);
       // Already in the picture, it comes up, the nearest first; at the edges it is simply there. (So it is
       // when you leave a recipe: then they all come back together, see `clear`.)
-      const seen = inView(p.x, p.z, -0.02) && !calm() && (mode === 'mine' || s.near.value < 0.3) && phase !== 'opening';
+      const seen = inView(p.x, p.z, -0.02) && !calm() && (mode === 'mine' || s.near.value < 0.3) && !arriving;
       stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null, size: 0 });
     }
     for (const [key, stand] of stands) {
@@ -1105,7 +1193,7 @@ export function createRoom(host: RoomHost): Room {
   /** Left between two places, it makes up its mind: in, or back out. */
   function decide(): void {
     window.clearTimeout(waiting);
-    if (state === 'locked') return void s.tug.to(0, 9), wake();
+    if (state === 'locked') return swipeBack(), void s.tug.to(0, 9), wake();
     const at = dial();
     // (Fingers that were still moving as they lifted: it glides on a little.)
     const speed = clamp(zoomSpeed(), -5, 5);
@@ -1172,6 +1260,7 @@ export function createRoom(host: RoomHost): Room {
   let rolling = 0;
   let aside = 0;
   let sidestepped = 0;
+  let hardest = 0;
   element.addEventListener(
     'wheel',
     (event) => {
@@ -1186,10 +1275,17 @@ export function createRoom(host: RoomHost): Room {
       Object.assign(pointer, { x: event.clientX, y: event.clientY, on: true });
       // Sideways over your own dishes: on to the next. One swipe, one dish: the last of it only runs out.
       if (mode === 'mine' && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        if (fresh || Math.abs(dx) > Math.abs(sidestepped) * 1.8 + 12) (aside = 0), (sidestepped = 0);
+        if (fresh || Math.abs(dx) > Math.abs(sidestepped) * 1.8 + 12) (aside = 0), (sidestepped = 0), (hardest = 0);
         if (sidestepped) return void (sidestepped = dx);
-        aside += dx;
-        if (Math.abs(aside) > 40) (sidestepped = dx), step(Math.sign(aside));
+        aside = clamp(aside + dx, -400, 400);
+        hardest = Math.max(hardest, Math.abs(dx));
+        window.clearTimeout(waiting);
+        const by = Math.sign(aside);
+        if (leads(by) && Math.abs(aside) > 40) return (sidestepped = dx), step(by);
+        // (No more that way: it gives, and is back in its place as soon as the push is over.)
+        if (!leads(by) && Math.abs(dx) < hardest * 0.5) return (sidestepped = dx), swipeBack();
+        swipeTo(-aside);
+        waiting = window.setTimeout(() => ((aside = 0), swipeBack()), 140);
         return;
       }
       if (!dy) return;
@@ -1247,11 +1343,13 @@ export function createRoom(host: RoomHost): Room {
         if (Math.max(aside, spread) < 12) return;
         both = aside > spread ? 'slide' : 'pinch';
         slid = 0;
+        if (both === 'slide') return void ((from = { x: at.x, y: at.y }), (pinch = at.wide));
       }
       if (both === 'pinch') zoomBy(factor, true);
       else {
         slid += at.x - from.x;
-        if (Math.abs(slid) > 48) (spent = true), step(-Math.sign(slid));
+        swipeTo(slid);
+        if (Math.abs(slid) > 40 && leads(-Math.sign(slid))) (spent = true), step(-Math.sign(slid));
       }
     } else zoomBy(factor, true);
     pinch = at.wide;
@@ -1361,8 +1459,8 @@ export function createRoom(host: RoomHost): Room {
       const [least, most] = tiltRange();
       const k = turning();
       s.yaw.set(s.yaw.value - dx * k);
-      const loose = s.tilt.value - dy * k * (s.tilt.value < least || s.tilt.value > most ? 0.3 : 0.8);
-      s.tilt.set(clamp(loose, least - 0.12, most + 0.05));
+      // (Past the lowest or the highest it follows less and less, and comes back when you let go.)
+      s.tilt.set(pull(s.tilt.value, -dy * k * 0.8, least, most, s.tilt.value > (least + most) / 2 ? 0.06 : 0.14));
       from = { x: event.clientX, y: event.clientY };
       trail.push({ t: time, x: 0, y: 0, at: [s.yaw.value, s.tilt.value] });
     }
@@ -1493,8 +1591,8 @@ export function createRoom(host: RoomHost): Room {
 
   function open(next: RoomMode, options: { at?: string; fromCard?: boolean; pushed?: boolean } = {}): void {
     if (phase !== 'shut') return;
-    phase = 'opening';
-    pressed = null;
+    phase = 'open';
+    arriving = true;
     Object.assign(settings.brush, structuredClone(host.brush()));
     readShelf();
     void community.refresh().then((more) => more && phase !== 'shut' && comeIn());
@@ -1531,13 +1629,13 @@ export function createRoom(host: RoomHost): Room {
     entered = !options.pushed && mark('pushState', next);
 
     const settled = () => {
-      phase = 'open';
+      arriving = false;
+      arrival = null;
       element.style.clipPath = '';
       element.style.opacity = '';
       element.dataset.open = '';
       wander();
       setOut();
-      if (pressed) setMode(pressed);
     };
     const place = row.place(current);
     if (options.fromCard === false || calm() || next === 'all') {
@@ -1546,7 +1644,8 @@ export function createRoom(host: RoomHost): Room {
       draw(false);
       element.dataset.open = '';
       if (locked()) words.tell();
-      gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: EASE.fade, onComplete: settled });
+      wide.t = 0;
+      arrival = gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: EASE.fade, onComplete: settled });
       return setOut();
     }
     // The painting opens out into the room: the dish is where it is on the card, melts out of its picture,
@@ -1555,18 +1654,24 @@ export function createRoom(host: RoomHost): Room {
     colour(0);
     draw(true);
     cut(card, 1);
-    const wide = { t: 1 };
-    fly(0.8, settled, onCard(card, place.x, place.z))!
+    wide.t = 1;
+    fly(0.8, undefined, onCard(card, place.x, place.z))!.call(() => locked() && words.tell(), undefined, 0.56);
+    // (By itself, whatever becomes of the flight.)
+    arrival = gsap
+      .timeline({ onComplete: settled })
       .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
       .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
-      .call(() => void (element.dataset.open = ''), undefined, 0.47)
-      .call(() => locked() && words.tell(), undefined, 0.56);
+      .call(() => void (element.dataset.open = ''), undefined, 0.47);
     setOut();
   }
 
   function close(): void {
     if (phase !== 'open') return;
     phase = 'closing';
+    // (Hardly in yet: it turns round from where it is.)
+    arrival?.kill();
+    arrival = null;
+    arriving = false;
     host.atTable();
     delete element.dataset.open;
     tint('#ffffff');
@@ -1597,7 +1702,8 @@ export function createRoom(host: RoomHost): Room {
       returnLamp();
       host.takeBack();
     };
-    if (flight) flight.kill();
+    const push = flight ? drift : still();
+    flight?.kill();
     flight = null;
     if (calm()) {
       draw(false);
@@ -1607,16 +1713,17 @@ export function createRoom(host: RoomHost): Room {
     const card = host.card();
     const at = aim ?? (mode === 'mine' ? row.place(current) : field.nearest(cam.x, cam.z));
     draw(true);
-    const wide = { t: 0 };
+    // (Not all the way in: not as long on the way out.)
+    const share = 1 - 0.5 * wide.t;
     s.lamp.to(1, 5);
     cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
     flight = gsap
       .timeline({ onUpdate: wake, onComplete: done })
-      .to(cam, { ...onCard(card, at.x, at.z), duration: 0.62, ease: EASE.swap }, 0)
-      .to(wide, { t: 1, duration: 0.62, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
-      .to(element, { opacity: 0, duration: 0.2, ease: EASE.fade }, 0.44)
+      .to(wide, { t: 1, duration: 0.62 * share, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+      .to(element, { opacity: 0, duration: 0.2, ease: EASE.fade }, 0.62 * share - 0.18)
       // The page's words are back as the room leaves them free.
-      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.3);
+      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.3 * share);
+    glide(flight, onCard(card, at.x, at.z), 0.62 * share, push);
     wake();
   }
 
@@ -1685,7 +1792,7 @@ export function createRoom(host: RoomHost): Room {
       picture: () => draw(true),
       sharp: (value: number) => ((quality = value), (adapt = false), measure(), wake()),
       where: () => ({
-        phase,
+        phase: arriving ? 'opening' : phase,
         mode,
         state,
         current,

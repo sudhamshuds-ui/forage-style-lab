@@ -1,3 +1,4 @@
+import { carried, landing, remember, speedOf, type Moment } from './fling';
 import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
 import { foodAssetsOn } from '../dishes/assets/foodAssets';
 import { TEST_CHECKS, type TestCheck } from './testSheet';
@@ -28,6 +29,10 @@ export const thumb = (id: string) => (foodAssetsOn() ? RAW_THUMBS[`./thumbs/raw/
 const TILES = 5;
 /** How far the pointer moves before a press becomes a drag (px). */
 const DRAG_START = 6;
+/** The way home, on the drawer curve (as --ease-drawer), and how many times its average speed that sets off with. */
+const HOME_MS = 460;
+const DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const DRAWER_START = 2.25;
 
 export interface TrayOptions {
   pantry: { id: string; name: string }[];
@@ -269,6 +274,8 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
     let offset = { x: 0, y: 0 };
     let lastX = 0;
     let tilt = 0;
+    /** Its last few places, to know how fast it was let go. */
+    let trail: Moment[] = [];
     /** A real drag just ended: swallow the click the browser sends after it. */
     let dragged = false;
 
@@ -294,6 +301,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
       document.body.append(ghost);
       offset = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       lastX = event.clientX;
+      trail = [];
       tile.setAttribute('data-lifted', '');
       document.documentElement.classList.add('is-tray-dragging');
       options.onDragState(true);
@@ -311,6 +319,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
       lastX = event.clientX;
       ghost.style.translate = `${event.clientX - offset.x}px ${event.clientY - offset.y}px`;
       ghost.style.rotate = `${tilt.toFixed(2)}deg`;
+      remember(trail, { t: event.timeStamp, x: event.clientX, y: event.clientY });
       const ready = overCard(event.clientX, event.clientY) && options.canAdd(tile.dataset.id ?? '');
       ghost.toggleAttribute('data-ready', ready);
       options.card.toggleAttribute('data-drop', ready);
@@ -329,7 +338,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
     };
 
     /** Let go at `event`'s place; without one (the drag was broken off) it goes home. */
-    const settle = (event: { clientX: number; clientY: number } | null) => {
+    const settle = (event: { clientX: number; clientY: number; timeStamp?: number } | null) => {
       if (!ghost) return;
       const flying = ghost;
       ghost = null;
@@ -339,8 +348,11 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
       options.onDragState(false);
       const cleanUp = () => {
         flying.remove();
-        tile.removeAttribute('data-lifted');
-        tile.removeAttribute('data-out');
+        // (Picked up again before this one was home: it is in the air still.)
+        if (!ghost) {
+          tile.removeAttribute('data-lifted');
+          tile.removeAttribute('data-out');
+        }
         refresh();
       };
       flying.removeAttribute('data-ready');
@@ -349,6 +361,23 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
         refresh();
         flying.setAttribute('data-dropped', '');
         window.setTimeout(cleanUp, prefersReducedMotion() ? 0 : 200);
+        return;
+      }
+      const speed = event ? speedOf(trail, event.timeStamp ?? Infinity) : { x: 0, y: 0 };
+      const now = getComputedStyle(flying);
+      const from = { rotate: now.rotate === 'none' ? '0deg' : now.rotate, scale: now.scale === 'none' ? '1' : now.scale };
+      const at = event && { x: event.clientX - offset.x, y: event.clientY - offset.y };
+      // Thrown at the table: it goes on as it was going, comes down on it and melts in.
+      const spot = event && landing({ x: event.clientX, y: event.clientY }, speed, options.card.getBoundingClientRect(), 56);
+      if (event && at && spot && added(id)) {
+        refresh();
+        if (prefersReducedMotion()) return cleanUp();
+        const to = { x: at.x + spot.x - event.clientX, y: at.y + spot.y - event.clientY };
+        // (As long as the curve needs to set off at the finger's speed.)
+        const ms = Math.round(Math.max(180, Math.min(380, (DRAWER_START * Math.hypot(to.x - at.x, to.y - at.y)) / Math.hypot(speed.x, speed.y))));
+        flying.animate([{ translate: `${at.x}px ${at.y}px`, rotate: from.rotate }, { translate: `${to.x}px ${to.y}px`, rotate: '0deg' }], { duration: ms, easing: DRAWER, fill: 'forwards' });
+        window.setTimeout(() => flying.setAttribute('data-dropped', ''), ms * 0.55);
+        window.setTimeout(cleanUp, ms * 0.55 + 200);
         return;
       }
       // Anywhere else (or a full table): one smooth move home. Its place, lean, size and shadow
@@ -365,8 +394,6 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
       const lifted = new DOMMatrixReadOnly(getComputedStyle(tile).transform === 'none' ? undefined : getComputedStyle(tile).transform);
       const rect = tile.getBoundingClientRect();
       const home = { left: rect.left - lifted.m41, top: rect.top - lifted.m42 };
-      const now = getComputedStyle(flying);
-      const from = { translate: now.translate, rotate: now.rotate === 'none' ? '0deg' : now.rotate, scale: now.scale === 'none' ? '1' : now.scale };
       flying.setAttribute('data-landing', '');
       const land = () => {
         tile.style.transition = 'none';
@@ -378,11 +405,14 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
         requestAnimationFrame(() => requestAnimationFrame(() => (tile.style.transition = '')));
       };
       if (prefersReducedMotion()) return land();
-      const flight = flying.animate([from, { translate: `${home.left}px ${home.top}px`, rotate: '0deg', scale: '1' }], {
-        duration: 460,
-        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-        fill: 'forwards',
-      });
+      // (It starts at the speed it was let go at: flung, it swings out a little before it comes back.)
+      const start = at ?? { x: held.clientX - offset.x, y: held.clientY - offset.y };
+      const way = carried(start, { x: home.left, y: home.top }, speed, HOME_MS, EASE.drawer, DRAWER_START);
+      const flight = flying.animate(
+        way.map((place) => ({ translate: `${place.x.toFixed(1)}px ${place.y.toFixed(1)}px` })),
+        { duration: HOME_MS, fill: 'forwards' },
+      );
+      flying.animate([from, { rotate: '0deg', scale: '1' }], { duration: HOME_MS, easing: DRAWER, fill: 'forwards' });
       // (Whatever becomes of the animation, it lands: in a window put away meanwhile it may never finish.)
       let landed = false;
       const once = () => {
@@ -393,7 +423,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
     };
 
     /** The press is over, however it ended. */
-    const finish = (at: { clientX: number; clientY: number } | null) => {
+    const finish = (at: { clientX: number; clientY: number; timeStamp?: number } | null) => {
       start = null;
       watch(false);
       options.onPress?.(false);

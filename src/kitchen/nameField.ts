@@ -39,7 +39,9 @@ export function createNameField(options: { id?: string; onName?: (name: string) 
     input.hidden = false;
     element.dataset.editing = '';
     input.focus();
-    input.select();
+    // (All of it, with the line at its beginning: a long name showed only its end.)
+    input.setSelectionRange(0, input.value.length, 'backward');
+    input.scrollLeft = 0;
   };
   const done = (keep = true) => {
     if (input.hidden) return;

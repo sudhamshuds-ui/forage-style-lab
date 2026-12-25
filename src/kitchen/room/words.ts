@@ -112,7 +112,6 @@ export function createWords(on: {
 
   /** The words of the dish before: a copy that only fades, so the next one's can be measured straight away. */
   function leaveBehind(): void {
-    if (calm()) return;
     const ghost = recipe.cloneNode(true) as HTMLElement;
     ghost.inert = true;
     ghost.setAttribute('aria-hidden', 'true');
@@ -157,7 +156,10 @@ export function createWords(on: {
       tale?.kill();
       const next = [...recipe.children].filter((line) => !(line as HTMLElement).hidden);
       gsap.set([recipe, ...recipe.children], { clearProps: 'opacity,visibility,transform' });
-      if (!calm()) tale = gsap.fromTo(next, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.04, clearProps: 'opacity,visibility,transform' });
+      // (With less motion asked for they only fade, together.)
+      tale = calm()
+        ? gsap.fromTo(next, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.24, ease: EASE.fade, clearProps: 'opacity,visibility' })
+        : gsap.fromTo(next, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.04, clearProps: 'opacity,visibility,transform' });
     },
     hush() {
       if (!telling) return;
@@ -166,7 +168,6 @@ export function createWords(on: {
       recipe.inert = true;
       tale?.kill();
       const gone = () => void (telling || delete recipe.dataset.on);
-      if (calm()) return gone();
       // (Leaving is quick, and all together.)
       tale = gsap.to(recipe, { opacity: 0, duration: 0.14, ease: EASE.out, onComplete: gone });
     },

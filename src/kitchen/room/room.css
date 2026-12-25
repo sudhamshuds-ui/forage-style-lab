@@ -50,6 +50,10 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .room-view canvas {
   cursor: grab;
 }
+/* What was there, fading (less motion: room.ts, dissolve). */
+.room-view .room-was {
+  pointer-events: none;
+}
 .room-view canvas.over {
   cursor: pointer;
 }
