@@ -11,7 +11,7 @@ import type { RoomDish } from './places';
  *
  *   top left    the way out: back to the table, or, from a recipe, back to the dishes
  *   top right   My dishes | Community
- *   beside      My dishes: an arrow either side of the button (or of the window) for the next dish
+ *   beside      My dishes: an arrow either side of the pair for the next dish (on a phone both under the words)
  *   below       before your first dish: what goes on the empty plate
  *   beside      the recipe of the dish you are locked on to (under it, on a phone)
  *   hint        one quiet pill along the bottom; after Remove it offers Undo
@@ -51,7 +51,6 @@ export function createWords(on: {
   out: () => void;
   mode: (mode: RoomMode) => void;
   step: (by: number) => void;
-  cook: () => void;
   rename: (name: string) => void;
   remove: () => void;
 }): RoomWords {
@@ -67,13 +66,12 @@ export function createWords(on: {
     <div class="room-names"></div>
     <button type="button" class="room-pill room-back" aria-label="Back to the table">${chevron(LEFT, 18)}<span>Back to the table</span></button>
     <button type="button" class="room-pill room-out">${chevron(LEFT, 18)}<span></span></button>
-    <div class="room-switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button><div class="room-switch-on" aria-hidden="true"><span>My dishes</span><span>Community</span></div></div>
+    <div class="room-switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button><div class="room-switch-on" aria-hidden="true"><div><span>My dishes</span><span>Community</span></div></div></div>
     <div class="room-label"><h2>Your first dish goes here</h2><p>Cook something you like, then save it</p><button type="button">Cook something</button></div>
     <article class="recipe" inert>
       <div class="recipe-by"><p></p><button type="button" class="recipe-remove">Remove</button></div>
       <p class="recipe-made"></p>
       <div class="recipe-tags"><ul class="recipe-facts" aria-label="What it is"></ul><ul class="recipe-from" aria-label="Made with"></ul></div>
-      <div class="recipe-buttons"><button type="button" class="recipe-cook">Cook this</button></div>
     </article>
     <button type="button" class="room-arrow" data-by="-1" aria-label="Previous dish">${chevron(LEFT, 20)}</button>
     <button type="button" class="room-arrow" data-by="1" aria-label="Next dish">${chevron(RIGHT, 20)}</button>
@@ -85,11 +83,10 @@ export function createWords(on: {
   recipe.prepend(name.element);
   const [before, after] = element.querySelectorAll<HTMLButtonElement>('.room-arrow');
   const by = $('.recipe-by p'), made = $('.recipe-made'), tags = $('.recipe-tags'), facts = $('.recipe-facts'), from = $('.recipe-from');
-  const buttons = $('.recipe-buttons'), remove = $('.recipe-remove'), hint = $('.room-hint');
+  const remove = $('.recipe-remove'), hint = $('.room-hint');
 
   $('.room-back').addEventListener('click', on.close);
   $('.room-out').addEventListener('click', on.out);
-  $('.recipe-cook').addEventListener('click', on.cook);
   remove.addEventListener('click', on.remove);
   $('.room-label button').addEventListener('click', on.close);
   for (const arrow of [before, after]) arrow.addEventListener('click', () => on.step(Number(arrow.dataset.by)));
@@ -115,18 +112,12 @@ export function createWords(on: {
     const ghost = recipe.cloneNode(true) as HTMLElement;
     ghost.inert = true;
     ghost.setAttribute('aria-hidden', 'true');
-    // (The button is the same for every dish: it stays, and does not blink.)
-    if (turned) (ghost.querySelector('.recipe-buttons') as HTMLElement).style.visibility = 'hidden';
     recipe.after(ghost);
     gsap.to(ghost, { opacity: 0, duration: 0.14, ease: EASE.out, onComplete: () => ghost.remove() });
   }
 
   let telling = false;
-  /** On the way from one dish to the next, on a tall window: only the button is there. */
-  let turned = false;
   let tale: gsap.core.Tween | null = null;
-  /** What comes in with a dish: all of it, or all but the button that is there already. */
-  const lines = () => [...recipe.children].filter((line) => !(line as HTMLElement).hidden && !(turned && line === buttons));
   return {
     element,
     view: $('.room-view'),
@@ -140,14 +131,12 @@ export function createWords(on: {
     reach: () => (element.hasAttribute('data-steps') ? before.offsetLeft + before.offsetWidth : 0),
     write(dish, description, yours) {
       // (The last one is still fading: its words go by themselves, never seen with new ones in them.)
-      if (!telling && !turned && 'on' in recipe.dataset) {
+      if (!telling && 'on' in recipe.dataset) {
         tale?.kill();
         gsap.set(recipe, { clearProps: 'opacity' });
-        turned = element.dataset.fit === 'stacked';
         leaveBehind();
         gsap.set([...recipe.children], { clearProps: 'opacity,visibility,transform' });
-        if (turned) (gsap.set(lines(), { autoAlpha: 0 }), (recipe.inert = false));
-        else delete recipe.dataset.on;
+        delete recipe.dataset.on;
       }
       name.set(dish.name, dish.title || dish.name, !yours);
       by.textContent = dish.by;
@@ -163,18 +152,17 @@ export function createWords(on: {
       recipe.inert = false;
       recipe.dataset.on = '';
       tale?.kill();
-      const next = lines();
-      turned = false;
+      const next = [...recipe.children].filter((line) => !(line as HTMLElement).hidden);
       gsap.set([recipe, ...recipe.children], { clearProps: 'opacity,visibility,transform' });
       if (!calm()) tale = gsap.fromTo(next, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.04, clearProps: 'opacity,visibility,transform' });
     },
     hush() {
-      if (!telling && !turned) return;
-      telling = turned = false;
+      if (!telling) return;
+      telling = false;
       name.done();
       recipe.inert = true;
       tale?.kill();
-      const gone = () => void (telling || turned || delete recipe.dataset.on);
+      const gone = () => void (telling || delete recipe.dataset.on);
       if (calm()) return gone();
       // (Leaving is quick, and all together.)
       tale = gsap.to(recipe, { opacity: 0, duration: 0.14, ease: EASE.out, onComplete: gone });
@@ -191,7 +179,7 @@ export function createWords(on: {
         for (const box of range.getClientRects()) end = Math.max(end, box.right + more);
       };
       reach(name.element.querySelector('h2 button')!);
-      for (const line of [by.parentElement!, made, ...tags.children, buttons]) reach(line, line === from ? parseFloat(getComputedStyle(from).paddingRight) : 0);
+      for (const line of [by.parentElement!, made, ...tags.children]) reach(line, line === from ? parseFloat(getComputedStyle(from).paddingRight) : 0);
       return end - left;
     },
     oneLine(space) {
