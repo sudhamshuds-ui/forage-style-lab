@@ -1,6 +1,7 @@
 import { EASE, gsap, prefersReducedMotion } from '../../motion';
 import { ingredientIcon, ingredientName } from '../../ingredients/icons';
 import { createNameField } from '../nameField';
+import { shortLine } from '../shortLine';
 import { orderTags } from '../order';
 import type { RoomDish } from './places';
 
@@ -150,7 +151,7 @@ export function createWords(on: {
       }
       name.set(dish.name, dish.title || dish.name, !yours);
       by.textContent = dish.by;
-      made.textContent = description;
+      made.textContent = shortLine(description);
       made.hidden = !description;
       facts.replaceChildren(...orderTags(dish.choices).map((tag) => item(tag)));
       from.replaceChildren(...dish.table.map((id) => item(picture(id))));

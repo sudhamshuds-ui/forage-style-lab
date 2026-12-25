@@ -1098,6 +1098,8 @@ body[data-mode='table'] .dish-side {
   visibility: hidden;
 }
 .dish-side > * {
+  /* (Never squashed: a long name once had the text under it slide up over it.) */
+  flex-shrink: 0;
   translate: 0 8px;
   transition: opacity 180ms ease, translate 180ms ease, visibility 0s 180ms;
 }
@@ -1688,6 +1690,35 @@ body.shot .shot-caption {
   .dish-share[hidden] + .dish-note:empty {
     display: block;
     min-height: 0;
+  }
+  /* A long name or text where there is little room (dishScreen.ts, settle): it all draws in, step by step. */
+  .dish-side[data-tight] .dish-name {
+    font-size: 28px;
+    line-height: 32px;
+  }
+  .dish-side[data-tight] .dish-text {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .dish-side[data-tight] .dish-buttons {
+    margin-top: 16px;
+  }
+  .dish-side:is([data-tight='2'], [data-tight='3']) {
+    margin-top: 8px;
+  }
+  .dish-side:is([data-tight='2'], [data-tight='3']) .dish-name {
+    font-size: 24px;
+    line-height: 28px;
+  }
+  .dish-side:is([data-tight='2'], [data-tight='3']) :is(.dish-text, .dish-share) {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .dish-side[data-tight='3'] .dish-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
   .dish-side .dish-input {
     width: var(--card-w);

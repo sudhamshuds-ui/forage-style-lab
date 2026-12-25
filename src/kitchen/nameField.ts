@@ -9,6 +9,8 @@ export interface NameField {
   element: HTMLElement;
   /** The name shown; `own` is the one it goes back to when it is emptied; `fixed` takes the pencil away. */
   set(name: string, own: string, fixed: boolean): void;
+  /** Put the pencil after the last word again (the letters changed size). */
+  follow(): void;
   /** Stop typing now, keeping what is written (or not). */
   done(keep?: boolean): void;
   readonly value: string;
@@ -86,6 +88,7 @@ export function createNameField(options: { id?: string; onName?: (name: string) 
       element.toggleAttribute('data-fixed', fixed);
       follow();
     },
+    follow,
     done,
     get value() {
       return name;

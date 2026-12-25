@@ -1,6 +1,7 @@
 import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
 import { cleanNickname, goodNickname, NICKNAME_MAX, type KeptDish, type Shelf } from './keep';
 import { createNameField } from './nameField';
+import { shortLine } from './shortLine';
 
 /**
  * The dish's own words and buttons, centred under its painting (the user, 2026-12-24, picked "Centre
@@ -19,6 +20,8 @@ export type ServedDish = Omit<KeptDish, 'id' | 'at' | 'sharedAs'>;
 export interface DishScreen {
   /** The dish that has just been painted in. */
   show(dish: ServedDish): void;
+  /** Its place under the painting is known, or changed: a long name or text draws in a little until it all fits. */
+  settle(): void;
   /** It is leaving: stop typing. */
   hide(): void;
   /** A quiet line under the buttons (a cook that failed). */
@@ -54,10 +57,22 @@ export function mountDishScreen(
     </div>
     <p class="dish-note" role="status"></p>`;
   const $ = <T extends HTMLElement>(q: string) => root.querySelector(q) as T;
-  const name = createNameField({ id: 'dish-name' });
+  const name = createNameField({ id: 'dish-name', onName: () => settle() });
   root.prepend(name.element);
   const text = $('.dish-text'), buttons = $('.dish-buttons'), main = $<HTMLButtonElement>('.go'), other = $<HTMLButtonElement>('.soft');
   const share = $('.dish-share'), toggle = $<HTMLButtonElement>('.toggle'), nickname = $<HTMLInputElement>('.nickname input'), size = $('.nickname-size'), note = $('.dish-note');
+
+  /** In steps (kitchen.css): smaller letters and less air, and only at the very last a shorter text. */
+  function settle(): void {
+    for (let step = 0; step <= 3; step++) {
+      if (step) root.dataset.tight = String(step);
+      else delete root.dataset.tight;
+      const last = note.textContent ? note : buttons;
+      if (last.offsetTop + last.offsetHeight <= Math.min(root.clientHeight, window.innerHeight - 24) + 1) break;
+    }
+    name.follow();
+  }
+  document.fonts?.addEventListener('loadingdone', settle);
 
   let dish: ServedDish | null = null;
   let kept: KeptDish | null = null;
@@ -134,7 +149,7 @@ export function mountDishScreen(
     show(next) {
       dish = next;
       kept = shelf.find(next) ?? null;
-      text.textContent = next.description;
+      text.textContent = shortLine(next.description);
       nickname.value = shelf.nickname;
       fit();
       setSharing(false);
@@ -144,6 +159,7 @@ export function mountDishScreen(
       name.set(kept?.name ?? (next.name || next.title), next.title, !!kept);
       draw();
     },
+    settle,
     hide: () => name.done(),
     say(words) {
       note.textContent = words;

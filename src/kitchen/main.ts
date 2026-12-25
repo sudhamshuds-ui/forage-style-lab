@@ -1220,6 +1220,7 @@ function setWords(next: Served | null): void {
     dishScreen.show({ name: name ?? title, title, description: dish.description, room: dish.entry.room ?? '', table: ids, choices, attempt });
     // (Now that its words are there: a long name takes two lines, and the painting makes room for it.)
     placeDish(Math.max(wordsHigh(), dishSide.offsetHeight));
+    dishScreen.settle();
   }
   // (R8, for tests: the result's title and caption as attributes, and as plain text in shot mode.)
   for (const el of [dishText, shotWords]) {
@@ -1283,7 +1284,11 @@ function placeDish(words = wordsHigh()): void {
   set('--dish-scale', String(scale));
   set('--dish-words', `${rest.top + y + rest.height * scale + (besideOrder.matches ? WORDS_GAP : 0)}px`);
 }
-window.addEventListener('resize', () => (mode === 'cooking' || mode === 'dish') && placeDish(served ? dishSide.offsetHeight : undefined));
+window.addEventListener('resize', () => {
+  if (mode !== 'cooking' && mode !== 'dish') return;
+  placeDish(served ? dishSide.offsetHeight : undefined);
+  dishScreen.settle();
+});
 
 /** Put a different set of things on the card at once (no animation of its own). */
 function swapStage(next: Item[]): void {
