@@ -1419,11 +1419,13 @@ body.shot .shot-caption {
   .kitchen {
     --card-w: 80.8vw;
     --card-tall: calc(80.8vw * 1.2);
-    --card-h: clamp(62vw, calc(100svh - 300px), var(--card-tall));
-    --air: clamp(0px, calc(100svh - 300px - var(--card-tall)), 190px);
+    /* What is really free: not under an app's bar, the notch or the home indicator. */
+    --free: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --card-h: clamp(62vw, calc(var(--free) - 300px), var(--card-tall));
+    --air: clamp(0px, calc(var(--free) - 300px - var(--card-tall)), 190px);
     --order-w: auto;
-    --edge-top: max(calc(14px + var(--air) * 0.2), calc(env(safe-area-inset-top) + 8px));
-    --edge-bottom: max(calc(14px + var(--air) * 0.08), calc(env(safe-area-inset-bottom) + 6px));
+    --edge-top: calc(env(safe-area-inset-top, 0px) + 14px + var(--air) * 0.2);
+    --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px + var(--air) * 0.08);
   }
   .kitchen-page {
     flex-flow: column nowrap;

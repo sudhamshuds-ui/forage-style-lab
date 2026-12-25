@@ -160,6 +160,7 @@ export function createRoom(host: RoomHost): Room {
     remove: () => remove(),
   });
   const { element, recipe } = words;
+  const out = element.querySelector('.room-out') as HTMLElement;
   document.body.append(element);
 
   /* ---------- Size ---------- */
@@ -302,7 +303,8 @@ export function createRoom(host: RoomHost): Room {
     const edge = clamp(w * 0.055, 24, 160);
     const gap = clamp(w * 0.06, 44, 150);
     const wordsWide = words.width();
-    const bar = up ? 72 : 0;
+    // (The dish stands under the way out, wherever a phone puts that.)
+    const bar = up ? out.offsetTop + out.offsetHeight + 8 : 0;
     const free = up ? Math.max(80, recipe.offsetTop - bar - 14) : h;
     const wide = up ? Math.min(w * 0.9, 900) : Math.min(w * 0.5, w - edge * 2 - gap - wordsWide);
     const tall = up ? free * 0.92 : h * 0.66;
@@ -352,7 +354,7 @@ export function createRoom(host: RoomHost): Room {
     aim = place;
     const { dish } = place;
     words.write(dish, plates.get(dish)?.description ?? '', mode === 'mine');
-    element.querySelector('.room-out span')!.textContent = mode === 'mine' ? 'Back to My dishes' : 'Back to everyone';
+    out.querySelector('span')!.textContent = mode === 'mine' ? 'Back to My dishes' : 'Back to everyone';
     s.ax.to(place.x);
     s.az.to(place.z);
     if (s.near.value < 0.02) (s.ax.set(place.x), s.az.set(place.z));

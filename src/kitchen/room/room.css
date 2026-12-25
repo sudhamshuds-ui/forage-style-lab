@@ -404,7 +404,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   left: 0;
   right: 0;
   top: auto;
-  bottom: max(30px, env(safe-area-inset-bottom));
+  bottom: max(30px, calc(env(safe-area-inset-bottom, 0px) + 14px));
   width: min(100vw - 40px, calc(470 * var(--u)));
   max-width: none;
   margin: 0 auto;
@@ -470,8 +470,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 @media (max-width: 759px) and (orientation: portrait) {
   .room {
     --side: 16px;
-    --top: max(16px, env(safe-area-inset-top));
-    --bottom: max(28px, env(safe-area-inset-bottom));
+    --top: calc(env(safe-area-inset-top, 0px) + 16px);
+    --bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 14px));
   }
   .room .room-pill {
     width: 48px;
