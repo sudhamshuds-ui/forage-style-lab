@@ -36,7 +36,8 @@ import { titleOf, warmCooks } from './cooks/cooks';
 import { SLICE_MS } from './cooks/pace';
 import { plateDish } from './plate';
 import { dishKey, Shelf } from './keep';
-import { canShare } from './community';
+import { createCommunity, reaches } from './community';
+import { sharedPlace } from './shared';
 import { dishName } from './dishName';
 import { mountDishScreen } from './dishScreen';
 import { createRoom, type CardView } from './room/room';
@@ -1094,6 +1095,7 @@ function fitShot(): void {
 
 /** My dishes: what has been kept, in this browser (keep.ts). */
 const shelf = new Shelf(() => window.localStorage);
+const community = createCommunity(shelf, reaches() ? sharedPlace(() => window.localStorage) : null, () => window.localStorage);
 const page = document.getElementById('kitchen-page') as HTMLElement;
 const dishesButton = document.getElementById('btn-dishes') as HTMLButtonElement;
 /** (Said to a screen reader; the pill's tick says it to everybody else.) */
@@ -1116,9 +1118,11 @@ interface Served {
 let served: Served | null = null;
 const dishScreen = mountDishScreen(document.getElementById('dish-side') as HTMLElement, {
   shelf,
-  sharing: canShare(),
+  share: community.share,
   onDifferent: () => cook(served!.choices),
   onSaved: (kept) => {
+    // (Its answer came when you had left already.)
+    if (mode !== 'dish') return dishesPill(mode === 'table');
     justKept = dishKey(kept);
     flyToPill();
     backToTable();
@@ -1730,6 +1734,7 @@ const room = createRoom({
   painter,
   light: stage.keyLight,
   shelf,
+  community,
   brush: () => settings.brush,
   busy: () => mode !== 'table' || cooking || trayDragging || trayHeld || preparing || !!building,
   card: cardView,

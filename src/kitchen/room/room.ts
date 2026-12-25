@@ -10,7 +10,7 @@ import { FAMILIES } from '../../ingredients/families';
 import type { Subject } from '../../ingredients/subject';
 import type { Dish } from '../../dishes/dishes';
 import type { Painter, PaintFrame } from '../../painting/painter';
-import { everyone } from '../community';
+import type { Community } from '../community';
 import { dishKey, type KeptDish, type Shelf } from '../keep';
 import { lanes } from '../cooks/cooks';
 import type { Pace } from '../cooks/pace';
@@ -60,6 +60,7 @@ export interface RoomHost {
   /** The kitchen's lamp: the room borrows it, so there is only ever one big shadow map. */
   light: DirectionalLight;
   shelf: Shelf;
+  community: Community;
   /** How the kitchen paints just now (the brush on the card): the room paints the same way. */
   brush(): Settings['brush'];
   /** Cooking, or an ingredient is being dragged: nothing is built for the room just now. */
@@ -130,7 +131,7 @@ const LAMP_STEP = 1.125;
 const GIVE = 0.12;
 
 export function createRoom(host: RoomHost): Room {
-  const { renderer, canvas, look, painter, light, shelf } = host;
+  const { renderer, canvas, look, painter, light, shelf, community } = host;
   const calm = prefersReducedMotion;
   const settings = defaultSettings();
   settings.scene.idleSpin = false;
@@ -457,13 +458,20 @@ export function createRoom(host: RoomHost): Room {
   function readShelf(): void {
     const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Cooked by you, shared as ${dish.sharedAs}` : 'Cooked by you'));
     row.dishes = mine.length ? mine : [NOTHING];
-    field.dishes = everyone(shelf).map((dish) => toRoom(dish, dish.yours ? 'Cooked by you' : `Cooked by ${dish.by}`));
+    readField();
+  }
+  /** Everyone's, as far as they are known by now. */
+  function readField(): void {
+    field.dishes = community.list().map((dish) => toRoom(dish, dish.yours ? 'Cooked by you' : `Cooked by ${dish.by}`));
   }
 
   /** On the way up from the empty plate: it stays until you are well away from it. */
   let guest: Place | null = null;
 
+  /** Pressed while the room was still opening: done as soon as it is. */
+  let pressed: RoomMode | null = null;
   function setMode(next: RoomMode): void {
+    if (phase === 'opening') pressed = next;
     if (next === mode || phase !== 'open') return;
     const from = state === 'locked' && aim ? aim : mode === 'mine' ? row.place(current) : null;
     words.hush();
@@ -475,6 +483,7 @@ export function createRoom(host: RoomHost): Room {
     leaving.clear();
     for (const part of [s.near, s.yaw, s.tilt, s.zoom, s.tug]) part.set(0);
     if (next === 'all') {
+      readField();
       // The dish you are at never leaves its place: it is the middle of everyone's now, and the others come up
       // around it (the user, 2026-12-25). One you have not shared stands there too, for your eyes only.
       const { x, z, dish } = from!;
@@ -533,6 +542,7 @@ export function createRoom(host: RoomHost): Room {
     if (!aim) return;
     const renamed = shelf.rename(aim.dish.id, name);
     if (!renamed) return;
+    community.renamed(renamed);
     for (const dish of [...row.dishes, ...field.dishes]) if (dish.id === renamed.id) dish.name = renamed.name;
     words.write(aim.dish, saying(aim.dish), true);
     reframe();
@@ -543,8 +553,11 @@ export function createRoom(host: RoomHost): Room {
     const { dish, i, x, z } = aim;
     // The one after it stays where it stands, and you go on to that one. (The last of a short row: the one before.)
     const stay = row.dishes.length < 2 ? null : row.has(i + 1) ? row.place(i + 1) : row.place(i - 1);
+    const gone = shelf.byId(dish.id);
     const putBack = shelf.remove(dish.id);
-    if (!putBack) return;
+    if (!putBack || !gone) return;
+    // (One you shared leaves Community too.)
+    community.removed(gone);
     readShelf();
     const k = stay ? row.dishes.findIndex((one) => one.key === stay.dish.key) : 0;
     row.put(k, stay ? stay.x : x, stay ? stay.z : z);
@@ -577,6 +590,7 @@ export function createRoom(host: RoomHost): Room {
         done();
         const here = row.place(current);
         putBack();
+        community.putBack(gone);
         readShelf();
         const at = row.dishes.findIndex((one) => one.key === here.dish.key);
         row.put(Math.max(0, at), here.x, here.z);
@@ -1456,8 +1470,11 @@ export function createRoom(host: RoomHost): Room {
   function open(next: RoomMode, options: { at?: string; fromCard?: boolean; pushed?: boolean } = {}): void {
     if (phase !== 'shut') return;
     phase = 'opening';
+    pressed = null;
     Object.assign(settings.brush, structuredClone(host.brush()));
     readShelf();
+    // (New ones come in as long as you are not standing among them.)
+    void community.refresh().then((more) => more && phase !== 'shut' && mode === 'mine' && readField());
     mode = next;
     state = next === 'mine' ? 'row' : 'above';
     aim = guest = null;
@@ -1497,6 +1514,7 @@ export function createRoom(host: RoomHost): Room {
       element.dataset.open = '';
       wander();
       setOut();
+      if (pressed) setMode(pressed);
     };
     const place = row.place(current);
     if (options.fromCard === false || calm() || next === 'all') {
@@ -1614,6 +1632,7 @@ export function createRoom(host: RoomHost): Room {
     if (phase !== 'shut') return;
     if (!warmed) {
       warmed = true;
+      void community.refresh();
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(painter.underpainting);
       void renderer.compileAsync(scene, camera).catch(() => undefined);
