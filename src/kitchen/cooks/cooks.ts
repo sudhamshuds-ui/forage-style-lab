@@ -25,6 +25,8 @@ interface Cook {
   /** Seconds since it last said anything, while it has something to do. */
   silent: number;
   orders: Map<number, { lane: Lane; done: (served: Served | null) => void }>;
+  /** Questions about a name, waiting for their answer. */
+  titles: Map<number, (title: string | null) => void>;
 }
 
 /** (For the checks: `?cooks=0` makes the page do its own cooking.) */
@@ -42,13 +44,17 @@ export function lanes(): number {
 function hire(): Cook | null {
   try {
     const worker = new Worker(new URL('./cook.worker.ts', import.meta.url), { type: 'module', name: 'forage-cook' });
-    const cook: Cook = { worker, orders: new Map(), silent: 0 };
+    const cook: Cook = { worker, orders: new Map(), titles: new Map(), silent: 0 };
     const say = (message: ToCook) => worker.postMessage(message);
     const { forageFood: food, forageHeroes: heroes } = window as { forageFood?: string; forageHeroes?: string };
     say({ say: 'house', house: { base: document.baseURI, food, heroes, assets: foodAssetsOn(), variant: Number(forcedVariant()?.slice(1)) || undefined, hero: forcedHero() } });
     worker.onmessage = ({ data }: MessageEvent<FromCook>) => {
       cook.silent = 0;
       if (data.say === 'here') return;
+      if (data.say === 'title') {
+        cook.titles.get(data.id)?.(data.title);
+        return void cook.titles.delete(data.id);
+      }
       const order = cook.orders.get(data.id);
       cook.orders.delete(data.id);
       if (data.say === 'failed' && data.why !== 'dropped') console.warn('A cook could not make it:', data.why);
@@ -71,10 +77,12 @@ function hire(): Cook | null {
 function closeKitchen(why: unknown): void {
   console.warn('No cooks here, the page makes its dishes itself:', why ?? '');
   broken = true;
-  for (const { worker, orders } of cooks.splice(0)) {
+  for (const { worker, orders, titles } of cooks.splice(0)) {
     worker.terminate();
     for (const { done } of orders.values()) done(null);
+    for (const answer of titles.values()) answer(null);
     orders.clear();
+    titles.clear();
   }
 }
 
@@ -129,4 +137,17 @@ export function warmCooks(): boolean {
   const cook = cookFor('kitchen');
   cook?.worker.postMessage({ say: 'warm' } satisfies ToCook);
   return !!cook;
+}
+
+/** What a dish will be called, without making it. */
+export async function titleOf(order: Order): Promise<string> {
+  const cook = cookFor('kitchen');
+  const title =
+    cook &&
+    (await new Promise<string | null>((answer) => {
+      const id = ++count;
+      cook.titles.set(id, answer);
+      cook.worker.postMessage({ say: 'title', id, order } satisfies ToCook);
+    }));
+  return title ?? (await import('./plateHere')).titleHere(order);
 }

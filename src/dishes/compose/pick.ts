@@ -13,6 +13,7 @@ import { layoutById, type HeroId, type LayoutId, type LayoutSpec } from './layou
 import { heroCandidates, heroMenu, isHeroLayout, wildHero, worldHero } from './heroes';
 import { heroIdea } from './heroIdea';
 import { foodAssetsOn, forcedHero } from '../assets/foodAssets';
+import { cookSeed, hashText } from './seed';
 
 /**
  * The Kitchen's Cook (the composable dishes spec, 2026-11-26; reworked by the fix list, 2026-11-25):
@@ -145,16 +146,7 @@ const SWEETENED: Record<string, { kind: 'smear' | 'gel' | 'tuile'; family: Famil
 };
 
 /** A number from a string (for seeds): the same text always gives the same number. */
-export function hashText(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-/** The seed for a cook: the table (in any order), the course, the taste, and which attempt this is. */
-export function cookSeed(ids: string[], choices: CookChoices, attempt = 0): number {
-  return hashText([...ids].sort().join('+') + `|${choices.course}|${choices.taste}|${attempt}`);
-}
+export { cookSeed, hashText };
 
 function between(random: () => number, [lo, hi]: [number, number]): number {
   return lo + Math.floor(random() * (hi - lo + 1));

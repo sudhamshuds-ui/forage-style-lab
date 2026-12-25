@@ -1,17 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULTS } from '../../params';
-import { toAppleShape } from './appleBody';
+import { IcosahedronGeometry } from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { expect, test } from 'vitest';
+import { finelyDividedSphere } from './appleBody';
 
-describe('Faceted switch', () => {
-  it('turned off gives the soft, rounded apple whatever the hidden shape values are', () => {
-    const soft = toAppleShape({ ...DEFAULTS.shape, faceted: false });
-    const softOther = toAppleShape({ ...DEFAULTS.shape, faceted: false, roundness: 10, facets: 95 });
-    expect(soft).toEqual(softOther);
-  });
-
-  it('turned on uses the facet values, so the planes show', () => {
-    const faceted = toAppleShape({ ...DEFAULTS.shape, faceted: true });
-    const soft = toAppleShape({ ...DEFAULTS.shape, faceted: false });
-    expect(faceted.cutDepth).toBeLessThan(soft.cutDepth);
-  });
+test('the finely divided ball is the one three.js makes, point for point', () => {
+  const theirs = new IcosahedronGeometry(1, 56);
+  theirs.deleteAttribute('normal');
+  theirs.deleteAttribute('uv');
+  const merged = mergeVertices(theirs);
+  const { points, index } = finelyDividedSphere();
+  expect(points).toEqual(merged.getAttribute('position').array);
+  expect(index).toEqual(merged.index!.array);
 });

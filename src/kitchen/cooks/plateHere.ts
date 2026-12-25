@@ -4,6 +4,7 @@ import { cookSeed, pickDish } from '../../dishes/compose/pick';
 import { loadHero } from '../../dishes/assets/foodAssets';
 import type { Dish } from '../../dishes/dishes';
 import type { CookChoices } from '../panel';
+import type { Order } from './orders';
 import { SLICE_MS, type Pace } from './pace';
 
 /**
@@ -38,3 +39,6 @@ export async function plateHere<T>(ids: string[], choices: CookChoices, attempt:
     pace.stop,
   );
 }
+
+/** What an order's dish will be called, without making it. */
+export const titleHere = ({ ids, choices, attempt }: Order): string => pickDish(ids, choices, cookSeed(ids, choices, attempt), { attempt }).title;

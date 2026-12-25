@@ -377,6 +377,22 @@
 .tray {
   position: relative;
 }
+/* Until the page has opened (its tiles come with the script), Undo does not stand there alone. */
+.tray:not(:has(.tile)) .tray-undo {
+  visibility: hidden;
+}
+/* The card before its first picture: an empty table in a quiet room, in the painting's own soft way, that the
+   painting then fades in over (a slow phone showed a flat grey box for seconds). */
+.kitchen .card:not([data-painted]) {
+  background: linear-gradient(177deg, #cfcbd8 0%, #d6d1da 38%, #e4dcdb 53%, #f1e9e1 66%, #f5efe8 100%);
+}
+.kitchen .card #canvas {
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+.kitchen .card[data-painted] #canvas {
+  opacity: 1;
+}
 .tray-undo,
 .tray-shuffle,
 .tray-more {

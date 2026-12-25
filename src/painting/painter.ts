@@ -268,6 +268,22 @@ void main() {
   }
 
   /**
+   * What the very first picture is finished with, compiled ahead for just where each is drawn: all sent off
+   * at once, so the graphics chip makes them side by side and the page need not stand still for them.
+   */
+  prepare(renderer: WebGLRenderer, camera: Camera): Promise<unknown> {
+    const before = renderer.getRenderTarget();
+    const jobs = ([[this.flowMaterial, this.flowTarget], [this.glazeMaterial, null]] as const).map(([material, target]) => {
+      renderer.setRenderTarget(target);
+      const scene = new Scene();
+      scene.add(fullScreenTriangle(material));
+      return renderer.compileAsync(scene, camera).catch(() => undefined);
+    });
+    renderer.setRenderTarget(before);
+    return Promise.all(jobs);
+  }
+
+  /**
    * Compile the stroke and glaze shaders ahead, off the main thread where the browser can
    * (R7: the first press of the brush or Cook waited on a long shader compile).
    */

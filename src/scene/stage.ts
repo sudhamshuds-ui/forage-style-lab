@@ -226,7 +226,7 @@ export class Stage {
    * settings into the scene and `draw` paints the picture.
    */
   start(update: () => void, draw: () => void): void {
-    this.resize();
+    if (!this.lent) this.resize();
     let last = performance.now();
     this.loop = (now) => {
       const elapsed = (now - last) / 1000;
@@ -261,7 +261,8 @@ export class Stage {
       update();
       draw();
     };
-    this.renderer.setAnimationLoop(this.loop);
+    // (Somebody else has the canvas already: it starts when it is given back.)
+    if (!this.lent) this.renderer.setAnimationLoop(this.loop);
   }
 
   /**

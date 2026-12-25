@@ -2,7 +2,7 @@ import { setFoodAssets, setForcedHero, prefetchFoodAssets } from '../../dishes/a
 import type { Dish } from '../../dishes/dishes';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seedFromId } from '../../ingredients/forms/kit/random';
-import { plateHere } from './plateHere';
+import { plateHere, titleHere } from './plateHere';
 import type { FromCook, ToCook } from './orders';
 import { pack } from './parcel';
 
@@ -71,6 +71,7 @@ page.onmessage = ({ data }) => {
     setFoodAssets(assets, variant);
     setForcedHero(hero);
   } else if (data.say === 'warm') prefetchFoodAssets();
+  else if (data.say === 'title') page.postMessage({ say: 'title', id: data.id, title: titleHere(data.order) });
   else if (data.say === 'order') {
     orders.push(data);
     void work();

@@ -16,12 +16,13 @@ import { TEST_CHECKS, type TestCheck } from './testSheet';
  *      Let go anywhere else: the ghost flies back to its tile.
  */
 
-/** Every thumbnail, by ingredient id (small paintings made from the approved ones). */
-const THUMBS = import.meta.glob('./thumbs/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-/** The same cards painted from the Blender ingredients (and today's rooms); one without a picture here keeps the one above. */
+/** The cards on show, by ingredient id: painted from the Blender ingredients (and today's rooms). In the page itself, so a tile never waits for its picture. */
 const RAW_THUMBS = import.meta.glob('./thumbs/raw/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-/** `?assets=0` shows the coded ingredients, so it keeps their cards. */
-export const thumb = (id: string) => (foodAssetsOn() ? RAW_THUMBS[`./thumbs/raw/${id}.webp`] : undefined) ?? THUMBS[`./thumbs/${id}.webp`] ?? '';
+/** The two that have no Blender form keep their first card. */
+const KEPT_THUMBS = import.meta.glob(['./thumbs/apple.webp', './thumbs/tomato.webp'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Every first card (small paintings made from the approved ones), for `?assets=0`, which shows the coded ingredients: read only there. */
+const THUMBS = import.meta.glob('./thumbs/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }) as Record<string, string>;
+export const thumb = (id: string) => (foodAssetsOn() ? RAW_THUMBS[`./thumbs/raw/${id}.webp`] : undefined) ?? KEPT_THUMBS[`./thumbs/${id}.webp`] ?? THUMBS[`./thumbs/${id}.webp`] ?? '';
 
 /** How many tiles the row shows. */
 const TILES = 5;

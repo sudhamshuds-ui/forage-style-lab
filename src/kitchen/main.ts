@@ -16,10 +16,14 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { foodAssetsOn, prefetchFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
-import { cookSeed, pickDish } from '../dishes/compose/pick';
+import { cookSeed } from '../dishes/compose/seed';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
-import { onRawReady, parseRawWhenIdle, prefetchRawAssets, rawPending, rawReady } from '../ingredients/rawAssets';
+import { LAYOUT_COUNT } from '../ingredients/layout';
+import { onRawReady, parseRawWhenIdle, prefetchRawAssets, rawPending, rawReady, rawSoon } from '../ingredients/rawAssets';
+import type { FormPiece } from '../ingredients/forms/kit/piece';
+import { seedFromId } from '../ingredients/forms/kit/random';
+import { sliced } from '../ingredients/forms/kit/slices';
 import { PROPS } from '../ingredients/forms/kit/checks';
 import { cmToUnits } from '../ingredients/scale';
 import { Painter, type PaintFrame } from '../painting/painter';
@@ -27,6 +31,8 @@ import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
 import { mountCookPanel, randomChoices, type CookChoices } from './panel';
 import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
+import { mountBrush } from './brush';
+import { titleOf, warmCooks } from './cooks/cooks';
 import { SLICE_MS } from './cooks/pace';
 import { plateDish } from './plate';
 import { dishKey, Shelf } from './keep';
@@ -36,7 +42,6 @@ import { mountDishScreen } from './dishScreen';
 import { createRoom, type CardView } from './room/room';
 import type { RoomDish } from './room/places';
 import type { RoomMode } from './room/words';
-import { mountStyleBar } from '../ui/styleBar';
 import { paintLike } from '../randomize';
 
 /**
@@ -161,6 +166,24 @@ const paintFrame: PaintFrame = {
 
 const isProp = (mesh: Mesh) => PROPS.includes(mesh.name);
 const staying = () => items.filter((item) => !item.leaving);
+/**
+ * Ingredients on their way to the table: asked for, but not made yet (its file is still coming, say). The
+ * tiles and the words count them already; each comes in the moment it is made. So nothing is ever built on
+ * the click, with the page standing still.
+ */
+let laying: string[] = [];
+/** Once everything on its way has arrived. */
+let arriving: Promise<unknown> = Promise.resolve();
+/** Goes up when the whole table is dealt anew: what was on its way to the old one is not wanted any more. */
+let dealt = 0;
+/** While the new ones are being made, the old ones still lie there, only for the eye. */
+let dealing = false;
+/** When each was asked for: the table keeps that order, whichever is made first (the first one's room is the table's). */
+const askedFor = new Map<string, number>();
+let asked = 0;
+const inOrder = (a: string, b: string) => (askedFor.get(a) ?? 0) - (askedFor.get(b) ?? 0);
+/** What is on the table, or as good as, in the order it was asked for. */
+const tableIds = () => (dealing ? laying : [...staying().map((item) => item.id), ...laying].sort(inOrder));
 
 function makeItem(id: string): Item | null {
   const entry = findIngredient(id);
@@ -222,6 +245,65 @@ function makeItemFrom(entry: IngredientEntry): Item {
   };
 }
 
+/** Its paint, compiled for the hidden image the scene is really painted into, without blocking the page. */
+function compiled(item: Item): Promise<unknown> {
+  // (Where the lamp hangs just now: in the endless room, while that is open.)
+  const lit = (stage.keyLight.parent ?? stage.scene) as typeof stage.scene;
+  const before = stage.renderer.getRenderTarget();
+  stage.renderer.setRenderTarget(painter.underpainting);
+  const compiling = stage.renderer.compileAsync(item.subject.group, stage.camera, lit);
+  stage.renderer.setRenderTarget(before);
+  return compiling.catch(() => undefined);
+}
+
+/** How long each slice of an ingredient built in code may run (ms). */
+const ITEM_SLICE_MS = 12;
+/**
+ * An ingredient, built without holding the page: from its Blender form in one go (a few milliseconds), or in
+ * code a slice at a time (the cheese takes a quarter of a second, four times that on a phone): between two
+ * pictures when somebody waits for it, else only in idle moments.
+ */
+async function makeGently(id: string, waitedFor: boolean): Promise<Item | null> {
+  const entry = findIngredient(id);
+  if (!entry || rawReady(id) || typeof entry.form !== 'function') return makeItem(id);
+  const { form } = entry;
+  const made = new Map<number, FormPiece[]>();
+  for (let member = 0; member < LAYOUT_COUNT[entry.spec.layout]; member++) {
+    // (The seeds its members are built with, subject.ts.)
+    const seed = (seedFromId(id) + member * 7919) >>> 0;
+    let slice = ITEM_SLICE_MS;
+    const steps = sliced(() => form({ state: 'whole', seed }), Math.random, () => slice);
+    for (;;) {
+      const from = performance.now();
+      const step = steps.next();
+      if (step.done) {
+        made.set(seed, step.value);
+        break;
+      }
+      // (Each slice starts by going over what is already made. A form that would spend all its time on that,
+      // as the romaine does, gets longer ones: else it would never be done.)
+      if (performance.now() - from > slice * 1.15) slice *= waitedFor ? 2 : 1.5;
+      await (waitedFor ? pause() : new Promise<void>((resolve) => whenFree(resolve)));
+    }
+  }
+  return makeItemFrom({ ...entry, form: (options) => made.get(options.seed) ?? form(options) });
+}
+
+/** How long an ingredient somebody waits for is waited for (ms), before its stand-in, built in code, takes its place. */
+const ARRIVE_MS = 8000;
+/** An ingredient for the table, wherever it is up to: ready-made, or made now, ahead of everything else. */
+async function fetchItem(id: string): Promise<Item | null> {
+  if (!ready.has(id)) await rawSoon(id, ARRIVE_MS);
+  const have = ready.get(id);
+  if (have) {
+    ready.delete(id);
+    return have;
+  }
+  const item = await makeGently(id, true);
+  if (item) await compiled(item);
+  return item;
+}
+
 /*
  * Ready-made ingredients. Building an ingredient and compiling its paint (shaders) for the
  * graphics chip takes a moment, and done at the drop it froze the whole page for seconds (the
@@ -232,8 +314,12 @@ function makeItemFrom(entry: IngredientEntry): Item {
 const ready = new Map<string, Item>();
 const queue: string[] = [];
 let preparing = false;
-/** How long the ready-made ingredients wait for their Blender forms to arrive (ms from the page's start). */
-const RAW_WAIT_MS = 2000;
+/**
+ * How long the ready-made ingredients wait for their Blender forms to arrive (ms from the page's start). As
+ * long as a slow line takes: a stand-in would hold the page up to a hundred times longer than the real one,
+ * to be thrown away.
+ */
+const RAW_WAIT_MS = 20000;
 let waiting = false;
 /** Ready-made, and from its Blender form if that has been read since. */
 const upToDate = (id: string) => ready.has(id) && ready.get(id)!.raw === rawReady(id);
@@ -256,8 +342,13 @@ function whenFree(job: () => void): void {
   whenIdle(() => (trayHeld ? void window.setTimeout(() => whenFree(job), 120) : job()));
 }
 
+/** Everything the tray shows is ready: the cooks come in and get what every dish needs. */
+let trayDone = false;
+/** The page has asked for its first ingredient: nothing else is made before that one lies there. */
+let opened = false;
 function prepareNext(): void {
-  if (preparing) return;
+  // (What somebody waits for comes first.)
+  if (!opened || preparing || laying.length) return;
   // (Those whose Blender form is read go first, and the rest wait for theirs a moment: made twice
   // they would hold the page twice.)
   let at = queue.findIndex((id) => !rawPending(id));
@@ -270,10 +361,14 @@ function prepareNext(): void {
     at = 0;
   }
   const id = queue.splice(at, 1)[0];
-  if (id === undefined) return;
+  if (id === undefined) {
+    if (!trayDone) whenIdle(() => void (foodAssetsOn() && (warmCooks() || prefetchFoodAssets())));
+    trayDone = true;
+    return;
+  }
   if (upToDate(id) || items.some((item) => item.id === id)) return prepareNext();
   preparing = true;
-  whenFree(() => {
+  whenFree(async () => {
     // (R10: not while a dish is cooking or the table is coming back: an ingredient built in one go
     // froze the transition. The tray's next ingredients are made once the table is back.)
     if (mode !== 'table' || room.isOpen) {
@@ -281,29 +376,20 @@ function prepareNext(): void {
       queue.unshift(id);
       return void window.setTimeout(prepareNext, 400);
     }
-    const item = makeItem(id);
-    const done = () => {
-      preparing = false;
-      prepareNext();
-    };
-    if (!item) return done();
+    const item = await makeGently(id, false).catch((error) => (console.error('Could not make', id, error), null));
     // Compile for the hidden image the scene is really painted into (painter.underpainting).
     // Compiled for the screen instead, the paint was built a second time at the drop, which
     // was the pause that was still there (the user, 2026-11-16).
-    const before = stage.renderer.getRenderTarget();
-    stage.renderer.setRenderTarget(painter.underpainting);
-    const compiling = stage.renderer.compileAsync(item.subject.group, stage.camera, stage.scene);
-    stage.renderer.setRenderTarget(before);
-    compiling
-      .catch(() => undefined)
-      .then(() => {
-        // Still wanted? (The tray may have been shuffled meanwhile.)
-        if (wanted.has(id) && !upToDate(id) && !items.some((entry) => entry.id === id)) {
-          ready.get(id)?.subject.dispose();
-          ready.set(id, item);
-        } else item.subject.dispose();
-        done();
-      });
+    if (item) {
+      await compiled(item);
+      // Still wanted? (The tray may have been shuffled meanwhile, or somebody would not wait.)
+      if (wanted.has(id) && !upToDate(id) && !tableIds().includes(id)) {
+        ready.get(id)?.subject.dispose();
+        ready.set(id, item);
+      } else item.subject.dispose();
+    }
+    preparing = false;
+    prepareNext();
   });
 }
 
@@ -454,10 +540,11 @@ function relayout(animate = true): void {
   stage.invalidate();
 }
 
-/** The room follows the first ingredient on the table; an empty table sits in a calm linen room. */
+/** The room follows the first ingredient on the table (or on its way there); an empty table sits in a calm linen room. */
 function applyRoom(): void {
-  const first = staying()[0];
-  const room = findPalette(first ? (first.subject.entry.room ?? FAMILIES[first.subject.entry.spec.family].rooms[0]) : EMPTY_ROOM);
+  // (A dish has its own, and is no ingredient.)
+  const first = staying().find((item) => item === dishItem)?.subject.entry ?? findIngredient(tableIds()[0] ?? '');
+  const room = findPalette(first ? (first.room ?? FAMILIES[first.spec.family].rooms[0]) : EMPTY_ROOM);
   if (room) applyPalette(settings, room);
 }
 
@@ -483,23 +570,51 @@ function crossfade(change: () => void, seconds = 0.3): void {
   stage.invalidate();
 }
 
-function onStage(id: string): boolean {
-  return staying().some((item) => item.id === id);
-}
-
 /** Add an ingredient to the table. Returns false if it is already there or the table is full. */
 function addIngredient(id: string, animate = true): boolean {
   if (mode !== 'table') return false;
-  if (onStage(id) || staying().length >= MAX_ITEMS) return false;
-  // The ready-made one if there is one (the usual case), else build it now.
-  const item = ready.get(id) ?? makeItem(id);
+  if (tableIds().includes(id) || tableIds().length >= MAX_ITEMS || !findIngredient(id)) return false;
+  // (The table is just being dealt: onto the new one.)
+  if (dealing) return void arriving.then(() => addIngredient(id, animate)), true;
+  remember();
+  askedFor.set(id, ++asked);
+  // The ready-made one if there is one (the usual case), else it is made now, and comes in when it is.
+  const item = ready.get(id);
   ready.delete(id);
-  if (!item) return false;
+  if (item) putDown(item, animate);
+  else lay(id, animate);
+  return true;
+}
+
+/** On its way to the table: its tile and the words know already. */
+function lay(id: string, animate: boolean): void {
+  laying = [...laying, id];
+  select(null);
+  changed();
+  const deal = dealt;
+  const comes = async () => {
+    const item = await fetchItem(id).catch((error) => (console.error('Could not make', id, error), null));
+    if (deal !== dealt || !laying.includes(id)) {
+      // (Taken back meanwhile, or another table was dealt.)
+      item?.subject.dispose();
+    } else {
+      laying = laying.filter((one) => one !== id);
+      // (Before the first picture, or behind the endless room, it is simply there.)
+      if (item) putDown(item, animate && shown && !room.isOpen);
+      else changed();
+    }
+    prepareNext();
+  };
+  arriving = Promise.all([arriving, comes()]);
+}
+
+/** Onto the table with it. */
+function putDown(item: Item, animate: boolean): void {
   // It fades in over the picture as it was (the crossfade) while it eases up from nine tenths
   // of its size, and the others slide over to make room. Nothing pops out of nowhere.
-  remember();
   const change = () => {
     items.push(item);
+    items.sort((a, b) => inOrder(a.id, b.id));
     framed.add(item.subject.group);
     item.leaving = false;
     item.pop = animate ? 0.9 : 1;
@@ -512,7 +627,6 @@ function addIngredient(id: string, animate = true): boolean {
   else change();
   select(null);
   changed();
-  return true;
 }
 
 /** Take an ingredient off the table: it shrinks away, then the others re-centre. */
@@ -529,6 +643,13 @@ function detach(item: Item): void {
 
 function removeIngredient(id: string): void {
   if (mode !== 'table') return;
+  if (dealing || laying.includes(id)) {
+    if (!laying.includes(id)) return;
+    remember();
+    laying = laying.filter((one) => one !== id);
+    changed();
+    return prepareNext();
+  }
   const item = staying().find((entry) => entry.id === id);
   if (!item) return;
   remember();
@@ -600,7 +721,7 @@ const pointer = new Vector2();
 /** Which ingredient is under a point on the page (client coordinates), if any. */
 function itemAt(clientX: number, clientY: number): Item | null {
   // A finished dish is one picture: nothing in it is picked. (Nor is anything while the canvas is in the room.)
-  if (mode !== 'table' || room.isOpen) return null;
+  if (mode !== 'table' || dealing || room.isOpen) return null;
   const rect = canvas.getBoundingClientRect();
   pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
   raycaster.setFromCamera(pointer, stage.camera);
@@ -699,20 +820,13 @@ const ASSET_LINK = new URLSearchParams(location.search.length > 1 ? location.sea
 if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Number(ASSET_LINK.get('variant')) || undefined);
 // (hero=<id> cooks that hero whenever the table can be one, for the render checks.)
 if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
-if (foodAssetsOn()) {
-  // The raw ingredients' bytes too; each is read in an idle moment of its own, the tray's first.
-  prefetchRawAssets();
-  parseRawWhenIdle(whenIdle, () => mode !== 'table' || cooking || trayDragging || trayHeld, () => wanted);
-  prefetchFoodAssets();
-}
-
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   testTools: TEST_TOOLS,
   pantry: REGISTRY.filter((entry) => !entry.shelved).map((entry) => ({ id: entry.spec.id, name: entry.spec.name })),
   card,
-  canAdd: (id) => !onStage(id) && staying().length < MAX_ITEMS,
+  canAdd: (id) => !tableIds().includes(id) && tableIds().length < MAX_ITEMS,
   add: addIngredient,
-  isUsed: onStage,
+  isUsed: (id) => tableIds().includes(id),
   onDragState: (dragging) => {
     trayDragging = dragging;
     stage.invalidate();
@@ -722,7 +836,7 @@ const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   // The tiles showing and the next Shuffle's deal, both made ready ahead (R8: a Shuffle built its
   // new table ingredients on the click and compiled them on the first frame, the lag).
   onDeal: (showing, upcoming) => keepReady([...showing, ...upcoming]),
-  tableIds: () => staying().map((item) => item.id),
+  tableIds,
   beforeShuffle: () => remember(),
   onTestCheck: (check) => loadTest(check.table, check.wild < 0 ? {} : { course: check.course, taste: check.taste, wild: check.wild }, check.wild < 0 ? undefined : 0),
 });
@@ -744,36 +858,57 @@ function loadTest(table: string[], choices: Partial<CookChoices>, attempt?: numb
 /** Undo and the test checks: the table's ingredients are swapped for others in one short fade. */
 function replaceTable(nextIds: string[]): void {
   if (mode !== 'table' || cooking) return;
-  const leaving = staying();
   select(null);
   hovered = null;
-  const incoming = nextIds.map((id) => {
-    const item = ready.get(id) ?? makeItem(id);
-    ready.delete(id);
-    return item;
-  }).filter((item): item is Item => !!item);
-  for (const item of leaving) {
-    item.leaving = true;
+  // (Those that stay are the very same ones.)
+  const old = staying();
+  const known = nextIds.map((id) => old.find((item) => item.id === id) ?? ready.get(id));
+  for (const item of old) {
     gsap.killTweensOf(item);
     gsap.killTweensOf(item.position);
   }
+  for (const id of nextIds) {
+    ready.delete(id);
+    askedFor.set(id, ++asked);
+  }
+  const deal = ++dealt;
   // One short fade swaps them (the owner's preferred Shuffle, restored in R7).
-  const change = () => {
-    for (const item of leaving) detach(item);
-    for (const item of incoming) {
-      items.push(item);
-      framed.add(item.subject.group);
-      item.leaving = false;
-      item.pop = 1;
-    }
-    arrange(staying());
-    for (const item of incoming) item.position.copy(item.target);
-    applyRoom();
-    relayout(false);
+  const swap = (incoming: Item[]) => {
+    dealing = false;
+    laying = [];
+    for (const item of old) item.leaving = !incoming.includes(item);
+    const change = () => {
+      for (const item of items.filter((one) => one.leaving)) detach(item);
+      for (const item of incoming) {
+        if (items.includes(item)) items.splice(items.indexOf(item), 1);
+        else framed.add(item.subject.group);
+        items.push(item);
+        item.leaving = false;
+        item.pop = 1;
+      }
+      arrange(staying());
+      for (const item of incoming) item.position.copy(item.target);
+      applyRoom();
+      relayout(false);
+    };
+    if (prefersReducedMotion() || room.isOpen) change();
+    else crossfade(change, 0.24);
+    changed();
   };
-  if (prefersReducedMotion()) change();
-  else crossfade(change, 0.24);
+  const here = known.filter((item): item is Item => !!item);
+  if (here.length === nextIds.length) return swap(here);
+  // (One is still to be made: the picture changes once they are all there, the tiles and the words at once.)
+  dealing = true;
+  laying = nextIds;
   changed();
+  arriving = Promise.all(nextIds.map((id, i) => known[i] ?? fetchItem(id).catch((error) => (console.error('Could not make', id, error), null)))).then((all) => {
+    const made = all.filter((item): item is Item => !!item);
+    // (Dealt again meanwhile, or one of them taken back: those are not wanted any more.)
+    const wants = (item: Item) => deal === dealt && laying.includes(item.id);
+    for (const item of made) if (!wants(item) && !items.includes(item)) item.subject.dispose();
+    if (deal === dealt) swap(made.filter(wants));
+    prepareNext();
+  });
 }
 
 /* ---------- Undo (R4): the table's last actions, one step at a time ---------- */
@@ -792,7 +927,7 @@ let restoring = false;
 /** Keep the table and tray as they are now, before an action changes them (a drop, a removal, a shuffle, a reset). */
 function remember(choices?: CookChoices): void {
   if (restoring || mode !== 'table') return;
-  history.push({ table: staying().map((item) => item.id), tiles: tray.ids(), choices });
+  history.push({ table: tableIds(), tiles: tray.ids(), choices });
   if (history.length > 40) history.shift();
   syncUndo();
 }
@@ -808,7 +943,7 @@ function undo(): void {
   restoring = true;
   const tilesNow = tray.ids();
   if (last.tiles.join() !== tilesNow.join()) tray.setTiles(last.tiles);
-  const tableNow = staying().map((item) => item.id);
+  const tableNow = tableIds();
   if (last.table.join() !== tableNow.join()) {
     const added = tableNow.filter((id) => !last.table.includes(id));
     const back = last.table.filter((id) => !tableNow.includes(id));
@@ -861,8 +996,11 @@ function clearTable(): void {
   // Everything leaves together in one short fade (removing them one by one ran three crossfades
   // and three re-zooms back to back: a slow "shatter" that held the page for seconds, the P0 list).
   const leaving = staying();
+  if (laying.length || leaving.length) remember();
+  laying = [];
+  dealing = false;
+  dealt++;
   if (leaving.length) {
-    remember();
     select(null);
     hovered = null;
     for (const item of leaving) {
@@ -884,14 +1022,14 @@ function clearTable(): void {
 
 /** Something on the table changed: update everything that depends on it. */
 function changed(): void {
-  const count = staying().length;
+  const count = tableIds().length;
   // No ingredient, nothing to cook (the user, 2026-11-16).
   // Only the table decides it, never the mode: the panel is hidden and untouchable away from the
   // table, and a Cook that greyed out while hidden came back in two steps, a grey pill fading in,
   // then turning dark (the user, 2026-11-16). cook() itself only runs at the table.
   cookPanel.setCanCook(count > 0);
   // (Away from the table the sentence keeps the order that was cooked.)
-  if (mode === 'table') cookPanel.setTable(staying().map((item) => item.subject.entry.spec.name));
+  if (mode === 'table') cookPanel.setTable(tableIds().map((id) => findIngredient(id)!.spec.name));
   setHint(count === 0 ? 'Tap or drag an ingredient onto the table' : count >= MAX_ITEMS ? 'The table is full' : count === 1 ? 'Tap or drag to add up to two more' : 'Tap or drag to add one more');
   emptyHint.dataset.show = String(count === 0);
   card.dataset.full = String(count >= MAX_ITEMS);
@@ -902,23 +1040,18 @@ function changed(): void {
 }
 
 /*
- * The brush on the card (the Style Lab's own control, ui/styleBar.tsx), as one button: the painted
- * look on, or off. The painters' menu and its Brush size are gone from here (the user, 2026-12-23:
- * "remove the artist styles, lets keep one...to many things"); the Style Lab keeps its painters.
+ * The brush on the card, one button: the painted look on, or off. The painters' menu and its Brush size are
+ * gone from here (the user, 2026-12-23: "remove the artist styles, lets keep one...to many things"); the
+ * Style Lab keeps its painters.
  */
-mountStyleBar(document.getElementById('bar-root') as HTMLElement, {
-  shuffle: () => undefined,
-  onBusy: () => () => undefined,
-  painterly: () => settings.brush.classic,
+mountBrush(document.getElementById('bar-root') as HTMLElement, {
+  on: () => settings.brush.classic,
   // Off puts every brush setting back as it was.
-  setPainterly: (on) =>
+  set: (on) =>
     crossfade(() => {
       Object.assign(settings.brush, structuredClone(DEFAULTS.brush));
       settings.brush.classic = on;
     }, 0.22),
-  swapSeconds: 0,
-  // The brush alone, at the card's top right.
-  brushOnly: true,
 });
 
 /* ---------- Cooking: from the table to the dish, and back ---------- */
@@ -965,6 +1098,8 @@ interface Served {
   attempt: number;
   dish: Dish;
   name?: string;
+  /** The next press that gives something else, once it is known (see `findOther`). */
+  other?: number;
 }
 let served: Served | null = null;
 const dishScreen = mountDishScreen(document.getElementById('dish-side') as HTMLElement, {
@@ -988,6 +1123,7 @@ function setWords(next: Served | null): void {
   served = next;
   if (next) {
     const { dish, ids, choices, attempt, name } = next;
+    void findOther(next);
     const title = dishName(dish.title);
     dishScreen.show({ name: name ?? title, title, description: dish.description, room: dish.entry.room ?? '', table: ids, choices, attempt });
     // (Now that its words are there: a long name takes two lines, and the painting makes room for it.)
@@ -1063,6 +1199,7 @@ function swapStage(next: Item[]): void {
   items.splice(0, items.length, ...next);
   for (const item of next) {
     framed.add(item.subject.group);
+    askedFor.set(item.id, ++asked);
     item.pop = 1;
     item.leaving = false;
   }
@@ -1157,15 +1294,16 @@ const NEARLY_PAINTED = 0.85;
 const cookAttempts = new CookAttempts(() => window.localStorage);
 /** The attempt the next Cook of this table is, the same for the dish built ahead and the press itself. (With the assets off, as ever: counted on this page only, from 0.) */
 const nextAttempt = (key: string): number => (foodAssetsOn() ? cookAttempts.next(key) : cookAttempts.held(key));
+/** A table and its choices, whatever order they were picked in. */
+const orderKey = (ids: string[], choices: CookChoices): string => [...ids].sort().join('+') + `|${choices.course}|${choices.taste}|${choices.wild}`;
 /**
- * Cook it differently, from a dish: the next press that gives something else. (About one time in fifteen the
- * next plating has the same name; the one after never has.)
+ * Cook it differently, from a dish: the next press that gives something else, looked up as soon as the dish
+ * is served. (About one time in fifteen the next plating has the same name; the one after never has.)
  */
-function differentAttempt(key: string, now: Served): number {
-  let attempt = nextAttempt(key);
-  const title = (at: number) => pickDish(now.ids, now.choices, cookSeed(now.ids, now.choices, at), { attempt: at }).title;
-  for (let tries = 0; tries < 4 && title(attempt) === now.dish.title; tries++) attempt = (attempt + 1) % ATTEMPTS_ROUND;
-  return attempt;
+async function findOther(now: Served): Promise<void> {
+  let attempt = nextAttempt(orderKey(now.ids, now.choices));
+  for (let tries = 0; tries < 4 && (await titleOf({ ids: now.ids, choices: now.choices, attempt })) === now.dish.title; tries++) attempt = (attempt + 1) % ATTEMPTS_ROUND;
+  now.other = attempt;
 }
 const cooked = new Map<number, { dish: Dish; item: Item }>();
 let cooking = false;
@@ -1173,12 +1311,20 @@ let cooking = false;
 function cook(choices: CookChoices, fixedAttempt?: number, name?: string): void {
   const before = mode === 'dish' && served && dishItem ? { served, item: dishItem } : null;
   if ((mode !== 'table' && !before) || cooking) return;
+  // (One of them is still on its way: as soon as it lies there.)
+  if (!before && laying.length) {
+    cookPanel.setBusy(true);
+    return void arriving.then(() => {
+      cookPanel.setBusy(false);
+      cook(choices, fixedAttempt, name);
+    });
+  }
   if (!before && !staying().length) return;
   const ids = before ? before.served.ids : staying().map((entry) => entry.id);
-  const key = [...ids].sort().join('+') + `|${choices.course}|${choices.taste}|${choices.wild}`;
+  const key = orderKey(ids, choices);
   // (A test link's seed is the Cook press it stands for: 0 the first, 1 the second, and so on.)
   // (Its own count is kept on this page only: nothing of a test link is saved.)
-  const attempt = fixedAttempt ?? (before ? differentAttempt(key, before.served) : nextAttempt(key));
+  const attempt = fixedAttempt ?? before?.served.other ?? nextAttempt(key);
   if (fixedAttempt !== undefined || !foodAssetsOn()) cookAttempts.hold(key, attempt + 1);
   else cookAttempts.cooked(key, attempt);
   const seed = cookSeed(ids, choices, attempt);
@@ -1268,12 +1414,12 @@ function cancelAhead(): void {
 }
 window.setInterval(() => {
   // (Measurements can turn it off, to time a cold Cook: window.forageNoAhead = true.)
-  if (cooking || room.isOpen || (window as { forageNoAhead?: boolean }).forageNoAhead) return;
+  if (cooking || laying.length || room.isOpen || (window as { forageNoAhead?: boolean }).forageNoAhead) return;
   // (On a dish: the one Cook it differently would make.)
   const ids = mode === 'table' ? staying().map((entry) => entry.id) : mode === 'dish' && served ? served.ids : [];
   const choices = mode === 'dish' && served ? served.choices : cookPanel.choices();
   if (!ids.length) return;
-  const key = [...ids].sort().join('+') + `|${choices.course}|${choices.taste}|${choices.wild}`;
+  const key = orderKey(ids, choices);
   const now = performance.now();
   if (key !== settledKey) {
     settledKey = key;
@@ -1283,7 +1429,8 @@ window.setInterval(() => {
   }
   // Settled for a moment, and the tray's own ingredients made first.
   if (now - settledSince < 1500 || building || (mode === 'table' && queue.length) || preparing) return;
-  const attempt = mode === 'dish' && served ? differentAttempt(key, served) : nextAttempt(key);
+  const attempt = mode === 'dish' && served ? served.other : nextAttempt(key);
+  if (attempt === undefined) return;
   const seed = cookSeed(ids, choices, attempt);
   // (Nothing left to do for the table: the room gets ready.)
   if (cooked.has(seed)) return room.warm();
@@ -1442,18 +1589,12 @@ async function setTable(dish: RoomDish | null): Promise<void> {
         next.push(have);
         continue;
       }
-      await new Promise((resolve) => window.setTimeout(resolve, 20));
-      const item = makeItem(id);
-      if (!item) continue;
-      // (Its paint is compiled where the lamp hangs just now: in the room.)
-      const lit = stage.keyLight.parent ?? stage.scene;
-      const before = stage.renderer.getRenderTarget();
-      stage.renderer.setRenderTarget(painter.underpainting);
-      const compiling = stage.renderer.compileAsync(item.subject.group, stage.camera, lit as typeof stage.scene);
-      stage.renderer.setRenderTarget(before);
-      await compiling.catch(() => undefined);
-      next.push(item);
+      const item = await fetchItem(id);
+      if (item) next.push(item);
     }
+    laying = [];
+    dealing = false;
+    dealt++;
   }
   // (No sliding or fading behind the room's back: the card is simply there again.)
   document.body.classList.add('at-once');
@@ -1662,7 +1803,11 @@ function moving(): boolean {
   return stage.moving || mode === 'cooking' || mode === 'returning' || items.some((item) => gsap.isTweening(item) || gsap.isTweening(item.position)) || gsap.isTweening(view);
 }
 
+/** The card has its first picture (kitchen.css fades it in over the empty one). */
+let shown = false;
 function draw(): void {
+  if (!shown) requestAnimationFrame(() => (card.dataset.painted = 'true'));
+  shown = true;
   painter.moving = moving();
   const t0 = performance.now();
   painter.render(stage.renderer, stage.scene, stage.camera, settings, paintFrame);
@@ -1674,19 +1819,38 @@ function draw(): void {
   }
 }
 
-applyRoom();
-changed();
-stage.start(update, draw);
+/*
+ * The page opens (the performance round, 2026-12-25). The tiles, the words and the buttons are there at once;
+ * the room is painted as soon as its paint is made; and the first ingredient comes in from its own file,
+ * fetched before any other. (It was built in code first, with everything else standing still: four seconds of
+ * an empty box on a slow phone. And that stand-in stayed on the table for good.)
+ */
 // The table starts with one ingredient on it, its tile greyed out in the tray (the user, 2026-11-16).
 // (Not a step to undo: the page simply opens with it.)
 // A test link (R7) sets the table and the controls instead, and can cook at once:
 // ?table=spinach,cheese&course=main&taste=savoury&wild=0&seed=3 (the same after a # works too).
 const testLink = readTestLink();
+stage.fit();
 restoring = true;
-if (testLink) for (const id of testLink.table) addIngredient(id, false);
-else addIngredient(tray.ids()[0], false);
+for (const id of testLink ? testLink.table : [tray.ids()[0]]) addIngredient(id, !testLink);
 restoring = false;
-syncUndo();
+opened = true;
+applyRoom();
+changed();
+if (foodAssetsOn()) {
+  prefetchRawAssets({ now: () => laying, soon: () => wanted, atOnce: 4 });
+  parseRawWhenIdle(whenIdle, () => mode !== 'table' || cooking || trayDragging || trayHeld, () => wanted);
+}
+void (async () => {
+  update();
+  const paint = [painter.prepare(stage.renderer, stage.camera)];
+  const before = stage.renderer.getRenderTarget();
+  stage.renderer.setRenderTarget(painter.underpainting);
+  paint.push(stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => undefined));
+  stage.renderer.setRenderTarget(before);
+  await Promise.race([Promise.all(paint), new Promise((resolve) => window.setTimeout(resolve, 1500))]);
+  stage.start(update, draw);
+})();
 if (testLink) {
   cookPanel.setChoices(testLink.choices);
   // R8: every ?table= link cooks straight away (cook=0 only sets the table), and reliably: Cook is

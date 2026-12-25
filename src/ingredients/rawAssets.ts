@@ -183,21 +183,66 @@ async function fetchBytes({ id, file }: RawAsset): Promise<ArrayBuffer> {
   return answer.arrayBuffer();
 }
 
+/** Which files come first, asked again each time there is room for one more. */
+export interface FetchOrder {
+  /** These before anything else, and with nothing beside them: they are waited for on the table. */
+  now?: () => Iterable<string>;
+  /** Then these, before the rest. */
+  soon?: () => Iterable<string>;
+  /** How many travel at once. (Few: on a phone's line all at once means that the first come last.) */
+  atOnce?: number;
+}
+
 let prefetching = false;
-/** Fetch every ready file's bytes once, and nothing more. What does not arrive stays coded. */
-export function prefetchRawAssets(): void {
-  if (prefetching || !foodAssetsOn()) return;
-  prefetching = true;
-  for (const asset of RAW_ASSETS) {
-    if (asset.status !== 'ready') continue;
-    fetchBytes(asset).then(
-      (data) => void bytes.set(asset.id, data),
+/** Not asked for yet, and on their way. */
+const left = new Set<string>();
+const coming = new Set<string>();
+/** (What to do when one has arrived: ask for the next.) */
+let arrived = (): void => undefined;
+function send(id: string): void {
+  left.delete(id);
+  coming.add(id);
+  const asset = BY_ID.get(id)!;
+  void fetchBytes(asset)
+    .then(
+      (data) => void bytes.set(id, data),
       (error) => {
-        failed.add(asset.id);
+        failed.add(id);
         console.warn(`Raw ingredient ${asset.file} did not load:`, error);
       },
-    );
+    )
+    .then(() => {
+      coming.delete(id);
+      arrived();
+    });
+}
+
+/** Fetch every ready file's bytes once, and nothing more. What does not arrive stays coded. */
+export function prefetchRawAssets({ now = () => [], soon = () => [], atOnce = Infinity }: FetchOrder = {}): void {
+  if (prefetching || !foodAssetsOn()) return;
+  prefetching = true;
+  for (const { id, status } of RAW_ASSETS) if (status === 'ready') left.add(id);
+  arrived = () => {
+    const urgent = [...now()].filter((id) => left.has(id) || coming.has(id));
+    for (const id of urgent) if (left.has(id)) send(id);
+    while (!urgent.length && left.size && coming.size < atOnce) send([...soon()].find((id) => left.has(id)) ?? left.values().next().value!);
+  };
+  arrived();
+}
+
+/**
+ * This one now: asked for out of turn if need be, and read as soon as its file is here, before any other and
+ * without waiting for an idle moment. True once it can be built from it; false when there is nothing to wait
+ * for, or it takes more than `most` ms.
+ */
+export async function rawSoon(id: string, most: number): Promise<boolean> {
+  const until = performance.now() + most;
+  if (left.has(id)) send(id);
+  while (rawPending(id) && performance.now() < until) {
+    if (bytes.has(id) || parsing.has(id)) await parseRaw(id);
+    else await new Promise((resolve) => setTimeout(resolve, 15));
   }
+  return rawReady(id);
 }
 
 /** Read one fetched file (once). False when its bytes are not here or it is broken. */
