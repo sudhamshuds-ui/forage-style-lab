@@ -76,7 +76,7 @@ def tempura(h):
     s, t = laid((-5.0, -0.6, 0.1, 30, 0), (-1.6, -1.6, 0.1, 10, 0), (1.8, -1.2, 0.1, -14, 0), (-3.2, -0.2, 2.1, 24, 8), (0.4, -0.4, 2.1, -6, -8))
     h.variant('v01', [On(paper)] + s + [On(dip, (5.4, -4.4, 0.1))], t + end)
     s, t = laid((-2.6, -1.4, 0.1, 20, 0), (1.0, -1.8, 0.1, 0, 0), (4.0, -0.8, 0.1, -24, 0), (-0.8, -1.0, 2.1, 14, 6), (2.4, -1.0, 2.1, -12, -6), (0.8, -0.8, 4.0, 4, 0))
-    h.variant('v02', s + [On(dip, (-5.6, -4.0, 0))], t + [Slot('lemon', (-5.4, 2.4, 0), (3.4, 4.4, 2.6), turn=30)])
+    h.variant('v02', s + [On(dip, (-6.3, -4.5, 0))], t + [Slot('lemon', (-5.4, 2.4, 0), (3.4, 4.4, 2.6), turn=30)])
     s, t = laid((-5.2, 0.4, 0.1, 40, 0), (-1.6, 0.0, 0.1, 16, 0), (2.0, 0.6, 0.1, -10, 0), (5.4, 1.2, 0.1, -34, 0))
     h.variant('v03', [On(paper, scale=(1.05, 1, 1))] + s + [On(dip, (0.6, -5.6, 0.1))], t + [Slot('lemon', (5.6, -4.0, 0.2), (3.4, 4.4, 2.6), turn=60)])
     s, t = laid((-3.4, -0.4, 1.2, 24, 0), (0.0, -1.2, 1.2, 4, 0), (3.4, -0.4, 1.2, -20, 0), (-1.6, 0, 3.1, 14, 6), (1.8, 0, 3.1, -10, -6))
@@ -104,7 +104,7 @@ def bao(h):
     def one(x, y, turn, z=0.0, lean=-14):
         m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(-lean), 4, 'X')
         put_ = lambda n, p, size: Slot(n, tuple(m @ Vector(p)), size, turn=turn)
-        return [On(bun, (x, y, z), turn=turn, tip=-lean), On(core, (x, y, z), turn=turn, tip=-lean)], [put_('filling', (0, 0, 3.0), (6.4, 1.9, 1.5)), put_('pickle', (0, -0.1, 3.8), (6.0, 2.0, 1.4))]
+        return [On(bun, (x, y, z), turn=turn, tip=-lean), On(core, (x, y, z), turn=turn, tip=-lean)], [put_('filling', (0, 0, 3.0), (6.4, 1.9, 1.5)), put_('pickle', (0, -0.1, 3.8), (6.0, 2.0, 1.4)), Slot('stuffed', tuple(m @ Vector((0, 0, 1.15))), (7.3, 2.9, 2.9), turn=turn, tip=-lean)]
     def several(*list_):
         shells, slots = [], []
         for i in list_:
@@ -114,10 +114,13 @@ def bao(h):
         return shells, slots
     h.variant('v01', *several((-4.6, 1.4, 12), (4.4, -0.8, -10)))
     steamer = h.part(('wood', join(vessel(9.6, 4.2, 0.5, 0.5, foot=9.6, round_=0.1, seg=64), lathe([(0, 0.56), (4, 0.56), (9.0, 0.56), (9.0, 0.4), (0, 0.4)], seg=48, smoothly=False), hoop_of([(9.5, 1.3), (9.85, 1.35), (9.85, 2.3), (9.5, 2.35)], 64))), ('paper', place(slab(oval(8.5, count=44), 0.08, 0.03, side=0.5, rings=2), (0, 0, 0.6))))
-    s, t = several((-0.4, 4.2, 4, 0.7), (-3.6, -2.6, 24, 0.7), (4.4, -2.0, -22, 0.7))
+    # (They lean on each other, as the user likes them, and only touch: each is set where its back rests on the
+    # one before, measured on the meshes; a little closer and they cut into each other.)
+    s, t = several((-1.35, 4.69, 13, 0.7, -22), (0.08, 0.02, 10, 0.7, -22), (1.27, -4.71, 7, 0.7, -22))
     h.variant('v02', [On(steamer)] + s, t)
-    h.variant('v03', *several((0, 0, 6)))
-    h.variant('v04', *several((-3.4, 2.8, 10), (1.4, 0.2, 2), (5.8, -2.8, -8)))
+    # (Never one bun alone, the user, 2026-12-23: two of the steamer's, turned together, so they touch as they do there.)
+    h.variant('v03', *several((1.33, 2.05, -37, 0, -22), (-1.33, -2.05, -40, 0, -22)))
+    h.variant('v04', *several((-4.87, 3.98, 13, 0, -22), (0.12, 0.14, 8, 0, -22), (4.76, -4.12, 3, 0, -22)))
 
 
 @hero

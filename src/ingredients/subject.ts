@@ -9,7 +9,7 @@ import { FAMILIES } from './families';
 import { seedFromId, seededRandom } from './forms/kit/random';
 import { LAYOUT_COUNT, arrangeCluster, footprintSpots, samplePoints, transformed } from './layout';
 import { MAX_CONTACTS } from '../scene/background';
-import { cmToUnits } from './scale';
+import { cmToUnits, UNITS_PER_CM } from './scale';
 import { PROPS } from './forms/kit/checks';
 import { parsePart, type IngredientEntry } from './registry';
 import { rawPieces, rawReady } from './rawAssets';
@@ -437,7 +437,9 @@ export function feetSpots(member: Group, most: number): ContactSpot[] {
   // A glass stands on a round foot: one soft spot centred under it (sampled as a ring it broke into
   // small grey blobs round the stem, Group 3). Fruit beside it keeps its own spots.
   // (A stemmed drink in crystal has its foot as `glassBase`: the dark core of a spot showed through it as a grey pebble, so its spot is a soft one.)
-  const stemmed = member.children.some((o) => o.name === 'drink') && member.children.some((o) => o.name === 'glassBase');
+  // (So has a dessert in a glass on a spread foot, which has a `glassHem` round it.)
+  const hemmed = member.children.some((o) => o.name === 'glassHem');
+  const stemmed = (hemmed || member.children.some((o) => o.name === 'drink')) && member.children.some((o) => o.name === 'glassBase');
   const glassMesh = member.children.find((o): o is Mesh => o instanceof Mesh && (o.name === 'glassFoot' || o.name === 'glass' || (stemmed && o.name === 'glassBase')));
   const spots: ContactSpot[] = [];
   if (glassMesh) {
@@ -445,8 +447,9 @@ export function feetSpots(member: Group, most: number): ContactSpot[] {
     const pts: Vector3[] = [];
     const step = Math.max(1, Math.floor(position.count / 1500));
     for (let i = 0; i < position.count; i += step) pts.push(new Vector3().fromBufferAttribute(position, i));
-    const base = transformed(pts, member).filter((p) => p.y < low + size.y * 0.02);
-    if (base.length) {
+    const stands = transformed(pts, member).filter((p) => p.y < low + size.y * 0.02);
+    // (Three little glasses are one mesh: each foot has its own spot.)
+    for (const base of hemmed ? apart(stands, UNITS_PER_CM) : [stands].filter((l) => l.length)) {
       const c = base.reduce((sum, p) => sum.add(p), new Vector3()).multiplyScalar(1 / base.length);
       const r = Math.max(...base.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
       spots.push({ centre: new Vector3(c.x, low, c.z), radius: r * 1.15, ...(stemmed ? { soft: true } : {}) });
@@ -467,6 +470,19 @@ export function feetSpots(member: Group, most: number): ContactSpot[] {
   groups.sort((a, b) => b.length - a.length);
   const kept = groups.slice(0, most);
   return [...spots, ...kept.flatMap((g, i) => footprintSpots(g, i === 0 ? most - kept.length + 1 : 1))];
+}
+
+/** Points on the table sorted into the things they belong to: two are apart where no point bridges a `gap`. */
+function apart(points: Vector3[], gap: number): Vector3[][] {
+  const left = [...points];
+  const groups: Vector3[][] = [];
+  while (left.length) {
+    const group = [left.pop()!];
+    for (let i = 0; i < group.length; i++)
+      for (let j = left.length - 1; j >= 0; j--) if (Math.hypot(left[j].x - group[i].x, left[j].z - group[i].z) < gap) group.push(...left.splice(j, 1));
+    groups.push(group);
+  }
+  return groups;
 }
 
 /** A shadow-map depth material that keeps only what lies below `height` in the mesh's own space. */

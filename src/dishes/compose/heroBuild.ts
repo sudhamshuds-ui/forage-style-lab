@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, Matrix4, Plane, Vector3 } from '
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { seededRandom, signed } from '../../ingredients/forms/kit/random';
 import { sliced } from '../../ingredients/forms/kit/slices';
-import { CRYSTAL, CRYSTAL_LOOKS, crystalEdges, isGlassPaint } from '../kit/crystal';
+import { CRYSTAL, CRYSTAL_LOOKS, crystalEdges, isGlassPaint, stemEdges } from '../kit/crystal';
 import { cutPieces, withFrame } from '../kit/cut';
 import { Table, plate, posed } from '../kit/place';
 import { pool } from '../kit/pool';
@@ -14,7 +14,7 @@ import { LAST_QA, PIECE_SHARE, makeWare, type WareFit } from './build';
 import type { FamilyId } from '../../ingredients/families';
 import { holdUp, seat, unheld } from './held';
 import { PLATE_LOOK, elementLooks, herbLeaf, makeElement, type RoleLook } from './elements';
-import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePart, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
+import { small, BRIGHT, POUR_FORMS, SOLID, TINT, specOf, sidePile, slotPart, type HeroPour, type HeroSlot, heldIn } from './heroes';
 import { BIT_FORMS, bitForm, letFall, massPieces, strewn, type MassPart, type MassShape } from './fillings';
 import { cover, intoEachOther } from './contact';
 import { isKept, isUnplated, isRelaid } from './kept';
@@ -108,6 +108,30 @@ function shown(idea: DishIdea, role: string, group: string): boolean {
   });
 }
 
+/**
+ * What lies beside the dish, each one small pile (`sidePile`): what no slot takes, and what this variant has no
+ * place for, so nothing is lost. A dish the user called finished keeps the pieces it had for the second.
+ */
+function piles(idea: DishIdea): { id: string; part: string; honey: boolean }[] {
+  const pick = idea.hero!;
+  const variant = heroVariants(pick.id)?.get(pick.variant);
+  const parts = heroParts(pick);
+  const slots = specOf(pick).slots;
+  // (A stack lays its layers itself; a filling goes into the model's own cavity, or in with another's.)
+  const has = (slot?: HeroSlot): boolean => {
+    if (!slot || !variant || specOf(pick).layers?.order.includes(slot.name)) return true;
+    if (slot.into) return variant.shells.some((s) => s.role === 'fill');
+    if (slot.join) return has(slots.find((s) => s.name === slot.join));
+    return variant.slots.some((s) => s.name === slot.name || s.name === slot.place);
+  };
+  const named = (name: string) => slots.find((s) => s.name === name);
+  const homeless = isKept(idea) ? [] : slots.filter((s) => !has(s)).flatMap((s) => parts.filter((p) => p.slot === s.name && p.part && !parts.some((o) => o.id === p.id && (!o.part || has(named(o.slot))))).map((p) => p.id));
+  return [...new Set([...pick.sides, ...homeless])].flatMap((id) => { const pile = sidePile(id); return pile ? [{ id, ...pile }] : []; });
+}
+
+/** The families of what is made of flour, egg, milk or sugar: painted without a cut fruit's fibres. */
+const COOKED_DOUGH = new Set<FamilyId>(['crumb', 'cream', 'custard', 'fries', 'oven-baked', 'caramel', 'chocolate', 'yolk', 'milk', 'rice', 'cheese', 'brown-butter', 'butter', 'drink-pink', 'wood']);
+
 /** Every role a hero paints, its star first. */
 export function heroLooks(idea: DishIdea): RoleLook[] {
   const pick = idea.hero!;
@@ -120,7 +144,7 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   const variant = heroVariants(pick.id)?.get(pick.variant);
   const placed = (slot: HeroSlot) => !small(slot) || !variant || (slot.into ? variant.shells.some((s) => s.role === 'fill') : variant.slots.some((s) => s.name === (slot.join ?? slot.name)) || (!!slot.join && variant.shells.some((s) => s.role === 'fill')));
   const bySlot = new Map(hero.slots.map((s) => [s.name, placed(s)]));
-  const parts = [...heroParts(pick).flatMap((p) => (p.part && bySlot.get(p.slot) ? [p.part] : [])), ...pick.sides.map((id) => sidePart(id).part)];
+  const parts = [...heroParts(pick).flatMap((p) => (p.part && bySlot.get(p.slot) ? [p.part] : [])), ...piles(idea).map((p) => p.part)];
   // (The shell takes the main highlight: it is what the dish is known by.)
   for (const look of shellLooks(idea).values()) add(look);
   // (Over the glass's contents, the body first and its light last.)
@@ -133,16 +157,20 @@ export function heroLooks(idea: DishIdea): RoleLook[] {
   // (What a variant has no place for goes beside the dish, in its own small pieces.)
   const here = new Set(heroParts(pick).filter((p) => bySlot.get(p.slot)).map((p) => p.id));
   for (const slot of hero.slots) if (!bySlot.get(slot.name)) for (const id of mixed(slot, pick.fills[slot.name] ?? [])) if (!here.has(id)) for (const look of elementLooks({ ingredient: id, form: bitForm(id), count: 1 }, !idea.sweet)) add(look);
-  for (const id of pick.sides) if (BIT_FORMS.has(sidePart(id).part.split(':')[1])) for (const look of elementLooks({ ingredient: id, form: bitForm(id), count: 1 }, !idea.sweet)) add(look);
   // (A mixed filling takes the small cut of what is usually laid whole.)
   for (const slot of hero.slots) if (bySlot.get(slot.name)) for (const id of mixed(slot, pick.fills[slot.name] ?? [])) for (const look of elementLooks({ ingredient: id, form: bitForm(id, slot.cut), count: 1 }, !idea.sweet)) add(look);
   if (hero.slots.some((s) => s.fill === 'rice' && pick.fills[s.name])) add({ role: 'grains', ...HERO_LOOKS.grains });
-  if ((hero.herbs ?? (idea.sweet ? 0 : 5)) > 0) add({ role: 'herb', family: 'leaf' });
+  if ((hero.herbs ?? (idea.sweet ? 0 : 5)) > 0 || piles(idea).length) add({ role: 'herb', family: 'leaf' });
+  if (piles(idea).some((p) => p.honey)) add({ role: 'honey', ...HERO_LOOKS.honey });
   if (hero.flecks && !isKept(idea)) add({ role: 'fleck', ...HERO_LOOKS.fleck });
   if (hero.ware !== 'own' && !hero.bare?.includes(pick.variant)) add(PLATE_LOOK[hero.ware]);
   // (A small plate for what is beside a dish served in its own vessel.)
   if (!isKept(idea) || isUnplated(idea)) add(PLATE_LOOK.plate);
-  return looks;
+  // (What is baked, steamed or fried has no core like a fruit's, so no fibres fan out from its middle: on bread and
+  // on a bun they read as lines, the user, 2026-12-23. The finished dishes too ("go over the locked dishes too"): their
+  // shells alone, not a piece of an ingredient laid on them.)
+  const shells = isKept(idea) ? shellLooks(idea) : undefined;
+  return looks.map((l) => (l.skin?.kind === 'flesh' && COOKED_DOUGH.has(l.family) && (!shells || shells.has(l.role)) ? { ...l, skin: { ...l.skin, kind: 'dough' } } : l));
 }
 
 /** The ingredients of a slot laid as a mixed filling (their small pieces), or none: it is laid piece by piece. */
@@ -158,7 +186,7 @@ const filling = (idea: DishIdea, slot: HeroSlot): string[] => [...new Set([slot,
 export function heroFamilies(idea: DishIdea): string[] {
   const pick = idea.hero!;
   const hero = specOf(pick);
-  const parts = [...heroParts(pick).map((p) => p.part), ...pick.sides.map((id) => sidePart(id).part)];
+  const parts = [...heroParts(pick).map((p) => p.part), ...piles(idea).map((p) => p.part)];
   const mass = !!hero.layers || hero.slots.some((s) => !s.into && filling(idea, s).length > 0) || parts.some((part) => part && BIT_FORMS.has(readPart(part).form));
   return [...((hero.pours ?? []).some((p) => pours(idea, p)) ? ['sauce-pour'] : []), ...(mass ? ['fill-mass'] : [])];
 }
@@ -413,7 +441,9 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         let b = boxOf(pieces);
         // Its long side along z.
         if (b.x1 - b.x0 > (b.z1 - b.z0) * 1.15) (pieces = posed(pieces, { turn: Math.PI / 2 })), (b = boxOf(pieces));
-        pieces = posed(lighter(pieces, b.z1 - b.z0 > 9 ? 4000 : 1500), { at: [-(b.x0 + b.x1) / 2, -b.y0, -(b.z0 + b.z1) / 2] });
+        // (A pile is many small cuts: thinned out, their edges and the skin on them go.)
+        const least = p.form === 'sticks' || p.form === 'heaped' ? 6000 : b.z1 - b.z0 > 9 ? 4000 : 1500;
+        pieces = posed(lighter(pieces, least), { at: [-(b.x0 + b.x1) / 2, -b.y0, -(b.z0 + b.z1) / 2] });
         e = { pieces, l: b.z1 - b.z0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
         made.set(key, e);
       }
@@ -877,13 +907,15 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       const cx = (whole.x0 + whole.x1) / 2, cz = (whole.z0 + whole.z1) / 2;
       const apart = (whole.x1 - whole.x0) / 2 + 0.5;
       const halves: Laid[] = [];
+      // (A stack's layers are long, low strips: coloured from their edge in, not round a middle.)
+      const map = hero.layers ? 'edge' : 'radial';
       for (const back of [true, false]) {
         const plane = new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 0, back ? 1 : -1), new Vector3(0, 0, cz));
         for (const l of laid) {
           if (l.pieces.some((p) => p.bit)) {
             // (A small piece stays whole, on the side its middle is; what it lies in is cut.)
             const kept = l.pieces.filter((p) => p.bit && (boxOf([p]).z0 + boxOf([p]).z1) / 2 < cz === back);
-            const soft = l.pieces.filter((p) => !p.bit).flatMap((p) => cutPieces([{ ...p, geometry: p.geometry.clone() }], plane, p.role, 'radial'));
+            const soft = l.pieces.filter((p) => !p.bit).flatMap((p) => cutPieces([{ ...p, geometry: p.geometry.clone() }], plane, p.role, map));
             const pose = new Matrix4().makeTranslation(back ? -apart : apart, 0, back ? 0.6 : 0).multiply(new Matrix4().makeRotationY(back ? 0.16 : Math.PI - 0.16)).multiply(new Matrix4().makeTranslation(-cx, 0, -cz));
             if (kept.length || soft.length) halves.push({ ...l, pieces: posed([...soft, ...kept], pose) });
             continue;
@@ -894,7 +926,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
           // (A shell's parts are bodies of their own, each with its own cut face; an ingredient's are one body.)
           const copies = l.pieces.map((p) => ({ ...p, geometry: p.geometry.clone() }));
           const bodies = l.pieces[0]?.asset?.startsWith('hero-') ? copies.map((p) => [p]) : [copies];
-          const pieces = crosses ? bodies.flatMap((b2) => cutPieces(b2, plane, CUT_FACE[b2[0].role] ?? b2[0].role, 'radial')) : copies;
+          const pieces = crosses ? bodies.flatMap((b2) => cutPieces(b2, plane, CUT_FACE[b2[0].role] ?? b2[0].role, map)) : copies;
           const pose = new Matrix4().makeTranslation(back ? -apart : apart, 0, back ? 0.6 : 0).multiply(new Matrix4().makeRotationY(back ? 0.16 : Math.PI - 0.16)).multiply(new Matrix4().makeTranslation(-cx, 0, -cz));
           halves.push({ ...l, pieces: posed(pieces, pose) });
           yield;
@@ -903,24 +935,42 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       body = halves;
     }
 
-    // What no slot takes goes beside it, in a small group.
+    // What no slot takes goes beside it, each in one neat, small pile (`sidePile`).
     const food = boxOf(body.flatMap((l) => l.pieces));
     const beside: Laid[] = [];
-    // (Nor is anything lost in a variant with no place for its slot: it goes beside too.)
-    const homeless = hero.slots.filter((s) => !variant.slots.some((v) => v.name === s.name)).flatMap((s) => heroParts(pick).filter((p) => p.slot === s.name && p.part).map((p) => ({ part: p.part!, id: p.id, count: 1 })));
-    for (const { id, part, count } of [...pick.sides.map((id) => ({ id, ...sidePart(id) })), ...homeless.filter((h) => !body.some((l) => l.what === h.id) && !heroParts(pick).some((p) => p.id === h.id && !p.part))]) {
+    const heaped: { laid: Laid[]; honey: boolean }[] = [];
+    // (Nor is anything lost in a variant with no place for its slot: it goes beside too, `piles`.)
+    const mine = piles(idea).filter((p) => pick.sides.includes(p.id) || !body.some((l) => l.what === p.id));
+    for (const [i, { id, part, honey }] of mine.entries()) {
+      // (Beside a long dish on a plate it would push that up the plate's rim: it lies in front of its right end.)
+      const long = hero.ware === 'plate' && food.x1 - food.x0 > 17 && food.z1 - food.z0 < 12;
+      // (Two halves stand tall and hide what is level with them: there it lies toward the front.)
+      const z = hero.cut?.includes(pick.variant) ? food.z1 - 0.6 : (food.z0 + food.z1) / 2 + (food.z1 - food.z0) * 0.12;
+      const at: [number, number] = long ? [food.x1 - 3.4 - i * 5.8, food.z1 + 3.2] : [food.x1 + 3.2, z + (i - (mine.length - 1) / 2) * 5.6];
+      const own: Laid[] = [];
       if (BIT_FORMS.has(readPart(part).form)) {
-        // (A spoonful of it: rice, flaked salmon, fine dice.)
-        for (const m of massPieces({ shape: 'mound', size: [5.4, 1.9, 4.8], ids: [id], random, pose: new Matrix4().makeTranslation(food.x1 + 3.2, 0, (food.z0 + food.z1) / 2 + (food.z1 - food.z0) * 0.12) })) beside.push({ what: id, side: true, pieces: m.pieces, mass: ++masses });
-        continue;
+        const mass = ++masses;
+        for (const m of massPieces({ shape: 'mound', size: [5, 2.1, 4.6], ids: [id], random, pose: new Matrix4().makeTranslation(at[0], 0, at[1]) })) own.push({ what: id, side: true, pieces: m.pieces, mass });
+      } else {
+        const e = yield* element(part, 0);
+        const scale = 4.9 / Math.max(e.l, e.w);
+        own.push({ what: id, side: true, pieces: posed(e.pieces, { at: [at[0], 0, at[1]], turn: random() * 6.283, scale }) });
       }
-      const e = yield* element(part, 0);
-      const scale = Math.min(1, 7 / e.l);
-      const [l, w] = [e.l * scale, e.w * scale];
-      for (let i = 0; i < count; i++) {
-        // (Side by side, never in each other.)
-        const z = (food.z0 + food.z1) / 2 + (i - (count - 1) / 2) * (kept ? Math.min(w * 0.9 + 0.5, 3.2) : w * 1.08 + 0.25) + (food.z1 - food.z0) * 0.12;
-        beside.push({ what: id, side: true, pieces: posed((yield* element(part, i)).pieces, { at: [food.x1 + l * 0.45 + 0.5 + (i % 2) * 0.5, 0, z], turn: Math.PI / 2 + signed(random) * 0.35, scale }) });
+      beside.push(...own);
+      heaped.push({ laid: own, honey });
+    }
+    // (A dish the user called finished keeps the loose pieces it had from a slot with no place.)
+    if (kept) {
+      const homeless = hero.slots.filter((s) => !variant.slots.some((v) => v.name === s.name)).flatMap((s) => heroParts(pick).filter((p) => p.slot === s.name && p.part).map((p) => ({ part: p.part!, id: p.id })));
+      for (const { id, part } of homeless.filter((h) => !body.some((l) => l.what === h.id) && !heroParts(pick).some((p) => p.id === h.id && !p.part))) {
+        const z = (food.z0 + food.z1) / 2 + (food.z1 - food.z0) * 0.12;
+        if (BIT_FORMS.has(readPart(part).form)) {
+          for (const m of massPieces({ shape: 'mound', size: [5.4, 1.9, 4.8], ids: [id], random, pose: new Matrix4().makeTranslation(food.x1 + 3.2, 0, z) })) beside.push({ what: id, side: true, pieces: m.pieces, mass: ++masses });
+          continue;
+        }
+        const e = yield* element(part, 0);
+        const scale = Math.min(1, 7 / e.l);
+        beside.push({ what: id, side: true, pieces: posed(e.pieces, { at: [food.x1 + e.l * scale * 0.45 + 0.5, 0, z], turn: Math.PI / 2 + signed(random) * 0.35, scale }) });
       }
     }
 
@@ -1064,6 +1114,17 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
     }
     yield;
 
+    // Honey over a pile of fruit, in one loose thread, now that it lies where it will.
+    for (const { laid: own, honey } of heaped) {
+      if (!honey || !beside.includes(own[0])) continue;
+      const on = new Table(floor, 0.15);
+      on.add(own.flatMap((l) => l.pieces));
+      const b = boxOf(own.flatMap((l) => l.pieces));
+      const [cx, cz, hx, hz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, ((b.x1 - b.x0) / 2) * 0.62, ((b.z1 - b.z0) / 2) * 0.56];
+      const path = Array.from({ length: 145 }, (_, i): [number, number] => { const f = i / 144; const w = Math.sin(f * 4 * Math.PI * 2 + 0.4); return [cx + (f * 2 - 1) * hx, cz + w * hz * Math.sqrt(Math.max(0.12, 1 - (f * 2 - 1) ** 2))]; });
+      own[0].pieces.push({ role: 'honey', geometry: withFrame(drizzle(on, { path, width: 0.085, t: 0.075 }), true) });
+    }
+
     // Herbs last, on the food.
     const parts: FormPiece[] = [...body, ...beside].flatMap((l) => l.pieces);
     const herbs = hero.herbs ?? (idea.sweet ? 0 : 5);
@@ -1073,7 +1134,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       top.add(parts);
       const kindOf = dishHerb(seed, !!idea.sweet);
       const food2 = new Table(floor, kept ? 0.2 : 0.15);
-      food2.add(edible(parts));
+      // (On what is in a bun, never on the bun: a sprig would hang on its lip.)
+      food2.add(edible(parts).filter((p) => kept || !(pick.id === 'bao' && p.role === 'dough')));
       if (kept) {
         // (Each stays where it was; one that stood on a point is leaned and let down, moved no further than it must be.)
         for (let i = 0, tries = 0; i < herbs && tries < 60; tries++) {
@@ -1110,6 +1172,8 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
               if (food2.height(...at2) < floor(...at2) + 0.4) return undefined;
               const lies = settled(posed(make(), { scale, turn, at: [at2[0], 0, at2[1]] }), top, { random: fall, food: food2, floor, press: 0.07 });
               if (lies.on < 0.86) return undefined;
+              // (A fleck is too thin to be pressed in that far: it goes where it lies by itself.)
+              if (scale < 1.5 && lies.touching < 3) return undefined;
               // (On ground this rough a leaf lies a little into it, or it stands on its bumps.)
               if (lies.touching < 4) lowered(lies.pieces, lies.touching < 3 ? 0.22 : 0.14);
               for (const p of lies.pieces) TURNS.set(p.geometry, turn);
@@ -1121,6 +1185,29 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         strewOver(herbs, () => foodHerb(kindOf, fall) ?? [herbLeaf(fall)], 1.7, [1.3, 2.3]);
         if (hero.flecks) strewOver(hero.flecks, () => foodPieces({ ingredient: 'spice', form: 'flake' }, fall, ['fleck']) ?? [], 1, [0.4, 1.1]);
       }
+    }
+
+    // (And one sprig on each pile beside it, near its top.)
+    for (const { laid: own } of heaped) {
+      if (!beside.includes(own[0])) continue;
+      const pieces = own.flatMap((l) => l.pieces);
+      const heap = new Table(floor, 0.15);
+      heap.add(pieces);
+      const b = boxOf(pieces);
+      const make = foodHerb(dishHerb(seed, !!idea.sweet), fall) ?? [herbLeaf(fall)];
+      let best: { lies: ReturnType<typeof settled>; turn: number } | undefined;
+      for (let k = 0; k < 40; k++) {
+        const [a, r] = [k * 2.39996 + seed, 0.16 * Math.sqrt(k)];
+        const turn = (k * 1.7 + seed) % 6.283;
+        const lies = settled(posed(make, { scale: 1.7, turn, at: [(b.x0 + b.x1) / 2 + Math.cos(a) * r, 0, (b.z0 + b.z1) / 2 + Math.sin(a) * r] }), heap, { random: () => 0.5, tilt: 0, food: heap, floor, press: 0.07 });
+        const good = (o: typeof lies) => Math.min(4, o.touching) + o.on * 3 - o.slope * 0.8;
+        if (!best || good(lies) > good(best.lies) + 0.05) best = { lies, turn };
+      }
+      if (!best) continue;
+      const { lies, turn } = best;
+      if (lies.touching < 4) lowered(lies.pieces, lies.touching < 3 ? 0.22 : 0.14);
+      for (const p of lies.pieces) TURNS.set(p.geometry, turn);
+      parts.push(...lies.pieces);
     }
 
     LAST_QA.set(idea.id, heroReport(idea, body, beside, floor, at, kind === 'board' ? undefined : wareR, hover, sidePlated ? new Table(() => 0) : ground));
@@ -1135,8 +1222,12 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
       const is = boxOf([on.p]);
       p.geometry.translate(is.x0 - on.was.x0, is.y0 - on.was.y0, is.z0 - on.was.z0);
     }
-    const edges = crystalEdges(parts.filter((p) => p.role === 'glass2' || p.role === 'glassBase'));
-    const finished = [...parts, ...edges, ...lights, ...ware].filter((p) => rank.has(p.role));
+    // (In a glass on a foot the food casts no shadow of its own, as in the kitchen's stemmed drinks: under the clear foot it
+    // was a hard dark patch, and the glass seemed to hang over it. What lies on the table beside it keeps its own.)
+    const footed = lights.some((p) => p.role === 'glassHem');
+    const edges = [...crystalEdges(parts.filter((p) => p.role === 'glass2' || p.role === 'glassBase')), ...(footed ? stemEdges(parts) : [])];
+    const lit = footed ? parts.map((p) => (boxOf([p]).y0 > 0.6 ? { ...p, noShadow: true } : p)) : parts;
+    const finished = [...lit, ...edges, ...lights, ...ware].filter((p) => rank.has(p.role));
     finished.sort((a, b) => rank.get(a.role)! - rank.get(b.role)!);
     const width = Math.max(all.x1 - all.x0, all.z1 - all.z0);
     PIECE_SHARE.set(idea.id, Math.min(0.5, 4 / Math.max(4, width)));

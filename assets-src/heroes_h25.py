@@ -87,7 +87,7 @@ def coleslaw(h):
     stuff = lambda z, k=1.0, x=0, y=0: [On(bed, (x, y, z), scale=(k, k, 1)), On(top, (x, y, z), scale=(k, k, 1)), On(mix, (x, y, z), scale=(k, k, 1))]
     piece = lambda z, w, x=0, y=0: [Slot('mix', (x, y, z), (w, w, 1.6))]
     h.variant('v01', [On(h.part(('dish', bowl(7.6, 4.8, 3.6, seg=48))))] + stuff(3.4, 1.05), piece(5.4, 7))
-    h.variant('v02', [On(h.part(('wood', straight(4.6, 6.4, 0.5, 0.6, r2=5.0, seg=44))))] + stuff(4.6, 0.72), piece(6.4, 5))
+    h.variant('v02', [On(h.part(('wood', straight(4.6, 6.4, 0.5, 0.6, r2=5.0, seg=44))))] + stuff(4.6, 0.68), piece(6.4, 5))
     h.variant('v03', stuff(0, 1.0), piece(2.2, 7))
     wide = h.part(('stone', lathe([(0, 0), (4.6, 0), (5.6, 0.6), (8.6, 2.6), (9.4, 3.2), (9.1, 3.35), (8.2, 2.9), (5.6, 1.2), (0, 0.9)], 24, 52)))
     h.variant('v04', [On(wide)] + stuff(1.7, 1.2), piece(4.0, 8))

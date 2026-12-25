@@ -247,7 +247,7 @@ function capFor(found: Vector3[][], plane: Plane, names: { name: string; size: n
  * keeping what lies behind it (the plane's normal points out of the cut face). The new face is
  * added as a piece named `capRole`; if a piece by that name already exists, it is added to it.
  */
-export function cutPieces(pieces: FormPiece[], plane: Plane, capRole: string, extra?: CapAttributes | 'radial'): FormPiece[] {
+export function cutPieces(pieces: FormPiece[], plane: Plane, capRole: string, extra?: CapAttributes | 'radial' | 'edge'): FormPiece[] {
   // Every piece carries a map and its own frame, so the faces the knife makes get them too. A cut
   // face with no frame of its own read as a zero point in the shader, and on Mac graphics cards
   // the flesh skin's angle round that point came out "not a number": the face painted black
@@ -266,6 +266,7 @@ export function cutPieces(pieces: FormPiece[], plane: Plane, capRole: string, ex
   }
   const cap = capFor(loops(segments), plane, names, typeof extra === 'function' ? extra : undefined);
   if (cap && extra === 'radial') radialMap(cap);
+  if (cap && extra === 'edge') edgeMap(cap);
   if (cap) kept.push({ role: capRole, geometry: cap });
   return kept;
 }
@@ -317,6 +318,40 @@ export function radialMap(cap: BufferGeometry): void {
     const k = sector(p);
     const edge = Math.max(1e-3, Math.max(reach[k], reach[(k + 1) % sectors] * 0.98, reach[(k + sectors - 1) % sectors] * 0.98));
     uv.setX(i, Math.min(1, p.distanceTo(centre) / edge));
+  }
+  uv.needsUpdate = true;
+}
+
+/**
+ * A long, low cut face's map (a sandwich's layer): 1 at its edge, `middle` from `deep` cm in, by how far each
+ * point is from the edge. Round a middle (`radialMap`) such a strip got its colour in long dark wedges.
+ */
+export function edgeMap(cap: BufferGeometry, deep = 0.35, middle = 0.55): void {
+  const pos = cap.getAttribute('position') as BufferAttribute;
+  const uv = cap.getAttribute('uv') as BufferAttribute | undefined;
+  const index = cap.getIndex();
+  if (!uv || !index) return;
+  // Its edge: the sides only one triangle has.
+  const sides = new Map<string, [number, number]>();
+  for (let t = 0; t < index.count; t += 3)
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [index.getX(t + k), index.getX(t + ((k + 1) % 3))];
+      const key = a < b ? `${a},${b}` : `${b},${a}`;
+      if (!sides.delete(key)) sides.set(key, [a, b]);
+    }
+  const [p, a, ab, ap] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    let near = Infinity;
+    for (const [m, n] of sides.values()) {
+      a.fromBufferAttribute(pos, m);
+      ab.fromBufferAttribute(pos, n).sub(a);
+      ap.copy(p).sub(a);
+      const t = Math.max(0, Math.min(1, ap.dot(ab) / Math.max(1e-9, ab.lengthSq())));
+      near = Math.min(near, ap.addScaledVector(ab, -t).length());
+    }
+    const f = Math.min(1, near / deep);
+    uv.setX(i, 1 - (1 - middle) * f * f * (3 - 2 * f));
   }
   uv.needsUpdate = true;
 }

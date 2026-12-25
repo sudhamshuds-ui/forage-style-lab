@@ -518,3 +518,34 @@ What reads a GLB: `foodAssets.ts` (families, heroes) and `rawAssets.ts` in the a
 - Bytes sent for page load and one poke bowl, local build: 11,475,020 before, 5,778,500 after.
 - Skipped: nothing.
 - Next, on the user's PC (not measured here): the first load, the first ingredient dropped right after it, the first Cook, and the load on mobile data. Not merged.
+
+# Bread, bao, side piles and the stuck card (23 Dec 2026)
+
+Branch `sandwich-bread-sides`, from `main` after the compression round.
+
+- **Lines on bread and buns.** They were the `flesh` skin's fruit fibres, which fan out from a piece's middle. Everything made of dough, batter, egg or milk now takes a skin of its own, `dough` (`skinTexture.ts`, chosen in `heroLooks`). The sliced breads also have an even crumb (`crumb` and `toast` in `hero_kit.py`).
+- **Beside the dish.** What no slot takes, and what only goes with a dish (`now: { pile: true }`: pretzel, egg soldiers, onigiri, fajitas, chicken and waffles, Scotch egg, fish and chips, steak frites), is one small pile with a herb, and honey on fruit (`sidePile`, `piles`). New family `side-piles`: matchsticks and dice. A lemon or a lime there is squeezed over. A `lemon` slot (fish, wings, tempura) keeps its wedge. Beside a dish over 17 cm long on a plate the pile lies in front of its right end: beside it, it pushed the dish up the plate's rim.
+- **Bao.** v02 and v04 lean on each other as before, and are set where each one's back rests on the next, measured on the meshes, so they touch and do not cut in. The filling is heaped along the fold (`stuffed`).
+- **The stuck card.** A release the tile never heard (outside the window, in another app, under a menu) left the dragged picture hanging for good. `tray.ts` now ends the drag in each of those cases, and nothing heavy is built while a tile is held (`trayHeld` in `main.ts`).
+- Locked dishes kept their paint, their pieces and their places in this round; the next section opened them once.
+
+## The locked dishes, and a second look (23 Dec 2026)
+
+The user: "yes go over the locked dishes too, also just to clarify, we never show 1 bao...always 2 or 3". Same branch.
+
+- **Locked dishes.** The baked, fried and toasted parts of their shells take the `dough` skin too (`heroLooks`); an ingredient laid on them keeps its paint. The bao (chicken, cabbage, onion) left `KEPT_DISHES` and is filled like every other bao. `manifest.json` was written again for those paint hashes and that bao alone: no other locked dish has another shape. `golden.qa.test.ts` is untouched.
+- **Bao: two or three.** v03 had one bun, and is now two leaning on each other. v01 has two, v02 and v04 three.
+- **Loose slices, the rest of them.** A slot that lies beside its dish is now a pile (`now: { pile: true }`, or only the ids named, so a lemon keeps its wedge) on: onion rings, wings, dumplings, cottage pie, steak and eggs, milk pudding, loaf cake, brownie v01 and v02, rosti v03, creme brulee v02 and v03, shawarma v01, falafel (not v02), macarons (`fill: 'tint'` with `pile`: the fruit still colours the shells). Where the same ingredient is already on the dish the extra slices are gone: scone, omelette, spanakopita, panna cotta v02 and v04, creme brulee v01, lemon meringue. What a left-out slot alone held goes to the pile, so nothing is lost (`pickHero`). Two piles are said together ("small piles of ... on the side").
+- **The wings' bucket (v02).** The user: "chicken isnt properly in box". The pieces were laid flat, each nearly as long as the bucket is wide, so they went through its side. Each now lies where it comes to rest when let down on the others (worked out once, offline, and written in as poses): nothing through the wall, bones over the rim.
+- **Food through its vessel, everywhere else.** After the bucket every hero in a dish, pan, box or glass was measured (rays from each food point to the vessel, sideways and upwards) and the ones found were drawn from the front and the back. Mended: carbonara, meatballs v02, pad thai v01, katsu v02 and curry v01 (nest, sauce or rice came out under the plate), mac and cheese v01 to v03, the box of fries, sundae v01 and v02, milkshake v01 (its jam stood out through the glass), gnocchi v03, ravioli v04, baked eggs v03, coleslaw v02, salad v02, tempura v02 (a piece in its dip), ratatouille v02. New in `hero_kit.py`: `floor_of` and `seated` (food follows its plate's curve and never comes out underneath) and `kept_in` (a piece slides in until it only touches the side). Left as they are, because they are meant so: pie crusts over their rims, scones over their stand's edge, food under a jar's shoulder.
+- **Breakfast plate.** The sausages ran through each other, the steak lay on the toast's corner, a third tomato half lay in the steak, and the potato lay on the grilled tomato. All stand clear now, and the plate's own grilled halves are the tomato.
+- Looked at and left as they are: shakshuka toast, pretzel, onigiri, steak frites. Egg and soldiers was dropped in the final round and is never cooked.
+- `heroGroups.json` was written again (`WRITE_GROUPS=1`) for the two re-posed dishes, the wings' bucket and the breakfast plate. All 1,173 tests pass, no limit moved, and both builds pass.
+- **Loose pieces beside the locked dishes.** The user: "Clear them too". A slot may now say how it is made on a locked dish (`locked` in `heroes.ts`), and nothing else of that dish follows `now`. A small pile: Scotch egg (tomato), macarons (strawberry, and orange), creme brulee (strawberry, on its small plate), wings (cabbage). Gone, as the same is on or in the dish: scone, spanakopita, frosted strawberry muffin (its frosting keeps its colour). Compared point by point with the round before: 42 of the 50 locked dishes are the same, and on these eight the food kept its shape and place (the wings stand 0.08 cm higher on a larger plate). `manifest.json` was written again for these eight alone.
+
+## Dessert glasses stand on their foot (23 Dec 2026)
+
+The user: "fix the sundae glass stem so it doesnt float". The food in the glass threw a hard dark shadow that showed through the clear foot, and the pale stem was lost on the pale table. No model changed.
+- In a glass on a spread foot (it has a `glassHem`) the food casts no shadow of its own, as in the kitchen's stemmed drinks (`heroBuild.ts`), and each foot has one soft spot (`feetSpots` in `subject.ts`).
+- The stem has its own firmer line down its sides (`glassStem`, `stemEdges` in `kit/crystal.ts`).
+- Changed with it, as they are the same kind of glass: sundae v01 v02, sorbet coupe v01 v02, milkshake v01. Drinks, jars and tumblers are as they were. Test: `footedGlass.test.ts`.

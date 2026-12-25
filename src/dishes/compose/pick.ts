@@ -1304,6 +1304,8 @@ export function piecePhrase(p: Piece): string {
     case 'guac': return 'chunky smashed avocado';
     case 'curd': case 'scramble': return p.id === 'eggs' ? 'soft scrambled egg' : `curds of ${n}`;
     case 'morsel': return `little pieces of ${n}`;
+    case 'sticks': return `${n} matchsticks`;
+    case 'heaped': return `diced ${n}`;
     case 'tip': return 'tiny broccoli florets';
     case 'sliced': return `little ${n} slices`;
     case 'flat': return 'crisp garlic chips';

@@ -199,9 +199,10 @@ def katsu(h):
     bowl_ = h.part(('dish', bowl(10.2, 6.4, 5.0)))
     bed = h.part(('grains', rice_bed(9.2, Z, 0.8)))
     h.variant('v01', [On(bowl_), On(bed)] + sliced(0.6, -1.6, -8, Z + 0.9), [Slot('slaw', (-1.0, 4.4, Z + 0.3), (11.0, 4.6, 2.2)), Slot('pour', (0.6, -1.6, 9), (3.6, 12.0, 1), turn=82)])
-    wide = h.part(('dish', lathe(COUPE, 26, 60)), ('curry', level(8.5, 2.5, 0.6, ripple=0.1)))
-    dome = h.part(('grains', lathe([(0, 3.2), (2.0, 3.05), (3.7, 2.2), (4.8, 0.9), (5.0, 0.1), (0, 0)], 26, 44, bump=lambda x, y, z: 0.07 * abs(sin(x * 8.1 + 4) * sin(y * 9.3 + 8)))))
-    h.variant('v02', [On(wide), On(dome, (-4.0, 2.2, 1.8))] + sliced(2.4, -1.4, 12, 2.6, 14), [Slot('slaw', (4.4, 4.4, 2.3), (6.4, 4.2, 1.8)), Slot('pour', (2.4, -1.4, 9), (3.4, 11.6, 1), turn=102)])
+    well = floor_of(COUPE, 26)
+    wide = h.part(('dish', lathe(COUPE, 26, 60)), ('curry', seated(level(8.5, 2.5, 0.6, ripple=0.1), well)))
+    dome = h.part(('grains', seated(place(lathe([(0, 3.2), (2.0, 3.05), (3.7, 2.2), (4.8, 0.9), (5.0, 0.1), (0, 0)], 26, 44, bump=lambda x, y, z: 0.07 * abs(sin(x * 8.1 + 4) * sin(y * 9.3 + 8))), (-4.0, 2.2, 1.8)), well)))
+    h.variant('v02', [On(wide), On(dome)] + sliced(2.4, -1.4, 12, 2.6, 14), [Slot('slaw', (4.4, 4.4, 2.3), (6.4, 4.2, 1.8)), Slot('pour', (2.4, -1.4, 9), (3.4, 11.6, 1), turn=102)])
 
 
 @hero
@@ -212,7 +213,9 @@ def pad_thai(h):
     over = lambda z, k=1.0: [Slot('protein', (-1.0 * k, 1.2 * k, z), (9.4 * k, 4.8 * k, 1.6), turn=-14), Slot('veg', (0.8 * k, -2.2 * k, z - 0.3), (9.6 * k, 6.4 * k, 1.4)), Slot('egg', (2.2 * k, 1.4 * k, z), (6 * k, 5 * k, 1)), Slot('lime', (5.6 * k, -3.2 * k, z - 0.9), (3.6, 3.6, 2.2))]
     wide = h.part(('dish', lathe(COUPE, 26, 56)))
     bed = h.part(('noodles2', join(heap(6.9, 2.1, 4, 0.18, 40, 9), ribbon(7.2, 0.6, 28, 3, 2.1))))
-    h.variant('v01', [On(wide), On(bed, (0, 0, 1.0)), On(nuts, (0.4, -0.8, 3.0)), On(sprout(16, 2), (-5.4, -2.6, 2.6))], over(3.9))
+    rest, well = (lambda part: place(part, (0, 0, 1.0))), floor_of(COUPE, 26)
+    laid = h.part(('noodles2', join(seated(rest(heap(6.9, 2.1, 4, 0.18, 40, 9)), well, 1.0), seated(rest(ribbon(7.2, 0.6, 28, 3, 2.1)), well, 1.25))))
+    h.variant('v01', [On(wide), On(laid), On(nuts, (0.4, -0.8, 3.0)), On(sprout(16, 2), (-5.4, -2.6, 2.6))], over(3.9))
     deep = h.part(('stone', bowl(9.6, 5.8, 4.8, 0.6)))
     h.variant('v02', [On(deep), On(bed, (0, 0, 3.2), scale=(1.1, 1.1, 1)), On(nuts, (0.4, -0.8, 5.2)), On(sprout(16, 2), (-5.2, -2.2, 4.6))], over(6.1))
 
@@ -246,10 +249,15 @@ def fried_rice(h):
 
 @hero
 def curry_rice(h):
-    plate_ = h.part(('dish', lathe([(0, 0), (6, 0), (7.6, 0.5), (10.6, 2.4), (12.0, 2.9), (12.1, 3.2), (11.7, 3.25), (10.2, 2.9), (7.4, 1.2), (5, 0.8), (0, 0.8)], 26, 60)))
+    deep_plate = [(0, 0), (6, 0), (7.6, 0.5), (10.6, 2.4), (12.0, 2.9), (12.1, 3.2), (11.7, 3.25), (10.2, 2.9), (7.4, 1.2), (5, 0.8), (0, 0.8)]
+    plate_, well = h.part(('dish', lathe(deep_plate, 26, 60))), floor_of(deep_plate, 26)
     saucy = lambda r, z, s=1: h.part(('curry', level(r, z, 0.6, dome=0.25, ripple=0.16, seed=s)))
-    dome = h.part(('grains', lathe([(0, 3.3), (2.2, 3.1), (4.1, 2.2), (5.3, 0.9), (5.5, 0.1), (4, 0), (0, 0)], 26, 46, bump=lambda x, y, z: 0.07 * abs(sin(x * 8.1 + 3) * sin(y * 9.3 + 6)))), ('sesame', SESAME(1.6, 3.22, 14, 0.1)))
-    h.variant('v01', [On(plate_), On(saucy(9.6, 2.2)), On(dome, (-4.4, 2.0, 1.4), turn=20)], [Slot('pieces', (2.8, -1.6, 2.4), (11.4, 10.4, 1)), P(4.4, -2.6, 3, 1.2, 8, 60)])
+    mound = lathe([(0, 3.3), (2.2, 3.1), (4.1, 2.2), (5.3, 0.9), (5.5, 0.1), (4, 0), (0, 0)], 26, 46, bump=lambda x, y, z: 0.07 * abs(sin(x * 8.1 + 3) * sin(y * 9.3 + 6)))
+    seeds = SESAME(1.6, 3.22, 14, 0.1)
+    dome = h.part(('grains', mound), ('sesame', seeds))
+    lying = lambda part: place(part, (-4.4, 2.0, 1.4), turn=20)
+    dome1 = h.part(('grains', seated(lying(mound), well)), ('sesame', lying(seeds)))
+    h.variant('v01', [On(plate_), On(h.part(('curry', seated(level(9.6, 2.2, 0.6, dome=0.25, ripple=0.16, seed=1), well)))), On(dome1)], [Slot('pieces', (2.8, -1.6, 2.4), (11.4, 10.4, 1)), P(4.4, -2.6, 3, 1.2, 8, 60)])
     deep = h.part(('stone', bowl(9.8, 5.8, 4.8)))
     h.variant('v02', [On(deep), On(saucy(8.9, 4.6, 3)), On(dome, (-3.4, 2.4, 3.6), scale=(0.9, 0.9, 0.9))], [Slot('pieces', (2.0, -1.8, 4.8), (10.6, 9.6, 1)), P(3.4, -3.0, 5, 1.0, 7, 60)])
 
@@ -268,7 +276,7 @@ def ratatouille(h):
     sauce_ = h.part(('red', lathe([(0, 1.1), (6, 1.1), (8.8, 1.05), (9.4, 0.9), (9.0, 0.5), (0, 0.5)], 18, 56, bump=lambda x, y, z: 0.09 * wob(x, y, 0, 3))))
     h.variant('v01', [On(flat), On(sauce_)], ring_of(26, 7.4, 1.58, 3.75) + ring_of(16, 4.2, 1.76, 3.6, 0.2) + ring_of(6, 1.75, 1.86, 3.2, 0.4) + [Slot('cheese', (0, 0, 4), (12, 12, 1))])
     ov = lambda a: 1 / (abs(cos(a) / 11.6) ** 5 + abs(sin(a) / 7.4) ** 5) ** 0.2
-    box = h.part(('dish', lathe([(0, 0), (0.6, 0), (0.88, 0.05), (0.96, 0.9), (1.0, 2.2), (0.985, 2.35), (0.95, 2.2), (0.9, 0.9), (0.8, 0.5), (0, 0.5)], seg=72, shape=ov, smoothly=False)), ('red', lathe([(0, 1.05), (0.6, 1.05), (0.92, 1.0), (0.9, 0.5), (0, 0.5)], seg=60, shape=ov, smoothly=False)))
+    box = h.part(('dish', lathe([(0, 0), (0.6, 0), (0.88, 0.05), (0.96, 0.9), (1.0, 2.2), (0.985, 2.35), (0.95, 2.2), (0.9, 0.9), (0.8, 0.5), (0, 0.5)], seg=72, shape=ov, smoothly=False)), ('red', lathe([(0, 1.05), (0.6, 1.05), (0.9, 1.0), (0.82, 0.56), (0, 0.5)], seg=60, shape=ov, smoothly=False)))
     h.variant('v02', [On(box)], [Slot('spiral', (-9.0 + i * 1.06, y, 1.8), (3.9, 3.9, 0.62), roll=-lean) for y in (-4.3, 0, 4.3) for i in range(18)] + [Slot('cheese', (0, 0, 4), (16, 10, 1))])
 
 
@@ -345,24 +353,26 @@ def dosa(h):
 @hero
 def carbonara(h):
     wide = h.part(('dish', lathe(COUPE, 26, 56)))
-    nest = h.part(('noodles3', join(heap(6.2, 2.3, 4, 0.14, 40, 9), noodles(7.2, 0.5, 40, 0.17, 5, n=24, heaped=2.7))), ('carbSauce', slab(oval(7.6, 7.2, 50, rough=0.08, seed=3), 0.3, 0.14, side=0.7, rings=5)))
+    rest, well = (lambda part: place(part, (0, 0, 0.8))), floor_of(COUPE, 26)
+    nest = h.part(('noodles3', join(seated(rest(heap(6.2, 2.3, 4, 0.14, 40, 9)), well, 0.8), seated(rest(noodles(7.2, 0.5, 40, 0.17, 5, n=24, heaped=2.7)), well, 1.1))), ('carbSauce', seated(rest(slab(oval(6.9, 6.6, 50, rough=0.08, seed=3), 0.3, 0.14, side=0.7, rings=5)), well, 0.8)))
     fleck = h.part(('pepperFleck', crumbs(26, 5.4, 0, 3, 0.09, 2.2)))
     yolk = h.part(('eggYolk', lathe([(0, 1.35), (0.8, 1.25), (1.45, 0.75), (1.6, 0.3), (1.2, 0.02), (0, 0)], 14, 28)))
-    h.variant('v01', [On(wide), On(nest, (0, 0, 0.8)), On(fleck, (0, 0, 1.9)), On(yolk, (0, 0.2, 9), group='yolk')], [Slot('meat', (0, 0, 4), (11.4, 10.8, 1)), Slot('cheese', (0, 0, 4), (10.4, 9.8, 1))])
+    h.variant('v01', [On(wide), On(nest), On(fleck, (0, 0, 1.9)), On(yolk, (0, 0.2, 9), group='yolk')], [Slot('meat', (0, 0, 4), (11.4, 10.8, 1)), Slot('cheese', (0, 0, 4), (10.4, 9.8, 1))])
 
 
 @hero
 def meatballs(h):
     ball = h.part(('meatball', blob(1.9, 3, 0.1, 1.6, rows=12, seg=20)))
     ball2 = h.part(('meatball', blob(1.78, 7, 0.1, 1.6, rows=12, seg=20)))
-    nest = h.part(('noodles', join(heap(6.8, 2.1, 4, 0.16, 40, 8), noodles(7.8, 0.5, 38, 0.18, 5, n=24, heaped=2.4))))
+    rest, well = (lambda part: place(part, (0, 0, 0.8))), floor_of(COUPE, 26)
+    nest = h.part(('noodles', join(seated(rest(heap(6.8, 2.1, 4, 0.16, 40, 8)), well, 0.8), seated(rest(noodles(7.8, 0.5, 38, 0.18, 5, n=24, heaped=2.4)), well, 1.1))))
     wide = h.part(('dish', lathe(COUPE, 26, 56)))
     put_ = lambda l: [On((ball, ball2)[i % 2], (a, b, z), turn=i * 60) for i, (a, b, z) in enumerate(l)]
     pan_ = lambda r, hh: h.part(('iron', join(vessel(r, hh, 0.5, 0.5, foot=r - 1.4, round_=1.4, seg=56), place(bent(slab(rounded([(-1.1, 0), (1.1, 0), (1.5, 9.0), (-1.5, 9.0)], [0.2, 0.2, 1.4, 1.4], 36), 0.8, 0.3, side=0.8), lambda x, y, z: (x, y, z + 0.8 * smooth(0, 5, y))), ((r - 2.4) * 0.98, -(r - 2.4) * 0.7, hh - 1.6), turn=-126))))
     ring = [(5.8 * cos(a), 5.6 * sin(a), 2.5) for a in np.linspace(0.3, 0.3 + TAU, 8)[:-1]] + [(-1.5, 1.2, 2.55), (2.0, -0.4, 2.55), (-0.9, -2.5, 2.5)]
     h.variant('v01', [On(pan_(10.6, 3.6)), On(h.part(('red', level(9.6, 2.2, 0.6, 52, ripple=0.14))))] + put_(ring), [P(x, y, 5, 3) for x, y, z in ring] + [Slot('over', (0, 0, 5), (14, 13, 1))])
     on = [(-2.3, 1.5, 4.5), (2.1, 1.7, 4.45), (0.2, -1.9, 4.5), (0.0, 0.5, 6.9)]
-    h.variant('v02', [On(wide), On(nest, (0, 0, 0.8))] + put_(on), [P(0.0, 0.4, 9, 6)] + [Slot('over', (0, 0, 8), (9, 8.6, 1))])
+    h.variant('v02', [On(wide), On(nest)] + put_(on), [P(0.0, 0.4, 9, 6)] + [Slot('over', (0, 0, 8), (9, 8.6, 1))])
 
 
 @hero
@@ -438,7 +448,10 @@ def fries_cone(h):
     pile = h.part(('fries', fries_pile(4.7, 7.0, 7, 3, 0.66)))
     dip = h.part(*cup(2.7, 1.9))
     box = h.part(('paperRed', lathe([(0, 0), (0.6, 0), (0.84, 0.02), (1.0, 3.6), (1.02, 3.7), (0.975, 3.7), (0.8, 0.26), (0, 0.24)], seg=72, shape=boxy(8.4, 6.2, 9), smoothly=False)))
-    h.variant('v01', [On(box, scale=(1, 1, 0.66)), On(pile, (0, 0, 0.3), scale=(1.3, 1.0, 1.35)), On(dip, (11.2, -2.4, 0))], [P(0, 0, 8, 6), Slot('topping', (0, 0, 8), (10, 7.6, 1))])
+    # (In the box every chip lies inside it: a corner came out through its front, as the wings did through their bucket.)
+    inside = kept_in(boxy(8.4, 6.2, 9), lambda z: 0.785 + 0.175 * max(0, z / 0.66 - 0.26) / 3.44, 2.44, (1.3, 1.0, 1.35), 0.3)
+    loaded = h.part(('fries', fries_pile(4.7, 7.0, 7, 3, 0.66, fit=inside)))
+    h.variant('v01', [On(box, scale=(1, 1, 0.66)), On(loaded, (0, 0, 0.3), scale=(1.3, 1.0, 1.35)), On(dip, (11.2, -2.4, 0))], [P(0, 0, 8, 6), Slot('topping', (0, 0, 8), (10, 7.6, 1))])
     h.variant('v02', [On(pile, (-1.6, 0.4, 0), scale=1.1), On(dip, (6.8, -2.8, 0))], [Slot('topping', (-1.6, 0.4, 6), (7.6, 7.4, 1))])
     wedge_ = h.part(('fries', tube([(0, -3.6, 1.0), (0.5, 0, 1.15), (0, 3.6, 1.0)], lambda t: 1.35 * sin(pi * (0.12 + 0.76 * t)) ** 0.6, 16, 9, section=lambda t, a: 1 + 0.28 * cos(3 * a + 1.5))))
     h.variant('v03', [On(wedge_, (x, y, z), turn=t) for x, y, z, t in ((-4.6, 1.4, 0, 20), (-1.6, 0.6, 0, 40), (1.4, 1.2, 0, 10), (-3.4, -1.6, 0, 70), (0.4, -2.2, 0, 100), (-2.4, 0.8, 1.7, -20), (0.4, 0.2, 1.7, 60), (-1.0, -0.4, 3.2, 20))] + [On(dip, (6.4, -2.0, 0))], [Slot('topping', (-1.2, 0, 4), (7.6, 6, 1))])

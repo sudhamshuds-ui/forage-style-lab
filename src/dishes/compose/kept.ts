@@ -4,11 +4,15 @@ import type { DishIdea } from '../catalog';
  * The dishes the user called finished (docs/forage-specs/golden/manifest.json), by hero and table. What the
  * polish round changes for every other dish (its scatter, its settling, its new forms) is left as it was
  * here, but for the one pass a dish is allowed, which its own code names.
+ *
+ * On 23 Dec the user opened them for one more ("go over the locked dishes too"): their doughs lost the fruit's
+ * fibres (`heroLooks`), and the bao (cabbage, chicken, onion) left this list, to be filled like every other bao. Then
+ * the loose pieces beside seven of them became a small pile, or went ("Clear them too": `locked` on a slot, heroes.ts).
+ * Their manifest entries were written again for that alone.
  */
 export const KEPT_DISHES: ReadonlySet<string> = new Set([
   'avocado-toast: avocado salmon',
   'baked-fruit: milk orange strawberry',
-  'bao: cabbage chicken onion',
   'burger: baguette cheese steak',
   'burger: cheese mushroom onion',
   'cake-slice: butter pear',
