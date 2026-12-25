@@ -27,6 +27,8 @@ const script = page.match(/src="\.\/assets\/([^"]+\.js)"/)[1];
 const files = readdirSync(join(built, 'assets'));
 const styles = page.match(/<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+\.css)"[^>]*>/);
 page = page
+  // (The home screen's icon and settings belong to the real site.)
+  .replace(/ *<(link|meta)[^>]*(webmanifest|assets\/app\/|web-app)[^>]*>\n/g, '')
   .replace(styles[0], () => `<style>${readFileSync(join(built, 'assets', styles[1]), 'utf8')}</style>`)
   .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, () => `<script>${named} window.forageFood = "assets/food.js"; window.forageHeroes = "assets/heroes/"; window.forageRaw = "assets/raw/";</script>\n    <script type="module" src="./assets/app.js"></script>`);
 // (The scripts name each other, and the icons: each gets a plain name, so a new preview replaces the last one's

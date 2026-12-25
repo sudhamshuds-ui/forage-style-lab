@@ -817,7 +817,14 @@ export function createRoom(host: RoomHost): Room {
       now[part].lerp(goal[part], near);
       gap = Math.max(gap, Math.abs(now[part].r - goal[part].r) + Math.abs(now[part].g - goal[part].g) + Math.abs(now[part].b - goal[part].b));
     }
+    if (gap <= 0.004 && phase !== 'closing') tint(`#${now.wall.getHexString()}`);
     return gap > 0.004;
+  }
+
+  /** The phone's own bar at the top, above the page, takes the colour of the room (and is white again at the table). */
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  function tint(colour: string): void {
+    if (bar && bar.content !== colour) bar.content = colour;
   }
 
   /** Point a camera the way this pose says. */
@@ -1519,6 +1526,7 @@ export function createRoom(host: RoomHost): Room {
     await host.setTable(cook);
     element.removeAttribute('data-busy');
     delete element.dataset.open;
+    tint('#ffffff');
     words.hush();
     words.noHint();
     settleHands();

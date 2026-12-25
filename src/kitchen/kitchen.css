@@ -53,6 +53,12 @@
   align-self: center;
   font-size: clamp(20px, 3.12svh, 36px);
 }
+/* Opened from the home screen, like an app: the page does not bounce when it is pulled. */
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior: none;
+  }
+}
 /* Only for a screen reader. */
 .unseen {
   position: absolute;
