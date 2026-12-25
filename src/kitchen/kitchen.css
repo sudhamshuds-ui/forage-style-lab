@@ -1049,7 +1049,8 @@ body:not([data-mode='table']) .empty-hint {
 :is(.go, .soft, .back-pill):active {
   transform: scale(0.97);
 }
-:is(.go, .soft, .back-pill, .dish-rename, .toggle):focus-visible {
+:is(.go, .soft, .back-pill):focus-visible,
+.dish-name h2 button:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 2px;
 }
@@ -1145,33 +1146,24 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
   font: inherit;
   letter-spacing: inherit;
   text-wrap: balance;
-  cursor: text;
 }
-/* The pencil hangs after the last word (nameField.ts), so the name itself stays in the middle. */
-.dish-rename {
-  position: absolute;
-  left: 100%;
-  top: 0.6em;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+/* The name is the button: pressed, it can be written over. */
+.dish-name h2 button {
+  max-width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  color: var(--ink-2);
+  border-radius: 4px;
+  color: inherit;
   background: none;
   font: inherit;
-  cursor: pointer;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-wrap: inherit;
+  cursor: text;
   -webkit-tap-highlight-color: transparent;
-  transition: color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
-@media (hover: hover) and (pointer: fine) {
-  .dish-rename:hover {
-    color: var(--ink);
-    background: var(--soft);
-  }
+.dish-name h2 button:disabled {
+  cursor: default;
 }
 /* Typing: the name on a line of its own, the line drawn out from the middle. */
 .dish-input {
@@ -1212,13 +1204,9 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
 .dish-name[data-editing]::after {
   scale: 1 1;
 }
-.dish-name[data-editing] :is(h2, .dish-rename),
-.dish-name[data-fixed] .dish-rename {
+.dish-name[data-editing] h2 {
   opacity: 0;
   pointer-events: none;
-}
-.dish-name[data-fixed] h2 {
-  cursor: default;
 }
 .dish-text {
   max-width: 24em;
@@ -1235,91 +1223,34 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
 }
 
 /* Share with the community, as (your nickname). */
+/* One round button beside the other two: pressed in, the dish is shared as it is saved. */
+.dish-buttons .share-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 4.9svh, 54px);
+  padding: 0;
+}
+.share-button[hidden] {
+  display: none !important;
+}
+.dish-buttons .share-button[aria-checked='true'] {
+  color: #ffffff;
+  background: var(--ink);
+}
+/* Then who by: a line under the buttons, so they stay where your finger is. */
 .dish-share {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: baseline;
+  gap: 8px;
   height: 24px;
-  margin-top: clamp(16px, 2.4svh, 26px);
+  margin-top: clamp(16px, 2.4svh, 24px);
   color: var(--ink-2);
   font-size: clamp(14px, 1.56svh, 17px);
   white-space: nowrap;
-  transition-property: opacity, translate;
 }
 .dish-share[hidden] {
   display: none;
-}
-#share-words {
-  cursor: pointer;
-}
-.dish-share[data-on] #share-words {
-  color: var(--ink);
-}
-/* A long nickname on a phone: "Share as" says enough by then (dishScreen.ts). */
-.dish-share[data-short] .share-with {
-  display: none;
-}
-.toggle {
-  position: relative;
-  flex: none;
-  width: 38px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: #d9d5cd;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 200ms ease;
-}
-.toggle::after {
-  content: '';
-  position: absolute;
-  inset: -10px;
-}
-.toggle span {
-  position: absolute;
-  left: 3px;
-  top: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.2);
-  transform-origin: 0 50%;
-  transition: translate 240ms var(--ease-out), transform 160ms var(--ease-out);
-}
-/* It gives a little under the finger. */
-.toggle:active span {
-  transform: scaleX(1.16);
-}
-.toggle[aria-checked='true'] {
-  background: var(--ink);
-}
-.toggle[aria-checked='true'] span {
-  translate: 14px 0;
-}
-.toggle[aria-checked='true'] span {
-  transform-origin: 100% 50%;
-}
-.share-as {
-  display: none;
-  margin-left: -5px;
-  color: var(--ink);
-}
-.dish-share[data-on] .share-as {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-}
-@starting-style {
-  .dish-share[data-on] .share-as {
-    opacity: 0;
-    translate: -4px 0;
-  }
-}
-.dish-share[data-on] .share-as {
-  transition: opacity 200ms ease, translate 240ms var(--ease-out);
 }
 /* The box is as wide as what is written in it. */
 .nickname {
@@ -1399,7 +1330,6 @@ body.at-once .kitchen-page {
     translate: none !important;
     transition: opacity 200ms ease !important;
   }
-  .toggle span,
   .dish-name::after {
     transition: none;
   }
@@ -1659,8 +1589,6 @@ body.shot .shot-caption {
     translate: none;
   }
   .dish-name {
-    /* (Its pencil hangs into the margin.) */
-    max-width: calc(100% - 8px);
     font-size: 32px;
     line-height: 40px;
   }
@@ -1673,12 +1601,10 @@ body.shot .shot-caption {
     margin-top: 16px;
   }
   .dish-buttons {
-    order: 1;
     align-self: stretch;
     margin-top: calc(16px + 2 * var(--more));
   }
   .dish-note {
-    order: 2;
     margin-top: 16px;
   }
   .dish-buttons > * {
@@ -1686,10 +1612,14 @@ body.shot .shot-caption {
     height: 48px;
     padding: 0 8px;
     font-size: 15px;
+    white-space: nowrap;
   }
-  .dish-share[hidden] + .dish-note:empty {
-    display: block;
-    min-height: 0;
+  /* (Beside the round one the two take what their words need.) */
+  .dish-buttons:has(.share-button:not([hidden])) > :not(.share-button) {
+    flex: 1 1 auto;
+  }
+  .dish-buttons .share-button {
+    width: 48px;
   }
   /* A long name or text where there is little room (dishScreen.ts, settle): it all draws in, step by step. */
   .dish-side[data-tight] .dish-name {
@@ -1726,10 +1656,6 @@ body.shot .shot-caption {
   .dish-side .dish-name::after {
     width: var(--card-w);
   }
-  /* (There is no room for all of it and a nickname: the switch has said what it does by then.) */
-  .dish-share[data-on] .share-with {
-    display: none;
-  }
   /* (The iPhone enlarges the page for any box with letters under 16 px.) */
   .dish-share,
   .nickname {
@@ -1753,6 +1679,20 @@ body.shot .shot-caption {
     padding: 0 4px;
     font-size: 14px;
     white-space: nowrap;
+  }
+}
+
+/* Three in a row on a narrower phone: they end where the painting does. */
+@media (max-width: 389px) {
+  .dish-buttons:has(.share-button:not([hidden])) > :not(.share-button) {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 350px) {
+  .dish-buttons:has(.share-button:not([hidden])) > :not(.share-button) {
+    padding: 0 4px;
+    font-size: 13px;
   }
 }
 

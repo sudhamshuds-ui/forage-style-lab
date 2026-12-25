@@ -318,10 +318,6 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .recipe .dish-name[data-fixed] {
   pointer-events: none;
 }
-.recipe .dish-rename {
-  color: var(--quiet);
-  background: none;
-}
 .recipe .dish-input {
   left: 0;
   top: auto;
@@ -480,11 +476,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   margin: 0 auto;
 }
 .room[data-fit='stacked'] .recipe .dish-name {
-  max-width: calc(100% - 48px);
   font-size: clamp(32px, calc(40 * var(--u)), 68px);
-}
-.room[data-fit='stacked'] .recipe .dish-name[data-fixed] {
-  max-width: 100%;
 }
 .room[data-fit='stacked'] .recipe .dish-input {
   width: var(--words);
@@ -527,10 +519,6 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   }
   .room .recipe-buttons .recipe-cook:hover {
     background: #000000;
-  }
-  .room .recipe .dish-rename:hover {
-    color: var(--ink);
-    background: var(--pill);
   }
 }
 

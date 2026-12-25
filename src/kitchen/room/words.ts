@@ -190,8 +190,7 @@ export function createWords(on: {
         range.selectNodeContents(node);
         for (const box of range.getClientRects()) end = Math.max(end, box.right + more);
       };
-      // (The pencil after the name counts too.)
-      reach(name.element.querySelector('h2')!, name.element.hasAttribute('data-fixed') ? 0 : 44);
+      reach(name.element.querySelector('h2 button')!);
       for (const line of [by.parentElement!, made, ...tags.children, buttons]) reach(line, line === from ? parseFloat(getComputedStyle(from).paddingRight) : 0);
       return end - left;
     },

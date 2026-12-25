@@ -1256,7 +1256,7 @@ function restingRect(element: HTMLElement): { left: number; top: number; width: 
  */
 function wordsHigh(): number {
   const at = (least: number, share: number, most: number) => Math.max(least, Math.min(most, window.innerHeight * share));
-  return at(29, 0.04, 46) * 1.2 + 8 + at(14.5, 0.0167, 18) * 2.92 + at(18, 0.027, 30) + at(44, 0.049, 54) + at(16, 0.024, 26) + 24;
+  return at(29, 0.04, 46) * 1.2 + 8 + at(14.5, 0.0167, 18) * 2.92 + at(18, 0.027, 30) + at(44, 0.049, 54);
 }
 const WORDS_GAP = 26;
 const dishSide = document.getElementById('dish-side') as HTMLElement;
