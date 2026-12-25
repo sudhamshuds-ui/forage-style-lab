@@ -31,20 +31,20 @@ const starter = (name: string, table: string, course: string, taste: string, wil
   by: 'Forage',
 });
 
-/** The starter set, in an order that keeps lookalikes apart. */
+/** The starter set, in an order that keeps lookalikes (the two wraps, the two stacks) far from each other in the field. */
 export const STARTERS: CommunityDish[] = [
   starter('Sunday pancakes', 'strawberry,milk', 'Dessert', 'Sweet', 20, 'celadon'),
-  starter('Beach burrito', 'salmon,avocado,lime', 'Main', 'Savoury', 30, 'lavender'),
   starter('Purple slice', 'grapes,cheese', 'Snack', 'Both', 60, 'spruce'),
-  starter('Garden bowl', 'spinach,lemon', 'Main', 'Savoury', 0, 'thistle'),
-  starter('Peach cloud', 'peach,rice,milk', 'Dessert', 'Sweet', 20, 'mist'),
+  starter('Beach burrito', 'salmon,avocado,lime', 'Main', 'Savoury', 30, 'lavender'),
   starter('Midnight club', 'steak,mushroom', 'Main', 'Savoury', 70, 'seafoam'),
-  starter('Blueberry tower', 'blueberries,butter,eggs', 'Snack', 'Sweet', 90, 'apricot'),
-  starter('Pink summer', 'watermelon,lime', 'Starter', 'Sweet', 60, 'celadon'),
-  starter('Toast of the gods', 'tomato,cheese,baguette', 'Starter', 'Savoury', 20, 'celadon'),
-  starter('Rosti for two', 'eggs,potato,onion', 'Main', 'Savoury', 10, 'mist'),
   starter('Caprese, sort of', 'tomato,cheese', 'Main', 'Savoury', 50, 'celadon'),
+  starter('Blueberry tower', 'blueberries,butter,eggs', 'Snack', 'Sweet', 90, 'apricot'),
+  starter('Rosti for two', 'eggs,potato,onion', 'Main', 'Savoury', 10, 'mist'),
   starter('Pocket lunch', 'chicken,rice,lime', 'Main', 'Savoury', 40, 'seafoam'),
+  starter('Peach cloud', 'peach,rice,milk', 'Dessert', 'Sweet', 20, 'mist'),
+  starter('Toast of the gods', 'tomato,cheese,baguette', 'Starter', 'Savoury', 20, 'celadon'),
+  starter('Garden bowl', 'spinach,lemon', 'Main', 'Savoury', 0, 'thistle'),
+  starter('Pink summer', 'watermelon,lime', 'Starter', 'Sweet', 60, 'celadon'),
 ];
 
 /** How many stand in the room at once: each has to be built, and this many already goes on for ever. */

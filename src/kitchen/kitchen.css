@@ -1149,6 +1149,10 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
 .dish-share[data-on] #share-words {
   color: var(--ink);
 }
+/* A long nickname on a phone: "Share as" says enough by then (dishScreen.ts). */
+.dish-share[data-short] .share-with {
+  display: none;
+}
 .toggle {
   position: relative;
   flex: none;
@@ -1233,6 +1237,7 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
 .nickname input {
   width: 0;
   min-width: 100%;
+  letter-spacing: inherit;
   padding: 0;
   border: 0;
   outline: 0;
@@ -1561,9 +1566,9 @@ body.shot .shot-caption {
     margin-top: calc(14px + var(--air) * 0.05);
   }
   .dish-buttons > * {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     height: calc(45px + var(--air) * 0.03);
-    padding: 0 6px;
+    padding: 0 10px;
     font-size: 15px;
   }
   .dish-share[hidden] + .dish-note:empty {
@@ -1576,7 +1581,11 @@ body.shot .shot-caption {
   .dish-side .dish-name::after {
     width: var(--card-w);
   }
-  /* (The iPhone enlarges the page for any box with letters under 16 px. All of the line, so it stays one line.) */
+  /* (There is no room for all of it and a nickname: the switch has said what it does by then.) */
+  .dish-share[data-on] .share-with {
+    display: none;
+  }
+  /* (The iPhone enlarges the page for any box with letters under 16 px.) */
   .dish-share,
   .nickname {
     font-size: 16px;

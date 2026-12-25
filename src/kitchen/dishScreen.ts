@@ -46,7 +46,7 @@ export function mountDishScreen(
     </div>
     <div class="dish-share">
       <button type="button" class="toggle" role="switch" aria-checked="false" aria-labelledby="share-words"><span></span></button>
-      <span id="share-words">Share with the community</span>
+      <span id="share-words">Share <span class="share-with">with the community</span></span>
       <span class="share-as">as <span class="nickname"><span class="nickname-size" aria-hidden="true"></span><input type="text" maxlength="${NICKNAME_MAX}" aria-label="Your nickname" placeholder="nickname" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done" /></span></span>
     </div>
     <p class="dish-note" role="status"></p>`;
@@ -62,11 +62,17 @@ export function mountDishScreen(
 
   /* ---------- Sharing ---------- */
 
-  const fit = () => (size.textContent = nickname.value || nickname.placeholder);
+  /** Its box is as wide as the nickname; if the line gets too long for the screen, the middle words step out. */
+  const fit = () => {
+    size.textContent = nickname.value || nickname.placeholder;
+    delete share.dataset.short;
+    if (share.scrollWidth > root.clientWidth + 1) share.dataset.short = '';
+  };
   function setSharing(on: boolean, focus = false): void {
     sharing = on;
     toggle.setAttribute('aria-checked', String(on));
     share.toggleAttribute('data-on', on);
+    fit();
     // (A nickname is asked for once; after that it is remembered, and still there to change.)
     if (on && focus && !goodNickname(nickname.value)) nickname.focus();
   }

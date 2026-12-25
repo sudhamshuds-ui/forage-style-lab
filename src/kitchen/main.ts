@@ -30,6 +30,7 @@ import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
 import { plateDish, SLICE_MS } from './plate';
 import { dishKey, Shelf } from './keep';
 import { canShare } from './community';
+import { dishName } from './dishName';
 import { mountDishScreen } from './dishScreen';
 import { createRoom, type CardView } from './room/room';
 import type { RoomDish } from './room/places';
@@ -970,7 +971,8 @@ function setWords(next: Served | null): void {
   served = next;
   if (next) {
     const { dish, ids, choices, attempt, name } = next;
-    dishScreen.show({ name: name ?? dish.title, title: dish.title, description: dish.description, room: dish.entry.room ?? '', table: ids, choices, attempt });
+    const title = dishName(dish.title);
+    dishScreen.show({ name: name ?? title, title, description: dish.description, room: dish.entry.room ?? '', table: ids, choices, attempt });
     // (Now that its words are there: a long name takes two lines, and the painting makes room for it.)
     placeDish(Math.max(wordsHigh(), dishSide.offsetHeight));
   }

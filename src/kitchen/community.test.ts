@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canShare, COMMUNITY_SHOWN, everyone, STARTERS } from './community';
 import { dishKey, Shelf } from './keep';
+import { Field } from './room/places';
 import { GROUPS } from './panel';
 import { findIngredient } from '../ingredients/registry';
 import { findPalette } from '../palettes';
@@ -27,6 +28,15 @@ describe('Community', () => {
     expect(everyone(shelf)[0]).toMatchObject({ name: 'Lemon garden', by: 'olivetree', yours: true });
     for (let attempt = 2; attempt < 60; attempt++) shelf.keep({ ...dish, attempt, sharedAs: 'olivetree' });
     expect(everyone(shelf)).toHaveLength(COMMUNITY_SHOWN);
+  });
+
+  it('lookalikes stand far from each other', () => {
+    const field = new Field();
+    field.dishes = STARTERS.map((dish) => ({ ...dish, key: dish.name }));
+    field.put(0, 0, 0);
+    const spots = field.around(0, 0, 6, 8);
+    const gap = (a: string, b: string) => Math.min(...spots.filter((p) => p.dish.name === a).flatMap((p) => spots.filter((q) => q.dish.name === b).map((q) => Math.hypot(p.x - q.x, p.z - q.z))));
+    for (const [a, b] of [['Beach burrito', 'Pocket lunch'], ['Sunday pancakes', 'Blueberry tower'], ['Toast of the gods', 'Caprese, sort of']]) expect(gap(a, b), `${a} and ${b}`).toBeGreaterThan(12);
   });
 
   it('nothing stands there twice: yours takes the place of a starter that looks the same', () => {
