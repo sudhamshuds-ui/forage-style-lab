@@ -16,19 +16,16 @@
     <a class="pill back" href="https://forage-style-lab.vercel.app/kitchen" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg><span>Back to the table</span></a>
     <div class="switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button></div>
     <button type="button" class="pill out" aria-label="Back to everyone's dishes"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg><span>Back to everyone</span></button>
-    <!-- For trying the three layouts only: not part of the design. -->
-    <div class="tries" role="group" aria-label="Try a layout"><button type="button" data-try="poster">Poster</button><button type="button" data-try="menu">Menu</button><button type="button" data-try="sheet">Sheet</button></div>
     <div class="label">
       <button type="button" class="arrow" id="before" aria-label="Previous dish"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
       <div class="words" aria-live="polite"><h1></h1><p></p></div>
       <button type="button" class="arrow" id="next" aria-label="Next dish"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
     </div>
-    <section class="recipe" data-layout="poster" aria-live="polite" inert>
-      <div class="head"><h2></h2><p class="by"></p></div>
-      <button type="button" class="pull" aria-expanded="false" aria-label="See the recipe"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg></button>
+    <section class="recipe" aria-live="polite" inert>
+      <h2></h2>
+      <p class="by"></p>
       <p class="made"></p>
-      <dl></dl>
-      <ul></ul>
+      <div class="tags"><ul class="facts" aria-label="What it is"></ul><ul class="from" aria-label="Made with"></ul></div>
       <a class="cook" target="_blank" rel="noopener">Cook this</a>
     </section>
     <p class="hint" data-then="Drag to wander. Zoom in on a dish to see its recipe">Setting out the dishes</p>

@@ -1,7 +1,7 @@
 @font-face { font-family: 'Geist Serif'; src: url('../../ui/fonts/GeistSerif-Regular.woff2') format('woff2'); }
 :root { --ink: #1f1e1c; --soft: rgba(31, 30, 28, 0.72); --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #e2daf3; color: var(--ink); font: 400 15px/1.4 'Geist', system-ui, sans-serif; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; background: #e2daf3; color: var(--ink); font: 400 15px/1.4 'Geist', system-ui, sans-serif; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 #room { position: fixed; inset: 0; }
 #canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #canvas.over { cursor: pointer; }
@@ -12,11 +12,8 @@ button:focus-visible, .pill:focus-visible, .cook:focus-visible { outline: 2px so
 .back { position: fixed; left: 40px; top: 40px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 14px; font-size: 14px; }
 .out { position: fixed; left: 40px; top: 40px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 14px; font-size: 14px; }
 /* Locked on to a dish there is one way out, and nothing else up there. */
-body:not([data-state='locked']) :is(.out, .tries), [data-state='locked'] :is(.back, .switch) { visibility: hidden; opacity: 0; }
-.back, .out, .switch, .tries { transition: opacity 200ms ease, visibility 200ms, transform 140ms var(--ease-out), background-color 150ms ease; }
-.tries { position: fixed; left: 40px; bottom: 40px; display: flex; height: 40px; padding: 3px; border: 1px dashed rgba(31, 30, 28, 0.4); border-radius: 999px; }
-.tries button { padding: 0 13px; background: transparent; color: var(--soft); font-size: 13px; }
-.tries button[aria-pressed='true'] { background: rgba(31, 30, 28, 0.12); color: var(--ink); }
+body:not([data-state='locked']) .out, [data-state='locked'] :is(.back, .switch) { visibility: hidden; opacity: 0; }
+.back, .out, .switch { transition: opacity 200ms ease, visibility 200ms, transform 140ms var(--ease-out), background-color 150ms ease; }
 .switch { position: fixed; right: 40px; top: 40px; display: flex; height: 44px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); }
 .switch button { padding: 0 18px; background: transparent; color: var(--soft); font-size: 14px; }
 .switch button[aria-pressed='true'] { color: #fff; background: var(--ink); }
@@ -37,48 +34,37 @@ body:not([data-state='locked']) :is(.out, .tries), [data-state='locked'] :is(.ba
 .hint { position: fixed; left: 50%; bottom: 36px; translate: -50% 0; margin: 0; padding: 9px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.86); color: #57544f; font-size: 14px; white-space: nowrap; pointer-events: none; transition: opacity 240ms ease; }
 .hint.gone, body:not([data-state='above']) .hint { opacity: 0; }
 
-/* Locked on to a dish: its recipe. One big name, one button, the rest quiet, whichever the layout. */
-.recipe { position: fixed; display: flex; flex-direction: column; }
+/*
+ * Locked on to a dish: its recipe. The dish and these words are one group, placed by framing() (main.ts).
+ * --u is one pixel on a 1440 by 810 window and grows with the window, so on a big monitor the words grow
+ * with the dish instead of leaving empty room beside them; every size also has a floor and a ceiling.
+ * Fingers and the wheel go through the words to the room; only the button answers them.
+ */
+.recipe { --u: min(100vw / 1440, 100vh / 810); position: fixed; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-start; width: max-content; max-width: 45vw; height: fit-content; margin-block: auto; pointer-events: none; }
 .recipe:not([data-on]) { visibility: hidden; }
-.recipe p, .recipe h2, .recipe dl, .recipe dd, .recipe ul { margin: 0; padding: 0; }
-.recipe h2 { font: 400 60px/1.02 'Geist Serif', Georgia, serif; letter-spacing: -0.025em; text-wrap: balance; }
-.recipe .by { margin-top: 10px; color: var(--soft); font-size: 17px; }
-.recipe .made { font-size: 17px; line-height: 1.5; text-wrap: pretty; }
-.recipe ul { list-style: none; }
-.recipe img { display: block; object-fit: cover; object-position: 50% 62%; border-radius: 50%; }
-.recipe dt { color: var(--soft); }
-.recipe .cook { display: grid; place-items: center; flex: none; height: 52px; padding: 0 32px; background: var(--ink); color: #fff; font-size: 16px; }
-.pull { display: none; }
-
-/* 1. Poster: the name across the top, the dish alone, what it is made of. */
-.recipe[data-layout='poster'] { inset: 0; align-items: center; padding: 44px 40px 48px; text-align: center; pointer-events: none; }
-[data-layout='poster'] :is(.made, dl) { display: none; }
-[data-layout='poster'] h2 { font-size: clamp(56px, 10.5vh, 92px); }
-[data-layout='poster'] ul { display: flex; gap: 32px; margin-top: auto; }
-[data-layout='poster'] li { width: 84px; font-size: 15px; line-height: 1.25; }
-[data-layout='poster'] img { width: 64px; height: 64px; margin: 0 auto 8px; }
-[data-layout='poster'] .cook { margin-top: 24px; pointer-events: auto; }
-
-/* 2. Menu: everything about it, in short lines you can read down. */
-.recipe[data-layout='menu'] { left: 59%; top: 0; bottom: 0; width: min(400px, 36vw); height: fit-content; margin-block: auto; }
-[data-layout='menu'] .made { margin-top: 20px; }
-[data-layout='menu'] dl { margin-top: 26px; border-top: 1px solid rgba(31, 30, 28, 0.16); }
-[data-layout='menu'] dl div { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid rgba(31, 30, 28, 0.16); }
-[data-layout='menu'] ul { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 22px; }
-[data-layout='menu'] li { display: flex; align-items: center; gap: 10px; }
-[data-layout='menu'] img { width: 44px; height: 44px; }
-[data-layout='menu'] .cook { margin-top: 28px; }
-
-/* 3. Sheet: the recipe on paper of its own, like the kitchen's panel. */
-.recipe[data-layout='sheet'] { right: 24px; top: 24px; bottom: 24px; width: min(420px, 38vw); padding: 44px 36px 36px; border-radius: 28px; background: #fff; }
-[data-layout='sheet'] h2 { font-size: 46px; }
-[data-layout='sheet'] .by { font-size: 15px; }
-[data-layout='sheet'] .made { margin-top: 18px; font-size: 16px; }
-[data-layout='sheet'] dl { display: none; }
-[data-layout='sheet'] ul { margin-top: 22px; }
-[data-layout='sheet'] li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid rgba(31, 30, 28, 0.1); font-size: 17px; }
-[data-layout='sheet'] img { width: 60px; height: 60px; }
-[data-layout='sheet'] .cook { margin-top: auto; }
+.recipe p, .recipe h2, .recipe ul { margin: 0; padding: 0; }
+.recipe h2 { font: 400 clamp(30px, calc(64 * var(--u)), 104px)/1.03 'Geist Serif', Georgia, serif; letter-spacing: -0.025em; text-wrap: balance; }
+.recipe .by { margin-top: clamp(3px, calc(10 * var(--u)), 16px); color: var(--soft); font-size: clamp(14px, calc(17 * var(--u)), 22px); }
+.recipe .made { max-width: 31em; margin-top: clamp(10px, calc(22 * var(--u)), 34px); font-size: clamp(14px, calc(17 * var(--u)), 22px); line-height: 1.5; text-wrap: pretty; }
+/*
+ * One line of tags: what it is, then what it is made of, its icons together in a tag of their own. Round
+ * and roomy, but not buttons (the user, 2026-12-25): a button here is white or black, a tag is only a shade
+ * of the room itself. (--fit: see oneLine(), main.ts.)
+ */
+.tags { --size: clamp(32px, calc(38 * var(--u)), 54px); --tag: calc(var(--size) * var(--fit, 1)); --pad: calc(var(--tag) * 0.43); display: flex; flex-wrap: wrap; gap: calc(var(--tag) * 0.2); margin-top: clamp(16px, calc(30 * var(--u)), 46px); font-size: calc(var(--tag) * 0.385); cursor: default; }
+.tags ul { display: flex; gap: inherit; list-style: none; }
+.facts li, .from { height: var(--tag); border-radius: 999px; background: rgba(31, 30, 28, 0.07); }
+.facts li { display: grid; place-items: center; padding: 0 var(--pad); white-space: nowrap; }
+.tags .from { align-items: center; gap: calc(var(--tag) * 0.17); padding: 0 var(--pad); }
+.from img { display: block; width: calc(var(--tag) * 0.56); height: calc(var(--tag) * 0.56); }
+.recipe .cook { display: grid; place-items: center; flex: none; height: clamp(44px, calc(54 * var(--u)), 70px); margin-top: clamp(18px, calc(36 * var(--u)), 56px); padding: 0 2.4em; background: var(--ink); color: #fff; font-size: clamp(15px, calc(16.5 * var(--u)), 21px); pointer-events: auto; }
+/* Taller than wide: the dish above, the words along the bottom, the button as wide as the thumb likes. */
+[data-fit='stacked'] .recipe { --u: min(100vw / 390, 100vh / 844); left: 0; right: 0; top: auto; bottom: max(30px, env(safe-area-inset-bottom)); width: min(100vw - 40px, calc(470 * var(--u))); max-width: none; margin: 0 auto; }
+[data-fit='stacked'] .recipe h2 { font-size: clamp(32px, calc(40 * var(--u)), 68px); }
+[data-fit='stacked'] .recipe .by { margin-top: calc(7 * var(--u)); font-size: clamp(14px, calc(15 * var(--u)), 20px); }
+[data-fit='stacked'] .recipe .made { max-width: none; margin-top: calc(12 * var(--u)); font-size: clamp(14px, calc(15.5 * var(--u)), 21px); line-height: 1.45; }
+[data-fit='stacked'] .tags { --size: clamp(32px, calc(35 * var(--u)), 50px); --pad: calc(var(--tag) * 0.38); margin-top: calc(20 * var(--u)); }
+[data-fit='stacked'] .recipe .cook { align-self: stretch; height: clamp(50px, calc(52 * var(--u)), 66px); margin-top: calc(24 * var(--u)); font-size: clamp(16px, calc(16 * var(--u)), 20px); }
 
 @media (hover: hover) and (pointer: fine) {
   .pill:hover, .arrow:hover { background: #fff; }
@@ -87,45 +73,11 @@ body:not([data-state='locked']) :is(.out, .tries), [data-state='locked'] :is(.ba
 @media (max-width: 759px) and (orientation: portrait) {
   .back, .out { left: 16px; top: 16px; width: 48px; height: 48px; padding: 0 0 0 14px; } :is(.back, .out) span { display: none; }
   .switch { right: 16px; top: 16px; height: 48px; } .switch button { padding: 0 15px; }
-  .tries { left: auto; right: 16px; top: 20px; bottom: auto; }
   .label { bottom: 36px; } .words h1 { font-size: 25px; } .words p { font-size: 14px; }
   .names button { font-size: 15px; }
-  .recipe .by { margin-top: 8px; font-size: 15px; }
-
-  .recipe[data-layout='poster'] { padding: 84px 20px max(30px, env(safe-area-inset-bottom)); }
-  [data-layout='poster'] h2 { font-size: 46px; }
-  [data-layout='poster'] ul { gap: 20px; } [data-layout='poster'] img { width: 60px; height: 60px; }
-  [data-layout='poster'] .cook { align-self: stretch; margin-top: 22px; }
-
-  .recipe[data-layout='menu'] { left: 20px; right: 20px; top: auto; bottom: max(30px, env(safe-area-inset-bottom)); width: auto; margin-block: 0; }
-  [data-layout='menu'] h2 { font-size: 38px; }
-  [data-layout='menu'] .made { margin-top: 12px; font-size: 15px; line-height: 1.45; }
-  [data-layout='menu'] dl { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 11px 0; border-bottom: 1px solid rgba(31, 30, 28, 0.16); }
-  [data-layout='menu'] dl div { display: block; padding: 0; border: 0; } .recipe dt { font-size: 13px; }
-  [data-layout='menu'] ul { margin-top: 14px; gap: 8px 16px; } [data-layout='menu'] img { width: 36px; height: 36px; }
-  [data-layout='menu'] .cook { margin-top: 18px; }
-
-  .recipe[data-layout='sheet'] { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 30px 20px max(30px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; box-shadow: 0 160px 0 #fff; }
-  [data-layout='sheet'] h2 { padding-right: 44px; font-size: 34px; } [data-layout='sheet'] .by { margin-top: 6px; }
-  [data-layout='sheet'] .made { margin-top: 36px; font-size: 15px; } [data-layout='sheet'] ul { margin-top: 14px; } [data-layout='sheet'] li { padding: 7px 0; font-size: 16px; } [data-layout='sheet'] img { width: 46px; height: 46px; }
-  [data-layout='sheet'] .cook { margin-top: 14px; }
-  [data-layout='sheet'] .pull { position: absolute; inset: 0 0 auto; display: block; height: 116px; padding: 0; border-radius: 28px 28px 0 0; background: none; touch-action: none; cursor: grab; }
-  [data-layout='sheet'] .pull:active { transform: none; }
-  .pull::before { content: ''; position: absolute; left: 50%; top: 10px; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: rgba(31, 30, 28, 0.2); }
-  .pull svg { position: absolute; right: 20px; top: 38px; transition: rotate 260ms var(--ease-out); } .pull[aria-expanded='true'] svg { rotate: 180deg; }
 }
-/* A phone held sideways: everything a size down, so the whole recipe fits. */
+/* A phone held sideways. */
 @media (max-height: 520px) and (orientation: landscape) {
   .back, .out, .switch { top: 16px; } :is(.back, .out) { left: 16px; } .switch { right: 16px; }
-  .tries { left: 16px; bottom: 16px; }
   .label { bottom: 16px; } .words h1 { font-size: 24px; } .words p { font-size: 14px; } .hint { bottom: 14px; }
-  .recipe[data-layout='menu'] { left: 56%; width: 40vw; }
-  .recipe h2, [data-layout='sheet'] h2 { font-size: 32px; } .recipe .by { margin-top: 4px; font-size: 14px; }
-  .recipe .made, [data-layout='sheet'] .made { margin-top: 10px; font-size: 14px; line-height: 1.4; }
-  [data-layout='menu'] dl { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 0; border-bottom: 1px solid rgba(31, 30, 28, 0.16); font-size: 14px; }
-  [data-layout='menu'] dl div { display: block; padding: 0; border: 0; } .recipe dt { font-size: 12px; }
-  [data-layout='menu'] ul { margin-top: 12px; font-size: 14px; } [data-layout='menu'] img { width: 30px; height: 30px; } [data-layout='menu'] li { gap: 8px; }
-  .recipe .cook, [data-layout='menu'] .cook { height: 44px; margin-top: 14px; font-size: 15px; }
-  .recipe[data-layout='sheet'] { right: 12px; top: 12px; bottom: 12px; padding: 20px 22px; border-radius: 22px; overflow: auto; }
-  [data-layout='sheet'] ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; } [data-layout='sheet'] li { gap: 8px; padding: 0; border: 0; font-size: 14px; } [data-layout='sheet'] img { width: 34px; height: 34px; }
 }

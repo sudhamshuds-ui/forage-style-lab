@@ -34,6 +34,7 @@ const box = document.getElementById('room') as HTMLElement;
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.info.autoReset = false; // counted over the whole frame, for the checks
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
@@ -91,34 +92,61 @@ const DEG = Math.PI / 180;
 const fit = (halfWidth: number) => halfWidth / (Math.tan((camera.fov * DEG) / 2) * camera.aspect);
 /** All in one measure: on a narrow screen you hover higher, so there are always several dishes to choose from. */
 let lofty = 1;
-const HIGH = 36; // the bird's eye, and as far as it goes
+const HIGH = 36; // the bird's eye, where you start
+const HIGHEST = 1.5; // and as far out as it goes, in the same measure (the user, 2026-12-25: "zooming out on phone isnt working")
 const LOCK = 17; // this near, it locks on
 const PULL = 27; // from here on it is drawn to the nearest dish
 const high = () => HIGH * lofty, lockAt = () => LOCK * lofty, pullAt = () => PULL * lofty;
 const above = (far: number) => ({ far, polar: (28 + 16 * Math.max(0, Math.min(1, (high() - far) / (high() - lockAt())))) * DEG, yaw: 0, sx: 0, sy: 0, lift: 0 });
 const beside = () => ({ far: Math.max(9.4, fit(1.95)), polar: 72 * DEG, yaw: 0, sx: 0, sy: 0, lift: narrow() ? -0.7 : -0.12 });
 /**
- * Locked on, the dish stands alone and as large as the room the words leave it (`space`, measured from
- * the page), whatever the layout or the screen.
+ * Locked on, the dish stands alone with its words, the two of them one group: on a wide window side by
+ * side, with the same air left and right of the pair; on a tall one (a phone, a tablet held upright) the
+ * dish above. Measured from the page each time, so it holds for any name, any dish and any window.
  */
 const TILT = 62 * DEG;
+const stacked = () => box.clientHeight > box.clientWidth * 0.95 || box.clientWidth < 620;
+const between = (least: number, n: number, most: number) => Math.max(least, Math.min(most, n));
 const lockedOn = () => ({ ...framing(), polar: TILT, yaw: 0, lift: 0 });
 const PLATE = Array.from({ length: 24 }, (_, i) => new Vector3(Math.cos((i * Math.PI) / 12) * HALF, i % 2 ? 0 : 0.7, Math.sin((i * Math.PI) / 12) * HALF));
+/** The tags keep to one line: a long one ("Completely unhinged") makes them all a touch smaller on a phone. */
+function oneLine(): void {
+  tags.style.setProperty('--fit', '1');
+  tags.style.flexWrap = 'nowrap';
+  const needs = tags.scrollWidth + 1, has = stacked() ? recipe.clientWidth : box.clientWidth * 0.45;
+  tags.style.flexWrap = '';
+  tags.style.setProperty('--fit', String(between(0.84, has / needs, 1)));
+}
+/** How wide the words really are: to the end of the longest line you can see, not of the box they sit in. */
+function wordsWide(): number {
+  const range = document.createRange(), from = recipe.getBoundingClientRect().left;
+  let end = from;
+  for (const part of recipe.children) { range.selectNodeContents(part === cook ? recipe : part); if (part === cook) { range.setStartBefore(cook); range.setEndAfter(cook); } for (const box of range.getClientRects()) end = Math.max(end, box.right); }
+  return end - from;
+}
 function framing(): { far: number; sx: number; sy: number } {
-  const w = box.clientWidth, h = box.clientHeight, free = space(), lens = h / 2 / Math.tan((camera.fov * DEG) / 2);
-  const [wide, tall] = narrow() ? [0.9, 0.92] : [0.84, 0.84]; // more air around it on a big screen
+  const w = box.clientWidth, h = box.clientHeight, lens = h / 2 / Math.tan((camera.fov * DEG) / 2), up = stacked();
+  document.body.dataset.fit = up ? 'stacked' : 'beside';
+  if (up) recipe.style.left = '';
+  oneLine();
+  const edge = between(24, w * 0.055, 160), gap = between(44, w * 0.06, 150), words = wordsWide();
+  const bar = 72, free = up ? Math.max(80, recipe.offsetTop - bar - 14) : h;
+  const wide = up ? Math.min(w * 0.9, 900) : Math.min(w * 0.5, w - edge * 2 - gap - words), tall = up ? free * 0.92 : h * 0.66;
   const points = (locked && made[locked.dish]?.outline) || PLATE, sin = Math.sin(TILT), cos = Math.cos(TILT);
-  let far = 12, left = 0, right = 0, low = 0, high = 0;
+  let far = 12, left = 0, right = 0, low = 0, top = 0;
   // What is near the camera looks larger, so step closer to the answer a few times.
   for (let k = 0; k < 6; k++) {
-    left = low = Infinity; right = high = -Infinity;
+    left = low = Infinity; right = top = -Infinity;
     for (const p of points) {
       const s = lens / (far - p.z * sin - p.y * cos), x = p.x * s, y = (p.y * sin - p.z * cos) * s;
-      left = Math.min(left, x); right = Math.max(right, x); low = Math.min(low, y); high = Math.max(high, y);
+      left = Math.min(left, x); right = Math.max(right, x); low = Math.min(low, y); top = Math.max(top, y);
     }
-    if (k < 5) far = Math.max(4, far * Math.max((right - left) / (free.w * wide), (high - low) / (free.h * tall)));
+    if (k < 5) far = Math.max(4, far * Math.max((right - left) / wide, (top - low) / tall));
   }
-  return { far, sx: 0.5 - (free.x + free.w / 2 - (left + right) / 2) / w, sy: 0.5 - (free.y + free.h / 2 + (low + high) / 2) / h };
+  const dish = right - left, start = (w - dish - gap - words) / 2;
+  if (!up) recipe.style.left = `${Math.round(start + dish + gap)}px`;
+  const x = up ? w / 2 : start + dish / 2, y = up ? bar + free / 2 : h / 2;
+  return { far, sx: 0.5 - (x - (left + right) / 2) / w, sy: 0.5 - (y + (low + top) / 2) / h };
 }
 
 let locked: Place | null = null;
@@ -133,8 +161,16 @@ function fly(to: Partial<typeof cam>, seconds: number, ease: gsap.EaseString | g
   // The short way round.
   cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
   if (calm) { Object.assign(cam, to); wake(); return done?.(); }
-  flight = gsap.to(cam, { ...to, duration: seconds, ease, onUpdate: wake, onComplete: () => { flight = null; done?.(); } });
+  flight = gsap.to(cam, { ...to, duration: seconds, ease, onUpdate: wake, onComplete: () => { flight = null; done?.(); if (measureAgain) refit(); } });
 }
+
+/** The words changed size under us (their letters arrived late): measure and settle again, once any move is done. */
+let measureAgain = false;
+function refit(): void {
+  measureAgain = state === 'locked' && !!flight;
+  if (state === 'locked' && !flight) fly(framing(), 0.4);
+}
+document.fonts.addEventListener('loadingdone', refit);
 
 /** Lock on to a dish: swoop down beside it, the room takes its colour, its recipe appears. */
 function lock(to: Place): void {
@@ -194,125 +230,49 @@ function say(d: number): void {
   if (calm || !words.querySelector('h1')!.textContent) return void put();
   saying = gsap.timeline().to(words, { opacity: 0, y: -3, duration: 0.12, ease: EASE.out }).call(put).fromTo(words, { opacity: 0, y: 5 }, { opacity: 1, y: 0, duration: 0.24, ease: EASE.out });
 }
-const RAW = import.meta.glob('../../kitchen/thumbs/raw/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const PLAIN = import.meta.glob('../../kitchen/thumbs/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const icon = (id: string) => RAW[`../../kitchen/thumbs/raw/${id}.webp`] ?? PLAIN[`../../kitchen/thumbs/${id}.webp`];
+/** Each ingredient's icon: its own painting, cut out (src/prototypes/icons). */
+const ICONS = import.meta.glob('../icons/painted/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const icon = (id: string) => ICONS[`../icons/painted/${id}.webp`];
+const tags = $('.tags'), facts = $('.facts'), madeOf = $('.from'), cook = recipe.querySelector<HTMLAnchorElement>('.cook')!;
+const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
+const item = (...what: (Node | string)[]) => { const li = document.createElement('li'); li.append(...what); return li; };
+/** Its icon; the name is only there for a screen reader. */
+const picture = (id: string) => { const img = document.createElement('img'); img.src = icon(id); img.alt = ingredientName(id); img.draggable = false; return img; };
 let telling: gsap.core.Tween | null = null;
 
 /**
- * Three ways to lay out the recipe, to choose from (the user, 2026-12-25: "explore better heirqrchy and
- * layout of recipie"), each after screens on Mobbin:
- *   poster  the name across the top, the dish alone in the middle, what it is made of beneath (Zalando's 3D view)
- *   menu    the dish, then everything about it, set like a menu (Postmates, Julienne)
- *   sheet   the dish fills the screen; the recipe waits in a sheet you pull up (Crate & Barrel, HelloFresh)
- * In all three: one big name, one button, and the rest quiet.
+ * A dish's recipe (the user, 2026-12-25, picked the menu layout, then: "just have pills of dessert, sweet
+ * and by the book", and the ingredients "in a pill as well next to these...same line", "just 3 icons
+ * together...dont name them"): one big name, who cooked it, what it is, one line of tags, one button.
+ * Tags, not buttons: nothing in the line can be tapped.
  */
-type Layout = 'poster' | 'menu' | 'sheet';
-let layout: Layout = (['poster', 'menu', 'sheet'] as const).find((l) => location.search.includes(l)) ?? 'poster';
-/** A phone held sideways has no height for a poster: its words go beside the dish. */
-const short = () => box.clientHeight <= 520 && box.clientWidth > box.clientHeight;
-const shown = (): Layout => (layout === 'poster' && short() ? 'menu' : layout);
-const head = recipe.querySelector<HTMLElement>('.head')!, pull = recipe.querySelector<HTMLButtonElement>('.pull')!, list = recipe.querySelector('ul')!, cook = recipe.querySelector<HTMLAnchorElement>('.cook')!;
-const parts = () => [...recipe.children].filter((c) => c !== pull) as HTMLElement[];
-
-/** The part of the page the words leave free, for the dish. */
-function space(): { x: number; y: number; w: number; h: number } {
-  const w = box.clientWidth, h = box.clientHeight, bar = narrow() || short() ? 72 : 92, l = shown();
-  if (l === 'poster') { const top = head.offsetTop + head.offsetHeight + 12, end = list.offsetTop - 16; return { x: 0, y: top, w, h: Math.max(80, end - top) }; }
-  if (narrow()) { const top = l === 'sheet' ? h - peek() - (recipe.offsetHeight - peek()) * up : recipe.offsetTop; return { x: 0, y: bar, w, h: Math.max(80, top - bar - 14) }; }
-  return { x: 0, y: short() ? 40 : 60, w: recipe.offsetLeft - (l === 'sheet' ? 0 : 24), h: h - (short() ? 60 : 120) };
-}
-
-/* The sheet: on a phone it waits low, with only the name showing, and follows the finger. */
-let up = 0; // 0 waiting, 1 pulled up
-const isSheet = () => shown() === 'sheet' && narrow();
-const peek = () => head.offsetTop + head.offsetHeight + 34;
-const travel = () => Math.max(1, recipe.offsetHeight - peek());
-let sliding: gsap.core.Tween | null = null;
-function putSheet(p: number): void {
-  up = p;
-  gsap.set(recipe, { y: isSheet() ? (1 - p) * travel() : 0 });
-  if (state === 'locked' && !flight) { Object.assign(cam, framing()); wake(); }
-}
-function slide(to: 0 | 1, seconds = 0.5): void {
-  pull.setAttribute('aria-expanded', String(!!to)); pull.setAttribute('aria-label', to ? 'Hide the recipe' : 'See the recipe');
-  for (const p of parts()) if (p !== head) p.inert = isSheet() && !to;
-  sliding?.kill();
-  if (calm) return putSheet(to);
-  const at = { p: up };
-  sliding = gsap.to(at, { p: to, duration: seconds, ease: EASE.drawer, onUpdate: () => putSheet(at.p) });
-}
-let lastY = 0;
-const drag = { on: false, y: 0, from: 0, moved: 0, speed: 0, t: 0 };
-pull.addEventListener('pointerdown', (e) => { if (!isSheet()) return; pull.setPointerCapture(e.pointerId); sliding?.kill(); Object.assign(drag, { on: true, y: e.clientY, from: up, moved: 0, speed: 0, t: performance.now() }); lastY = e.clientY; });
-pull.addEventListener('pointermove', (e) => {
-  if (!drag.on) return;
-  const t = performance.now(), d = (drag.y - e.clientY) / travel();
-  if (drag.moved) drag.speed = drag.speed * 0.6 + ((lastY - e.clientY) / Math.max(4, t - drag.t)) * 0.4;
-  drag.moved = Math.max(drag.moved, Math.abs(drag.y - e.clientY)); drag.t = t; lastY = e.clientY;
-  if (drag.moved < 4) return;
-  const p = drag.from + d;
-  // Past either end it gives a little, like a real drawer.
-  putSheet(p > 1 ? 1 + (p - 1) * 0.12 : p < 0 ? p * 0.12 : p);
-});
-const letGo = (e: PointerEvent) => {
-  if (!drag.on) return;
-  drag.on = false;
-  if (e.type === 'pointerup' && drag.moved >= 4) slide(Math.abs(drag.speed) > 0.3 ? (drag.speed > 0 ? 1 : 0) : up > 0.5 ? 1 : 0, 0.42);
-  else if (e.type === 'pointercancel') slide(drag.from > 0.5 ? 1 : 0);
-};
-pull.addEventListener('pointerup', letGo); pull.addEventListener('pointercancel', letGo);
-pull.addEventListener('click', () => { if (drag.moved < 4) slide(up > 0.5 ? 0 : 1); drag.moved = 0; });
-
-const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
 function showRecipe(d: number): void {
-  const s = DISHES[d], c = s.choices;
-  const again = 'on' in recipe.dataset && recipe.dataset.on === String(d);
-  recipe.dataset.layout = shown();
-  head.querySelector('h2')!.textContent = s.name;
-  head.querySelector('.by')!.textContent = `Cooked by ${s.by}`;
+  const s = DISHES[d], c = s.choices, again = recipe.dataset.on === String(d);
   recipe.querySelector('.made')!.textContent = made[d]?.description ?? '';
-  const facts = [['Course', c.course], ['Taste', c.taste === 'Both' ? 'Sweet and savoury' : c.taste], ['How wild', capital(s.made.split(', ').pop()!)]];
-  recipe.querySelector('dl')!.replaceChildren(...facts.map(([k, v]) => { const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; row.append(dt, dd); return row; }));
-  if (!again) list.replaceChildren(...s.table.map((id) => {
-    const li = document.createElement('li'), img = document.createElement('img');
-    img.src = icon(id); img.alt = ''; li.append(img, ingredientName(id)); return li;
-  }));
-  cook.href = `https://forage-style-lab.vercel.app/kitchen?table=${s.table.join(',')}&course=${c.course.toLowerCase()}&taste=${c.taste.toLowerCase()}&wild=${c.wild}&cook=0`;
   if (again) return;
+  recipe.querySelector('h2')!.textContent = s.name;
+  recipe.querySelector('.by')!.textContent = `Cooked by ${s.by}`;
+  facts.replaceChildren(...[c.course, c.taste === 'Both' ? 'Sweet and savoury' : c.taste, capital(s.made.split(', ').pop()!)].map((t) => item(t)));
+  madeOf.replaceChildren(...s.table.map((id) => item(picture(id))));
+  cook.href = `https://forage-style-lab.vercel.app/kitchen?table=${s.table.join(',')}&course=${c.course.toLowerCase()}&taste=${c.taste.toLowerCase()}&wild=${c.wild}&cook=0`;
   recipe.inert = false; recipe.dataset.on = String(d);
-  telling?.kill(); sliding?.kill();
-  gsap.set([recipe, ...parts()], { clearProps: 'opacity,transform' });
-  up = 0; slide(0, 0); sliding?.kill(); putSheet(0);
-  if (calm) return;
+  telling?.kill();
+  gsap.set([recipe, ...recipe.children], { clearProps: 'opacity,transform' });
   // The words come once the camera is nearly there: the name first, the rest one after another.
-  if (shown() !== 'sheet') telling = gsap.fromTo(parts(), { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: EASE.out, stagger: 0.06, delay: 0.42 });
-  else if (narrow()) telling = gsap.fromTo(recipe, { y: recipe.offsetHeight }, { y: travel(), duration: 0.55, ease: EASE.drawer, delay: 0.38 });
-  else telling = gsap.fromTo(recipe, { x: 36, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: EASE.out, delay: 0.38 });
+  if (!calm) telling = gsap.fromTo([...recipe.children], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: EASE.out, stagger: 0.06, delay: 0.42 });
 }
 function hideRecipe(): void {
   recipe.inert = true;
   if (!('on' in recipe.dataset)) return;
-  telling?.kill(); sliding?.kill();
+  telling?.kill();
   const done = () => { if (recipe.inert) delete recipe.dataset.on; };
   if (calm) return done();
-  telling = gsap.to(recipe, isSheet() ? { y: recipe.offsetHeight, duration: 0.24, ease: EASE.out, onComplete: done } : { opacity: 0, duration: 0.14, ease: EASE.out, onComplete: done });
+  telling = gsap.to(recipe, { opacity: 0, duration: 0.14, ease: EASE.out, onComplete: done });
 }
-function setLayout(next: Layout): void {
-  layout = next;
-  if (state !== 'locked' || !locked) return sync();
-  const turned = cam.yaw;
-  delete recipe.dataset.on;
-  showRecipe(locked.dish);
-  fly({ ...lockedOn(), yaw: turned }, 0.7);
-  sync();
-}
-for (const b of document.querySelectorAll<HTMLButtonElement>('.tries button')) b.addEventListener('click', () => setLayout(b.dataset.try as Layout));
 
 function sync(): void {
   document.body.dataset.state = state;
   for (const b of document.querySelectorAll<HTMLButtonElement>('.switch button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.tries button')) b.setAttribute('aria-pressed', String(b.dataset.try === layout));
   wake();
 }
 
@@ -334,9 +294,11 @@ function wanted(): Place[] {
     for (let k = k0 - 2; k <= k0 + 2; k++) list.push(rowPlace(k));
   } else {
     const j0 = Math.round((cam.z - field.z) / FIELD.z);
-    for (let j = j0 - 4; j <= j0 + 4; j++) {
+    // As many rows and columns as can be seen from up here.
+    const rows = Math.ceil((cam.far * 0.62) / FIELD.z) + 1, across = Math.ceil((cam.far * 0.4 * Math.max(1, camera.aspect)) / FIELD.x) + 1;
+    for (let j = j0 - rows; j <= j0 + rows; j++) {
       const i0 = Math.round((cam.x - field.x) / FIELD.x);
-      for (let i = i0 - 5; i <= i0 + 5; i++) { const p = fieldPlace(i, j); if (inView(p.x, p.z, 0.22)) list.push(p); }
+      for (let i = i0 - across; i <= i0 + across; i++) { const p = fieldPlace(i, j); if (inView(p.x, p.z, 0.22)) list.push(p); }
     }
   }
   return list;
@@ -513,6 +475,7 @@ function tick(t: number): void {
     const k = Math.round((cam.x - row.x) / ROW_STEP) + row.k;
     if (k !== current) { current = k; say(MINE[wrap(k, MINE.length)]); }
   }
+  renderer.info.reset();
   update();
   painter.render(renderer, scene, camera, settings, paintFrame);
   if (busy || flight) wake(); else last = 0;
@@ -543,16 +506,17 @@ function zoomTo(far: number): void {
   cam.x += (aim.x - cam.x) * draw; cam.z += (aim.z - cam.z) * draw;
   if (far <= lockAt() + 0.4) lock(nearestField(cam.x, cam.z));
 }
-let outward = 0;
+/** One pull lets go of one dish: the rest of the same pinch, or of the same roll of the wheel, does nothing more. */
+let outward = 0, spent = false, rolled = 0;
 function zoomBy(factor: number): void {
-  if (performance.now() < deaf) return;
-  if (state === 'locked') { outward = Math.max(0, outward + Math.log(factor)); if (outward > 0.16) { outward = 0; release(); } return; }
+  if (spent || performance.now() < deaf) return;
+  if (state === 'locked') { outward = Math.max(0, outward + Math.log(factor)); if (outward > 0.16) { outward = 0; spent = true; release(); } return; }
   if (state !== 'above' || flight) return;
-  farGo = Math.max(lockAt() - 1, Math.min(high(), farGo * factor));
+  farGo = Math.max(lockAt() - 1, Math.min(high() * HIGHEST, farGo * factor));
   hint.classList.add('gone');
   wake();
 }
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); Object.assign(pointer, { x: e.clientX, y: e.clientY, on: true }); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0028)); }, { passive: false });
+window.addEventListener('wheel', (e) => { e.preventDefault(); const t = performance.now(); if (t - rolled > 200) spent = false; rolled = t; Object.assign(pointer, { x: e.clientX, y: e.clientY, on: true }); zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0028)); }, { passive: false });
 
 let held = false, moved = 0, pinch = 0, pinched = false;
 let grip: Vector3 | null = null;
@@ -568,25 +532,30 @@ function dishAt(x: number, y: number): Stand | null {
   for (const s of stands.values()) { const d = Math.hypot(s.place.x - p.x, s.place.z - p.z); if (d < gap && s.pop > 0.6) (best = s), (gap = d); }
   return best;
 }
-canvas.addEventListener('pointerdown', (e) => {
-  try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+const onControl = (e: Event) => e.target instanceof Element && !!e.target.closest('a, button');
+// Fingers count wherever they land, on the words and the buttons too: on a phone the words take up the
+// lower half, just where two thumbs pinch. One finger on a button is still that button's.
+window.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) { fingers.clear(); pinched = false; } // a first finger: any still on the list was lost on the way
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size === 2) { pinch = spread(); pinched = true; return; }
+  if (fingers.size === 2) { pinch = spread(); pinched = true; spent = false; outward = 0; speed.set(0, 0); return; }
+  if (fingers.size > 2 || onControl(e)) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
   held = true; moved = 0; pinched = false; speed.set(0, 0);
   if (flight && state !== 'locked') { flight.kill(); flight = null; farGo = cam.far; }
   grip = hit(e.clientX, floorY(e.clientY));
   from = { x: e.clientX, y: e.clientY, t: performance.now(), yaw: cam.yaw };
   canvas.classList.add('held');
 });
-canvas.addEventListener('pointermove', (e) => {
+window.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size >= 2) { const s = spread(); zoomBy(pinch / s); pinch = s; return; }
   if (!held) {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || e.target !== canvas) return;
     const next = state === 'above' && !flight ? dishAt(e.clientX, e.clientY) : null;
     if (next !== over) { over = next; canvas.classList.toggle('over', !!next); }
     return;
   }
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size === 2) { const s = spread(); zoomBy(pinch / s); pinch = s; return; }
   if (pinched) return;
   moved = Math.max(moved, Math.hypot(e.clientX - from.x, e.clientY - from.y));
   if (moved < 5) return;
@@ -617,8 +586,11 @@ const drop = (e: PointerEvent) => {
   }
   wake();
 };
-canvas.addEventListener('pointerup', drop);
-canvas.addEventListener('pointercancel', drop);
+window.addEventListener('pointerup', drop);
+window.addEventListener('pointercancel', drop);
+// A pinch that began on a button must not press it as the fingers lift; and the page itself never zooms (iPhone).
+window.addEventListener('click', (e) => { if (pinched && onControl(e)) { e.preventDefault(); e.stopPropagation(); } pinched = false; }, true);
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 $('#next').addEventListener('click', () => go(current + 1));
 $('#before').addEventListener('click', () => go(current - 1));
 $('.out').addEventListener('click', () => release());
@@ -644,10 +616,10 @@ new ResizeObserver(() => {
   lofty = Math.max(1, fit(7.4) / HIGH);
   if (state === 'above' && !flight) { farGo = high(); Object.assign(cam, above(farGo)); }
   if (state === 'row') Object.assign(cam, beside());
-  if (state === 'locked') { recipe.dataset.layout = shown(); flight?.kill(); flight = null; putSheet(up > 0.5 ? 1 : 0); Object.assign(cam, lockedOn()); }
+  if (state === 'locked') { flight?.kill(); flight = null; Object.assign(cam, { ...lockedOn(), yaw: cam.yaw, x: locked!.x, z: locked!.z }); }
+  else framing();
   wake();
 }).observe(box);
-recipe.dataset.layout = shown();
 Object.assign(cam, mode === 'mine' ? beside() : above(high()));
 say(MINE[0]);
 sync();
@@ -665,4 +637,4 @@ void (async () => {
   }
 })();
 // (For the Paper stills and the checks.)
-Object.assign(window, { gallery: { lock: (i: number, j: number) => lock(fieldPlace(i, j)), release, go, setMode, setLayout, slide, where: () => ({ mode, state, x: +cam.x.toFixed(2), z: +cam.z.toFixed(2), far: +cam.far.toFixed(1), stands: stands.size, busy: !!frame, dish: locked ? DISHES[locked.dish].name : null, layout: shown(), up: +up.toFixed(2) }) } });
+Object.assign(window, { gallery: { lock: (i: number, j: number) => lock(fieldPlace(i, j)), release, go, setMode, where: () => ({ mode, state, x: +cam.x.toFixed(2), z: +cam.z.toFixed(2), far: +cam.far.toFixed(1), stands: stands.size, calls: renderer.info.render.calls, busy: !!frame, dish: locked ? DISHES[locked.dish].name : null }) } });
