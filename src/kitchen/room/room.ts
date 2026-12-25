@@ -465,6 +465,18 @@ export function createRoom(host: RoomHost): Room {
     field.dishes = community.list().map((dish) => toRoom(dish, dish.yours ? 'Cooked by you' : `Cooked by ${dish.by}`));
   }
 
+  /** New ones have arrived. You may be over the field already: the dish under you stays, the others are laid again round it. */
+  function comeIn(): void {
+    if (mode === 'mine' || state !== 'above') return readField();
+    if (aim) return;
+    const here = field.nearest(cam.x, cam.z);
+    readField();
+    const at = field.dishes.findIndex((one) => one.key === here.dish.key);
+    field.put(here.x, here.z, Math.max(0, at), at < 0 ? here.dish : null);
+    setOut();
+    wake();
+  }
+
   /** On the way up from the empty plate: it stays until you are well away from it. */
   let guest: Place | null = null;
 
@@ -1473,8 +1485,7 @@ export function createRoom(host: RoomHost): Room {
     pressed = null;
     Object.assign(settings.brush, structuredClone(host.brush()));
     readShelf();
-    // (New ones come in as long as you are not standing among them.)
-    void community.refresh().then((more) => more && phase !== 'shut' && mode === 'mine' && readField());
+    void community.refresh().then((more) => more && phase !== 'shut' && comeIn());
     mode = next;
     state = next === 'mine' ? 'row' : 'above';
     aim = guest = null;
