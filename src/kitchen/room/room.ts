@@ -460,7 +460,7 @@ export function createRoom(host: RoomHost): Room {
     field.dishes = everyone(shelf).map((dish) => toRoom(dish, dish.yours ? 'Cooked by you' : `Cooked by ${dish.by}`));
   }
 
-  /** On the way up from a dish that nobody else can see: it stays until you are well away from it. */
+  /** On the way up from the empty plate: it stays until you are well away from it. */
   let guest: Place | null = null;
 
   function setMode(next: RoomMode): void {
@@ -475,11 +475,12 @@ export function createRoom(host: RoomHost): Room {
     leaving.clear();
     for (const part of [s.near, s.yaw, s.tilt, s.zoom, s.tug]) part.set(0);
     if (next === 'all') {
-      // The dish you are at keeps its place, if it is one you share; the others come up around it. If it is
-      // not, they come up either side of it, and it goes once you are high enough.
-      const at = field.dishes.findIndex((dish) => dish.key === from!.dish.key);
-      field.put(at < 0 ? from!.x + FIELD.x / 2 : from!.x, from!.z, Math.max(0, at));
-      if (at < 0) guest = from;
+      // The dish you are at never leaves its place: it is the middle of everyone's now, and the others come up
+      // around it (the user, 2026-12-25). One you have not shared stands there too, for your eyes only.
+      const { x, z, dish } = from!;
+      const at = field.dishes.findIndex((one) => one.key === dish.key);
+      if (dish.empty) (field.put(x + FIELD.x / 2, z, 0), (guest = from));
+      else field.put(x, z, Math.max(0, at), at < 0 ? dish : null);
       state = 'above';
       s.high.set(Math.log(high()));
       s.x.set(from!.x);

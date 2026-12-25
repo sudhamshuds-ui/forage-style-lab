@@ -122,15 +122,19 @@ export class Field {
     return this.list;
   }
 
-  /** Lay it out again, with the dish number `shift` exactly here. */
-  put(x: number, z: number, shift: number): void {
+  /** A dish that is only yours, in the middle of it: once, and only for this visit. */
+  private middle: RoomDish | null = null;
+
+  /** Lay it out again, with the dish number `shift` exactly here (or `middle`, a dish that is not in the list). */
+  put(x: number, z: number, shift: number, middle: RoomDish | null = null): void {
     this.origin = { x, z, shift };
+    this.middle = middle;
     this.laid += 1;
   }
 
   place(i: number, j: number): Place {
     const { origin, list } = this;
-    const dish = list[wrap(origin.shift + i + this.step * j, list.length)];
+    const dish = (!i && !j && this.middle) || list[wrap(origin.shift + i + this.step * j, list.length)];
     // Each is a little off its mark, except the one it was laid out from.
     const off = i || j ? 1 : 0;
     return {
