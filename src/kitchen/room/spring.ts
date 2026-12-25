@@ -68,3 +68,10 @@ export function rubber(n: number, least: number, most: number, give: number): nu
   if (!past) return n;
   return (past > 0 ? most : least) + Math.sign(past) * give * (1 - 1 / (Math.abs(past) / give + 1));
 }
+/** The same, one small pull after another: from where it shows now, on by this much. */
+export function pull(n: number, by: number, least: number, most: number, give: number): number {
+  const past = n > most ? n - most : n < least ? n - least : 0;
+  // (How far the hand really is, for it to show this far.)
+  const hand = past ? n - past + (past * give) / Math.max(give * 0.001, give - Math.abs(past)) : n;
+  return rubber(hand + by, least, most, give);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rubber, smooth, Spring } from './spring';
+import { pull, rubber, smooth, Spring } from './spring';
 
 const run = (spring: Spring, seconds: number, frame = 1 / 60) => {
   const path = [spring.value];
@@ -57,5 +57,13 @@ describe("the room's springs", () => {
     expect(far).toBeLessThan(1.2);
     expect(rubber(-3, 0, 1, 0.2)).toBeCloseTo(-(far - 1) * (3 / 3.2) / (2 / 2.2), 6);
     expect([smooth(-1, 0, 1), smooth(0.5, 0, 1), smooth(2, 0, 1)]).toEqual([0, 0.5, 1]);
+  });
+
+  it('pulled bit by bit it gives the same as pulled at once, and comes back the same way', () => {
+    let shown = 0.9;
+    for (let i = 0; i < 10; i++) shown = pull(shown, 0.05, 0, 1, 0.2);
+    expect(shown).toBeCloseTo(rubber(1.4, 0, 1, 0.2), 6);
+    for (let i = 0; i < 10; i++) shown = pull(shown, -0.05, 0, 1, 0.2);
+    expect(shown).toBeCloseTo(0.9, 6);
   });
 });

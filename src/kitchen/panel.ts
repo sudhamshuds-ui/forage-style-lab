@@ -181,33 +181,43 @@ export function mountCookPanel(
   veil.hidden = true;
   const head = document.createElement('p');
   head.className = 'order-sheet-head';
-  let pulled: { from: number; y: number; at: number; speed: number } | null = null;
+  let pulled: { from: number; y: number; at: number; speed: number; low: number } | null = null;
   pop.addEventListener('pointerdown', (event) => {
     // Pulled down by its top, it goes away. (The slider and the list keep their own touches.)
-    if (!('sheet' in pop.dataset) || event.clientY > pop.getBoundingClientRect().top + 64) return;
-    pulled = { from: event.clientY, y: event.clientY, at: performance.now(), speed: 0 };
+    if (!open || !('sheet' in pop.dataset) || event.clientY > pop.getBoundingClientRect().top + 64) return;
+    // (Caught on its way up: it stops under the finger, right where it is.)
+    const now = getComputedStyle(pop).transform;
+    const low = now === 'none' ? 0 : new DOMMatrixReadOnly(now).m42;
+    pulled = { from: event.clientY, y: event.clientY, at: event.timeStamp, speed: 0, low };
     pop.setPointerCapture(event.pointerId);
+    pop.style.transitionDuration = '';
+    pop.style.transform = `translateY(${low}px)`;
     pop.dataset.dragging = '';
   });
   pop.addEventListener('pointermove', (event) => {
     if (!pulled) return;
-    const now = performance.now();
+    const now = event.timeStamp;
     pulled.speed = pulled.speed * 0.6 + ((event.clientY - pulled.y) / Math.max(4, now - pulled.at)) * 0.4;
     Object.assign(pulled, { y: event.clientY, at: now });
-    const by = event.clientY - pulled.from;
+    const by = pulled.low + event.clientY - pulled.from;
     // (Upwards it only gives a little.)
     pop.style.transform = `translateY(${by > 0 ? by : by * 0.12}px)`;
   });
-  const letGo = () => {
+  const letGo = (event: PointerEvent) => {
     if (!pulled) return;
-    const { from, y } = pulled;
+    const { from, y, low } = pulled;
     // (Held still before letting go: that is not a flick.)
-    const speed = performance.now() - pulled.at < 80 ? pulled.speed : 0;
+    const speed = event.timeStamp - pulled.at < 80 ? pulled.speed : 0;
     pulled = null;
     delete pop.dataset.dragging;
     pop.style.transform = '';
-    // A light flick down is enough.
-    if ((speed > 0.11 && y - from > 12) || y - from > pop.offsetHeight * 0.35) close();
+    // A light flick down is enough. It goes on at the finger's own speed: a quick flick, a quick way out.
+    const down = low + y - from;
+    if ((speed > 0.11 && y - from > 12) || (down > pop.offsetHeight * 0.35 && speed > -0.11)) {
+      // (The drawer curve sets off 2.25 times as fast as its average.)
+      if (speed > 0.11) pop.style.transitionDuration = `${Math.round(Math.max(120, Math.min(260, (2.25 * (pop.offsetHeight * 1.05 - down)) / speed)))}ms`;
+      close();
+    }
   };
   pop.addEventListener('pointerup', letGo);
   pop.addEventListener('pointercancel', letGo);
@@ -290,6 +300,7 @@ export function mountCookPanel(
     veil.hidden = !phone.matches;
     pop.hidden = false;
     delete pop.dataset.open;
+    pop.style.transitionDuration = '';
     pop.toggleAttribute('data-instant', instant);
     place();
     void pop.offsetWidth; // it starts from its small, clear state
