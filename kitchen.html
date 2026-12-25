@@ -22,10 +22,11 @@
       <div class="kitchen-main">
         <div class="title-line">
           <h1 class="lab-title" id="page-title">Forage</h1>
-          <!-- The way to the endless room (room/room.ts): your dishes, and everyone's. -->
-          <button type="button" class="my-dishes" id="btn-dishes">
-            <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="6.4" /><circle cx="14" cy="14" r="3" /><path class="fork" d="M2.4 6.5v3.6a1.7 1.7 0 0 0 3.4 0V6.5M4.1 6.5v15" /><path class="knife" d="M24.1 21.5v-15c1.5.9 2.2 3 2.2 5.5 0 1.4-.8 2.3-2.2 2.3" /></svg>My dishes
+          <!-- The way to the endless room (room/room.ts), once there is a dish of yours to see in it. (The bowl: Phosphor Icons, MIT.) -->
+          <button type="button" class="my-dishes" id="btn-dishes" hidden>
+            <span class="my-dishes-icon"><svg class="bowl" viewBox="0 0 256 256" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M224,104h-8.37a88,88,0,0,0-175.26,0H32a8,8,0,0,0-8,8,104.35,104.35,0,0,0,56,92.28V208a16,16,0,0,0,16,16h64a16,16,0,0,0,16-16v-3.72A104.35,104.35,0,0,0,232,112,8,8,0,0,0,224,104Zm-24.46,0H148.12a71.84,71.84,0,0,1,41.27-29.57A71.45,71.45,0,0,1,199.54,104ZM173.48,56.23q2.75,2.25,5.27,4.75a87.92,87.92,0,0,0-49.15,43H100.1A72.26,72.26,0,0,1,168,56C169.83,56,171.66,56.09,173.48,56.23ZM128,40a71.87,71.87,0,0,1,19,2.57A88.36,88.36,0,0,0,83.33,104H56.46A72.08,72.08,0,0,1,128,40Zm36.66,152A8,8,0,0,0,160,199.3V208H96v-8.7A8,8,0,0,0,91.34,192a88.29,88.29,0,0,1-51-72H215.63A88.29,88.29,0,0,1,164.66,192Z"/></svg><svg class="tick" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>My dishes
           </button>
+          <span class="unseen" id="kept-note" role="status"></span>
         </div>
         <div class="card" id="card">
           <canvas id="canvas" aria-label="The table: the ingredients you are cooking with"></canvas>

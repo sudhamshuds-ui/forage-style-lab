@@ -8,7 +8,8 @@ import { createNameField } from './nameField';
  *
  *   its name, and a pencil to call it something else
  *   one line of what it is
- *   [Save to My dishes] [Cook it differently], and once it is kept [See My dishes] [Cook something new]
+ *   [Save to My dishes] [Cook it differently]. Saved, it is straight back to the table (the user, 2026-12-25).
+ *   One that was kept before: [See My dishes] [Cook something new]
  *   a switch to share it with the community, under a nickname
  *
  * This file is only the words: main.ts paints the dish, keep.ts remembers it.
@@ -33,6 +34,8 @@ export function mountDishScreen(
     /** False until sharing reaches anybody (community.ts): the switch is left out. */
     sharing: boolean;
     onDifferent: () => void;
+    /** It has been kept. */
+    onSaved: (dish: KeptDish) => void;
     onSeeDishes: () => void;
     onNew: () => void;
   },
@@ -108,7 +111,9 @@ export function mountDishScreen(
       shelf.nickname = nickname.value;
     }
     kept = shelf.keep({ ...dish, name: name.value, sharedAs: options.sharing && sharing ? shelf.nickname : undefined });
-    // The two buttons and the line under them turn into the next two: a short dissolve, in place.
+    if (shelf.remembers) return options.onSaved(kept);
+    // (This browser will not remember it: that is said here, before anybody leaves. The two buttons and the line
+    // under them turn into the next two, a short dissolve in place.)
     if (prefersReducedMotion()) return draw();
     gsap.killTweensOf([buttons, share, note]);
     gsap

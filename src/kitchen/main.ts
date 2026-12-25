@@ -89,6 +89,8 @@ const tracer = new OutlineTracer();
 // transition can be longer").
 const COOK_SECONDS = 2.4;
 const transition = new ShuffleTransition(COOK_SECONDS);
+/** Going back to the table is the same painting over, but nobody waits for it: this many times as fast (1.3 s). */
+const HOME_PACE = COOK_SECONDS / 1.3;
 stage.scene.add(background.mesh, ground.mesh, framed);
 // (After the food: what the food hides of it is then never painted.)
 background.mesh.renderOrder = 1;
@@ -1093,6 +1095,10 @@ function fitShot(): void {
 /** My dishes: what has been kept, in this browser (keep.ts). */
 const shelf = new Shelf(() => window.localStorage);
 const page = document.getElementById('kitchen-page') as HTMLElement;
+const dishesButton = document.getElementById('btn-dishes') as HTMLButtonElement;
+/** (Said to a screen reader; the pill's tick says it to everybody else.) */
+const keptNote = document.getElementById('kept-note') as HTMLElement;
+dishesButton.hidden = !shelf.all().length;
 const backButton = document.getElementById('btn-again') as HTMLButtonElement;
 /**
  * The dish on the card, and what it was made from: enough to keep it (keep.ts) or to cook the same table
@@ -1112,6 +1118,10 @@ const dishScreen = mountDishScreen(document.getElementById('dish-side') as HTMLE
   shelf,
   sharing: canShare(),
   onDifferent: () => cook(served!.choices),
+  onSaved: (kept) => {
+    justKept = dishKey(kept);
+    backToTable();
+  },
   onSeeDishes: () => openRoom('mine'),
   onNew: backToTable,
 });
@@ -1122,6 +1132,23 @@ function setMode(next: Mode): void {
   document.body.dataset.mode = next;
   changed();
   stage.invalidate();
+}
+
+/** A dish kept a moment ago: the table's pill says so once it is there, and My dishes opens at it. */
+let justKept = '';
+/**
+ * The way to My dishes: there only while something is kept. The first time it comes up as the table is back;
+ * after every save the bowl on it turns into a tick for a moment.
+ */
+function dishesPill(kept = false): void {
+  const fresh = dishesButton.hidden;
+  dishesButton.hidden = !shelf.all().length;
+  if (!kept || dishesButton.hidden) return;
+  if (fresh && !prefersReducedMotion()) gsap.fromTo(dishesButton, { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.32, delay: 0.24, ease: EASE.out, clearProps: 'opacity,transform' });
+  window.setTimeout(() => (dishesButton.dataset.kept = ''), fresh ? 420 : 240);
+  window.setTimeout(() => delete dishesButton.dataset.kept, 2400);
+  keptNote.textContent = '';
+  window.setTimeout(() => (keptNote.textContent = 'Saved to My dishes'), 300);
 }
 
 /** The words that go with the picture: the dish's own, under it, or the table's. */
@@ -1219,7 +1246,7 @@ function swapStage(next: Item[]): void {
  * 2026-11-16): the picture is smudged away by brush strokes, then the next one is painted in.
  * Halfway (as the reveal begins) what is on the card is swapped; the slow turn never stops.
  */
-function playSwap(next: Item[] | (() => Item[] | null), atSwap: () => void, done: () => void, nearlyDone?: () => void): void {
+function playSwap(next: Item[] | (() => Item[] | null), atSwap: () => void, done: () => void, nearlyDone?: () => void, pace = 1): void {
   select(null);
   hovered = null;
   // (R10: a dish still being built is asked for when the reveal is due; until then it is null.)
@@ -1258,7 +1285,8 @@ function playSwap(next: Item[] | (() => Item[] | null), atSwap: () => void, done
     atSwap();
     return true;
   };
-  stage.takeOver((delta) => {
+  stage.takeOver((real) => {
+    const delta = real * pace;
     // R10: the reveal waits for a dish still being built: the strokes hold where they are, covering
     // the card, and carry on exactly as before once it is ready.
     // (Held, nothing is painted: the last frame of strokes stays on the card, and the page has the
@@ -1535,7 +1563,9 @@ function backToTable(): void {
     () => {
       setWords(null);
       setMode('settling');
+      dishesPill(!!justKept);
     },
+    HOME_PACE,
   );
 }
 backButton.addEventListener('click', backToTable);
@@ -1626,7 +1656,6 @@ async function setTable(dish: RoomDish | null): Promise<void> {
   window.setTimeout(() => document.body.classList.remove('at-once'), 60);
 }
 
-const dishesButton = document.getElementById('btn-dishes') as HTMLButtonElement;
 const room = createRoom({
   renderer: stage.renderer,
   canvas,
@@ -1662,7 +1691,9 @@ const room = createRoom({
     draw();
     gsap.to(crossfadeLayer, { opacity: 0, duration: 0.2, ease: EASE.fade });
     page.inert = false;
-    dishesButton.focus({ preventScroll: true });
+    // (All of them removed: the way in is gone too.)
+    dishesPill();
+    (dishesButton.hidden ? (tray.element.querySelector('button.tile') as HTMLElement | null) : dishesButton)?.focus({ preventScroll: true });
     // Somebody's dish, to be cooked here: a moment to see what is in it, then Cook is pressed.
     if (dish) window.setTimeout(() => cook(dish.choices, dish.attempt, dish.name), prefersReducedMotion() ? 80 : 420);
   },
@@ -1673,7 +1704,8 @@ function openRoom(which: RoomMode, options: { fromCard?: boolean; pushed?: boole
   if ((mode !== 'table' && mode !== 'dish') || cooking || room.isOpen) return;
   const at = mode === 'dish' && served ? { table: served.ids, choices: served.choices, attempt: served.attempt } : null;
   if (at && dishItem) room.adopt(at, dishItem.subject, served!.dish);
-  room.open(which, { at: at ? dishKey(at) : undefined, ...options });
+  room.open(which, { at: at ? dishKey(at) : justKept || undefined, ...options });
+  justKept = '';
 }
 dishesButton.addEventListener('click', () => openRoom('mine'));
 

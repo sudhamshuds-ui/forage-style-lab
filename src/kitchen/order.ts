@@ -58,13 +58,11 @@ export const orderText = (names: string[], choices: CookChoices): string =>
     .map((row) => row.parts.map((part) => part.text).join(''))
     .join(' ');
 
-/** The order in one short line, for a dish you kept: "A savoury main, by the book". */
-export const orderLine = (choices: CookChoices): string => `A ${tasteWord(choices.taste)} ${courseWord(choices.course)}, ${WILD_WORDS[wildBand(choices.wild)]}`;
-
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 /** The same as three tags: "Main", "Savoury", "By the book" (the user, 2026-12-25). */
 export const orderTags = (choices: CookChoices): string[] => [
   capital(courseWord(choices.course)),
   choices.taste === 'Both' ? 'Sweet and savoury' : choices.taste,
-  capital(WILD_WORDS[wildBand(choices.wild)]),
+  // (Shorter than in the sentence: all the tags keep to one line, on any phone.)
+  wildBand(choices.wild) === 2 ? 'Unhinged' : capital(WILD_WORDS[wildBand(choices.wild)]),
 ];

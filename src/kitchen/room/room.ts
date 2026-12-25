@@ -15,7 +15,7 @@ import { dishKey, type KeptDish, type Shelf } from '../keep';
 import { lanes } from '../cooks/cooks';
 import type { Pace } from '../cooks/pace';
 import { endlessRoom, roomUniforms, SPOTS } from './floor';
-import { Field, FIELD, Row, type Place, type RoomDish } from './places';
+import { Field, FIELD, Row, type Place, type RoomDish, ROW_STEP } from './places';
 import { HALF, Plates, takeCopy, type Copy } from './plates';
 import { clamp, rubber, smooth, Spring } from './spring';
 import { createWords, type RoomMode } from './words';
@@ -147,20 +147,26 @@ export function createRoom(host: RoomHost): Room {
   const field = new Field();
 
   let mode: RoomMode = 'mine';
-  /** `row`: beside your dishes. `above`: over everyone's. `locked`: on one dish, with its recipe. */
+  /**
+   * `locked`: on one dish, with its recipe. My dishes is always that, one after another (the user, 2026-12-25:
+   * "instead of see recipe... just show the recipe directly"); `row` is only the empty plate before your first.
+   * `above`: over everyone's.
+   */
   let state: 'row' | 'above' | 'locked' = 'row';
   let phase: 'shut' | 'opening' | 'open' | 'closing' = 'shut';
+  const locked = () => state === 'locked';
   /** The spot of your row you are at. */
   let current = 0;
   /** The dish being drawn to, or locked on to. */
   let aim: Place | null = null;
+  /** Dishes of yours you have just stepped away from (their places' keys): they slide out of the picture. */
+  const leaving = new Map<string, Place>();
 
   const words = createWords({
     close: () => void close(),
     out: () => release(),
     mode: (next) => setMode(next),
     step: (by) => step(by),
-    open: () => lockHere(),
     cook: () => aim && void close(aim.dish),
     rename: (name) => rename(name),
     remove: () => remove(),
@@ -306,7 +312,8 @@ export function createRoom(host: RoomHost): Room {
     const up = stacked();
     if (up) recipe.style.left = '';
     words.oneLine(up ? recipe.clientWidth : w * 0.45);
-    const edge = clamp(w * 0.055, 24, 160);
+    // (With arrows at the window's sides, the pair keeps clear of them.)
+    const edge = Math.max(clamp(w * 0.055, 24, 160), up ? 0 : words.reach() + 24);
     const gap = clamp(w * 0.06, 44, 150);
     const wordsWide = words.width();
     // (The dish stands under the way out, wherever a phone puts that.)
@@ -354,13 +361,14 @@ export function createRoom(host: RoomHost): Room {
     wake();
   }
 
+  const saying = (dish: RoomDish) => plates.get(dish)?.description ?? dish.description ?? '';
   /** This is the dish you are going for: its recipe is written, unseen, and its framing worked out. */
   function aimAt(place: Place): void {
     if (aim?.key === place.key) return;
     aim = place;
     const { dish } = place;
-    words.write(dish, plates.get(dish)?.description ?? '', mode === 'mine');
-    out.querySelector('span')!.textContent = mode === 'mine' ? 'Back to My dishes' : 'Back to everyone';
+    words.write(dish, saying(dish), mode === 'mine');
+    out.querySelector('span')!.textContent = 'Back to everyone';
     s.ax.to(place.x);
     s.az.to(place.z);
     if (s.near.value < 0.02) (s.ax.set(place.x), s.az.set(place.z));
@@ -374,7 +382,10 @@ export function createRoom(host: RoomHost): Room {
     if (again && aim?.key === place.key) return;
     if (again) words.hush();
     if (flight) catchFlight();
+    if (again && aim && mode === 'mine') leaving.set(aim.key, aim);
+    leaving.delete(place.key);
     aimAt(place);
+    if (mode === 'mine') (s.ax.to(place.x, 7.5), s.az.to(place.z, 7.5));
     state = 'locked';
     s.near.to(1, 6.5);
     // (From its best side, whatever way it was turned.)
@@ -382,35 +393,42 @@ export function createRoom(host: RoomHost): Room {
     s.yaw.to(0, 6);
     s.tilt.to(0, 6);
     s.tug.to(0, 8);
-    if (mode === 'mine') current = place.i;
+    if (mode === 'mine') (current = place.i), tellRow(), setOut();
     settleHands();
-    words.noHint();
+    if (mode === 'all') words.noHint();
     sync();
   }
-  const lockHere = () => row.dishes[0]?.empty || lock(row.place(current));
+  /** Straight on to one of yours, with nothing on the way: how My dishes begins. */
+  function settleIn(): void {
+    const place = row.place(current);
+    leaving.clear();
+    aim = null;
+    s.near.set(0);
+    tellRow();
+    s.lift.set(liftOf(place.dish));
+    state = 'row';
+    if (place.dish.empty) return;
+    aimAt(place);
+    state = 'locked';
+    s.near.set(1);
+  }
 
-  /** Let go: back out over the same spot. */
+  /** Let go: back out over the same spot. (Yours have nothing behind them but the table.) */
   function release(): void {
-    if (state !== 'locked') return;
+    if (state !== 'locked' || mode === 'mine') return;
     words.hush();
     s.near.to(0, 6);
     s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
     s.yaw.to(0, 6);
     s.tilt.to(0, 6);
     s.tug.to(0, 6);
-    if (mode === 'all') {
-      state = 'above';
-      const up = Math.log(31 * lofty);
-      const there = s.near.value > 0.9;
-      s.high.to(up, 6);
-      s.x.to(aim!.x, 6);
-      s.z.to(aim!.z, 6);
-      if (there) for (const part of [s.high, s.x, s.z]) part.set(part.goal);
-    } else {
-      state = 'row';
-      s.zoom.to(0, 6);
-      goTo(aim ? aim.i : current);
-    }
+    state = 'above';
+    const up = Math.log(31 * lofty);
+    const there = s.near.value > 0.9;
+    s.high.to(up, 6);
+    s.x.to(aim!.x, 6);
+    s.z.to(aim!.z, 6);
+    if (there) for (const part of [s.high, s.x, s.z]) part.set(part.goal);
     sync();
   }
 
@@ -422,33 +440,19 @@ export function createRoom(host: RoomHost): Room {
     const tall = outline ? Math.max(...outline.map((p) => p.y)) : 0.8;
     return (narrow() ? -0.7 : -0.12) + Math.max(0, tall - 1.3) * 0.5;
   }
-  function goTo(k: number, quick = 5.6): void {
-    current = row.near(k);
-    const place = row.place(current);
-    s.x.to(place.x, quick);
-    s.z.to(place.z, quick);
-    s.lift.to(liftOf(place.dish));
-    tellRow();
-    setOut();
-    wake();
-  }
   function tellRow(): void {
-    const only = row.dishes.length < 2;
-    words.say(row.place(current).dish, { before: only || !row.has(current - 1), after: only || !row.has(current + 1) });
+    const some = row.dishes.length > 1;
+    words.steps(mode === 'mine' && some, { before: some && row.has(current - 1), after: some && row.has(current + 1) });
   }
   function step(by: number): void {
-    if (state !== 'row' || phase !== 'open' || !row.has(current + by) || row.dishes.length < 2) return;
-    if (flight) catchFlight();
-    // (Each greets you from the front; how high you look from stays yours.)
-    s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
-    s.yaw.to(0, 5.6);
-    s.zoom.to(Math.max(0, s.zoom.goal), 8);
-    goTo(current + by);
+    if (mode !== 'mine' || state !== 'locked' || phase !== 'open' || row.dishes.length < 2 || !row.has(current + by)) return;
+    understood();
+    lock(row.place(current + by));
   }
 
   /* ---------- My dishes and Community ---------- */
 
-  const toRoom = (dish: KeptDish, by: string): RoomDish => ({ key: dishKey(dish), id: dish.id, name: dish.name, title: dish.title, by, table: dish.table, choices: dish.choices, attempt: dish.attempt, room: dish.room });
+  const toRoom = (dish: KeptDish, by: string): RoomDish => ({ key: dishKey(dish), id: dish.id, name: dish.name, title: dish.title, description: dish.description, by, table: dish.table, choices: dish.choices, attempt: dish.attempt, room: dish.room });
   const NOTHING: RoomDish = { key: 'empty', id: '', name: '', title: '', by: '', table: [], choices: { course: 'Main', taste: 'Savoury', wild: 0 }, attempt: 0, room: 'mist', empty: true };
   function readShelf(): void {
     const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Cooked by you, shared as ${dish.sharedAs}` : 'Cooked by you'));
@@ -468,6 +472,7 @@ export function createRoom(host: RoomHost): Room {
     mode = next;
     aim = null;
     guest = null;
+    leaving.clear();
     for (const part of [s.near, s.yaw, s.tilt, s.zoom, s.tug]) part.set(0);
     if (next === 'all') {
       // The dish you are at keeps its place, if it is one you share; the others come up around it. If it is
@@ -487,14 +492,13 @@ export function createRoom(host: RoomHost): Room {
       if (k >= 0) current = k;
       const spot = k >= 0 ? here : field.clearing(cam.x, cam.z);
       row.put(current, spot.x, spot.z);
-      state = 'row';
       s.x.set(spot.x);
       s.z.set(spot.z);
-      s.lift.set(liftOf(row.place(current).dish));
+      settleIn();
       s.lamp.to(1, 3);
-      fly(1.35);
-      tellRow();
+      fly(1.35, wander)?.call(() => locked() && words.tell(), undefined, 0.95);
     }
+    tellRow();
     mark('replaceState', hashOf(next));
     sync();
     setOut();
@@ -512,9 +516,9 @@ export function createRoom(host: RoomHost): Room {
   /** The first time, one line on how it works. */
   let shown = { mine: false, all: false };
   function wander(): void {
-    if (phase !== 'open' || state === 'locked' || shown[mode] || undoing || (mode === 'mine' && row.dishes[0].empty)) return;
+    if (phase !== 'open' || (state === 'locked' && mode === 'all') || shown[mode] || undoing || (mode === 'mine' && row.dishes[0].empty)) return;
     if (mode === 'all' && stands.size < 3) return words.hint('Setting out the dishes');
-    words.hint(mode === 'all' ? 'Drag to wander. Zoom in on a dish to see its recipe' : 'Drag to look around. Tap the dish for its recipe');
+    words.hint(mode === 'all' ? 'Drag to wander. Zoom in on a dish to see its recipe' : 'Drag the dish to look around it');
   }
   function understood(): void {
     if (shown[mode]) return;
@@ -529,9 +533,8 @@ export function createRoom(host: RoomHost): Room {
     const renamed = shelf.rename(aim.dish.id, name);
     if (!renamed) return;
     for (const dish of [...row.dishes, ...field.dishes]) if (dish.id === renamed.id) dish.name = renamed.name;
-    words.write(aim.dish, plates.get(aim.dish)?.description ?? '', true);
+    words.write(aim.dish, saying(aim.dish), true);
     reframe();
-    tellRow();
   }
 
   function remove(): void {
@@ -544,8 +547,21 @@ export function createRoom(host: RoomHost): Room {
     readShelf();
     const k = stay ? row.dishes.findIndex((one) => one.key === stay.dish.key) : 0;
     row.put(k, stay ? stay.x : x, stay ? stay.z : z);
-    aim = { ...aim, i: k };
-    release();
+    current = k;
+    if (stay) lock(row.place(k));
+    else {
+      // (That was the last one: the empty plate comes up in its place.)
+      leaving.set(aim.key, aim);
+      words.hush();
+      state = 'row';
+      aim = null;
+      s.x.set(x);
+      s.z.set(z);
+      s.lift.to(liftOf(row.place(k).dish));
+      s.near.to(0, 6);
+      tellRow();
+      sync();
+    }
     setOut();
     const done = () => {
       window.clearTimeout(undoing);
@@ -567,8 +583,7 @@ export function createRoom(host: RoomHost): Room {
         const back = row.dishes.findIndex((one) => one.key === dish.key);
         // (Round the end of a row that has none, if that is the shorter way.)
         const n = row.dishes.length;
-        goTo(row.endless ? current + ((((back - current) % n) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2) : back);
-        sync();
+        lock(row.place(row.endless ? current + ((((back - current) % n) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2) : back));
         setOut();
       },
     });
@@ -600,6 +615,8 @@ export function createRoom(host: RoomHost): Room {
   /** Everything that should stand there, as you see it now. */
   function wanted(): Place[] {
     // Locked on, there is only the one dish (the user, 2026-12-25: "only one dish in view when locked in").
+    // (One of yours you have just left is there until you are half way to the next.)
+    if (aim && mode === 'mine') return [aim, ...(Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value) > ROW_STEP / 2 ? leaving.values() : [])];
     if (aim && s.near.value > 0.8 && !flight) return [aim];
     if (mode === 'mine') {
       const k0 = Math.round(row.along(cam.x));
@@ -633,7 +650,7 @@ export function createRoom(host: RoomHost): Room {
       scene.add(copy.group);
       // Already in the picture, it comes up, the nearest first; at the edges it is simply there. (So it is
       // when you leave a recipe: then they all come back together, see `clear`.)
-      const seen = inView(p.x, p.z, -0.02) && !calm() && s.near.value < 0.3 && phase !== 'opening';
+      const seen = inView(p.x, p.z, -0.02) && !calm() && (mode === 'mine' || s.near.value < 0.3) && phase !== 'opening';
       stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null, size: 0 });
     }
     for (const [key, stand] of stands) {
@@ -647,6 +664,7 @@ export function createRoom(host: RoomHost): Room {
     stand.label?.remove();
     plates.get(stand.place.dish)?.spare.push(stand.copy);
     stands.delete(key);
+    leaving.delete(key);
   }
   /** Dishes coming up and going away; true while any still is. */
   function pops(seconds: number): boolean {
@@ -671,6 +689,7 @@ export function createRoom(host: RoomHost): Room {
    * far as you have come. Looking round one of yours, a neighbour that would stand in the way steps aside.
    */
   function clear(p: Place): number {
+    if (leaving.has(p.key)) return 1;
     if (aim && s.near.value > 0 && !flight) {
       if (p.key === aim.key) return 1;
       const from = 0.06 + 0.2 * Math.min(1, Math.hypot(p.x - aim.x, p.z - aim.z) / 26);
@@ -690,7 +709,7 @@ export function createRoom(host: RoomHost): Room {
   function nextToBuild(): RoomDish | undefined {
     const by = (p: Place) => Math.hypot(p.x - cam.x, p.z - cam.z);
     const here = wanted().sort((a, b) => by(a) - by(b)).map((p) => p.dish);
-    const beyond = mode === 'mine' ? [3, -3].filter((k) => row.has(current + k)).map((k) => row.place(current + k).dish) : field.dishes;
+    const beyond = mode === 'mine' ? [1, -1, 2, -2, 3, -3].filter((k) => row.has(current + k)).map((k) => row.place(current + k).dish) : field.dishes;
     return [...(aim ? [aim.dish] : []), ...here, ...beyond].find((dish) => !plates.has(dish) && !plates.making(dish) && !failed.has(dish.key));
   }
   const failed = new Set<string>();
@@ -718,10 +737,9 @@ export function createRoom(host: RoomHost): Room {
       failed.add(dish.key);
     }
     if (aim?.dish.key === dish.key) {
-      words.write(aim.dish, plates.get(aim.dish)?.description ?? '', mode === 'mine');
+      words.write(aim.dish, saying(aim.dish), mode === 'mine');
       reframe();
     }
-    if (mode === 'mine' && state === 'row' && dish.key === row.place(current).dish.key) s.lift.to(liftOf(dish));
     wander();
     wake();
   }
@@ -943,11 +961,7 @@ export function createRoom(host: RoomHost): Room {
     if (state === 'above' && s.high.value !== was) holdUnderPointer(Math.exp(was), Math.exp(s.high.value));
     if (state !== 'locked') drawnIn();
     // The words come as the dish settles into its place, so it never slides past behind them.
-    else if (!words.telling && s.near.value > 0.9) words.tell();
-    if (mode === 'mine' && state === 'row' && sliding) {
-      const k = row.near(Math.round(row.along(s.x.value)));
-      if (k !== current) (current = k), tellRow();
-    }
+    else if (!words.telling && s.near.value > 0.9 && Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value) < (stacked() ? 2 : 1)) words.tell();
     const to = pose();
     for (const part of PARTS) cam[part] = to[part] + left[part].value;
     return busy;
@@ -1074,10 +1088,10 @@ export function createRoom(host: RoomHost): Room {
     const by = Math.log(factor);
     hands = performance.now();
     if (state === 'locked') {
-      // It holds on to you a little before it lets go.
+      // It holds on to you a little before it lets go. (One of yours never does: it only gives.)
       tugged = clamp(tugged + by, -0.5, 1);
       s.tug.to(rubber(tugged, 0, 0, GIVE), 16);
-      if (tugged > 0.16) {
+      if (tugged > 0.16 && mode === 'all') {
         spent = true;
         release();
       }
@@ -1125,7 +1139,7 @@ export function createRoom(host: RoomHost): Room {
       rolled = time;
       Object.assign(pointer, { x: event.clientX, y: event.clientY, on: true });
       // Sideways over your own dishes: on to the next. One swipe, one dish: the last of it only runs out.
-      if (state === 'row' && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (mode === 'mine' && Math.abs(dx) > Math.abs(dy) * 1.2) {
         if (fresh || Math.abs(dx) > Math.abs(sidestepped) * 1.8 + 12) (aside = 0), (sidestepped = 0);
         if (sidestepped) return void (sidestepped = dx);
         aside += dx;
@@ -1147,9 +1161,9 @@ export function createRoom(host: RoomHost): Room {
   let moved = 0;
   let pinch = 0;
   let pinched = false;
-  /** Over your row two fingers do one thing: they slide along it, or they pinch. The first bit of the move decides. */
+  /** Over your dishes two fingers do one thing: they swipe on to the next, or they pinch. The first bit of the move decides. */
   let both: 'slide' | 'pinch' | null = null;
-  let sliding = false;
+  let slid = 0;
   let grip: Vector3 | null = null;
   let from = { x: 0, y: 0 };
   /** The last few places of the finger, to know how fast it let go. */
@@ -1162,7 +1176,6 @@ export function createRoom(host: RoomHost): Room {
   function settleHands(): void {
     window.clearTimeout(waiting);
     held = false;
-    sliding = false;
     tugged = 0;
     canvas.classList.remove('held');
   }
@@ -1182,18 +1195,18 @@ export function createRoom(host: RoomHost): Room {
       zoomBy(factor, true);
       const spot = grip && state === 'above' ? floorUnder(at.x, at.y, outside()) : null;
       if (spot && grip) shift(grip.x - spot.x, grip.z - spot.z);
-    } else if (state === 'row' && !spent) {
+    } else if (mode === 'mine' && !spent) {
       if (!both) {
-        const [slid, spread] = [Math.abs(at.x - from.x), Math.abs(at.wide - pinch)];
-        if (Math.max(slid, spread) < 12) return;
-        both = slid > spread ? 'slide' : 'pinch';
-        sliding = both === 'slide';
-      } else if (sliding) {
-        s.x.set(s.x.value + ((from.x - at.x) * cam.far) / lens());
-        s.z.to(row.place(row.near(Math.round(row.along(s.x.value)))).z, 8);
-        trail.push({ t: hands, x: 0, y: 0, at: [s.x.value, 0] });
-        while (trail.length > 2 && hands - trail[0].t > 90) trail.shift();
-      } else zoomBy(factor, true);
+        const [aside, spread] = [Math.abs(at.x - from.x), Math.abs(at.wide - pinch)];
+        if (Math.max(aside, spread) < 12) return;
+        both = aside > spread ? 'slide' : 'pinch';
+        slid = 0;
+      }
+      if (both === 'pinch') zoomBy(factor, true);
+      else {
+        slid += at.x - from.x;
+        if (Math.abs(slid) > 48) (spent = true), step(-Math.sign(slid));
+      }
     } else zoomBy(factor, true);
     pinch = at.wide;
     from = { x: at.x, y: at.y };
@@ -1325,13 +1338,6 @@ export function createRoom(host: RoomHost): Room {
     fingers.delete(event.pointerId);
     if (phase !== 'open') return;
     if (two) {
-      if (sliding) {
-        // On to the dish it is heading for, at the speed your fingers had.
-        const [speed] = pushOff();
-        sliding = false;
-        goTo(row.near(Math.round(row.along(s.x.value + speed * 0.18))), 7);
-        s.x.speed = clamp(speed, -24, 24);
-      }
       tugged = 0;
       grip = null;
       decide();
@@ -1343,12 +1349,12 @@ export function createRoom(host: RoomHost): Room {
       if (pinched || event.type !== 'pointerup') return;
       const found = dishAt(event.clientX, event.clientY);
       if (state === 'locked') {
+        if (mode === 'mine') return wake();
         // Beside the dish: out again. (Not on its words: a tap there means nothing.)
         const box = recipe.getBoundingClientRect();
         const onWords = event.clientX > box.left - 16 && event.clientX < box.right + 16 && event.clientY > box.top - 16 && event.clientY < box.bottom + 16;
         if (!found && !onWords) release();
-      } else if (mode === 'mine' && found && found.place.i !== current) goTo(found.place.i);
-      else if (found) lock(found.place);
+      } else if (found) lock(found.place);
       return wake();
     }
     if (pinched) return;
@@ -1379,18 +1385,17 @@ export function createRoom(host: RoomHost): Room {
 
   window.addEventListener('keydown', (event) => {
     if (phase !== 'open' || event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Escape') return state === 'locked' ? release() : void close();
+    if (event.key === 'Escape') return state === 'locked' && mode === 'all' ? release() : void close();
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!by) return;
     event.preventDefault();
     understood();
-    if (state === 'row') {
+    if (mode === 'mine') {
       if (by[0]) return step(by[0]);
       const [least, most] = tiltRange();
       s.tilt.to(clamp(s.tilt.goal + by[1] * 0.22, least, most), 7);
     } else if (state === 'locked' && aim) {
-      if (mode === 'all') lock(field.place(aim.i + by[0], aim.j + by[1]));
-      else if (by[0] && row.has(aim.i + by[0]) && row.dishes.length > 1) lock(row.place(aim.i + by[0]));
+      lock(field.place(aim.i + by[0], aim.j + by[1]));
     } else {
       s.x.to(s.x.goal + by[0] * FIELD.x, 7);
       s.z.to(s.z.goal + by[1] * FIELD.z, 7);
@@ -1467,7 +1472,8 @@ export function createRoom(host: RoomHost): Room {
     settleHands();
     words.hush();
     words.noHint();
-    if (next === 'mine') tellRow();
+    if (next === 'mine') settleIn();
+    else tellRow();
     sync();
     element.focus({ preventScroll: true });
     entered = !options.pushed && mark('pushState', hashOf(next));
@@ -1486,6 +1492,7 @@ export function createRoom(host: RoomHost): Room {
       colour(0);
       draw(false);
       element.dataset.open = '';
+      if (locked()) words.tell();
       gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: EASE.fade, onComplete: settled });
       return setOut();
     }
@@ -1499,7 +1506,8 @@ export function createRoom(host: RoomHost): Room {
     fly(1.05, settled, onCard(card, place.x, place.z))!
       .to(wide, { t: 0, duration: 1.05, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
       .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
-      .call(() => void (element.dataset.open = ''), undefined, 0.62);
+      .call(() => void (element.dataset.open = ''), undefined, 0.62)
+      .call(() => locked() && words.tell(), undefined, 0.74);
     setOut();
   }
 
@@ -1568,7 +1576,7 @@ export function createRoom(host: RoomHost): Room {
     if (phase !== 'open') return;
     if (next) return setMode(next);
     entered = false;
-    if (state !== 'locked') return void close();
+    if (state !== 'locked' || mode === 'mine') return void close();
     release();
     entered = mark('pushState', hashOf(mode));
   });
