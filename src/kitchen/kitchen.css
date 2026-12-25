@@ -98,14 +98,26 @@
 /* ---------- The card ---------- */
 
 .kitchen .card {
-  /* A ring that shows when a dragged ingredient may be dropped here. */
-  outline: 0 solid rgba(31, 30, 28, 0);
-  transition: outline-color 160ms ease, outline-width 160ms var(--ease-out), outline-offset 160ms var(--ease-out);
-  outline-offset: 0;
+  /* (The frame below stands outside it. Nothing in here reaches past its edge: every layer has its size.) */
+  overflow: visible;
 }
-.kitchen .card[data-drop] {
-  outline: 2px dashed rgba(31, 30, 28, 0.5);
-  outline-offset: 6px;
+.kitchen .card .outline {
+  overflow: hidden;
+}
+/* A dashed frame that shows when a dragged ingredient may be dropped here. It has its place from the start and
+   only fades: as an outline that grew, an iPhone left its whole left side unpainted (the user, 2026-12-25). */
+.kitchen .card::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 2px dashed rgba(31, 30, 28, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  will-change: opacity;
+}
+.kitchen .card[data-drop]::after {
+  opacity: 1;
 }
 .empty-hint {
   position: absolute;
