@@ -140,6 +140,8 @@ let hovered: Item | null = null;
 let selected: Item | null = null;
 /** True while a tray tile is being dragged (the outline hides, the spin pauses). */
 let trayDragging = false;
+/** A phone's sheet lies over the painting: the slow turn rests, so the sheet and its slider have the phone to themselves. */
+let sheet = false;
 /** A tile of the tray is held down (before it is dragged, too). */
 let trayHeld = false;
 
@@ -967,6 +969,10 @@ window.addEventListener('keydown', (event) => {
 const cookPanel = mountCookPanel(document.getElementById('cook-panel') as HTMLElement, {
   onCook: (choices) => cook(choices),
   onSurprise: surprise,
+  onSheet: (open) => {
+    sheet = open;
+    stage.invalidate();
+  },
 });
 
 /**
@@ -1766,7 +1772,7 @@ function update(): void {
   ground.update(settings.scene, context.lightDirection, true);
   stage.keyLight.castShadow = settings.scene.castShadow;
   // The slow turn rests while you point at, pick or drag an ingredient, so the outline holds still.
-  const busy = !!hovered || !!selected || trayDragging;
+  const busy = !!hovered || !!selected || trayDragging || sheet;
   // (R8: the slow turn as on main, on the table and the dish, brush on or off.)
   stage.setIdleSpin(settings.scene.idleSpin && !reducedMotion.matches && !busy && list.length > 0, settings.scene.spinSpeed);
 
@@ -1848,7 +1854,10 @@ void (async () => {
   stage.renderer.setRenderTarget(painter.underpainting);
   paint.push(stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => undefined));
   stage.renderer.setRenderTarget(before);
-  await Promise.race([Promise.all(paint), new Promise((resolve) => window.setTimeout(resolve, 1500))]);
+  const after = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  await Promise.race([Promise.all(paint), after(1500)]);
+  // (On a quick line it is here in a blink: then it is in the very first picture. Else the room comes first.)
+  await Promise.race([arriving, after(400)]);
   stage.start(update, draw);
 })();
 if (testLink) {

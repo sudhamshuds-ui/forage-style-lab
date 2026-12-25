@@ -22,8 +22,9 @@ export interface Asked {
 
 interface Cook {
   worker: Worker;
-  /** Seconds since it last said anything, while it has something to do. */
+  /** Seconds since it last said anything, while it has something to do; seconds without anything to do. */
   silent: number;
+  idle: number;
   orders: Map<number, { lane: Lane; done: (served: Served | null) => void }>;
   /** Questions about a name, waiting for their answer. */
   titles: Map<number, (title: string | null) => void>;
@@ -35,16 +36,17 @@ const cooks: Cook[] = [];
 let broken = false;
 let count = 0;
 
-/** How many work side by side. (A phone or laptop with few cores keeps one free for the page itself.) */
+/** How many work side by side. (One, where there are few cores or little memory: the page itself comes first.) */
 export function lanes(): number {
   if (broken || !wanted()) return 0;
-  return (navigator.hardwareConcurrency || 4) >= 4 ? 2 : 1;
+  const { hardwareConcurrency = 4, deviceMemory = 8 } = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
+  return hardwareConcurrency >= 4 && deviceMemory > 2 ? 2 : 1;
 }
 
 function hire(): Cook | null {
   try {
     const worker = new Worker(new URL('./cook.worker.ts', import.meta.url), { type: 'module', name: 'forage-cook' });
-    const cook: Cook = { worker, orders: new Map(), titles: new Map(), silent: 0 };
+    const cook: Cook = { worker, orders: new Map(), titles: new Map(), silent: 0, idle: 0 };
     const say = (message: ToCook) => worker.postMessage(message);
     const { forageFood: food, forageHeroes: heroes } = window as { forageFood?: string; forageHeroes?: string };
     say({ say: 'house', house: { base: document.baseURI, food, heroes, assets: foodAssetsOn(), variant: Number(forcedVariant()?.slice(1)) || undefined, hero: forcedHero() } });
@@ -88,11 +90,19 @@ function closeKitchen(why: unknown): void {
 
 /** A phone short of memory can take one away without a word. (Counted, not timed: a page put away for a while stops counting too.) */
 const QUIET = 20;
+/** The room's cook goes home when there has been nothing to make for this long (seconds); the kitchen's stays. */
+const HOME = 60;
 let watching = 0;
 function watch(): void {
   if (watching) return;
   watching = window.setInterval(() => {
-    for (const cook of cooks) cook.silent = cook.orders.size ? cook.silent + 1 : 0;
+    for (const cook of [...cooks]) {
+      cook.silent = cook.orders.size ? cook.silent + 1 : 0;
+      cook.idle = cook.orders.size ? 0 : cook.idle + 1;
+      if (cook.idle < HOME || cook === cooks[0]) continue;
+      cook.worker.terminate();
+      cooks.splice(cooks.indexOf(cook), 1);
+    }
     if (cooks.some(({ silent }) => silent > QUIET)) closeKitchen('one went quiet');
     if (broken) window.clearInterval(watching);
   }, 1000);

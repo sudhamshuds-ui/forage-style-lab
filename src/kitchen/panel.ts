@@ -74,7 +74,8 @@ type ChoiceKey = 'taste' | 'course' | 'wild';
 
 export function mountCookPanel(
   root: HTMLElement,
-  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void },
+  /** `onSheet`: on a phone the choices come up in a sheet over the painting; it opens, or it is on its way out. */
+  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void; onSheet?: (open: boolean) => void },
 ): CookPanel {
   const choices: CookChoices = { ...DEFAULT_CHOICES };
   let names: string[] = [];
@@ -291,6 +292,7 @@ export function mountCookPanel(
     void pop.offsetWidth; // it starts from its small, clear state
     pop.dataset.open = '';
     veil.dataset.open = '';
+    options.onSheet?.(phone.matches);
     slider.run(key === 'wild');
     order.dataset.open = key;
     const first = key === 'wild' ? slider.element.querySelector('input') : (list.querySelector('[aria-selected="true"]') as HTMLElement | null);
@@ -305,6 +307,7 @@ export function mountCookPanel(
     delete order.dataset.open;
     delete pop.dataset.open;
     delete veil.dataset.open;
+    options.onSheet?.(false);
     hiding = window.setTimeout(() => {
       pop.hidden = veil.hidden = true;
       slider.run(false);

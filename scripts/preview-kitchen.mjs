@@ -4,7 +4,7 @@
  *   node scripts/preview-kitchen.mjs <folder>
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const out = process.argv[2];
@@ -24,16 +24,27 @@ const named = `(() => { const links = ${JSON.stringify(links)}; const name = loc
 
 let page = readFileSync(join(built, 'kitchen.html'), 'utf8');
 const script = page.match(/src="\.\/assets\/([^"]+\.js)"/)[1];
-const loader = readdirSync(join(built, 'assets')).find((name) => /^glb-.*\.js$/.test(name));
+const files = readdirSync(join(built, 'assets'));
 const styles = page.match(/<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+\.css)"[^>]*>/);
 page = page
   .replace(styles[0], () => `<style>${readFileSync(join(built, 'assets', styles[1]), 'utf8')}</style>`)
   .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, () => `<script>${named} window.forageFood = "assets/food.js"; window.forageHeroes = "assets/heroes/"; window.forageRaw = "assets/raw/";</script>\n    <script type="module" src="./assets/app.js"></script>`);
+// (The scripts name each other, and the icons: each gets a plain name, so a new preview replaces the last one's
+// files. The page's own script; the cooks that make the dishes beside it, src/kitchen/cooks; and the parts
+// either of them reads later.)
+const plain = new Map(files.filter((name) => /\.(js|webp)$/.test(name)).map((name) => [name, name === script ? 'app.js' : name.replace(/-[\w-]{8}(\.\w+)$/, '$1')]));
+const twice = [...plain.values()].filter((name, i, all) => all.indexOf(name) !== i);
+for (const [name, short] of plain) if (twice.includes(short)) plain.set(name, name);
+for (const [name, short] of plain) {
+  if (name.endsWith('.webp')) copyFileSync(join(built, 'assets', name), join(out, 'page', 'assets', short));
+  else {
+    let text = readFileSync(join(built, 'assets', name), 'utf8');
+    for (const [from, to] of plain) text = text.replaceAll(from, to);
+    writeFileSync(join(out, 'page', 'assets', short), text);
+  }
+}
+for (const [from, to] of plain) page = page.replaceAll(from, to);
 writeFileSync(join(out, 'page', 'index.html'), page);
-// (The two scripts name each other: both get plain names, so a new preview replaces the last one's files.)
-const renamed = (name) => readFileSync(join(built, 'assets', name), 'utf8').replaceAll(script, 'app.js').replaceAll(loader, 'gltf.js');
-writeFileSync(join(out, 'page', 'assets', 'app.js'), renamed(script));
-writeFileSync(join(out, 'page', 'assets', 'gltf.js'), renamed(loader));
 const food = Object.fromEntries(readdirSync('public/assets/food').filter((f) => f.endsWith('.glb') && !f.startsWith('hero-') && !f.startsWith('raw-')).map((f) => [f, readFileSync(join('public/assets/food', f)).toString('base64')]));
 writeFileSync(join(out, 'page', 'assets', 'food.js'), `export default ${JSON.stringify(food)};\n`);
 // The hero dishes, one script each, read when a dish is first that hero.
