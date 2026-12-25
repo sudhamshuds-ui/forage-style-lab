@@ -31,9 +31,10 @@ export const EASE = {
   fade: CustomEase.create('fade', '0, 0, 0.58, 1'),
 } as const;
 
-/** True when the viewer asked for less motion: skip movement, keep quick fades. */
+const lessMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+/** True when the viewer asked for less motion: skip movement, keep quick fades. (Asked many times a frame, so the answer is kept at hand; it follows the setting.) */
 export function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return lessMotion?.matches ?? false;
 }
 
 export { gsap };

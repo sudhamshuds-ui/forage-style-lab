@@ -12,7 +12,8 @@ import type { Dish } from '../../dishes/dishes';
 import type { Painter, PaintFrame } from '../../painting/painter';
 import { everyone } from '../community';
 import { dishKey, type KeptDish, type Shelf } from '../keep';
-import type { Pace } from '../plate';
+import { lanes } from '../cooks/cooks';
+import type { Pace } from '../cooks/pace';
 import { endlessRoom, roomUniforms, SPOTS } from './floor';
 import { Field, FIELD, Row, type Place, type RoomDish } from './places';
 import { HALF, Plates, takeCopy, type Copy } from './plates';
@@ -123,6 +124,8 @@ const HIGHEST_TILT = 18 * DEG;
 const BASE = 'lavender';
 /** Below this the last of a zoom, a swipe or a wheel counts as the same gesture (ms). */
 const SAME_GESTURE = 200;
+/** The lamp's reach grows in steps of an eighth. */
+const LAMP_STEP = 1.125;
 /** How far anything gives past its end (a logarithm of the zoom: about an eighth). */
 const GIVE = 0.12;
 
@@ -136,6 +139,9 @@ export function createRoom(host: RoomHost): Room {
   const ground = new Ground();
   const { floor, wall } = endlessRoom(0);
   scene.add(wall, floor, ground.mesh);
+  // (After the dishes, and the wall last: what is hidden is then never painted.)
+  floor.renderOrder = 1;
+  wall.renderOrder = 2;
   const plates = new Plates(look, settings);
   const row = new Row();
   const field = new Field();
@@ -423,7 +429,7 @@ export function createRoom(host: RoomHost): Room {
     s.z.to(place.z, quick);
     s.lift.to(liftOf(place.dish));
     tellRow();
-    void setOut();
+    setOut();
     wake();
   }
   function tellRow(): void {
@@ -491,12 +497,13 @@ export function createRoom(host: RoomHost): Room {
     }
     mark('replaceState', hashOf(next));
     sync();
-    void setOut();
+    setOut();
   }
 
   function sync(): void {
     element.dataset.state = state;
     element.dataset.mode = mode;
+    words.names.inert = state !== 'above';
     element.setAttribute('aria-label', mode === 'mine' ? 'My dishes' : 'Community');
     for (const side of element.querySelectorAll<HTMLButtonElement>('.room-switch button')) side.setAttribute('aria-pressed', String(side.dataset.mode === mode));
     wake();
@@ -539,7 +546,7 @@ export function createRoom(host: RoomHost): Room {
     row.put(k, stay ? stay.x : x, stay ? stay.z : z);
     aim = { ...aim, i: k };
     release();
-    void setOut();
+    setOut();
     const done = () => {
       window.clearTimeout(undoing);
       undoing = 0;
@@ -562,7 +569,7 @@ export function createRoom(host: RoomHost): Room {
         const n = row.dishes.length;
         goTo(row.endless ? current + ((((back - current) % n) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2) : back);
         sync();
-        void setOut();
+        setOut();
       },
     });
   }
@@ -578,6 +585,8 @@ export function createRoom(host: RoomHost): Room {
     pop: number;
     grow: 1 | -1;
     label: HTMLButtonElement | null;
+    /** The size it was last drawn at (0: it has not been placed yet). */
+    size: number;
   }
   const stands = new Map<string, Stand>();
   const v = new Vector3();
@@ -609,7 +618,7 @@ export function createRoom(host: RoomHost): Room {
   function setStands(): void {
     const list = wanted();
     const keep = new Set(list.map((p) => p.key));
-    if (list.some((p) => !plates.has(p.dish))) void setOut();
+    if (list.some((p) => !plates.has(p.dish))) setOut();
     for (const p of list) {
       if (stands.has(p.key) || !plates.has(p.dish)) continue;
       // After a switch, the dish you are at only changes its name in the list: it never leaves the floor.
@@ -625,7 +634,7 @@ export function createRoom(host: RoomHost): Room {
       // Already in the picture, it comes up, the nearest first; at the edges it is simply there. (So it is
       // when you leave a recipe: then they all come back together, see `clear`.)
       const seen = inView(p.x, p.z, -0.02) && !calm() && s.near.value < 0.3 && phase !== 'opening';
-      stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null });
+      stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null, size: 0 });
     }
     for (const [key, stand] of stands) {
       if (keep.has(key)) stand.grow = 1;
@@ -682,32 +691,39 @@ export function createRoom(host: RoomHost): Room {
     const by = (p: Place) => Math.hypot(p.x - cam.x, p.z - cam.z);
     const here = wanted().sort((a, b) => by(a) - by(b)).map((p) => p.dish);
     const beyond = mode === 'mine' ? [3, -3].filter((k) => row.has(current + k)).map((k) => row.place(current + k).dish) : field.dishes;
-    return [...(aim ? [aim.dish] : []), ...here, ...beyond].find((dish) => !plates.has(dish) && !failed.has(dish.key));
+    return [...(aim ? [aim.dish] : []), ...here, ...beyond].find((dish) => !plates.has(dish) && !plates.making(dish) && !failed.has(dish.key));
   }
   const failed = new Set<string>();
-  let settingOut = false;
-  async function setOut(): Promise<void> {
-    if (settingOut) return;
-    settingOut = true;
-    for (let dish = nextToBuild(); dish && phase !== 'shut' && phase !== 'closing'; dish = nextToBuild()) {
-      try {
-        await plates.build(dish, pace);
-        plates.tidy(new Set([...stands.values()].map((stand) => stand.place.dish.key)));
-      } catch (error) {
-        // (The room was closed half way: it is built the next time.)
-        if ((error as Error).message === 'closed') break;
-        console.error('Dish:', dish.name, error);
-        failed.add(dish.key);
-      }
-      if (aim?.dish.key === dish.key) {
-        words.write(aim.dish, plates.get(aim.dish)?.description ?? '', mode === 'mine');
-        reframe();
-      }
-      if (mode === 'mine' && state === 'row' && dish.key === row.place(current).dish.key) s.lift.to(liftOf(dish));
-      wander();
-      wake();
+  /** How many are being made just now: as many side by side as there are cooks (one, where the page makes them). */
+  let making = 0;
+  function setOut(): void {
+    while (making < Math.max(1, lanes())) {
+      const dish = phase === 'shut' || phase === 'closing' ? undefined : nextToBuild();
+      if (!dish) return;
+      making++;
+      void make(dish).finally(() => {
+        making--;
+        setOut();
+      });
     }
-    settingOut = false;
+  }
+  async function make(dish: RoomDish): Promise<void> {
+    try {
+      await plates.build(dish, pace);
+      plates.tidy(new Set([...stands.values()].map((stand) => stand.place.dish.key)));
+    } catch (error) {
+      // (The room was closed half way: it is built the next time.)
+      if ((error as Error).message === 'closed') return;
+      console.error('Dish:', dish.name, error);
+      failed.add(dish.key);
+    }
+    if (aim?.dish.key === dish.key) {
+      words.write(aim.dish, plates.get(aim.dish)?.description ?? '', mode === 'mine');
+      reframe();
+    }
+    if (mode === 'mine' && state === 'row' && dish.key === row.place(current).dish.key) s.lift.to(liftOf(dish));
+    wander();
+    wake();
   }
   /** Your first dish is built ahead, while the room is still shut, so it is there when you come in. */
   let ahead = false;
@@ -817,13 +833,17 @@ export function createRoom(host: RoomHost): Room {
       .applyQuaternion(lampFrame)
       .lerp(LOW, clamp((cam.far / lofty - 13) / 13, 0, 1) * (1 - s.lamp.value))
       .normalize();
-    light.target.position.set(cam.x, 0, cam.z);
-    light.position.copy(light.target.position).addScaledVector(context.lightDirection, wide * 1.6 + 6);
+    // What the lamp covers only grows and moves in steps, a little wider than you see: while you pan or turn,
+    // the shadows are the same ones, so they are not drawn again (and their edges never shimmer).
+    const lit = 9 * Math.pow(LAMP_STEP, Math.ceil(Math.log(wide / 9) / Math.log(LAMP_STEP) - 1e-6));
+    const hop = lit / 8;
+    light.target.position.set(Math.round(cam.x / hop) * hop, 0, Math.round(cam.z / hop) * hop);
+    light.position.copy(light.target.position).addScaledVector(context.lightDirection, lit * 1.6 + 6);
     const shade = light.shadow.camera;
-    if (Math.abs(shade.right - wide) > 0.01) {
-      Object.assign(shade, { left: -wide, right: wide, top: wide, bottom: -wide, near: 0.5, far: wide * 3.6 + 12 });
+    if (Math.abs(shade.right - lit) > 0.01) {
+      Object.assign(shade, { left: -lit, right: lit, top: lit, bottom: -lit, near: 0.5, far: lit * 3.6 + 12 });
       shade.updateProjectionMatrix();
-      light.shadow.normalBias = 0.006 * Math.max(1, wide / 9);
+      light.shadow.normalBias = 0.006 * Math.max(1, lit / 9);
     }
     light.target.updateMatrixWorld();
 
@@ -835,10 +855,15 @@ export function createRoom(host: RoomHost): Room {
       const { group, centre, anchor } = stand.copy;
       const share = eased(stand.pop) * clear(stand.place);
       const size = made.scale * Math.max(0.001, share);
-      group.position.set(stand.place.x, 0, stand.place.z);
-      group.scale.setScalar(size);
       group.visible = share > 0.01;
-      group.updateMatrixWorld(true);
+      // (Most stand still, however you move past them.)
+      if (stand.size !== size || group.position.x !== stand.place.x || group.position.z !== stand.place.z) {
+        stand.size = size;
+        group.position.set(stand.place.x, 0, stand.place.z);
+        group.scale.setScalar(size);
+        group.updateMatrix();
+        group.updateMatrixWorld(true);
+      }
       centre.copy(made.centre).applyMatrix4(group.matrixWorld);
       v.copy(camera.position).sub(centre).normalize();
       half.copy(context.lightDirection).add(v).normalize();
@@ -883,7 +908,8 @@ export function createRoom(host: RoomHost): Room {
     });
     painter.moving = moving;
     if (painting) painter.render(renderer, scene, camera, settings, paintFrame);
-    nameThem();
+    // (Nobody sees them unless they are stepped to: their places are only kept while they are, or at rest.)
+    if (!moving || words.names.contains(document.activeElement)) nameThem();
   }
 
   /**
@@ -891,7 +917,6 @@ export function createRoom(host: RoomHost): Room {
    * 2026-12-25). These are for the keyboard and for screen readers, and show only when stepped to.
    */
   function nameThem(): void {
-    words.names.inert = state !== 'above';
     for (const stand of stands.values()) {
       if (state !== 'above' && !stand.label) continue;
       if (!stand.label) {
@@ -1453,7 +1478,7 @@ export function createRoom(host: RoomHost): Room {
       element.style.opacity = '';
       element.dataset.open = '';
       wander();
-      void setOut();
+      setOut();
     };
     const place = row.place(current);
     if (options.fromCard === false || calm() || next === 'all') {
@@ -1462,7 +1487,7 @@ export function createRoom(host: RoomHost): Room {
       draw(false);
       element.dataset.open = '';
       gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: EASE.fade, onComplete: settled });
-      return void setOut();
+      return setOut();
     }
     // The painting opens out into the room: the dish is where it is on the card, melts out of its picture,
     // and the room grows round it while you glide to its side.
@@ -1475,7 +1500,7 @@ export function createRoom(host: RoomHost): Room {
       .to(wide, { t: 0, duration: 1.05, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
       .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
       .call(() => void (element.dataset.open = ''), undefined, 0.62);
-    void setOut();
+    setOut();
   }
 
   async function close(cook: RoomDish | null = null): Promise<void> {
@@ -1596,6 +1621,8 @@ export function createRoom(host: RoomHost): Room {
       setMode,
       steady: () => void (adapt = false),
       paint: (on: boolean) => ((painting = on), wake()),
+      /** One picture, just as it is now (for the performance checks). */
+      picture: () => draw(true),
       sharp: (value: number) => ((quality = value), (adapt = false), measure(), wake()),
       where: () => ({
         phase,
@@ -1615,7 +1642,7 @@ export function createRoom(host: RoomHost): Room {
         ups: [...stands.values()].filter((stand) => eased(stand.pop) * clear(stand.place) > 0.02).length,
         built: [...row.dishes, ...field.dishes].filter((dish) => plates.has(dish)).length,
         ready: plates.count,
-        busy: !!frame || settingOut,
+        busy: !!frame || making > 0,
         moving: !!frame,
         quality,
       }),

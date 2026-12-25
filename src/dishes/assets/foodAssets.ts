@@ -181,6 +181,9 @@ export async function registerFoodAssets(bytesByFile: Record<string, ArrayBuffer
   }
 }
 
+/** The page's own address. (A cook, src/kitchen/cooks, has no page: it is told.) */
+const pageAddress = (): string => (globalThis as { forageBase?: string }).forageBase ?? document.baseURI;
+
 /** Each family's bytes on their way over the network (or, in the packed preview, its base64 text), by id. */
 const fetching = new Map<string, Promise<ArrayBuffer | string | undefined>>();
 const reading = new Map<string, Promise<void>>();
@@ -194,9 +197,9 @@ export function prefetchFoodAssets(): void {
   if (prefetched) return;
   prefetched = true;
   // (The published preview carries the files as text in a script of its own, scripts/preview-kitchen.mjs.)
-  const packed = typeof window === 'undefined' ? undefined : (window as { forageFood?: string }).forageFood;
+  const packed = (globalThis as { forageFood?: string }).forageFood;
   const text: Promise<Record<string, string>> | undefined = packed
-    ? import(/* @vite-ignore */ new URL(packed, document.baseURI).href).then((script) => script.default, (error) => (console.warn('Food assets did not load:', error), {}))
+    ? import(/* @vite-ignore */ new URL(packed, pageAddress()).href).then((script) => script.default, (error) => (console.warn('Food assets did not load:', error), {}))
     : undefined;
   for (const { id, file, status } of FOOD_ASSETS) {
     if (status !== 'ready') continue;
@@ -317,10 +320,10 @@ export function loadHero(id: string): Promise<boolean> {
     load = (async () => {
       try {
         // (The published preview carries each hero as text in a script of its own.)
-        const packed = (window as { forageHeroes?: string }).forageHeroes;
+        const packed = (globalThis as { forageHeroes?: string }).forageHeroes;
         let bytes: ArrayBuffer;
         if (packed) {
-          const { default: text } = (await import(/* @vite-ignore */ new URL(`${packed}${id}.js`, document.baseURI).href)) as { default: string };
+          const { default: text } = (await import(/* @vite-ignore */ new URL(`${packed}${id}.js`, pageAddress()).href)) as { default: string };
           bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
         } else {
           const answer = await fetch(`${import.meta.env.BASE_URL}assets/food/hero-${id}.glb`);

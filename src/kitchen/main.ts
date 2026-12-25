@@ -27,7 +27,8 @@ import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
 import { mountCookPanel, randomChoices, type CookChoices } from './panel';
 import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
-import { plateDish, SLICE_MS } from './plate';
+import { SLICE_MS } from './cooks/pace';
+import { plateDish } from './plate';
 import { dishKey, Shelf } from './keep';
 import { canShare } from './community';
 import { dishName } from './dishName';
@@ -68,6 +69,8 @@ const card = document.getElementById('card') as HTMLElement;
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 
 const stage = new Stage(canvas, card);
+// (The shadows are drawn again only when they changed: see the painter's `shadows`.)
+stage.renderer.shadowMap.autoUpdate = false;
 // The table turns freely all round and tilts, as on main (R8). The R4 bug, a dish painted from
 // straight overhead after a drag, is fixed where it happened: Cook puts the view back to the
 // normal dish angle as the dish comes in (cook, below), instead of locking the tilt.
@@ -82,6 +85,12 @@ const tracer = new OutlineTracer();
 const COOK_SECONDS = 2.4;
 const transition = new ShuffleTransition(COOK_SECONDS);
 stage.scene.add(background.mesh, ground.mesh, framed);
+// (After the food: what the food hides of it is then never painted.)
+background.mesh.renderOrder = 1;
+canvas.addEventListener('webglcontextrestored', () => {
+  painter.shadows.forget();
+  stage.invalidate();
+});
 stage.onResize = (width, height) => {
   painter.setSize(width, height);
   tracer.setSize(stage.size.width, stage.size.height);
@@ -1322,7 +1331,7 @@ async function makeDish(ids: string[], choices: CookChoices, seed: number, attem
   const stop = () => {
     if (job.cancelled) throw new Error('cancelled');
   };
-  const { dish, made: item } = await plateDish(ids, choices, attempt, (plated) => makeItemFrom(plated.entry), { next, stop });
+  const { dish, made: item } = await plateDish(ids, choices, attempt, (plated) => makeItemFrom(plated.entry), { next, stop }, 'kitchen');
   await next();
   if (job.cancelled) {
     item.subject.dispose();

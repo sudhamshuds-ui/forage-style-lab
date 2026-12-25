@@ -1,4 +1,4 @@
-import { Group, Mesh, Vector3, type IUniform, type ShaderMaterial } from 'three';
+import { Group, Mesh, Vector3, type BufferAttribute, type IUniform, type ShaderMaterial } from 'three';
 import type { Settings } from '../../params';
 import type { Palette, StylizedLook } from '../../shading/stylizedMaterial';
 import { CERAMIC_SKIN } from '../../shading/effects/skinTexture';
@@ -8,8 +8,8 @@ import { createSubject, type ContactSpot, type Subject } from '../../ingredients
 import { plate } from '../../dishes/kit/place';
 import { PASTA_BOWL, ware } from '../../dishes/kit/ware';
 import type { Dish } from '../../dishes/dishes';
-import { outlinePoints } from '../../scene/framing';
-import { plateDish, type Pace } from '../plate';
+import type { Pace } from '../cooks/pace';
+import { plateDish } from '../plate';
 import type { RoomDish } from './places';
 
 /** Half a plate, in the room's own units: every dish takes the same room on the floor. */
@@ -75,7 +75,12 @@ export class Plates {
     return this.made.has(dish.key);
   }
 
-  /** Build one, a slice at a time. */
+  /** On its way already. */
+  making(dish: RoomDish): boolean {
+    return this.inWork.has(dish.key);
+  }
+
+  /** Build one. */
   build(dish: RoomDish, pace: Pace): Promise<void> {
     const already = this.inWork.get(dish.key);
     if (already) return already;
@@ -87,7 +92,7 @@ export class Plates {
   private async make(dish: RoomDish, pace: Pace): Promise<void> {
     if (this.made.has(dish.key)) return;
     if (dish.empty) return this.keep(dish.key, measure(createSubject(EMPTY_PLATE, this.look), this.settings, { room: dish.room, description: '', own: true }));
-    const { dish: plated, made } = await plateDish(dish.table, dish.choices, dish.attempt, (one) => createSubject(one.entry, this.look), pace);
+    const { dish: plated, made } = await plateDish(dish.table, dish.choices, dish.attempt, (one) => createSubject(one.entry, this.look), pace, 'room');
     this.keep(dish.key, measure(made, this.settings, { room: roomOf(plated), description: plated.description, own: true }));
   }
 
@@ -123,7 +128,7 @@ function measure(subject: Subject, settings: Settings, more: { room: string; des
   group.scale.setScalar(1);
   group.rotation.set(0, (subject.turn * Math.PI) / 180, 0);
   group.updateMatrixWorld(true);
-  const outline = furthest(outlinePoints(group, 24000));
+  const outline = furthest(group);
   let half = 0.01;
   let tall = 0.01;
   for (const p of outline) (half = Math.max(half, Math.abs(p.x))), (tall = Math.max(tall, p.y));
@@ -166,6 +171,11 @@ export function takeCopy(made: Made, settings: Settings): Copy {
   if (spare) return spare;
   const group = twin(made.group);
   const anchor = { value: new Vector3() };
+  // (Nothing in it ever moves by itself: only the whole dish is placed, by the room.)
+  group.traverse((o) => {
+    o.updateMatrix();
+    o.matrixAutoUpdate = false;
+  });
   const own = {
     uHighlightAnchor: anchor,
     uRimGlints: { value: settings.highlight.rimGlints && made.rimGlints ? 1 : 0 },
@@ -183,24 +193,47 @@ export function takeCopy(made: Made, settings: Settings): Copy {
   return { group, anchor, centre: new Vector3() };
 }
 
-/** Of all its points, the ones that stick out furthest, every way round: enough to frame it exactly. */
-function furthest(points: Vector3[], ways = 120): Vector3[] {
-  const kept = new Set<Vector3>();
-  for (let i = 0; i < ways; i++) {
+/** Of a dish's points (`most` of them, evenly), the ones that stick out furthest, every way round: enough to frame it exactly. */
+function furthest(group: Group, most = 24000, ways = 120): Vector3[] {
+  const meshes: Mesh[] = [];
+  let total = 0;
+  group.traverse((o) => {
+    if (!(o instanceof Mesh) || !o.visible) return;
+    meshes.push(o);
+    total += o.geometry.getAttribute('position').count;
+  });
+  // (Plain numbers, one after another: with a point object for each, this held up a drag on a phone.)
+  const step = Math.max(1, Math.floor(total / most));
+  const at = new Float64Array(3 * (Math.ceil(total / step) + meshes.length));
+  let end = 0;
+  for (const mesh of meshes) {
+    const position = mesh.geometry.getAttribute('position') as BufferAttribute;
+    const e = mesh.matrixWorld.elements;
+    for (let i = 0; i < position.count; i += step) {
+      const x = position.getX(i);
+      const y = position.getY(i);
+      const z = position.getZ(i);
+      at[end++] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      at[end++] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      at[end++] = e[2] * x + e[6] * y + e[10] * z + e[14];
+    }
+  }
+  const kept = new Set<number>();
+  for (let i = 0; i < ways && end; i++) {
     const y = 1 - (2 * (i + 0.5)) / ways;
     const r = Math.sqrt(1 - y * y);
     const a = i * 2.399963;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    let best = points[0];
-    let most = -Infinity;
-    for (const p of points) {
-      const d = p.x * x + p.y * y + p.z * z;
-      if (d > most) (most = d), (best = p);
+    let best = 0;
+    let far = -Infinity;
+    for (let p = 0; p < end; p += 3) {
+      const d = at[p] * x + at[p + 1] * y + at[p + 2] * z;
+      if (d > far) (far = d), (best = p);
     }
     kept.add(best);
   }
-  return [...kept].map((p) => p.clone());
+  return [...kept].map((p) => new Vector3(at[p], at[p + 1], at[p + 2]));
 }
 
 /** What waits for your first dish: the kitchen's own shallow bowl, with nothing in it (a flat plate read as a blank disc). */

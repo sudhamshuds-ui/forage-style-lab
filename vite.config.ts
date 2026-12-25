@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   // React is used by the UI prototypes (prototypes/dock.html); the Style Lab itself is plain TypeScript.
   plugins: [react()],
+  // The kitchen's cooks (src/kitchen/cooks): dishes are made beside the page, in modules of their own.
+  worker: { format: 'es' },
   // Small files (the Geist Serif font, 47 KB) are built into the page itself, so the
   // single-file previews work too.
   build: {

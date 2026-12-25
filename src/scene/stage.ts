@@ -23,6 +23,8 @@ import type { Vec2 } from '../params';
 const SPIN_RESUME = 1.5;
 /** Seconds the idle spin takes to ease back up to full speed (no sudden jolt). */
 const SPIN_EASE_IN = 1.2;
+/** The slow turn is painted again after this long at the soonest (ms): 60 to 90 times a second on any screen. */
+const SPIN_FRAME_MS = 10.5;
 
 /**
  * How far the camera starts from the table (scene units). 8.6 until 2026-11-11, when the user
@@ -73,6 +75,8 @@ export class Stage {
   /** While a transition plays, this draws each frame instead (the spin keeps turning). */
   private frozenDraw: ((delta: number) => void) | null = null;
   private loop: ((now: number) => void) | null = null;
+  /** When the last picture was painted (the page's clock, ms). */
+  private painted = 0;
   /** Somebody else has the canvas just now (see lend). */
   private lent = false;
 
@@ -237,6 +241,7 @@ export class Stage {
       const ease = this.spinRamp * this.spinRamp * (3 - 2 * this.spinRamp);
       this.controls.autoRotate = spinning;
       this.controls.autoRotateSpeed = this.spinSpeed * ease;
+      const asked = this.needsRender;
       const cameraMoved = this.controls.update(delta);
       this.moving = cameraMoved || !!this.frozenDraw;
       this.cameraMoved = cameraMoved;
@@ -248,7 +253,11 @@ export class Stage {
         return;
       }
       if (!cameraMoved && !this.needsRender) return;
+      // Only the slow turn moves: on a fast screen (120 a second) every other frame is painted. It turns less
+      // than a third of a pixel in each of those, so nothing is lost but half of the work.
+      if (spinning && !asked && now - this.painted < SPIN_FRAME_MS) return;
       this.needsRender = false;
+      this.painted = now;
       update();
       draw();
     };

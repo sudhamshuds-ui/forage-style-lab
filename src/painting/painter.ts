@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { BRUSHES, PATTERNS, type Settings } from '../params';
 import { MAX_CONTACTS } from '../scene/background';
+import { SteadyShadow } from '../scene/steadyShadow';
 import { flowFragmentShader, flowVertexShader } from './flowShader';
 import { glazeFragmentShader, glazeVertexShader } from './glazeShader';
 import { paintFragmentShader, paintVertexShader } from './paintShader';
@@ -82,6 +83,11 @@ export class Painter {
   private readonly glazeMaterial: ShaderMaterial;
   private readonly paintMesh: Mesh;
   private readonly size = new Vector2(1, 1);
+  /**
+   * Where the page turns off the renderer's own `shadowMap.autoUpdate` (the kitchen), the shadows are only
+   * drawn again when they changed. One for every scene this paints: they share the lamp and its one map.
+   */
+  readonly shadows = new SteadyShadow();
 
   /**
    * The hidden image the 3D scene is drawn into. Materials are compiled for where they are
@@ -214,6 +220,10 @@ void main() {
     renderer.setRenderTarget(this.sceneTarget);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
+    if (!renderer.shadowMap.autoUpdate) {
+      scene.updateMatrixWorld();
+      if (this.shadows.changed(scene)) renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, camera);
 
     // 2. Flow
