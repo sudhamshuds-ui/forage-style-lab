@@ -970,7 +970,16 @@ function cohesion(food: FormPiece[][], anchors: FormPiece[][] = []): Cohesion {
     for (const j of order) {
       if (apartBoxes(boxes[i], boxes[j]) >= nearest) break;
       const b = every[j];
-      for (const [ax, az] of a) for (const [bx, bz] of b) nearest = Math.min(nearest, Math.hypot(ax - bx, az - bz));
+      // (Plainly farther than the nearest so far: no need for its exact distance.)
+      let least = nearest * nearest * (1 + 1e-9);
+      for (const [ax, az] of a)
+        for (const [bx, bz] of b) {
+          const dx = ax - bx;
+          const dz = az - bz;
+          if (dx * dx + dz * dz > least) continue;
+          nearest = Math.min(nearest, Math.hypot(dx, dz));
+          least = nearest * nearest * (1 + 1e-9);
+        }
     }
     widestGap = Math.max(widestGap, nearest);
     if (nearest > 1) apart++;

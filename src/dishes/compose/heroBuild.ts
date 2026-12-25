@@ -599,13 +599,17 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
                 const at = boxOf(pieces);
                 const [px, pz] = [(at.x0 + at.x1) / 2 - cx, (at.z0 + at.z1) / 2 - cz];
                 const skin = skinOf(pieces);
-                const dropAt = (dx: number, dz: number) => skin.reduce((d, [x, y, z]) => Math.min(d, y - on.height(x + dx, z + dz)), Infinity);
                 let best = { by: 0, dx: 0, dz: 0, cost: Infinity };
                 for (let t = 0; t < (fit < 1 ? 80 : 40); t++) {
                   const [b, d] = [t * 2.39996, half * 0.42 * Math.sqrt(t)];
                   const [dx, dz] = [Math.cos(b) * d, Math.sin(b) * d];
                   if (t && Math.hypot((px + dx) / Math.max(0.2, rx), (pz + dz) / Math.max(0.2, rz)) > far) continue;
-                  const by = dropAt(dx, dz);
+                  let by = Infinity;
+                  for (const [x, y, z] of skin) {
+                    const here = y - on.height(x + dx, z + dz);
+                    // (It only gets worse from here: once this spot cannot win, the rest of it is not looked at.)
+                    if (here < by && -(by = here) + d * 0.1 >= best.cost - 0.02) break;
+                  }
                   const cost = -by + d * 0.1;
                   if (cost < best.cost - 0.02) best = { by, dx, dz, cost };
                 }

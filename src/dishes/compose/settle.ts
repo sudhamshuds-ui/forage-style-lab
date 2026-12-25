@@ -235,13 +235,58 @@ function columns(pieces: (FormPiece & { owner?: number })[], floor: (x: number, 
   const cells = new Map<number, number[]>();
   const owners = new Map<number, number[]>();
   const key = (x: number, z: number) => Math.floor(x / 0.15) * 100003 + Math.floor(z / 0.15);
-  for (const piece of pieces)
+  /** A cell's heights by whose they are, each from low to high: a cell under a fine mesh holds hundreds. */
+  const sorted = new Map<number, { owner: number; heights: Float64Array }[]>();
+  const byOwner = (k: number): { owner: number; heights: Float64Array }[] => {
+    let groups = sorted.get(k);
+    if (groups) return groups;
+    groups = [];
+    const list = cells.get(k) ?? [];
+    const by = owners.get(k) ?? [];
+    const lists = new Map<number, number[]>();
+    let owner = NaN;
+    let own: number[] = [];
+    for (let i = 0; i < list.length; i++) {
+      if (by[i] !== owner) {
+        owner = by[i];
+        own = lists.get(owner) ?? [];
+        lists.set(owner, own);
+      }
+      own.push(list[i]);
+    }
+    for (const [whose, heights] of lists) groups.push({ owner: whose, heights: Float64Array.from(heights).sort() });
+    sorted.set(k, groups);
+    return groups;
+  };
+  /** How many of these heights (from low to high) lie below y. */
+  const below = (heights: Float64Array, y: number): number => {
+    let from = 0;
+    let to = heights.length;
+    while (from < to) {
+      const half = (from + to) >> 1;
+      if (heights[half] < y) from = half + 1;
+      else to = half;
+    }
+    return from;
+  };
+  // (One sample after another mostly falls into the same cell: its lists are still at hand.)
+  let last = NaN;
+  let heights: number[] = [];
+  let theirs: number[] = [];
+  for (const piece of pieces) {
+    const owner = piece.owner ?? -1;
     Table.sample([piece], (q) => {
       const k = key(q.x, q.z);
-      const list = cells.get(k);
-      if (list) list.push(q.y), owners.get(k)!.push(piece.owner ?? -1);
-      else cells.set(k, [q.y]), owners.set(k, [piece.owner ?? -1]);
+      if (k !== last) {
+        last = k;
+        const list = cells.get(k);
+        if (list) (heights = list), (theirs = owners.get(k)!);
+        else cells.set(k, (heights = [])), owners.set(k, (theirs = []));
+      }
+      heights.push(q.y);
+      theirs.push(owner);
     }, 0.15);
+  }
   return {
     /** Whether any of these points is on a surface, whichever way it faces. */
     touches: (g: BufferGeometry, points: Uint32Array) => {
@@ -258,11 +303,32 @@ function columns(pieces: (FormPiece & { owner?: number })[], floor: (x: number, 
     },
     /** Whatever touches (x, y, z), each by its owner. */
     meets: (x: number, y: number, z: number, met: Set<number>): void => {
-      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-        const k = key(x + dx * 0.15, z + dz * 0.15);
-        const list = cells.get(k);
-        if (list) for (let i = 0; i < list.length; i++) if (Math.abs(list[i] - y) < 0.14) met.add(owners.get(k)![i]);
-      }
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++)
+        for (const { owner, heights } of byOwner(key(x + dx * 0.15, z + dz * 0.15))) {
+          if (met.has(owner)) continue;
+          // (If any is near enough, one of the two nearest is.)
+          const i = below(heights, y);
+          if ((i < heights.length && Math.abs(heights[i] - y) < 0.14) || (i > 0 && Math.abs(heights[i - 1] - y) < 0.14)) met.add(owner);
+        }
+    },
+    /**
+     * A point comes straight down from (x, y, z), a step at a time: the first of `steps` (below `most`) at
+     * which it touches something of `whose`; `most` if it never does.
+     */
+    firstTouch: (x: number, y: number, z: number, whose: Set<number>, steps: number[], most: number): number => {
+      let first = most;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++)
+        for (const { owner, heights } of byOwner(key(x + dx * 0.15, z + dz * 0.15))) {
+          if (!whose.has(owner)) continue;
+          // (It meets the highest one that is not already above it before any other.)
+          let i = below(heights, y + 0.15) - 1;
+          while (i >= 0 && heights[i] - y >= 0.14) i--;
+          if (i < 0) continue;
+          const h = heights[i];
+          for (let k = Math.max(0, Math.floor((y - h - 0.14) / 0.05) - 2); k < first; k++)
+            if (Math.abs(h - (y - steps[k])) < 0.14) first = k;
+        }
+      return first;
     },
     under: (y: number) => ({
       height: (x: number, z: number) => {
@@ -418,13 +484,14 @@ function groupsDown(all: Laid[], mine: number[], floor: (x: number, z: number) =
       spread([left[0]], group);
       const points = [...group].flatMap((n) => skins.get(n)!);
       const most = Math.max(0, Math.min(...[...group].map((n) => lowest(all[n], floor))));
-      let gap = 0;
-      const on = (): boolean => points.some(([x, y, z]) => {
-        const touched = new Set<number>();
-        levels.meets(x, y - gap, z, touched);
-        return [...touched].some((m) => held.has(m));
-      });
-      while (gap < most && !on()) gap = Math.min(most, gap + 0.05);
+      // Down a twentieth at a time until any point of it is on something held. (Coming straight down, each
+      // point only ever passes the same few heights, so each says at which step it would get there; the
+      // first of them all is where the group stops.)
+      const steps: number[] = [];
+      for (let at = 0; at < most; at = Math.min(most, at + 0.05)) steps.push(at);
+      let first = steps.length;
+      for (const [x, y, z] of points) if (first) first = levels.firstTouch(x, y, z, held, steps, first);
+      const gap = steps[first] ?? most;
       for (const n of group) {
         for (const { geometry } of all[n].pieces) lower(geometry, gap);
         left.splice(left.indexOf(n), 1);

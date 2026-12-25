@@ -103,12 +103,15 @@ function* surfaceNetsSteps(
     [0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7],
   ];
   const v = new Float32Array(8);
+  /** From a box's first corner to each of its eight, in `values`. */
+  const step = Int32Array.from(corners, ([x, y, z]) => at(x, y, z));
   for (let k = 0; k < nz; k++, yield)
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
+        const first = at(i, j, k);
         let inside = 0;
         for (let c = 0; c < 8; c++) {
-          v[c] = values[at(i + corners[c][0], j + corners[c][1], k + corners[c][2])];
+          v[c] = values[first + step[c]];
           if (v[c] < 0) inside++;
         }
         if (inside === 0 || inside === 8) continue;

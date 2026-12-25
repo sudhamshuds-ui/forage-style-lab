@@ -1742,6 +1742,18 @@ Object.assign(window, {
       painter.foodBrush = value;
       stage.invalidate();
     },
+    /** What `n` pictures cost: main-thread time (ms each), draw calls and triangles (for the performance checks). */
+    cost: (n = 1) => {
+      const { info } = stage.renderer;
+      const auto = info.autoReset;
+      info.autoReset = false;
+      info.reset();
+      const from = performance.now();
+      for (let i = 0; i < n; i++) (update(), draw());
+      const each = { ms: (performance.now() - from) / n, calls: info.render.calls / n, triangles: info.render.triangles / n };
+      info.autoReset = auto;
+      return each;
+    },
     snapshot: () => {
       update();
       draw();

@@ -1305,12 +1305,12 @@ body.at-once .kitchen-page {
   }
 }
 
-/* The brush leaves with the table's other things, and comes back with them (the dish screen the user
-   picked has only the painting and its words). */
+/* The brush leaves while the painting transition plays (it would act on nothing), and is back with the dish
+   or the table: it works on both. */
 .kitchen .bar-root {
   transition: opacity 360ms ease;
 }
-body:is([data-mode='cooking'], [data-mode='dish'], [data-mode='returning']) .bar-root {
+body:is([data-mode='cooking'], [data-mode='returning']) .bar-root {
   opacity: 0;
   visibility: hidden;
   transition: opacity 150ms var(--ease-out), visibility 0s 150ms;
