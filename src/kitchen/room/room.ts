@@ -1514,11 +1514,11 @@ export function createRoom(host: RoomHost): Room {
     draw(true);
     cut(card, 1);
     const wide = { t: 1 };
-    fly(1.05, settled, onCard(card, place.x, place.z))!
-      .to(wide, { t: 0, duration: 1.05, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+    fly(0.8, settled, onCard(card, place.x, place.z))!
+      .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
       .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
-      .call(() => void (element.dataset.open = ''), undefined, 0.62)
-      .call(() => locked() && words.tell(), undefined, 0.74);
+      .call(() => void (element.dataset.open = ''), undefined, 0.47)
+      .call(() => locked() && words.tell(), undefined, 0.56);
     setOut();
   }
 
@@ -1573,11 +1573,11 @@ export function createRoom(host: RoomHost): Room {
     cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
     flight = gsap
       .timeline({ onUpdate: wake, onComplete: done })
-      .to(cam, { ...onCard(card, at.x, at.z), duration: 0.86, ease: EASE.swap }, 0)
-      .to(wide, { t: 1, duration: 0.86, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
-      .to(element, { opacity: 0, duration: 0.26, ease: EASE.fade }, 0.62)
+      .to(cam, { ...onCard(card, at.x, at.z), duration: 0.62, ease: EASE.swap }, 0)
+      .to(wide, { t: 1, duration: 0.62, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+      .to(element, { opacity: 0, duration: 0.2, ease: EASE.fade }, 0.44)
       // The page's words are back as the room leaves them free.
-      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.42);
+      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.3);
     wake();
   }
 

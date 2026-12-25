@@ -66,7 +66,7 @@ export function createWords(on: {
     <div class="room-names"></div>
     <button type="button" class="room-pill room-back" aria-label="Back to the table">${chevron(LEFT, 18)}<span>Back to the table</span></button>
     <button type="button" class="room-pill room-out">${chevron(LEFT, 18)}<span></span></button>
-    <div class="room-switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button></div>
+    <div class="room-switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button><div class="room-switch-on" aria-hidden="true"><span>My dishes</span><span>Community</span></div></div>
     <div class="room-label"><h2>Your first dish goes here</h2><p>Cook something you like, then save it</p><button type="button">Cook something</button></div>
     <article class="recipe" inert>
       <div class="recipe-by"><p></p><button type="button" class="recipe-remove">Remove</button></div>

@@ -1,4 +1,4 @@
-import { EASE, gsap, prefersReducedMotion } from '../motion';
+import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
 import { cleanNickname, goodNickname, NICKNAME_MAX, type KeptDish, type Shelf } from './keep';
 import { createNameField } from './nameField';
 
@@ -105,7 +105,7 @@ export function mountDishScreen(
     if (options.sharing && sharing) {
       if (!goodNickname(nickname.value)) {
         nickname.focus();
-        if (!prefersReducedMotion()) gsap.fromTo(share, { x: 0 }, { keyframes: { x: [0, -5, 4, -2, 0] }, duration: 0.32, ease: 'power1.inOut', clearProps: 'transform' });
+        shakeNo(share);
         return;
       }
       shelf.nickname = nickname.value;

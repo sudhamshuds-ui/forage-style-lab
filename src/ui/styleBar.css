@@ -1,3 +1,4 @@
+@import '../motion.css';
 /*
  * The controls on the card (styleBar.tsx). Glass pills over the painting, Geist type.
  * The glass follows Apple's materials (the apple-design skill, 2026-11-11): a light, frosted
@@ -37,7 +38,7 @@
     0 0 0 0.5px rgba(31, 30, 28, 0.08),
     0 1px 2px rgba(40, 32, 20, 0.06),
     0 6px 18px rgba(40, 32, 20, 0.1);
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: var(--ease-out);
 }
 .sb button {
   /* Text on glass: a touch heavier and a hair wider, so it stays legible over the painting. */
@@ -68,7 +69,7 @@
   padding: 0 18px;
   border-radius: 999px;
   white-space: nowrap;
-  transition: transform 100ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease, background-color 150ms ease;
+  transition: transform 100ms var(--ease-out), opacity 150ms ease, background-color 150ms ease;
 }
 .sb-new[data-busy] {
   opacity: 0.55;
@@ -87,7 +88,7 @@
 .sb-more-wrap {
   display: grid;
   grid-template-columns: 0fr;
-  transition: grid-template-columns 260ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: grid-template-columns 260ms var(--ease-out);
 }
 .sb-split[data-on] .sb-more-wrap {
   grid-template-columns: 1fr;
@@ -103,11 +104,11 @@
   flex: none;
   margin-right: 4px;
   opacity: 0;
-  transition: opacity 90ms ease, background-color 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 90ms ease, background-color 150ms ease, transform 160ms var(--ease-out);
 }
 .sb-split[data-on] .sb-more-clip .sb-more {
   opacity: 1;
-  transition: opacity 160ms ease 120ms, background-color 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 160ms ease 120ms, background-color 150ms ease, transform 160ms var(--ease-out);
 }
 .sb-brush {
   display: grid;
@@ -116,7 +117,7 @@
   height: 38px;
   border-radius: 50%;
   background: transparent;
-  transition: background-color 150ms ease, color 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out);
 }
 /* On: the whole pill becomes a dark, tinted glass (the user, 2026-11-11: "the whole brush pill
    should become black when clicked, instead of just the icon"). The light edge stays, faint,
@@ -146,7 +147,7 @@
   height: 30px;
   border-radius: 999px;
   background: transparent;
-  transition: background-color 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
 .sb-more[data-popup-open] {
   background: rgba(31, 30, 28, 0.08);
@@ -179,9 +180,9 @@
   transform-origin: var(--transform-origin);
   /* It materialises: scale and a little blur arrive together with the fade, from the arrow. */
   transition:
-    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    filter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    filter 180ms var(--ease-out);
   filter: blur(0px); /* an explicit resting value, so the blur always clears */
   outline: none;
 }
@@ -319,13 +320,13 @@
   opacity: 0;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
   /* Back to glass once the swap is done: a gentle ease-out over 0.6 s (the user, 2026-11-11). */
-  transition: opacity 600ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: opacity 600ms var(--ease-drawer);
 }
 /* From the click itself (the loading phase), not when the swap first reports busy. */
 [data-loader='fill'] .sb-new[data-phase='loading'] .sb-new-fill {
   opacity: 1;
   transition: none;
-  animation: sb-brush-fill var(--swap, 2.4s) cubic-bezier(0.77, 0, 0.175, 1) both;
+  animation: sb-brush-fill var(--swap, 2.4s) var(--ease-swap) both;
 }
 [data-loader='fill'] .sb-new[data-phase='loading'],
 [data-loader='fill'] .sb-new[data-phase='leaving'] {
@@ -363,7 +364,7 @@
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   opacity: 0;
-  transition: opacity 250ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 250ms var(--ease-out);
 }
 [data-loader='trace'] .sb-new[data-busy] .sb-new-trace {
   opacity: 1;
@@ -429,7 +430,7 @@
   opacity: 1;
 }
 [data-loader='scribble'] .sb-new[data-busy] .sb-new-scribble path {
-  animation: sb-scribble calc(var(--swap, 2.4s) - 0.2s) cubic-bezier(0.77, 0, 0.175, 1) both;
+  animation: sb-scribble calc(var(--swap, 2.4s) - 0.2s) var(--ease-swap) both;
 }
 @keyframes sb-scribble {
   to {
@@ -444,9 +445,9 @@
   transform: translateY(4px);
   filter: blur(2px);
   transition:
-    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    filter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    filter 180ms var(--ease-out);
 }
 [data-loader='dots'] .sb-new-dots i {
   display: inline-block;
@@ -462,7 +463,7 @@
   filter: none;
 }
 [data-loader='dots'] .sb-new[data-busy] .sb-new-dots i {
-  animation: sb-dot 0.9s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  animation: sb-dot 0.9s var(--ease-swap) infinite;
 }
 [data-loader='dots'] .sb-new[data-busy] .sb-new-dots i:nth-of-type(2) {
   animation-delay: 0.12s;
@@ -540,9 +541,9 @@
 }
 [data-loader='bob'] .sb-new-label {
   transition:
-    transform 220ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    filter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    transform 220ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    filter 180ms var(--ease-out);
 }
 [data-loader='bob'] .sb-new[data-phase='loading'] .sb-new-label {
   transform: translateY(-10px);
@@ -556,9 +557,9 @@
   opacity: 0;
   filter: blur(2px);
   transition:
-    transform 220ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    filter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    transform 220ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    filter 180ms var(--ease-out);
 }
 [data-loader='bob'] .sb-new[data-phase='loading'] .sb-new-bob {
   transform: none;
@@ -573,7 +574,7 @@
   background: var(--ink);
 }
 [data-loader='bob'] .sb-new[data-phase='loading'] .sb-new-bob i {
-  animation: sb-bob 0.9s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  animation: sb-bob 0.9s var(--ease-swap) infinite;
 }
 [data-loader='bob'] .sb-new[data-phase='loading'] .sb-new-bob i:nth-child(2) {
   animation-delay: 0.12s;
@@ -623,12 +624,12 @@
   -webkit-mask-position: 0 0;
   mask-position: 0 0;
   /* The gentle fade once the swap is done. */
-  transition: opacity 450ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 450ms var(--ease-out);
 }
 [data-loader='soft'] .sb-new[data-phase='loading'] .sb-new-fill {
   opacity: 1;
   transition: none;
-  animation: sb-soft-fill var(--swap, 2.4s) cubic-bezier(0.77, 0, 0.175, 1) both;
+  animation: sb-soft-fill var(--swap, 2.4s) var(--ease-swap) both;
 }
 @keyframes sb-soft-fill {
   from {

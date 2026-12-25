@@ -89,22 +89,48 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   font-size: clamp(14px, 1.56svh, 18.5px);
   white-space: nowrap;
 }
+/*
+ * Two halves of the same width. The dark one is a second copy of both words, white on ink, of which only one half
+ * is let through: it slides across, and the letters change colour exactly where its edge is.
+ */
 .room-switch {
   right: max(40px, env(safe-area-inset-right));
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   padding: 4px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
 }
-.room .room-switch button {
+.room .room-switch button,
+.room-switch-on span {
   padding: 0 1.29em;
+  font: 500 clamp(14px, 1.56svh, 18.5px) 'Geist', var(--font);
+}
+.room .room-switch button {
   color: var(--quiet);
   background: transparent;
-  font-size: clamp(14px, 1.56svh, 18.5px);
 }
-.room .room-switch button[aria-pressed='true'] {
+.room-switch-on {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   color: #ffffff;
   background: var(--ink);
+  clip-path: inset(0 50% 0 0 round 999px);
+  pointer-events: none;
+  transition: clip-path 280ms var(--ease-swap);
+}
+.room-switch-on span {
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+}
+.room[data-mode='all'] .room-switch-on {
+  clip-path: inset(0 0 0 50% round 999px);
+}
+.room:not([data-open]) .room-switch-on {
+  transition: none;
 }
 
 /* ---------- My dishes: an arrow either side, for the next one ---------- */
@@ -535,7 +561,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     right: 24px;
     height: 48px;
   }
-  .room .room-switch button {
+  .room :is(.room-switch button, .room-switch-on span) {
     padding: 0 16px;
     font-size: 14px;
   }
@@ -584,7 +610,19 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     font-size: 15px;
   }
 }
+/* (Opened from the home screen: clear of the blur under the phone's own bar, as in kitchen.css.) */
+@media (max-width: 759px) and (min-height: 760px) and (orientation: portrait) and (display-mode: standalone) {
+  .room,
+  .room[data-fit='stacked'] {
+    --top: calc(env(safe-area-inset-top, 0px) + 32px);
+  }
+}
 /* A small one, or little left of it under an app's bars: the words draw in, so the dish keeps its room. */
+@media (max-width: 350px) {
+  .room :is(.room-switch button, .room-switch-on span) {
+    padding: 0 12px;
+  }
+}
 @media (max-width: 759px) and (max-height: 620px) and (orientation: portrait) {
   .room,
   .room[data-fit='stacked'] {
@@ -632,6 +670,9 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .room-switch-on {
+    transition: none;
+  }
   .room button:active {
     transform: none;
   }

@@ -37,4 +37,11 @@ export function prefersReducedMotion(): boolean {
   return lessMotion?.matches ?? false;
 }
 
+/** A small shake says no (the table is full, a nickname is missing). With less motion asked for, it dims for a moment instead. */
+export function shakeNo(element: HTMLElement): void {
+  gsap.killTweensOf(element);
+  if (prefersReducedMotion()) return void gsap.fromTo(element, { opacity: 0.35 }, { opacity: 0.6, duration: 0.28, ease: EASE.fade, clearProps: 'opacity' });
+  gsap.fromTo(element, { x: 0 }, { keyframes: { x: [0, -4, 4, -2, 0] }, duration: 0.28, ease: EASE.out, clearProps: 'transform' });
+}
+
 export { gsap };
