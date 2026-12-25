@@ -63,5 +63,6 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 export const orderTags = (choices: CookChoices): string[] => [
   capital(courseWord(choices.course)),
   choices.taste === 'Both' ? 'Sweet and savoury' : choices.taste,
-  capital(WILD_WORDS[wildBand(choices.wild)]),
+  // (Shorter than in the sentence: all the tags keep to one line, on any phone.)
+  wildBand(choices.wild) === 2 ? 'Unhinged' : capital(WILD_WORDS[wildBand(choices.wild)]),
 ];

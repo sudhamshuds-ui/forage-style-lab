@@ -34,6 +34,7 @@ describe('the order reads as a sentence', () => {
 describe('a dish you kept, in a line and in tags', () => {
   it('says the same as the order did', () => {
     expect(orderTags(choices)).toEqual(['Main', 'Savoury', 'A little wild']);
+    expect(orderTags({ course: 'Main', taste: 'Sweet', wild: 100 })).toEqual(['Main', 'Sweet', 'Unhinged']);
     expect(orderTags({ course: 'Dessert', taste: 'Both', wild: 0 })).toEqual(['Dessert', 'Sweet and savoury', 'By the book']);
   });
 });

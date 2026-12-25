@@ -3,7 +3,6 @@ import { ingredientIcon, ingredientName } from '../../ingredients/icons';
 import { createNameField } from '../nameField';
 import { orderTags } from '../order';
 import type { RoomDish } from './places';
-import { clamp } from './spring';
 
 /**
  * Everything written in the endless room (looks in room.css). The room itself is room.ts; this file only
@@ -197,13 +196,14 @@ export function createWords(on: {
     },
     oneLine(space) {
       tags.style.setProperty('--fit', '1');
-      tags.style.flexWrap = 'nowrap';
       delete tags.dataset.tight;
-      // (Air inside the tags goes before the size of their words does.)
+      // (Air between the tags goes before the size of their words does.)
       if (tags.scrollWidth + 1 > space) tags.dataset.tight = '';
-      const needs = tags.scrollWidth + 1;
-      tags.style.flexWrap = '';
-      tags.style.setProperty('--fit', String(clamp(space / needs, 0.84, 1)));
+      // (Only the words and the icons shrink, not the air around them: so it takes a second look.)
+      for (let k = 0, fit = 1; k < 3 && tags.scrollWidth > space; k++) {
+        fit = Math.max(0.75, (fit * space) / (tags.scrollWidth + 2));
+        tags.style.setProperty('--fit', fit.toFixed(3));
+      }
     },
     hint(text, action) {
       hint.replaceChildren(text);

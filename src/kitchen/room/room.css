@@ -361,10 +361,9 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   --tag: calc(var(--size) * var(--fit, 1));
   --pad: calc(var(--tag) * 0.43);
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
   margin-top: clamp(16px, round(calc(32 * var(--u)), 8px), 48px);
-  font-size: calc(var(--tag) * 0.385);
+  font-size: calc(var(--tag) * var(--letters, 0.385));
   cursor: default;
 }
 .recipe-tags ul {
@@ -568,11 +567,12 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     line-height: 24px;
   }
   .room[data-fit='stacked'] .recipe-tags {
-    --size: 32px;
-    --pad: 12px;
+    --size: 24px;
+    --letters: 0.5;
+    --pad: 8px;
   }
   .room[data-fit='stacked'] .recipe-tags[data-tight] {
-    --pad: 8px;
+    gap: 4px;
   }
   .room[data-fit='stacked'] .recipe-buttons {
     margin-top: 24px;
