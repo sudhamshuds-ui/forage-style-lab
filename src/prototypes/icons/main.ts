@@ -9,7 +9,7 @@ import { RAW_ASSETS } from '../../ingredients/rawManifest';
 import { registerRawAsset } from '../../ingredients/rawAssets';
 import { outlinePoints } from '../../scene/framing';
 import { Painter, type PaintFrame } from '../../painting/painter';
-import { endlessRoom, roomUniforms } from '../gallery/room';
+import { endlessRoom, roomUniforms } from '../../kitchen/room/floor';
 
 /**
  * Small icons cut straight from the game's own painted ingredients (the user, 2026-12-25: "make better

@@ -9,7 +9,8 @@ import { noiseGLSL } from '../../shading/chunks/noise.glsl';
  * it slides by as you move; where it meets the wall both are exactly the same colour, so nothing shows.
  * Alpha 0 labels it "backdrop" for the painter, like the kitchen's own room (scene/background.ts).
  */
-export const SPOTS = 4;
+/** Every dish you can see from above has its soft dark spot where it touches the floor. */
+export const SPOTS = 14;
 const uniforms = {
   uHue: { value: new Color() }, // the room's one colour
   uContact: { value: new Color() },

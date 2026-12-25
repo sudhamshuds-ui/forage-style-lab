@@ -4,7 +4,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Forage Kitchen</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,10 +14,19 @@
     />
   </head>
   <body class="lab kitchen">
-    <main class="kitchen-page">
+    <main class="kitchen-page" id="kitchen-page">
+      <!-- Only while a dish is on the card. -->
+      <button type="button" class="back-pill" id="btn-again" aria-label="Back to the table">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg><span>Back to the table</span>
+      </button>
       <div class="kitchen-main">
-        <!-- The words sit in an inner span: GSAP fades the words, CSS moves the heading with the card. -->
-        <h1 class="lab-title"><span class="title-words" id="page-title" aria-live="polite">Forage</span></h1>
+        <div class="title-line">
+          <h1 class="lab-title" id="page-title">Forage</h1>
+          <!-- The way to the endless room (room/room.ts): your dishes, and everyone's. -->
+          <button type="button" class="my-dishes" id="btn-dishes">
+            <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="6.4" /><circle cx="14" cy="14" r="3" /><path class="fork" d="M2.4 6.5v3.6a1.7 1.7 0 0 0 3.4 0V6.5M4.1 6.5v15" /><path class="knife" d="M24.1 21.5v-15c1.5.9 2.2 3 2.2 5.5 0 1.4-.8 2.3-2.2 2.3" /></svg>My dishes
+          </button>
+        </div>
         <div class="card" id="card">
           <canvas id="canvas" aria-label="The table: the ingredients you are cooking with"></canvas>
           <!-- The outline on the hovered or selected ingredient (outline.ts fills in the path). -->
@@ -30,19 +39,10 @@
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12" /></svg>
           </button>
           <p class="empty-hint" id="empty-hint" data-show="true">Drag an ingredient onto the table</p>
-          <!-- The result screen's buttons (shown once a dish is on the card). -->
-          <div class="result-bar" id="result-bar">
-            <!-- R10 Group 3: the pill cooks again (back to the table with main's painted transition);
-                 the round icon saves the recipe. -->
-            <button type="button" class="result-save" id="btn-again">Cook again</button>
-            <button type="button" class="result-back" id="btn-save" aria-label="Save recipe" title="Save recipe">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>
-            </button>
-          </div>
           <!-- Cook and the brush with its painters (ui/styleBar.tsx). -->
           <div class="bar-root" id="bar-root"></div>
         </div>
-        <!-- Under the card: the tray while choosing, the dish's description once cooked. -->
+        <!-- Under the card: the tray. -->
         <div class="below-card">
           <div class="tray-wrap">
             <div class="tray" id="tray">
@@ -54,13 +54,14 @@
             </div>
             <p class="hint" id="tray-hint">Tap or drag an ingredient onto the table</p>
           </div>
-          <p class="dish-text" id="dish-text"></p>
         </div>
       </div>
       <!-- The order: what to make of the table, as one sentence, with Cook and Surprise me (panel.ts). -->
       <div class="cook-side">
         <aside class="cook-panel" id="cook-panel" aria-label="Your order"></aside>
       </div>
+      <!-- Once cooked: the dish's name, what it is, and what to do with it (dishScreen.ts). -->
+      <section class="dish-side" id="dish-side" aria-label="Your dish"></section>
     </main>
     <script type="module" src="/src/kitchen/main.ts"></script>
   </body>

@@ -1,0 +1,1607 @@
+import './room.css';
+import { Color, Euler, PerspectiveCamera, Plane, Quaternion, Raycaster, Scene, Vector2, Vector3, type DirectionalLight, type WebGLRenderer } from 'three';
+import { EASE, gsap, prefersReducedMotion } from '../../motion';
+import { defaultSettings, type Settings } from '../../params';
+import { applyPalette, findPalette } from '../../palettes';
+import { Ground } from '../../scene/ground';
+import type { FrameContext } from '../../shading/effect';
+import type { StylizedLook } from '../../shading/stylizedMaterial';
+import { FAMILIES } from '../../ingredients/families';
+import type { Subject } from '../../ingredients/subject';
+import type { Dish } from '../../dishes/dishes';
+import type { Painter, PaintFrame } from '../../painting/painter';
+import { everyone } from '../community';
+import { dishKey, type KeptDish, type Shelf } from '../keep';
+import type { Pace } from '../plate';
+import { endlessRoom, roomUniforms, SPOTS } from './floor';
+import { Field, FIELD, Row, type Place, type RoomDish } from './places';
+import { HALF, Plates, takeCopy, type Copy } from './plates';
+import { clamp, rubber, smooth, Spring } from './spring';
+import { createWords, type RoomMode } from './words';
+
+/**
+ * One endless painted room with the dishes standing in it, in 3D (the user, 2026-12-24), seen two ways:
+ *
+ *   My dishes   down on the floor beside your own dishes, in a loose row. Drag to look round the one you
+ *               are at, from any side and any height; the arrows go to the next. Tap it for its recipe.
+ *   Community   a bird's eye view over everyone's, set well apart. Drag to wander, zoom in on one: it
+ *               draws you in, the others clear away, and the view locks on to it and shows its recipe.
+ *
+ * Switching between them is one move of the same camera, from the dish you were at.
+ *
+ * The room is painted by the kitchen's own renderer, on the kitchen's own canvas: opening it lifts the
+ * canvas out of the card and lets it grow over the page, so the painting itself opens out into the room.
+ * Nothing is painted twice, and a dish that was just cooked is simply there.
+ *
+ * How the camera moves: every number of the view is on a spring (spring.ts). `pose()` puts them together:
+ * the view out in the room, the view locked on to a dish, and `near` (0 to 1) that says how much of each.
+ * Zooming in turns `near` up little by little, so being drawn to a dish and locking on is one single move.
+ */
+export interface CardView {
+  /** The card on the page (px). */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** The dish in it: where it stands (px), half its width (px), and how it is looked at (radians). */
+  x: number;
+  y: number;
+  half: number;
+  polar: number;
+  yaw: number;
+}
+
+export interface RoomHost {
+  renderer: WebGLRenderer;
+  canvas: HTMLCanvasElement;
+  look: StylizedLook;
+  painter: Painter;
+  /** The kitchen's lamp: the room borrows it, so there is only ever one big shadow map. */
+  light: DirectionalLight;
+  shelf: Shelf;
+  /** How the kitchen paints just now (the brush on the card): the room paints the same way. */
+  brush(): Settings['brush'];
+  /** Cooking, or an ingredient is being dragged: nothing is built for the room just now. */
+  busy(): boolean;
+  card(): CardView;
+  /** The kitchen stops painting; its card keeps a still of the picture. */
+  lend(): void;
+  /** Back at the table when the room closes: with this dish's ingredients on it, or as it was. */
+  setTable(dish: RoomDish | null): Promise<void>;
+  /** A fresh still for the card (it may have another table on it, or another size, by now). */
+  still(): void;
+  /** The canvas is back in its card: carry on painting. `cook`: this dish was asked for. */
+  takeBack(cook: RoomDish | null): void;
+}
+
+export interface Room {
+  open(mode: RoomMode, options?: { at?: string; fromCard?: boolean; pushed?: boolean }): void;
+  close(cook?: RoomDish | null): Promise<void>;
+  readonly isOpen: boolean;
+  /** Get ready in a quiet moment: the room's own paint, and the dish you would see first. */
+  warm(): void;
+  /** A dish just cooked in the kitchen: the room takes its shapes as they are. */
+  adopt(dish: Pick<KeptDish, 'table' | 'choices' | 'attempt'>, subject: Subject, plated: Dish): void;
+  /** For the render checks. */
+  test: Record<string, unknown>;
+}
+
+interface Pose {
+  x: number;
+  z: number;
+  far: number;
+  polar: number;
+  yaw: number;
+  /** How far the view is moved aside (shares of the window), to leave the words their side. */
+  sx: number;
+  sy: number;
+  lift: number;
+}
+const PARTS = ['x', 'z', 'far', 'polar', 'yaw', 'sx', 'sy', 'lift'] as const;
+
+const DEG = Math.PI / 180;
+const FOV = 28;
+/** Community, all in one measure: where you hover at first, how much further out you can go... */
+const HIGH = 36;
+const HIGHEST = 1.5;
+/** ...where a dish starts to draw you in, and where it has you. */
+const PULL = 27;
+const LOCK = 17;
+/** Zoomed this far into the pull (0 to 1), it locks on; left between, it goes in from the second on, else back out. */
+const CAUGHT = 0.6;
+const HALFWAY = 0.32;
+/** My dishes: the same pull, much shorter (logarithms of the zoom), and how far you can step back. */
+const ROW_PULL = -0.42;
+const ROW_BACK = Math.log(1.5);
+/** The recipe's view: a little from above. My dishes: from the side. */
+const TILT = 62 * DEG;
+const BESIDE = 72 * DEG;
+const LOWEST = 85 * DEG;
+const HIGHEST_TILT = 18 * DEG;
+/** Community's own colour, seen from above. */
+const BASE = 'lavender';
+/** Below this the last of a zoom, a swipe or a wheel counts as the same gesture (ms). */
+const SAME_GESTURE = 200;
+/** How far anything gives past its end (a logarithm of the zoom: about an eighth). */
+const GIVE = 0.12;
+
+export function createRoom(host: RoomHost): Room {
+  const { renderer, canvas, look, painter, light, shelf } = host;
+  const calm = prefersReducedMotion;
+  const settings = defaultSettings();
+  settings.scene.idleSpin = false;
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 420);
+  const ground = new Ground();
+  const { floor, wall } = endlessRoom(0);
+  scene.add(wall, floor, ground.mesh);
+  const plates = new Plates(look, settings);
+  const row = new Row();
+  const field = new Field();
+
+  let mode: RoomMode = 'mine';
+  /** `row`: beside your dishes. `above`: over everyone's. `locked`: on one dish, with its recipe. */
+  let state: 'row' | 'above' | 'locked' = 'row';
+  let phase: 'shut' | 'opening' | 'open' | 'closing' = 'shut';
+  /** The spot of your row you are at. */
+  let current = 0;
+  /** The dish being drawn to, or locked on to. */
+  let aim: Place | null = null;
+
+  const words = createWords({
+    close: () => void close(),
+    out: () => release(),
+    mode: (next) => setMode(next),
+    step: (by) => step(by),
+    open: () => lockHere(),
+    cook: () => aim && void close(aim.dish),
+    rename: (name) => rename(name),
+    remove: () => remove(),
+  });
+  const { element, recipe } = words;
+  document.body.append(element);
+
+  /* ---------- Size ---------- */
+
+  let w = 1;
+  let h = 1;
+  /** On a narrow window you hover higher, so there are always several dishes to choose from. */
+  let lofty = 1;
+  /** Turned down once if this machine cannot keep up at full size. */
+  let quality = 1;
+  const touch = window.matchMedia('(pointer: coarse)');
+  function measure(): void {
+    w = Math.max(1, element.clientWidth);
+    h = Math.max(1, element.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    // As sharp as the screen, up to about seven million pixels (half of that on a phone or tablet).
+    const most = (touch.matches ? 3.4e6 : 7e6) * quality;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (w * h))));
+    renderer.setSize(w, h, false);
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    painter.setSize(size.x, size.y);
+    const before = lofty;
+    lofty = Math.max(1, fit(7.4) / HIGH);
+    for (const at of ['value', 'goal'] as const) s.high[at] += Math.log(lofty / before);
+    element.dataset.fit = stacked() ? 'stacked' : 'beside';
+  }
+  /** How far off you stand for this much to fit across the window. */
+  const fit = (half: number) => half / (Math.tan((FOV * DEG) / 2) * camera.aspect);
+  const lens = () => h / 2 / Math.tan((FOV * DEG) / 2);
+  /** A phone held upright. (Sideways it is a small wide window.) */
+  const narrow = () => w < 760 && h > w;
+  /** Taller than wide: the recipe goes under its dish. */
+  const stacked = () => h > w * 0.95 || w < 620;
+  const high = () => HIGH * lofty;
+  const pullAt = () => PULL * lofty;
+  const lockAt = () => LOCK * lofty;
+
+  /* ---------- The camera ---------- */
+
+  const cam: Pose = { x: 0, z: 0, far: HIGH, polar: BESIDE, yaw: 0, sx: 0, sy: 0, lift: 0 };
+  const s = {
+    /** Where you are: along the row, or over the field. */
+    x: new Spring(),
+    z: new Spring(),
+    /** How high over the field, as a logarithm: zooming then feels the same near and far. */
+    high: new Spring(Math.log(HIGH), 14),
+    /** My dishes: a step nearer or further (a logarithm too), and how high the dish's middle is. */
+    zoom: new Spring(0, 14),
+    lift: new Spring(0, 6),
+    /** 0 out in the room, 1 locked on to a dish. */
+    near: new Spring(0, 6.5),
+    /** That dish: where it stands, and how it is framed beside its words. */
+    ax: new Spring(0, 6),
+    az: new Spring(0, 6),
+    far: new Spring(Math.log(12), 8),
+    sx: new Spring(0, 8),
+    sy: new Spring(0, 8),
+    /** Turned by hand. */
+    yaw: new Spring(0, 5),
+    tilt: new Spring(0, 5),
+    /** Locked on: a tug on the view that has not let go of the dish yet. */
+    tug: new Spring(0, 12),
+    /** 1: the lamp hangs as it does over the card. 0: low and far off, for the view from above. */
+    lamp: new Spring(1, 5),
+  };
+  /** What is left of a flight that was caught half way: it melts away while your hand already leads. */
+  const left = Object.fromEntries(PARTS.map((part) => [part, new Spring(0, 7)])) as Record<(typeof PARTS)[number], Spring>;
+
+  const above = (far: number) => ({ far, polar: (28 + 16 * clamp((high() - far) / (high() - lockAt()), 0, 1)) * DEG, yaw: 0, sx: 0, sy: 0, lift: 0 });
+  const beside = () => ({ far: Math.max(9.4, fit(1.95)), polar: BESIDE, yaw: 0, sx: 0, sy: 0 });
+  /** Out in the room. */
+  const outside = (): Pose => {
+    if (mode === 'all') return { ...above(Math.exp(s.high.value)), x: s.x.value, z: s.z.value };
+    const from = beside();
+    return { ...from, x: s.x.value, z: s.z.value, far: from.far * Math.exp(s.zoom.value), polar: from.polar + s.tilt.value, yaw: s.yaw.value, lift: s.lift.value };
+  };
+  /** Locked on. */
+  const upClose = (): Pose => ({ x: s.ax.value, z: s.az.value, far: Math.exp(s.far.value + s.tug.value), polar: TILT + s.tilt.value, yaw: s.yaw.value, sx: s.sx.value, sy: s.sy.value, lift: 0 });
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  function pose(): Pose {
+    const t = clamp(s.near.value, 0, 1);
+    const from = outside();
+    if (t <= 0) return from;
+    const to = upClose();
+    const out = { ...from };
+    for (const part of PARTS) out[part] = part === 'far' ? Math.exp(mix(Math.log(from.far), Math.log(to.far), t)) : mix(from[part], to[part], t);
+    return out;
+  }
+
+  let flight: gsap.core.Timeline | null = null;
+  /**
+   * The big moves (into the room, out of it, and between My dishes and Community) are one tween each, on the
+   * page's own slow-fast-slow curve ("the transition from my dishes to commmunity is lovely", 2026-12-25).
+   * The springs already stand where it ends, so it hands over without a seam.
+   */
+  function fly(seconds: number, done?: () => void, from?: Pose): gsap.core.Timeline | null {
+    flight?.kill();
+    flight = null;
+    for (const part of PARTS) left[part].set(0);
+    if (from) Object.assign(cam, from);
+    // (The short way round.)
+    cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
+    const to = pose();
+    if (calm()) {
+      Object.assign(cam, to);
+      wake();
+      done?.();
+      return null;
+    }
+    flight = gsap
+      .timeline({ onUpdate: wake, onComplete: () => ((flight = null), done?.(), wake()) })
+      .to(cam, { ...to, duration: seconds, ease: EASE.swap }, 0);
+    return flight;
+  }
+  /** A hand on the glass while it flies: it stops being a film and is yours, from exactly where it is. */
+  function catchFlight(): void {
+    if (!flight || phase !== 'open') return;
+    flight.kill();
+    flight = null;
+    guest = null;
+    const to = pose();
+    for (const part of PARTS) {
+      left[part].set(0);
+      left[part].value = cam[part] - to[part];
+    }
+  }
+
+  /* ---------- Locking on ---------- */
+
+  /**
+   * Locked on, the dish and its words are one group: on a wide window side by side, with the same air left
+   * and right of the pair; on a tall one (a phone, a tablet held upright) the dish above. Measured from the
+   * page each time, so it holds for any name, any dish and any window.
+   */
+  function framing(place: Place): { far: number; sx: number; sy: number } {
+    const up = stacked();
+    if (up) recipe.style.left = '';
+    words.oneLine(up ? recipe.clientWidth : w * 0.45);
+    const edge = clamp(w * 0.055, 24, 160);
+    const gap = clamp(w * 0.06, 44, 150);
+    const wordsWide = words.width();
+    const bar = up ? 72 : 0;
+    const free = up ? Math.max(80, recipe.offsetTop - bar - 14) : h;
+    const wide = up ? Math.min(w * 0.9, 900) : Math.min(w * 0.5, w - edge * 2 - gap - wordsWide);
+    const tall = up ? free * 0.92 : h * 0.66;
+    const points = plates.get(place.dish)?.outline ?? PLATE;
+    const sin = Math.sin(TILT);
+    const cos = Math.cos(TILT);
+    let far = 12;
+    let [west, east, low, top] = [0, 0, 0, 0];
+    // What is near the camera looks larger, so step closer to the answer a few times.
+    for (let k = 0; k < 6; k++) {
+      west = low = Infinity;
+      east = top = -Infinity;
+      for (const p of points) {
+        const size = lens() / (far - p.z * sin - p.y * cos);
+        const x = p.x * size;
+        const y = (p.y * sin - p.z * cos) * size;
+        west = Math.min(west, x);
+        east = Math.max(east, x);
+        low = Math.min(low, y);
+        top = Math.max(top, y);
+      }
+      if (k < 5) far = Math.max(4, far * Math.max((east - west) / wide, (top - low) / tall));
+    }
+    const dish = east - west;
+    const start = (w - dish - gap - wordsWide) / 2;
+    if (!up) recipe.style.left = `${Math.round(start + dish + gap)}px`;
+    const x = up ? w / 2 : start + dish / 2;
+    const y = up ? bar + free / 2 : h / 2;
+    return { far, sx: 0.5 - (x - (west + east) / 2) / w, sy: 0.5 - (y + (low + top) / 2) / h };
+  }
+  const PLATE = Array.from({ length: 24 }, (_, i) => new Vector3(Math.cos((i * Math.PI) / 12) * HALF, i % 2 ? 0 : 0.7, Math.sin((i * Math.PI) / 12) * HALF));
+
+  /** The framing again, for the same dish: it was just built, its name changed, the letters arrived. */
+  function reframe(): void {
+    if (!aim) return;
+    const to = framing(aim);
+    s.far.to(Math.log(to.far));
+    s.sx.to(to.sx);
+    s.sy.to(to.sy);
+    if (s.near.value < 0.02 || calm()) for (const part of [s.far, s.sx, s.sy]) part.set(part.goal);
+    wake();
+  }
+
+  /** This is the dish you are going for: its recipe is written, unseen, and its framing worked out. */
+  function aimAt(place: Place): void {
+    if (aim?.key === place.key) return;
+    aim = place;
+    const { dish } = place;
+    words.write(dish, plates.get(dish)?.description ?? '', mode === 'mine');
+    element.querySelector('.room-out span')!.textContent = mode === 'mine' ? 'Back to My dishes' : 'Back to everyone';
+    s.ax.to(place.x);
+    s.az.to(place.z);
+    if (s.near.value < 0.02) (s.ax.set(place.x), s.az.set(place.z));
+    reframe();
+  }
+
+  /** Lock on: the last of the way by itself, the others clear away, the room takes its colour. */
+  function lock(place: Place): void {
+    if (place.dish.empty || phase !== 'open') return;
+    const again = state === 'locked';
+    if (again && aim?.key === place.key) return;
+    if (again) words.hush();
+    if (flight) catchFlight();
+    aimAt(place);
+    state = 'locked';
+    s.near.to(1, 6.5);
+    // (From its best side, whatever way it was turned.)
+    s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
+    s.yaw.to(0, 6);
+    s.tilt.to(0, 6);
+    s.tug.to(0, 8);
+    if (mode === 'mine') current = place.i;
+    settleHands();
+    words.noHint();
+    sync();
+  }
+  const lockHere = () => row.dishes[0]?.empty || lock(row.place(current));
+
+  /** Let go: back out over the same spot. */
+  function release(): void {
+    if (state !== 'locked') return;
+    words.hush();
+    s.near.to(0, 6);
+    s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
+    s.yaw.to(0, 6);
+    s.tilt.to(0, 6);
+    s.tug.to(0, 6);
+    if (mode === 'all') {
+      state = 'above';
+      const up = Math.log(31 * lofty);
+      const there = s.near.value > 0.9;
+      s.high.to(up, 6);
+      s.x.to(aim!.x, 6);
+      s.z.to(aim!.z, 6);
+      if (there) for (const part of [s.high, s.x, s.z]) part.set(part.goal);
+    } else {
+      state = 'row';
+      s.zoom.to(0, 6);
+      goTo(aim ? aim.i : current);
+    }
+    sync();
+  }
+
+  /* ---------- My dishes: from one to the next ---------- */
+
+  /** How high the middle of a dish is: a tall glass is looked at higher up. */
+  function liftOf(dish: RoomDish): number {
+    const outline = plates.get(dish)?.outline;
+    const tall = outline ? Math.max(...outline.map((p) => p.y)) : 0.8;
+    return (narrow() ? -0.7 : -0.12) + Math.max(0, tall - 1.3) * 0.5;
+  }
+  function goTo(k: number, quick = 5.6): void {
+    current = row.near(k);
+    const place = row.place(current);
+    s.x.to(place.x, quick);
+    s.z.to(place.z, quick);
+    s.lift.to(liftOf(place.dish));
+    tellRow();
+    wake();
+  }
+  function tellRow(): void {
+    const only = row.dishes.length < 2;
+    words.say(row.place(current).dish, { before: only || !row.has(current - 1), after: only || !row.has(current + 1) });
+  }
+  function step(by: number): void {
+    if (state !== 'row' || phase !== 'open' || !row.has(current + by) || row.dishes.length < 2) return;
+    if (flight) catchFlight();
+    // (Each greets you from the front; how high you look from stays yours.)
+    s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
+    s.yaw.to(0, 5.6);
+    s.zoom.to(Math.max(0, s.zoom.goal), 8);
+    goTo(current + by);
+  }
+
+  /* ---------- My dishes and Community ---------- */
+
+  const toRoom = (dish: KeptDish, by: string): RoomDish => ({ key: dishKey(dish), id: dish.id, name: dish.name, title: dish.title, by, table: dish.table, choices: dish.choices, attempt: dish.attempt, room: dish.room });
+  const NOTHING: RoomDish = { key: 'empty', id: '', name: '', title: '', by: '', table: [], choices: { course: 'Main', taste: 'Savoury', wild: 0 }, attempt: 0, room: 'mist', empty: true };
+  function readShelf(): void {
+    const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Cooked by you, shared as ${dish.sharedAs}` : 'Cooked by you'));
+    row.dishes = mine.length ? mine : [NOTHING];
+    field.dishes = everyone(shelf).map((dish) => toRoom(dish, dish.yours ? 'Cooked by you' : `Cooked by ${dish.by}`));
+  }
+
+  /** On the way up from a dish that nobody else can see: it stays until you are well away from it. */
+  let guest: Place | null = null;
+
+  function setMode(next: RoomMode): void {
+    if (next === mode || phase !== 'open') return;
+    const from = state === 'locked' && aim ? aim : mode === 'mine' ? row.place(current) : null;
+    words.hush();
+    words.noHint();
+    settleHands();
+    mode = next;
+    aim = null;
+    guest = null;
+    for (const part of [s.near, s.yaw, s.tilt, s.zoom, s.tug]) part.set(0);
+    if (next === 'all') {
+      // The dish you are at keeps its place, if it is one you share; the others come up around it. If it is
+      // not, they come up either side of it, and it goes once you are high enough.
+      const at = field.dishes.findIndex((dish) => dish.key === from!.dish.key);
+      field.put(at < 0 ? from!.x + FIELD.x / 2 : from!.x, from!.z, Math.max(0, at));
+      if (at < 0) guest = from;
+      state = 'above';
+      s.high.set(Math.log(high()));
+      s.x.set(from!.x);
+      s.z.set(from!.z);
+      s.lamp.to(0, 3);
+      fly(1.5, wander)?.call(() => ((guest = null), wake()), undefined, 0.8);
+    } else {
+      const here = from ?? field.nearest(cam.x, cam.z);
+      const k = row.dishes.findIndex((dish) => dish.key === here.dish.key);
+      if (k >= 0) current = k;
+      const spot = k >= 0 ? here : field.clearing(cam.x, cam.z);
+      row.put(current, spot.x, spot.z);
+      state = 'row';
+      s.x.set(spot.x);
+      s.z.set(spot.z);
+      s.lift.set(liftOf(row.place(current).dish));
+      s.lamp.to(1, 3);
+      fly(1.35);
+      tellRow();
+    }
+    history.replaceState(history.state, '', hashOf(next));
+    sync();
+    void setOut();
+  }
+
+  function sync(): void {
+    element.dataset.state = state;
+    element.dataset.mode = mode;
+    element.setAttribute('aria-label', mode === 'mine' ? 'My dishes' : 'Community');
+    for (const side of element.querySelectorAll<HTMLButtonElement>('.room-switch button')) side.setAttribute('aria-pressed', String(side.dataset.mode === mode));
+    wake();
+  }
+
+  /** The first time, one line on how it works. */
+  let shown = { mine: false, all: false };
+  function wander(): void {
+    if (phase !== 'open' || state === 'locked' || shown[mode] || (mode === 'mine' && row.dishes[0].empty)) return;
+    if (mode === 'all' && stands.size < 3) return words.hint('Setting out the dishes');
+    words.hint(mode === 'all' ? 'Drag to wander. Zoom in on a dish to see its recipe' : 'Drag to look around. Tap the dish for its recipe');
+  }
+  function understood(): void {
+    if (shown[mode]) return;
+    shown = { ...shown, [mode]: true };
+    words.noHint();
+  }
+
+  /* ---------- Renaming, removing ---------- */
+
+  function rename(name: string): void {
+    if (!aim) return;
+    const renamed = shelf.rename(aim.dish.id, name);
+    if (!renamed) return;
+    for (const dish of [...row.dishes, ...field.dishes]) if (dish.id === renamed.id) dish.name = renamed.name;
+    words.write(aim.dish, plates.get(aim.dish)?.description ?? '', true);
+    reframe();
+    tellRow();
+  }
+
+  function remove(): void {
+    if (!aim || mode !== 'mine' || state !== 'locked') return;
+    const { dish, i, x, z } = aim;
+    // The one after it stays where it stands, and you go on to that one. (The last of a short row: the one before.)
+    const stay = row.dishes.length < 2 ? null : row.has(i + 1) ? row.place(i + 1) : row.place(i - 1);
+    const putBack = shelf.remove(dish.id);
+    if (!putBack) return;
+    readShelf();
+    const k = stay ? row.dishes.findIndex((one) => one.key === stay.dish.key) : 0;
+    row.put(k, stay ? stay.x : x, stay ? stay.z : z);
+    aim = { ...aim, i: k };
+    release();
+    void setOut();
+    words.hint(`Removed ${dish.name}`, {
+      label: 'Undo',
+      run: () => {
+        words.noHint();
+        window.clearTimeout(gone);
+        const here = row.place(current);
+        putBack();
+        readShelf();
+        const at = row.dishes.findIndex((one) => one.key === here.dish.key);
+        row.put(Math.max(0, at), here.x, here.z);
+        current = Math.max(0, at);
+        const back = row.dishes.findIndex((one) => one.key === dish.key);
+        // (Round the end of a row that has none, if that is the shorter way.)
+        const n = row.dishes.length;
+        goTo(row.endless ? current + ((((back - current) % n) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2) : back);
+        sync();
+        void setOut();
+      },
+    });
+    window.clearTimeout(gone);
+    gone = window.setTimeout(() => words.noHint(), 7000);
+  }
+  let gone = 0;
+
+  /* ---------- The dishes standing in the room ---------- */
+
+  interface Stand {
+    place: Place;
+    copy: Copy;
+    /** 0 to 1: how far it has come up (below 0: it is waiting its turn). */
+    pop: number;
+    grow: 1 | -1;
+    label: HTMLButtonElement | null;
+  }
+  const stands = new Map<string, Stand>();
+  const v = new Vector3();
+  const v2 = new Vector3();
+  const half = new Vector3();
+  const inView = (x: number, z: number, room: number) => {
+    v.set(x, 0.4, z).project(camera);
+    return v.z < 1 && Math.abs(v.x) < 1 + room && Math.abs(v.y) < 1 + room;
+  };
+
+  /** Everything that should stand there, as you see it now. */
+  function wanted(): Place[] {
+    // Locked on, there is only the one dish (the user, 2026-12-25: "only one dish in view when locked in").
+    if (aim && s.near.value > 0.8 && !flight) return [aim];
+    if (mode === 'mine') {
+      const k0 = Math.round(row.along(cam.x));
+      return [-2, -1, 0, 1, 2].filter((by) => row.has(k0 + by) && (row.dishes.length > 1 || k0 + by === 0)).map((by) => row.place(k0 + by));
+    }
+    // As many rows and columns as can be seen from up here.
+    const rows = Math.ceil((cam.far * 0.62) / FIELD.z) + 1;
+    const across = Math.ceil((cam.far * 0.4 * Math.max(1, camera.aspect)) / FIELD.x) + 1;
+    const list = field.around(cam.x, cam.z, rows, across).filter((p) => inView(p.x, p.z, 0.22));
+    if (aim && !list.some((p) => p.key === aim!.key)) list.push(aim);
+    if (guest) list.push(guest);
+    return list;
+  }
+
+  let arrivals = 0;
+  function setStands(): void {
+    const list = wanted();
+    const keep = new Set(list.map((p) => p.key));
+    for (const p of list) {
+      if (stands.has(p.key) || !plates.has(p.dish)) continue;
+      // After a switch, the dish you are at only changes its name in the list: it never leaves the floor.
+      const same = [...stands].find(([key, stand]) => !keep.has(key) && stand.place.dish.key === p.dish.key && Math.hypot(stand.place.x - p.x, stand.place.z - p.z) < 0.05);
+      if (same) {
+        stands.delete(same[0]);
+        same[1].label?.remove();
+        stands.set(p.key, { ...same[1], place: p, grow: 1, label: null });
+        continue;
+      }
+      const copy = takeCopy(plates.get(p.dish)!, settings);
+      scene.add(copy.group);
+      // Already in the picture, it comes up, the nearest first; at the edges it is simply there. (So it is
+      // when you leave a recipe: then they all come back together, see `clear`.)
+      const seen = inView(p.x, p.z, -0.02) && !calm() && s.near.value < 0.3 && phase !== 'opening';
+      stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null });
+    }
+    for (const [key, stand] of stands) {
+      if (keep.has(key)) stand.grow = 1;
+      else if (stand.pop > 0 && clear(stand.place) > 0.02 && inView(stand.place.x, stand.place.z, 0.1) && !calm()) stand.grow = -1;
+      else takeAway(key, stand);
+    }
+  }
+  function takeAway(key: string, stand: Stand): void {
+    scene.remove(stand.copy.group);
+    stand.label?.remove();
+    plates.get(stand.place.dish)?.spare.push(stand.copy);
+    stands.delete(key);
+  }
+  /** Dishes coming up and going away; true while any still is. */
+  function pops(seconds: number): boolean {
+    let busy = false;
+    for (const [key, stand] of stands) {
+      if (stand.grow > 0 && stand.pop < 1) {
+        stand.pop = Math.min(1, stand.pop + seconds / 0.5);
+        busy = true;
+      }
+      if (stand.grow < 0) {
+        stand.pop = Math.max(0, stand.pop - seconds / 0.3);
+        busy = true;
+        if (stand.pop <= 0) takeAway(key, stand);
+      }
+    }
+    return busy;
+  }
+  const eased = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+
+  /**
+   * How much of a dish may show (0 to 1). Going in on one, the others sink away, the nearest first, just as
+   * far as you have come. Looking round one of yours, a neighbour that would stand in the way steps aside.
+   */
+  function clear(p: Place): number {
+    if (aim && s.near.value > 0 && !flight) {
+      if (p.key === aim.key) return 1;
+      const from = 0.06 + 0.2 * Math.min(1, Math.hypot(p.x - aim.x, p.z - aim.z) / 26);
+      return 1 - smooth(s.near.value, from, from + 0.42);
+    }
+    if (mode !== 'mine' || p.key === row.place(current).key || flight) return 1;
+    const reach = Math.sin(cam.polar) * cam.far;
+    const eye = { x: cam.x + Math.sin(cam.yaw) * reach, z: cam.z + Math.cos(cam.yaw) * reach };
+    const [dx, dz] = [cam.x - eye.x, cam.z - eye.z];
+    const along = clamp(((p.x - eye.x) * dx + (p.z - eye.z) * dz) / Math.max(0.01, dx * dx + dz * dz), 0, 1);
+    return smooth(Math.hypot(p.x - eye.x - along * dx, p.z - eye.z - along * dz), 1.7, 3.2);
+  }
+
+  /* ---------- Building them ---------- */
+
+  /** The dishes you would see first, first. */
+  function nextToBuild(): RoomDish | undefined {
+    const by = (p: Place) => Math.hypot(p.x - cam.x, p.z - cam.z);
+    const here = wanted().sort((a, b) => by(a) - by(b)).map((p) => p.dish);
+    const beyond = mode === 'mine' ? [3, -3].filter((k) => row.has(current + k)).map((k) => row.place(current + k).dish) : field.dishes;
+    return [...(aim ? [aim.dish] : []), ...here, ...beyond].find((dish) => !plates.has(dish) && !failed.has(dish.key));
+  }
+  const failed = new Set<string>();
+  let settingOut = false;
+  async function setOut(): Promise<void> {
+    if (settingOut) return;
+    settingOut = true;
+    for (let dish = nextToBuild(); dish && phase !== 'shut' && phase !== 'closing'; dish = nextToBuild()) {
+      try {
+        await plates.build(dish, pace);
+        plates.tidy(new Set([...stands.values()].map((stand) => stand.place.dish.key)));
+      } catch (error) {
+        // (The room was closed half way: it is built the next time.)
+        if ((error as Error).message === 'closed') break;
+        console.error('Dish:', dish.name, error);
+        failed.add(dish.key);
+      }
+      if (aim?.dish.key === dish.key) {
+        words.write(aim.dish, plates.get(aim.dish)?.description ?? '', mode === 'mine');
+        reframe();
+      }
+      if (mode === 'mine' && state === 'row' && dish.key === row.place(current).dish.key) s.lift.to(liftOf(dish));
+      wander();
+      wake();
+    }
+    settingOut = false;
+  }
+  /** Your first dish is built ahead, while the room is still shut, so it is there when you come in. */
+  let ahead = false;
+  /**
+   * A slice at a time: short ones between two pictures while anything moves, longer ones while it is still.
+   * Ahead: only while the kitchen itself has nothing to do.
+   */
+  const pace: Pace = {
+    next: () =>
+      new Promise((resolve) => {
+        const later = () => {
+          if (phase !== 'shut') return window.setTimeout(() => resolve(12));
+          if (host.busy()) return window.setTimeout(later, 500);
+          if (typeof window.requestIdleCallback !== 'function') return window.setTimeout(() => resolve(6), 60);
+          return window.requestIdleCallback((idle) => resolve(clamp(idle.timeRemaining() - 2, 4, 24)), { timeout: 800 });
+        };
+        if (phase !== 'shut' && frame) requestAnimationFrame(() => window.setTimeout(() => resolve(5)));
+        else later();
+      }),
+    stop: () => {
+      if (phase === 'closing' || (phase === 'shut' && !ahead)) throw new Error('closed');
+    },
+  };
+
+  /* ---------- Each picture ---------- */
+
+  const context: FrameContext = {
+    lightDirection: new Vector3(),
+    cameraPosition: new Vector3(),
+    cameraRight: new Vector3(),
+    objectCentre: new Vector3(),
+    objectRadius: 1.4,
+    groundY: 0,
+    objectColours: FAMILIES['cream-crust'].colours,
+    contacts: [],
+    rimGlints: true,
+    shadowTint: 1,
+  };
+  const paintFrame: PaintFrame = { lightScreen: new Vector2(0, 1), objectUv: new Vector2(0.5, 0.5), objectRadius: 0.2, objectBase: context.objectColours.base, pieces: [], horizonUv: null };
+  // The lamp hangs in the room, not on the camera: shadows keep their side as you swoop and turn. Seen from
+  // above it hangs lower, off to the far left, so every dish has a shadow to stand on.
+  const LOW = new Vector3(-0.78, 0.62, -0.4).normalize();
+  const lampFrame = new Quaternion().setFromEuler(new Euler(-(90 - 72) * DEG, 0, 0));
+
+  const tone = () => ({ wall: new Color(), castShadow: new Color(), ambient: new Color() });
+  const TONES = ['wall', 'castShadow', 'ambient'] as const;
+  const now = tone();
+  const goal = tone();
+  const other = tone();
+  let coloured = false;
+  function coloursOf(room: string, into: typeof now): void {
+    const { colours } = findPalette(room) ?? findPalette(BASE)!;
+    for (const part of TONES) into[part].set(colours[part]);
+  }
+  const roomOf = (dish: RoomDish) => plates.get(dish)?.room ?? dish.room;
+  /** The room takes the colour of the dish you are at; true while it is still changing. */
+  function colour(seconds: number): boolean {
+    if (mode === 'mine') {
+      const along = row.along(cam.x);
+      const a = Math.floor(along);
+      coloursOf(roomOf(row.place(row.near(a)).dish), goal);
+      coloursOf(roomOf(row.place(row.near(a + 1)).dish), other);
+      for (const part of TONES) goal[part].lerp(other[part], smooth(along - a, 0, 1));
+    } else coloursOf(BASE, goal);
+    if (aim && !flight) {
+      coloursOf(roomOf(aim.dish), other);
+      for (const part of TONES) goal[part].lerp(other[part], smooth(s.near.value, 0.15, 0.85));
+    }
+    const near = !coloured || calm() ? 1 : 1 - Math.exp(-seconds * (state === 'row' && !flight ? 12 : 4.2));
+    coloured = true;
+    let gap = 0;
+    for (const part of TONES) {
+      now[part].lerp(goal[part], near);
+      gap = Math.max(gap, Math.abs(now[part].r - goal[part].r) + Math.abs(now[part].g - goal[part].g) + Math.abs(now[part].b - goal[part].b));
+    }
+    return gap > 0.004;
+  }
+
+  /** Point a camera the way this pose says. */
+  function look3(lens3: PerspectiveCamera, at: Pose): void {
+    const reach = Math.sin(at.polar) * at.far;
+    lens3.position.set(at.x + Math.sin(at.yaw) * reach, at.lift + Math.cos(at.polar) * at.far, at.z + Math.cos(at.yaw) * reach);
+    lens3.lookAt(at.x, at.lift, at.z);
+    if (at.sx || at.sy) lens3.setViewOffset(w, h, at.sx * w, at.sy * h, w, h);
+    else lens3.clearViewOffset();
+    lens3.updateMatrixWorld();
+  }
+
+  function draw(moving: boolean): void {
+    look3(camera, cam);
+    setStands();
+    const palette = findPalette(BASE)!;
+    applyPalette(settings, { ...palette, colours: { ...palette.colours, wall: `#${now.wall.getHexString()}`, castShadow: `#${now.castShadow.getHexString()}`, ambient: `#${now.ambient.getHexString()}` } });
+    roomUniforms.uHue.value.copy(now.wall);
+    roomUniforms.uContact.value.copy(now.castShadow);
+    roomUniforms.uEye.value.copy(camera.position);
+    roomUniforms.uAt.value.set(cam.x, 0, cam.z);
+    roomUniforms.uReach.value = Math.max(1, cam.far / 11);
+    floor.position.set(cam.x, 0, cam.z);
+    wall.position.copy(camera.position);
+    ground.mesh.position.set(cam.x, 0, cam.z);
+    const wide = Math.max(9, cam.far * Math.max(0.62, camera.aspect * 0.36));
+    ground.mesh.scale.setScalar(Math.max(1, wide / 12));
+    context.lightDirection
+      .set(settings.light.direction.x, settings.light.direction.y, 0.5)
+      .normalize()
+      .applyQuaternion(lampFrame)
+      .lerp(LOW, clamp((cam.far / lofty - 13) / 13, 0, 1) * (1 - s.lamp.value))
+      .normalize();
+    light.target.position.set(cam.x, 0, cam.z);
+    light.position.copy(light.target.position).addScaledVector(context.lightDirection, wide * 1.6 + 6);
+    const shade = light.shadow.camera;
+    if (Math.abs(shade.right - wide) > 0.01) {
+      Object.assign(shade, { left: -wide, right: wide, top: wide, bottom: -wide, near: 0.5, far: wide * 3.6 + 12 });
+      shade.updateProjectionMatrix();
+      light.shadow.normalBias = 0.006 * Math.max(1, wide / 9);
+    }
+    light.target.updateMatrixWorld();
+
+    const spots: { v: Vector3; gap: number }[] = [];
+    let main: Stand | null = null;
+    let mainGap = Infinity;
+    for (const stand of stands.values()) {
+      const made = plates.get(stand.place.dish)!;
+      const { group, centre, anchor } = stand.copy;
+      const share = eased(stand.pop) * clear(stand.place);
+      const size = made.scale * Math.max(0.001, share);
+      group.position.set(stand.place.x, 0, stand.place.z);
+      group.scale.setScalar(size);
+      group.visible = share > 0.01;
+      group.updateMatrixWorld(true);
+      centre.copy(made.centre).applyMatrix4(group.matrixWorld);
+      v.copy(camera.position).sub(centre).normalize();
+      half.copy(context.lightDirection).add(v).normalize();
+      anchor.value.copy(centre).addScaledVector(half, made.radius * size);
+      const gap = Math.hypot(stand.place.x - cam.x, stand.place.z - cam.z);
+      if (gap < mainGap) (main = stand), (mainGap = gap);
+      const widest = made.contacts.reduce((a, b) => (b.radius > a.radius ? b : a), made.contacts[0]);
+      if (widest && group.visible) {
+        v.copy(widest.centre).applyMatrix4(group.matrixWorld);
+        spots.push({ v: new Vector3(v.x, v.z, widest.radius * size * (widest.soft ? -1 : 1)), gap });
+      }
+    }
+    spots.sort((a, b) => a.gap - b.gap);
+    roomUniforms.uSpots.value.forEach((spot, i) => (i < Math.min(SPOTS, spots.length) ? spot.copy(spots[i].v) : spot.set(0, 0, 0)));
+    context.contacts = spots.slice(0, 4).map((spot) => spot.v);
+    if (main) {
+      const made = plates.get((main as Stand).place.dish)!;
+      context.objectCentre.copy((main as Stand).copy.centre);
+      context.objectRadius = made.radius * made.scale;
+      context.objectColours = made.colours;
+    }
+    context.cameraPosition.copy(camera.position);
+    context.cameraRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    look.update(settings, context);
+    ground.update(settings.scene, context.lightDirection, true);
+    light.castShadow = settings.scene.castShadow;
+
+    const upward = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    v.copy(context.objectCentre).project(camera);
+    v2.copy(context.objectCentre).addScaledVector(context.lightDirection, context.objectRadius).project(camera);
+    paintFrame.lightScreen.set((v2.x - v.x) * camera.aspect, v2.y - v.y);
+    if (paintFrame.lightScreen.lengthSq() < 1e-6) paintFrame.lightScreen.set(0, 1);
+    paintFrame.lightScreen.normalize();
+    paintFrame.objectUv.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
+    v2.copy(context.objectCentre).addScaledVector(upward, context.objectRadius).project(camera);
+    paintFrame.objectRadius = Math.abs(v2.y - v.y) * 0.5;
+    paintFrame.objectBase = context.objectColours.base;
+    paintFrame.pieces = context.contacts.map((spot) => {
+      const foot = new Vector3(spot.x, 0, spot.y).project(camera);
+      const top = new Vector3(spot.x, 0, spot.y).addScaledVector(upward, Math.abs(spot.z)).project(camera);
+      return new Vector3(foot.x * 0.5 + 0.5, foot.y * 0.5 + 0.5, Math.abs(top.y - foot.y) * 0.5);
+    });
+    painter.moving = moving;
+    if (painting) painter.render(renderer, scene, camera, settings, paintFrame);
+    nameThem();
+  }
+
+  /**
+   * No names out on the floor, near or far: a dish's name only shows once you are locked on to it (the user,
+   * 2026-12-25). These are for the keyboard and for screen readers, and show only when stepped to.
+   */
+  function nameThem(): void {
+    words.names.inert = state !== 'above';
+    for (const stand of stands.values()) {
+      if (state !== 'above' && !stand.label) continue;
+      if (!stand.label) {
+        const label = document.createElement('button');
+        Object.assign(label, { type: 'button', textContent: stand.place.dish.name });
+        label.addEventListener('click', () => lock(stand.place));
+        words.names.append(label);
+        stand.label = label;
+      }
+      v.set(stand.place.x, 0, stand.place.z + HALF * 1.32).project(camera);
+      stand.label.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, 0)`;
+    }
+  }
+
+  /** One step of everything that moves by itself; true while something does. */
+  function advance(seconds: number): boolean {
+    const was = s.high.value;
+    let busy = false;
+    for (const part of Object.values(s)) {
+      if (calm()) part.set(part.goal);
+      else busy = part.step(seconds) || busy;
+    }
+    for (const part of Object.values(left)) busy = part.step(seconds, 0.001) || busy;
+    if (state === 'above' && s.high.value !== was) holdUnderPointer(Math.exp(was), Math.exp(s.high.value));
+    if (state !== 'locked') drawnIn();
+    // The words come as the dish settles into its place, so it never slides past behind them.
+    else if (!words.telling && s.near.value > 0.9) words.tell();
+    if (mode === 'mine' && state === 'row' && sliding) {
+      const k = row.near(Math.round(row.along(s.x.value)));
+      if (k !== current) (current = k), tellRow();
+    }
+    const to = pose();
+    for (const part of PARTS) cam[part] = to[part] + left[part].value;
+    return busy;
+  }
+
+  let frame = 0;
+  let last = 0;
+  let slow = 0;
+  let adapt = true;
+  /** (The motion checks do not look at the picture.) */
+  let painting = true;
+  function tick(time: number): void {
+    frame = 0;
+    if (phase === 'shut') return;
+    const gap = last ? time - last : 16;
+    const seconds = Math.min(0.05, gap / 1000);
+    last = time;
+    if (fingers.size >= 2 && phase === 'open') twoFingers();
+    let busy = flight ? (s.lamp.step(seconds), true) : advance(seconds);
+    busy = pops(seconds) || busy;
+    busy = colour(seconds) || busy;
+    const handed = time - hands < 90;
+    draw(busy || handed);
+    // A machine that cannot keep up gets a picture a little less sharp, once or twice, and keeps it.
+    slow = busy && gap > 30 ? slow + 1 : Math.max(0, slow - 1);
+    if (adapt && slow > 24 && quality > 0.4 && !touch.matches) {
+      quality *= 0.62;
+      slow = 0;
+      measure();
+    }
+    if (busy || handed || painter.roughLast) wake();
+    else last = 0;
+  }
+  function wake(): void {
+    if (!frame && phase !== 'shut') frame = requestAnimationFrame(tick);
+  }
+
+  /* ---------- Hands ---------- */
+
+  const ray = new Raycaster();
+  const table = new Plane(new Vector3(0, 1, 0), 0);
+  const probe = new PerspectiveCamera(FOV);
+  /** The spot on the floor under a point of the window, looked at like this. */
+  function floorUnder(x: number, y: number, at: Pose): Vector3 | null {
+    probe.aspect = camera.aspect;
+    probe.updateProjectionMatrix();
+    look3(probe, at);
+    ray.setFromCamera(new Vector2((x / w) * 2 - 1, 1 - (y / h) * 2), probe);
+    const spot = ray.ray.intersectPlane(table, new Vector3());
+    return spot && spot.distanceTo(probe.position) < Math.max(26, at.far * 2.4) ? spot : null;
+  }
+  const pointer = { x: 0, y: 0, on: false };
+  /** Zooming in Community: what is under the pointer stays under it. */
+  function holdUnderPointer(from: number, to: number): void {
+    if (!pointer.on) return;
+    const at = { x: s.x.value, z: s.z.value };
+    const before = floorUnder(pointer.x, pointer.y, { ...above(from), ...at });
+    const after = floorUnder(pointer.x, pointer.y, { ...above(to), ...at });
+    if (before && after) shift(before.x - after.x, before.z - after.z);
+  }
+  function shift(x: number, z: number): void {
+    s.x.value += x;
+    s.x.goal += x;
+    s.z.value += z;
+    s.z.goal += z;
+  }
+
+  /** What zooming turns: the height over the field, or the step towards your dish. */
+  const dial = () => (mode === 'all' ? s.high : s.zoom);
+  const pullStart = () => (mode === 'all' ? Math.log(pullAt()) : 0);
+  const pullEnd = () => (mode === 'all' ? Math.log(lockAt()) : ROW_PULL);
+  const outmost = () => (mode === 'all' ? Math.log(high() * HIGHEST) : ROW_BACK);
+  const pulled = (at: number) => clamp((pullStart() - at) / (pullStart() - pullEnd()), 0, 1);
+
+  /**
+   * The pull of a dish, while you are not locked on to it: the closer you come, the more the view turns to
+   * the nearest one. The one it goes for only changes while the pull is still light, so it never wavers.
+   */
+  function drawnIn(): void {
+    const pull = pulled(dial().value);
+    if (mode === 'mine') {
+      if (pull > 0 && !row.dishes[0].empty) aimAt(row.place(current));
+    } else if (pull > 0) {
+      const spot = (pointer.on && floorUnder(pointer.x, pointer.y, outside())) || new Vector3(s.x.value, 0, s.z.value);
+      const best = field.nearest(spot.x, spot.z);
+      const gap = (p: Place) => Math.hypot(p.x - spot.x, p.z - spot.z);
+      if (!aim || (aim.key !== best.key && pull < 0.35 && gap(best) < gap(aim) * 0.75)) aimAt(best);
+    }
+    if (pull > 0 && aim) s.near.to(0.62 * Math.pow(pull, 1.4), 10);
+    else if (s.near.goal > 0) s.near.to(0, 7);
+    else if (aim && s.near.value === 0) aim = null;
+  }
+
+  let waiting = 0;
+  /** Left between two places, it makes up its mind: in, or back out. */
+  function decide(): void {
+    window.clearTimeout(waiting);
+    if (state === 'locked') return void s.tug.to(0, 9), wake();
+    const at = dial();
+    // (Fingers that were still moving as they lifted: it glides on a little.)
+    const speed = clamp(zoomSpeed(), -5, 5);
+    if (speed) at.throw(speed, 7);
+    zoomTrail = [];
+    if (at.goal > outmost()) at.to(outmost(), 9);
+    const pull = pulled(at.goal);
+    if (pull > HALFWAY && aim) return lock(aim);
+    if (pull > 0) at.to(pullStart(), 7);
+    wake();
+  }
+
+  /** One gesture does one thing: the rest of the same pinch, or of the same roll of the wheel, does nothing more. */
+  let spent = false;
+  let tugged = 0;
+  /** The last few moments of a pinch: the view keeps its speed when the fingers let go, or a dish catches it. */
+  let zoomTrail: { t: number; at: number }[] = [];
+  function zoomSpeed(): number {
+    const [first, last] = [zoomTrail[0], zoomTrail[zoomTrail.length - 1]];
+    if (!first || last === first || performance.now() - last.t > 70 || calm()) return 0;
+    return ((last.at - first.at) / Math.max(30, last.t - first.t)) * 1000;
+  }
+  /** `live`: fingers on the glass, so it follows them exactly. */
+  function zoomBy(factor: number, live: boolean): void {
+    if (spent || phase !== 'open' || (flight && !live)) return;
+    const by = Math.log(factor);
+    hands = performance.now();
+    if (state === 'locked') {
+      // It holds on to you a little before it lets go.
+      tugged = clamp(tugged + by, -0.5, 1);
+      s.tug.to(rubber(tugged, 0, 0, GIVE), 16);
+      if (tugged > 0.16) {
+        spent = true;
+        release();
+      }
+      return wake();
+    }
+    understood();
+    const at = dial();
+    // Past the furthest out it gives a little, less and less, and comes back when you let go.
+    const past = at.goal - outmost();
+    const wants = past > 0 ? outmost() + (past * GIVE) / Math.max(0.001, GIVE - past) + by : at.goal + by;
+    const to = rubber(Math.max(pullEnd(), wants), -Infinity, outmost(), GIVE);
+    if (live) {
+      at.set(to);
+      zoomTrail.push({ t: performance.now(), at: to });
+      while (zoomTrail.length > 2 && zoomTrail[zoomTrail.length - 1].t - zoomTrail[0].t > 90) zoomTrail.shift();
+      drawnIn();
+    } else at.to(to, 14);
+    if (pulled(to) >= CAUGHT) {
+      if (!aim) drawnIn();
+      if (aim) {
+        spent = true;
+        if (live) at.throw(clamp(zoomSpeed(), -6, 0), 7);
+        return lock(aim);
+      }
+    }
+    window.clearTimeout(waiting);
+    if (!live) waiting = window.setTimeout(decide, to > outmost() ? 90 : 420);
+    wake();
+  }
+
+  let rolled = 0;
+  let rolling = 0;
+  let aside = 0;
+  let sidestepped = 0;
+  element.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      if (phase !== 'open') return;
+      const time = performance.now();
+      // (Firefox counts in lines.)
+      const unit = event.deltaMode === 1 ? 18 : 1;
+      const [dx, dy] = [event.deltaX * unit, event.deltaY * unit];
+      const fresh = time - rolled > SAME_GESTURE;
+      rolled = time;
+      Object.assign(pointer, { x: event.clientX, y: event.clientY, on: true });
+      // Sideways over your own dishes: on to the next. One swipe, one dish: the last of it only runs out.
+      if (state === 'row' && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (fresh || Math.abs(dx) > Math.abs(sidestepped) * 1.8 + 12) (aside = 0), (sidestepped = 0);
+        if (sidestepped) return void (sidestepped = dx);
+        aside += dx;
+        if (Math.abs(aside) > 40) (sidestepped = dx), step(Math.sign(aside));
+        return;
+      }
+      if (!dy) return;
+      if (fresh || Math.sign(dy) !== rolling) (spent = false), (tugged = 0);
+      rolling = Math.sign(dy);
+      // (Two fingers pinching on a trackpad arrive as a wheel with ctrl down, in much smaller steps.)
+      zoomBy(Math.exp(clamp(dy, -60, 60) * (event.ctrlKey ? 0.0105 : 0.0028)), false);
+      if (state === 'locked') (window.clearTimeout(waiting), (waiting = window.setTimeout(() => ((tugged = 0), decide()), SAME_GESTURE)));
+    },
+    { passive: false },
+  );
+
+  const fingers = new Map<number, { x: number; y: number }>();
+  let held = false;
+  let moved = 0;
+  let pinch = 0;
+  let pinched = false;
+  /** Over your row two fingers do one thing: they slide along it, or they pinch. The first bit of the move decides. */
+  let both: 'slide' | 'pinch' | null = null;
+  let sliding = false;
+  let grip: Vector3 | null = null;
+  let from = { x: 0, y: 0 };
+  /** The last few places of the finger, to know how fast it let go. */
+  let trail: { t: number; x: number; y: number; at: [number, number] }[] = [];
+  /** When a hand last moved something: the picture is painted roughly until it rests. */
+  let hands = -1e9;
+  let over = false;
+
+  /** Whatever was going on under the fingers is over. */
+  function settleHands(): void {
+    window.clearTimeout(waiting);
+    held = false;
+    sliding = false;
+    tugged = 0;
+    canvas.classList.remove('held');
+  }
+  const middle = () => {
+    const [a, b] = [...fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, wide: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  /** Both fingers, as they are for this picture. */
+  function twoFingers(): void {
+    const at = middle();
+    const factor = pinch / at.wide;
+    if (factor === 1 && at.x === from.x && at.y === from.y) return;
+    hands = performance.now();
+    if (state === 'above' && !spent) {
+      // Like a map: both the zoom and the spot between your fingers follow them.
+      Object.assign(pointer, { x: at.x, y: at.y, on: true });
+      zoomBy(factor, true);
+      const spot = grip && state === 'above' ? floorUnder(at.x, at.y, outside()) : null;
+      if (spot && grip) shift(grip.x - spot.x, grip.z - spot.z);
+    } else if (state === 'row' && !spent) {
+      if (!both) {
+        const [slid, spread] = [Math.abs(at.x - from.x), Math.abs(at.wide - pinch)];
+        if (Math.max(slid, spread) < 12) return;
+        both = slid > spread ? 'slide' : 'pinch';
+        sliding = both === 'slide';
+      } else if (sliding) {
+        s.x.set(s.x.value + ((from.x - at.x) * cam.far) / lens());
+        s.z.to(row.place(row.near(Math.round(row.along(s.x.value)))).z, 8);
+        trail.push({ t: hands, x: 0, y: 0, at: [s.x.value, 0] });
+        while (trail.length > 2 && hands - trail[0].t > 90) trail.shift();
+      } else zoomBy(factor, true);
+    } else zoomBy(factor, true);
+    pinch = at.wide;
+    from = { x: at.x, y: at.y };
+  }
+  /** How far a finger turns the dish: what is under it stays under it, near enough. */
+  const turning = () => 1.3 / Math.max(90, (HALF * lens()) / cam.far);
+  const tiltRange = (): [number, number] => {
+    const rest = state === 'locked' ? TILT : BESIDE;
+    return [HIGHEST_TILT - rest, LOWEST - rest];
+  };
+
+  function dishAt(x: number, y: number): Stand | null {
+    const spot = floorUnder(x, y + (state === 'above' ? 0 : h * 0.03), cam);
+    if (!spot) return null;
+    let best: Stand | null = null;
+    let gap = HALF * 1.15;
+    for (const stand of stands.values()) {
+      const distance = Math.hypot(stand.place.x - spot.x, stand.place.z - spot.z);
+      if (distance < gap && stand.pop > 0.6 && clear(stand.place) > 0.5) (best = stand), (gap = distance);
+    }
+    return best;
+  }
+  const onControl = (event: Event) => event.target instanceof Element && !!event.target.closest('a, button, input');
+
+  // Fingers count wherever they land, on the words and the buttons too: on a phone the words take up the
+  // lower half, just where two thumbs pinch. One finger on a button is still that button's.
+  element.addEventListener('pointerdown', (event) => {
+    if (phase !== 'open') return;
+    // (A first finger: any still on the list was lost on the way.)
+    if (event.isPrimary) (fingers.clear(), (pinched = false));
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.size === 2) {
+      const at = middle();
+      pinch = at.wide;
+      Object.assign(pointer, { x: at.x, y: at.y, on: true });
+      pinched = true;
+      spent = false;
+      tugged = 0;
+      zoomTrail = [];
+      both = null;
+      window.clearTimeout(waiting);
+      if (flight) catchFlight();
+      stop();
+      grip = state === 'above' ? floorUnder(at.x, at.y, outside()) : null;
+      from = { x: at.x, y: at.y };
+      trail = [];
+      return;
+    }
+    if (fingers.size > 2 || onControl(event)) return;
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      /* already gone */
+    }
+    held = true;
+    moved = 0;
+    pinched = false;
+    if (flight) catchFlight();
+    if (state !== 'locked') stop();
+    grip = state === 'above' ? floorUnder(event.clientX, event.clientY, cam) : null;
+    from = { x: event.clientX, y: event.clientY };
+    trail = [];
+    canvas.classList.add('held');
+  });
+  /** A finger on something that glides: it stands still under it. */
+  function stop(): void {
+    for (const part of [s.x, s.z]) part.set(part.value);
+    if (state !== 'above') for (const part of [s.yaw, s.tilt]) part.set(part.value);
+  }
+
+  window.addEventListener('pointermove', (event) => {
+    if (phase !== 'open') return;
+    if (fingers.has(event.pointerId)) fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    // (Two fingers are reported one after the other: they are read together, once for each picture.)
+    if (fingers.size >= 2) return wake();
+    if (!held) {
+      if (event.pointerType !== 'mouse' || event.target !== canvas || flight) return;
+      const found = state === 'locked' ? null : dishAt(event.clientX, event.clientY);
+      const can = !!found && !found.place.dish.empty;
+      if (can !== over) canvas.classList.toggle('over', (over = can));
+      return;
+    }
+    if (pinched) return;
+    const time = performance.now();
+    const dx = event.clientX - from.x;
+    const dy = event.clientY - from.y;
+    moved = Math.max(moved, Math.hypot(dx, dy));
+    if (moved < 5) return;
+    if (!trail.length && state !== 'above') {
+      // (The first few pixels only told a drag from a tap: it starts from here, without a jump.)
+      from = { x: event.clientX, y: event.clientY };
+      trail.push({ t: time, x: event.clientX, y: event.clientY, at: [s.yaw.value, s.tilt.value] });
+      return;
+    }
+    understood();
+    hands = time;
+    if (state === 'above') {
+      const spot = floorUnder(event.clientX, event.clientY, cam);
+      if (!spot || !grip) return;
+      const most = cam.far * 0.2;
+      shift(clamp(grip.x - spot.x, -most, most), clamp(grip.z - spot.z, -most, most));
+      for (const part of PARTS) cam[part] = pose()[part] + left[part].value;
+      trail.push({ t: time, x: 0, y: 0, at: [s.x.value, s.z.value] });
+    } else {
+      // Your dish, or the one you are locked on to: a drag looks round it, from any side and any height.
+      const [least, most] = tiltRange();
+      const k = turning();
+      s.yaw.set(s.yaw.value - dx * k);
+      const loose = s.tilt.value - dy * k * (s.tilt.value < least || s.tilt.value > most ? 0.3 : 0.8);
+      s.tilt.set(clamp(loose, least - 0.12, most + 0.05));
+      from = { x: event.clientX, y: event.clientY };
+      trail.push({ t: time, x: 0, y: 0, at: [s.yaw.value, s.tilt.value] });
+    }
+    while (trail.length > 2 && time - trail[0].t > 90) trail.shift();
+    wake();
+  });
+
+  /** How fast the finger was going when it let go (per second, both ways). */
+  function pushOff(): [number, number] {
+    const end = trail[trail.length - 1];
+    const start = trail[0];
+    if (!start || end === start || performance.now() - end.t > 60 || calm()) return [0, 0];
+    const seconds = Math.max(0.012, (end.t - start.t) / 1000);
+    return [(end.at[0] - start.at[0]) / seconds, (end.at[1] - start.at[1]) / seconds];
+  }
+  const drop = (event: PointerEvent) => {
+    const two = fingers.size === 2 && fingers.has(event.pointerId);
+    if (two && phase === 'open') twoFingers();
+    fingers.delete(event.pointerId);
+    if (phase !== 'open') return;
+    if (two) {
+      if (sliding) {
+        // On to the dish it is heading for, at the speed your fingers had.
+        const [speed] = pushOff();
+        sliding = false;
+        goTo(row.near(Math.round(row.along(s.x.value + speed * 0.18))), 7);
+        s.x.speed = clamp(speed, -24, 24);
+      }
+      tugged = 0;
+      grip = null;
+      decide();
+    }
+    if (!held || fingers.size) return;
+    held = false;
+    canvas.classList.remove('held');
+    if (moved < 5) {
+      if (pinched || event.type !== 'pointerup') return;
+      const found = dishAt(event.clientX, event.clientY);
+      if (state === 'locked') {
+        // Beside the dish: out again. (Not on its words: a tap there means nothing.)
+        const box = recipe.getBoundingClientRect();
+        const onWords = event.clientX > box.left - 16 && event.clientX < box.right + 16 && event.clientY > box.top - 16 && event.clientY < box.bottom + 16;
+        if (!found && !onWords) release();
+      } else if (mode === 'mine' && found && found.place.i !== current) goTo(found.place.i);
+      else if (found) lock(found.place);
+      return wake();
+    }
+    if (pinched) return;
+    const [a, b] = pushOff();
+    if (state === 'above') {
+      s.x.throw(clamp(a, -60, 60), 2.9);
+      s.z.throw(clamp(b, -60, 60), 2.9);
+    } else {
+      const [least, most] = tiltRange();
+      s.yaw.throw(clamp(a, -8, 8), 4);
+      s.tilt.throw(clamp(b, -5, 5), 3.6);
+      s.tilt.to(clamp(s.tilt.goal, least, most), s.tilt.goal < least || s.tilt.goal > most ? 7 : 3.6);
+    }
+    wake();
+  };
+  window.addEventListener('pointerup', drop);
+  window.addEventListener('pointercancel', drop);
+  // A pinch that began on a button must not press it as the fingers lift; and the page itself never zooms (iPhone).
+  element.addEventListener(
+    'click',
+    (event) => {
+      if (pinched && onControl(event)) (event.preventDefault(), event.stopPropagation());
+      pinched = false;
+    },
+    true,
+  );
+  document.addEventListener('gesturestart', (event) => phase !== 'shut' && event.preventDefault());
+
+  window.addEventListener('keydown', (event) => {
+    if (phase !== 'open' || event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Escape') return state === 'locked' ? release() : void close();
+    const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    understood();
+    if (state === 'row') {
+      if (by[0]) return step(by[0]);
+      const [least, most] = tiltRange();
+      s.tilt.to(clamp(s.tilt.goal + by[1] * 0.22, least, most), 7);
+    } else if (state === 'locked' && aim) {
+      if (mode === 'all') lock(field.place(aim.i + by[0], aim.j + by[1]));
+      else if (by[0] && row.has(aim.i + by[0]) && row.dishes.length > 1) lock(row.place(aim.i + by[0]));
+    } else {
+      s.x.to(s.x.goal + by[0] * FIELD.x, 7);
+      s.z.to(s.z.goal + by[1] * FIELD.z, 7);
+    }
+    wake();
+  });
+
+  /* ---------- In and out ---------- */
+
+  /** The dish in the room, seen just as it is on the card: the same place, the same size, the same side. */
+  function onCard(card: CardView, x: number, z: number): Pose {
+    return { x, z, far: ((plates.get(row.place(current).dish)?.half ?? HALF) * lens()) / Math.max(20, card.half), polar: card.polar, yaw: card.yaw, sx: 0.5 - card.x / w, sy: 0.5 - card.y / h, lift: 0 };
+  }
+  const cut = (card: CardView, t: number) => {
+    const sides = [card.top, w - card.left - card.width, h - card.top - card.height, card.left].map((side) => `${(Math.max(0, side) * t).toFixed(1)}px`);
+    element.style.clipPath = t > 0 ? `inset(${sides.join(' ')})` : '';
+  };
+  const lampOnCard = { left: 0, right: 0, top: 0, bottom: 0, near: 0, far: 0 };
+  let lampBias = 0;
+  /** The lamp hangs in here now; the kitchen's own settings for it are kept. */
+  function borrowLamp(): void {
+    const { camera: shade } = light.shadow;
+    for (const side of Object.keys(lampOnCard) as (keyof typeof lampOnCard)[]) lampOnCard[side] = shade[side];
+    lampBias = light.shadow.normalBias;
+    scene.add(light, light.target);
+  }
+  function returnLamp(): void {
+    Object.assign(light.shadow.camera, lampOnCard);
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.normalBias = lampBias;
+  }
+
+  const hashOf = (which: RoomMode) => (which === 'mine' ? '#my-dishes' : '#community');
+  /** The room has an entry of its own in the browser's history, so a phone's Back closes it. */
+  let entered = false;
+  let sizeAtOpen = '';
+
+  function open(next: RoomMode, options: { at?: string; fromCard?: boolean; pushed?: boolean } = {}): void {
+    if (phase !== 'shut') return;
+    phase = 'opening';
+    Object.assign(settings.brush, structuredClone(host.brush()));
+    readShelf();
+    mode = next;
+    state = next === 'mine' ? 'row' : 'above';
+    aim = guest = null;
+    const at = options.at ? row.dishes.findIndex((dish) => dish.key === options.at) : -1;
+    current = at >= 0 ? at : row.near(Math.max(0, Math.min(current, row.dishes.length - 1)));
+    row.put(current, 0, 0);
+    field.put(0, 0, 0);
+    for (const part of Object.values(s)) part.set(0);
+    for (const part of Object.values(left)) part.set(0);
+
+    const card = host.card();
+    host.lend();
+    borrowLamp();
+    words.view.append(canvas);
+    element.hidden = false;
+    // (`room-over`: the page's own words bow out as the room grows over them.)
+    document.documentElement.classList.add('in-room', 'room-over');
+    measure();
+    sizeAtOpen = `${w} ${h}`;
+    s.high.set(Math.log(high()));
+    s.lamp.set(next === 'mine' ? 1 : 0);
+    s.lift.set(liftOf(row.place(current).dish));
+    coloured = false;
+    pointer.on = false;
+    settleHands();
+    words.hush();
+    words.noHint();
+    if (next === 'mine') tellRow();
+    sync();
+    element.focus({ preventScroll: true });
+    entered = !options.pushed;
+    if (entered) history.pushState({ room: true }, '', hashOf(next));
+
+    const settled = () => {
+      phase = 'open';
+      element.style.clipPath = '';
+      element.style.opacity = '';
+      element.dataset.open = '';
+      wander();
+      void setOut();
+    };
+    const place = row.place(current);
+    if (options.fromCard === false || calm() || next === 'all') {
+      Object.assign(cam, pose());
+      colour(0);
+      draw(false);
+      element.dataset.open = '';
+      gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: EASE.fade, onComplete: settled });
+      return void setOut();
+    }
+    // The painting opens out into the room: the dish is where it is on the card, melts out of its picture,
+    // and the room grows round it while you glide to its side.
+    Object.assign(cam, onCard(card, place.x, place.z));
+    colour(0);
+    draw(true);
+    cut(card, 1);
+    const wide = { t: 1 };
+    fly(1.05, settled, onCard(card, place.x, place.z))!
+      .to(wide, { t: 0, duration: 1.05, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+      .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
+      .call(() => void (element.dataset.open = ''), undefined, 0.62);
+    void setOut();
+  }
+
+  async function close(cook: RoomDish | null = null): Promise<void> {
+    if (phase !== 'open') return;
+    phase = 'closing';
+    element.toggleAttribute('data-busy', !!cook);
+    // (Not on the table yet: an ingredient may still have to be made.)
+    await host.setTable(cook);
+    element.removeAttribute('data-busy');
+    delete element.dataset.open;
+    words.hush();
+    words.noHint();
+    settleHands();
+    fingers.clear();
+    // The card's picture as it is by now, painted in passing (nothing of it is seen in here).
+    returnLamp();
+    host.still();
+    borrowLamp();
+    measure();
+    if (entered) history.back();
+    else if (/^#(my-dishes|community)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    entered = false;
+
+    const done = () => {
+      phase = 'shut';
+      flight = null;
+      cancelAnimationFrame(frame);
+      frame = last = 0;
+      element.hidden = true;
+      element.style.clipPath = element.style.opacity = '';
+      for (const [key, stand] of stands) takeAway(key, stand);
+      document.documentElement.classList.remove('in-room', 'room-over');
+      returnLamp();
+      host.takeBack(cook);
+    };
+    if (flight) flight.kill();
+    flight = null;
+    if (calm()) {
+      draw(false);
+      return void gsap.to(element, { opacity: 0, duration: 0.24, ease: EASE.fade, onComplete: done });
+    }
+    // Back into the card, the way it came: the dish you are at goes back to where the painting is.
+    const card = host.card();
+    const at = aim ?? (mode === 'mine' ? row.place(current) : field.nearest(cam.x, cam.z));
+    draw(true);
+    const wide = { t: 0 };
+    s.lamp.to(1, 5);
+    cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
+    flight = gsap
+      .timeline({ onUpdate: wake, onComplete: done })
+      .to(cam, { ...onCard(card, at.x, at.z), duration: 0.86, ease: EASE.swap }, 0)
+      .to(wide, { t: 1, duration: 0.86, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+      .to(element, { opacity: 0, duration: 0.26, ease: EASE.fade }, 0.62)
+      // The page's words are back as the room leaves them free.
+      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.42);
+    wake();
+  }
+
+  // The browser's own Back: from a recipe to the dishes, from the dishes to the table.
+  window.addEventListener('popstate', () => {
+    const next: RoomMode | null = location.hash === '#my-dishes' ? 'mine' : location.hash === '#community' ? 'all' : null;
+    if (phase === 'shut') return void (next && open(next, { pushed: true }));
+    if (phase !== 'open') return;
+    if (next) return setMode(next);
+    entered = false;
+    if (state !== 'locked') return void close();
+    release();
+    history.pushState({ room: true }, '', hashOf(mode));
+    entered = true;
+  });
+
+  new ResizeObserver(() => {
+    if (phase === 'shut' || phase === 'closing' || (w === element.clientWidth && h === element.clientHeight)) return;
+    measure();
+    if (mode === 'mine') s.lift.set(liftOf(row.place(current).dish));
+    if (aim) {
+      reframe();
+      for (const part of [s.far, s.sx, s.sy]) part.set(part.goal);
+    }
+    if (!flight) Object.assign(cam, pose());
+    draw(false);
+    wake();
+  }).observe(element);
+  /** The words changed size under us (their letters arrived late): measure again. */
+  document.fonts.addEventListener('loadingdone', () => phase === 'open' && reframe());
+
+  let warmed = false;
+  function warm(): void {
+    if (phase !== 'shut') return;
+    if (!warmed) {
+      warmed = true;
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(painter.underpainting);
+      void renderer.compileAsync(scene, camera).catch(() => undefined);
+      renderer.setRenderTarget(before);
+    }
+    const [first] = shelf.all();
+    const dish = first && toRoom(first, '');
+    if (!dish || ahead || plates.has(dish) || failed.has(dish.key)) return;
+    ahead = true;
+    const done = () => void (ahead = false);
+    plates.build(dish, pace).then(done, (error: Error) => (done(), error.message === 'closed' || failed.add(dish.key)));
+  }
+  return {
+    open,
+    close,
+    get isOpen() {
+      return phase !== 'shut';
+    },
+    warm,
+    adopt: (dish, subject, plated) => plates.adopt(dishKey(dish), subject, plated),
+    test: {
+      lock: (i = 0, j = 0) => lock(mode === 'mine' ? row.place(i) : field.place(i, j)),
+      release,
+      warm,
+      step,
+      setMode,
+      steady: () => void (adapt = false),
+      paint: (on: boolean) => ((painting = on), wake()),
+      sharp: (value: number) => ((quality = value), (adapt = false), measure(), wake()),
+      resized: () => sizeAtOpen !== `${w} ${h}`,
+      where: () => ({
+        phase,
+        mode,
+        state,
+        current,
+        x: +cam.x.toFixed(2),
+        z: +cam.z.toFixed(2),
+        far: +cam.far.toFixed(2),
+        polar: +(cam.polar / DEG).toFixed(1),
+        yaw: +(cam.yaw / DEG).toFixed(1),
+        near: +s.near.value.toFixed(3),
+        pull: +pulled(dial().value).toFixed(2),
+        aim: aim?.dish.name ?? null,
+        stands: stands.size,
+        ups: [...stands.values()].filter((stand) => eased(stand.pop) * clear(stand.place) > 0.02).length,
+        built: [...row.dishes, ...field.dishes].filter((dish) => plates.has(dish)).length,
+        ready: plates.count,
+        busy: !!frame || settingOut,
+        moving: !!frame,
+        quality,
+      }),
+    },
+  };
+}

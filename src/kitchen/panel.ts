@@ -151,16 +151,62 @@ export function mountCookPanel(
       );
       if (focused instanceof HTMLButtonElement && order.contains(focused)) focused.focus({ preventScroll: true });
       wrote = table;
+      fitLead();
     }
     for (const row of rows) for (const part of row.parts) if (part.kind === 'choice') setWord(buttons[part.key], part.text, 0.04 * step++);
     hint.textContent = names.length ? 'Tap an underlined word to change it' : 'Add an ingredient to start';
   }
+
+  /** On a phone the small first line keeps to one line: three long names make it a touch smaller. */
+  const phone = window.matchMedia('(max-width: 640px)');
+  function fitLead(): void {
+    const lead = order.querySelector<HTMLElement>('.order-row[data-size="lead"]');
+    if (!lead) return;
+    lead.style.fontSize = '';
+    if (phone.matches && lead.scrollWidth > lead.clientWidth) lead.style.fontSize = `${Math.max(12, (15 * lead.clientWidth) / (lead.scrollWidth + 1))}px`;
+  }
+  window.addEventListener('resize', fitLead);
+  document.fonts?.addEventListener('loadingdone', fitLead);
 
   /* ---------- What opens under a word: a short list, or the wild slider ---------- */
 
   const pop = document.createElement('div');
   pop.className = 'order-pop';
   pop.hidden = true;
+  // On a phone it is a sheet from the bottom of the screen, with a name of its own and the page dimmed
+  // behind it (the sketch in Paper, 2026-12-23): a finger has room there, and never covers the word.
+  const veil = document.createElement('div');
+  veil.className = 'order-veil';
+  veil.hidden = true;
+  const head = document.createElement('p');
+  head.className = 'order-sheet-head';
+  let pulled: { from: number; y: number; at: number; speed: number } | null = null;
+  pop.addEventListener('pointerdown', (event) => {
+    // Pulled down by its top, it goes away. (The slider and the list keep their own touches.)
+    if (!('sheet' in pop.dataset) || event.clientY > pop.getBoundingClientRect().top + 64) return;
+    pulled = { from: event.clientY, y: event.clientY, at: performance.now(), speed: 0 };
+    pop.setPointerCapture(event.pointerId);
+    pop.dataset.dragging = '';
+  });
+  pop.addEventListener('pointermove', (event) => {
+    if (!pulled) return;
+    const now = performance.now();
+    pulled.speed = pulled.speed * 0.6 + ((event.clientY - pulled.y) / Math.max(4, now - pulled.at)) * 0.4;
+    Object.assign(pulled, { y: event.clientY, at: now });
+    const by = event.clientY - pulled.from;
+    // (Upwards it only gives a little.)
+    pop.style.transform = `translateY(${by > 0 ? by : by * 0.12}px)`;
+  });
+  const letGo = () => {
+    if (!pulled) return;
+    const { from, y, speed } = pulled;
+    pulled = null;
+    delete pop.dataset.dragging;
+    pop.style.transform = '';
+    if (speed > 0.4 || y - from > pop.offsetHeight * 0.35) close();
+  };
+  pop.addEventListener('pointerup', letGo);
+  pop.addEventListener('pointercancel', letGo);
   let open: ChoiceKey | null = null;
   let hiding = 0;
   const slider = createWildSlider((value) => {
@@ -211,6 +257,7 @@ export function mountCookPanel(
   /** Under its word, kept on the page; above it when there is no room below. */
   function place(): void {
     if (!open) return;
+    if ('sheet' in pop.dataset) return void Object.assign(pop.style, { left: '', top: '', transformOrigin: '' });
     const word = buttons[open].getBoundingClientRect();
     const box = root.getBoundingClientRect();
     const width = pop.offsetWidth;
@@ -233,13 +280,17 @@ export function mountCookPanel(
     if (key === 'wild') pop.setAttribute('aria-label', 'How wild');
     else pop.removeAttribute('aria-label');
     if (key !== 'wild') fill(key);
-    pop.replaceChildren(key === 'wild' ? slider.element : list);
+    head.textContent = { wild: 'How wild?', course: 'What is it?', taste: 'How does it taste?' }[key];
+    pop.replaceChildren(head, key === 'wild' ? slider.element : list);
+    pop.toggleAttribute('data-sheet', phone.matches);
+    veil.hidden = !phone.matches;
     pop.hidden = false;
     delete pop.dataset.open;
     pop.toggleAttribute('data-instant', instant);
     place();
     void pop.offsetWidth; // it starts from its small, clear state
     pop.dataset.open = '';
+    veil.dataset.open = '';
     slider.run(key === 'wild');
     order.dataset.open = key;
     const first = key === 'wild' ? slider.element.querySelector('input') : (list.querySelector('[aria-selected="true"]') as HTMLElement | null);
@@ -253,10 +304,11 @@ export function mountCookPanel(
     open = null;
     delete order.dataset.open;
     delete pop.dataset.open;
+    delete veil.dataset.open;
     hiding = window.setTimeout(() => {
-      pop.hidden = true;
+      pop.hidden = veil.hidden = true;
       slider.run(false);
-    }, 160);
+    }, 'sheet' in pop.dataset ? 270 : 160);
     if (refocus) button.focus({ preventScroll: true });
   }
   // Any press outside closes it: the painting, the tray, the page, and the plain words of the sentence
@@ -328,7 +380,7 @@ export function mountCookPanel(
   const error = document.createElement('p');
   error.className = 'cook-error';
   error.setAttribute('role', 'status');
-  root.append(order, hint, foot, error, pop);
+  root.append(order, hint, foot, error, veil, pop);
 
   write();
   slider.set(choices.wild);

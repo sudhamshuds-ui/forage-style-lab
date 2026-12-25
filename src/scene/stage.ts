@@ -72,6 +72,9 @@ export class Stage {
   private spinSpeed = 0;
   /** While a transition plays, this draws each frame instead (the spin keeps turning). */
   private frozenDraw: ((delta: number) => void) | null = null;
+  private loop: ((now: number) => void) | null = null;
+  /** Somebody else has the canvas just now (see lend). */
+  private lent = false;
 
   /**
    * `polar`: how far the starting view is from straight overhead, in degrees (75 for the Style Lab:
@@ -142,7 +145,7 @@ export class Stage {
     shadowCamera.far = 20;
     this.scene.add(this.keyLight, this.keyLight.target);
 
-    new ResizeObserver(() => this.resize()).observe(frame);
+    new ResizeObserver(() => this.lent || this.resize()).observe(frame);
   }
 
   private resize(): void {
@@ -221,7 +224,7 @@ export class Stage {
   start(update: () => void, draw: () => void): void {
     this.resize();
     let last = performance.now();
-    this.renderer.setAnimationLoop((now) => {
+    this.loop = (now) => {
       const elapsed = (now - last) / 1000;
       const delta = Math.min(elapsed, 0.1);
       last = now;
@@ -248,6 +251,31 @@ export class Stage {
       this.needsRender = false;
       update();
       draw();
-    });
+    };
+    this.renderer.setAnimationLoop(this.loop);
+  }
+
+  /**
+   * Somebody else borrows the canvas and its renderer (the kitchen's endless room, which opens out of the
+   * card): nothing is drawn from here until it is given back.
+   */
+  lend(): void {
+    this.lent = true;
+    this.renderer.setAnimationLoop(null);
+    this.controls.enabled = false;
+  }
+
+  /** The canvas at the size it has here again. */
+  fit(): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resize();
+  }
+
+  /** The canvas is back in its frame: carry on where it was. */
+  takeBack(): void {
+    this.lent = false;
+    this.fit();
+    this.controls.enabled = !this.frozenDraw;
+    this.renderer.setAnimationLoop(this.loop);
   }
 }
