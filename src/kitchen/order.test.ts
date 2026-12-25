@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderLine, orderRows, orderTags, orderText, wildBand } from './order';
+import { orderRows, orderTags, orderText, wildBand } from './order';
 
 const choices = { course: 'Main', taste: 'Savoury', wild: 60 };
 
@@ -33,7 +33,6 @@ describe('the order reads as a sentence', () => {
 
 describe('a dish you kept, in a line and in tags', () => {
   it('says the same as the order did', () => {
-    expect(orderLine(choices)).toBe('A savoury main, a little wild');
     expect(orderTags(choices)).toEqual(['Main', 'Savoury', 'A little wild']);
     expect(orderTags({ course: 'Dessert', taste: 'Both', wild: 0 })).toEqual(['Dessert', 'Sweet and savoury', 'By the book']);
   });

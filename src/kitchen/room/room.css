@@ -18,7 +18,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   --press: clamp(44px, 4.9svh, 58px);
   --side: max(40px, env(safe-area-inset-left));
   --top: 40px;
-  --bottom: 44px;
+  --bottom: 40px;
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -107,54 +107,56 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   background: var(--ink);
 }
 
-/* ---------- My dishes: the name between its arrows ---------- */
+/* ---------- My dishes: an arrow either side, for the next one ---------- */
 
-.room-label {
-  position: absolute;
-  left: 50%;
-  bottom: var(--bottom);
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(clamp(560px, 62svh, 760px), calc(100vw - 32px));
-}
 .room .room-arrow {
+  position: absolute;
+  top: 50%;
+  left: var(--side);
   display: grid;
   place-items: center;
-  flex: none;
-  width: calc(var(--press) + 4px);
-  height: calc(var(--press) + 4px);
+  width: var(--press);
+  height: var(--press);
+  margin-top: calc(var(--press) / -2);
   padding: 0;
 }
+.room .room-arrow[data-by='1'] {
+  left: auto;
+  right: max(40px, env(safe-area-inset-right));
+}
 .room .room-arrow:disabled {
-  opacity: 0.4;
+  color: rgba(31, 30, 28, 0.32);
   cursor: default;
 }
-.room-label[data-alone] .room-arrow {
-  visibility: hidden;
-}
-.room .room-name {
-  display: grid;
-  gap: 4px;
-  padding: 4px 12px;
-  border-radius: 10px;
-  color: var(--ink);
-  background: none;
+
+/* Before your first dish: what goes on the empty plate. */
+.room-label {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: var(--bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
 }
-.room .room-name:disabled {
-  cursor: default;
-}
-.room-name strong {
-  font: 400 clamp(32px, 3.9svh, 46px) / 1.15 'Geist Serif', Georgia, serif;
-  letter-spacing: -0.015em;
+.room-label h2 {
+  margin: 0;
+  font: 400 clamp(32px, 3.9svh, 46px) / 1.1 'Geist Serif', Georgia, serif;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
-.room-name span {
+.room-label p {
+  margin: 8px 0 24px;
   color: var(--quiet);
-  font: 400 clamp(15px, 1.75svh, 20px) / 1.4 'Geist', var(--font);
+  font-size: clamp(16px, 1.75svh, 20px);
+}
+.room .room-label button {
+  height: 48px;
+  padding: 0 32px;
+  color: #ffffff;
+  background: var(--ink);
+  font-size: 16px;
 }
 
 /* Community, from above: only food. A name shows only for the keyboard, on the dish you have stepped to. */
@@ -191,7 +193,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   gap: 4px;
   max-width: calc(100vw - 32px);
   margin: 0;
-  padding: 9px 18px;
+  height: 40px;
+  padding: 0 16px;
   border-radius: 999px;
   color: #57544f;
   background: rgba(255, 255, 255, 0.86);
@@ -200,17 +203,14 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   pointer-events: none;
   transition: opacity 240ms ease;
 }
-/* (Over the name, when there is one.) */
-.room[data-mode='mine'] .room-hint {
-  bottom: calc(var(--bottom) + clamp(96px, 11.5svh, 130px));
-}
 .room-hint[data-gone],
-.room[data-state='locked'] .room-hint {
+.room[data-mode='all'][data-state='locked'] .room-hint {
   opacity: 0;
 }
 .room .room-hint button {
-  margin: -9px -14px -9px 4px;
-  padding: 9px 14px;
+  height: 40px;
+  margin-right: -16px;
+  padding: 0 16px 0 8px;
   color: var(--ink);
   background: none;
   font-size: 14px;
@@ -228,13 +228,15 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 /* On the way in the words wait until you are nearly there; on the way out they leave at once. */
 .room-pill,
 .room-switch,
+.room-arrow,
 .room-label {
   opacity: 0;
   visibility: hidden;
   transition: opacity 160ms ease, visibility 0s 160ms, transform 140ms var(--ease-out), background-color 150ms ease !important;
 }
-.room[data-open]:not([data-state='locked']) :is(.room-back, .room-switch),
-.room[data-open][data-state='locked'] .room-out {
+.room[data-open]:not([data-mode='all'][data-state='locked']) :is(.room-back, .room-switch),
+.room[data-open][data-mode='all'][data-state='locked'] .room-out,
+.room[data-open][data-steps] .room-arrow {
   opacity: 1;
   visibility: visible;
   transition: opacity 260ms ease 60ms, transform 140ms var(--ease-out), background-color 150ms ease !important;
@@ -314,16 +316,37 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   transform-origin: 0 50%;
   translate: none;
 }
+/* Whose it is, and (yours) a quiet way to take it off the shelf: there when you look for it, never first. */
 .recipe-by {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   color: var(--quiet);
 }
+.recipe .recipe-by button {
+  position: relative;
+  padding: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  pointer-events: auto;
+}
+.recipe .recipe-by button::after {
+  content: '';
+  position: absolute;
+  inset: -12px -16px;
+}
 .recipe .recipe-by {
-  margin-top: clamp(3px, calc(10 * var(--u)), 16px);
+  margin-top: 8px;
   font-size: clamp(14px, calc(17 * var(--u)), 22px);
 }
 .recipe .recipe-made {
   max-width: 31em;
-  margin-top: clamp(10px, calc(22 * var(--u)), 34px);
+  margin-top: clamp(16px, round(calc(24 * var(--u)), 8px), 32px);
   font-size: clamp(14px, calc(17 * var(--u)), 22px);
   line-height: 1.5;
   text-wrap: pretty;
@@ -339,8 +362,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   --pad: calc(var(--tag) * 0.43);
   display: flex;
   flex-wrap: wrap;
-  gap: calc(var(--tag) * 0.2);
-  margin-top: clamp(16px, calc(30 * var(--u)), 46px);
+  gap: 8px;
+  margin-top: clamp(16px, round(calc(32 * var(--u)), 8px), 48px);
   font-size: calc(var(--tag) * 0.385);
   cursor: default;
 }
@@ -374,7 +397,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .recipe-buttons {
   display: flex;
   gap: 8px;
-  margin-top: clamp(18px, calc(36 * var(--u)), 56px);
+  margin-top: clamp(16px, round(calc(40 * var(--u)), 8px), 56px);
 }
 .recipe .recipe-buttons button {
   height: clamp(44px, calc(54 * var(--u)), 70px);
@@ -388,61 +411,82 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   color: #ffffff;
   background: var(--ink);
 }
-/* (Quiet: it is there when you look for it, and never the first thing you see.) */
-.recipe .recipe-buttons .recipe-remove {
-  padding: 0 1.2em;
-  color: var(--quiet);
-  background: none;
-}
 .room[data-busy] .recipe-cook {
   opacity: 0.6;
 }
 
-/* Taller than wide: the dish above, the words along the bottom, the button as wide as the thumb likes. */
+/*
+ * Taller than wide: the dish above, the words along the bottom, the button as wide as the thumb likes, with an
+ * arrow at each end of it when there is another dish to go to.
+ */
+.room[data-fit='stacked'] {
+  --words: min(100vw - 48px, calc(470 * min(100vw / 390, 100svh / 844)));
+  --foot: clamp(48px, round(calc(52 * min(100vw / 390, 100svh / 844)), 8px), 64px);
+  --under: calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+.room[data-fit='stacked'] .room-arrow {
+  top: auto;
+  bottom: var(--under);
+  left: calc(50% - var(--words) / 2);
+  width: var(--foot);
+  height: var(--foot);
+  margin: 0;
+}
+.room[data-fit='stacked'] .room-arrow[data-by='1'] {
+  left: calc(50% + var(--words) / 2 - var(--foot));
+  right: auto;
+}
+/* (What is said here comes straight under the switch, clear of the dish and its words.) */
+.room[data-mode='mine'][data-fit='stacked'] .room-hint {
+  top: calc(var(--top) + max(48px, var(--press)) + 16px);
+  bottom: auto;
+}
+.room[data-steps][data-fit='stacked'] .recipe-buttons {
+  padding: 0 calc(var(--foot) + 8px);
+}
 .room[data-fit='stacked'] .recipe {
   --u: min(100vw / 390, 100svh / 844);
   left: 0;
   right: 0;
   top: auto;
-  bottom: max(30px, calc(env(safe-area-inset-bottom, 0px) + 14px));
-  width: min(100vw - 40px, calc(470 * var(--u)));
+  bottom: var(--under);
+  width: var(--words);
   max-width: none;
   margin: 0 auto;
 }
 .room[data-fit='stacked'] .recipe .dish-name {
-  max-width: calc(100% - 44px);
+  max-width: calc(100% - 48px);
   font-size: clamp(32px, calc(40 * var(--u)), 68px);
 }
 .room[data-fit='stacked'] .recipe .dish-name[data-fixed] {
   max-width: 100%;
 }
 .room[data-fit='stacked'] .recipe .dish-input {
-  width: min(100vw - 40px, calc(470 * var(--u)));
+  width: var(--words);
 }
 .room[data-fit='stacked'] .recipe .dish-name::after {
-  width: min(100vw - 40px, calc(470 * var(--u)));
+  width: var(--words);
 }
 .room[data-fit='stacked'] .recipe-by {
-  margin-top: calc(7 * var(--u));
   font-size: clamp(14px, calc(15 * var(--u)), 20px);
 }
 .room[data-fit='stacked'] .recipe-made {
   max-width: none;
-  margin-top: calc(12 * var(--u));
+  margin-top: 16px;
   font-size: clamp(14px, calc(15.5 * var(--u)), 21px);
   line-height: 1.45;
 }
 .room[data-fit='stacked'] .recipe-tags {
   --size: clamp(32px, calc(35 * var(--u)), 50px);
   --pad: calc(var(--tag) * 0.38);
-  margin-top: calc(20 * var(--u));
+  margin-top: 24px;
 }
 .room[data-fit='stacked'] .recipe-buttons {
   align-self: stretch;
-  margin-top: calc(24 * var(--u));
+  margin-top: clamp(24px, round(calc(24 * var(--u)), 8px), 40px);
 }
 .room[data-fit='stacked'] .recipe-buttons button {
-  height: clamp(50px, calc(52 * var(--u)), 66px);
+  height: var(--foot);
   font-size: clamp(16px, calc(16 * var(--u)), 20px);
 }
 .room[data-fit='stacked'] .recipe-buttons .recipe-cook {
@@ -453,9 +497,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   .room :is(.room-pill, .room-arrow:not(:disabled)):hover {
     background: #ffffff;
   }
-  .recipe .recipe-buttons .recipe-remove:hover {
+  .recipe .recipe-by button:hover {
     color: var(--ink);
-    background: var(--pill);
   }
   .room .recipe-buttons .recipe-cook:hover {
     background: #000000;
@@ -466,12 +509,20 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   }
 }
 
-/* A phone held upright: the arrows under the name, where the thumbs are. */
+/*
+ * A phone held upright, on a grid of 8 (the user, 2026-12-25: "better hierarchy and spacing"): the dish, its name
+ * large, then whose it is and what it is, and one black button under the thumb.
+ */
 @media (max-width: 759px) and (orientation: portrait) {
-  .room {
-    --side: 16px;
+  .room,
+  .room[data-fit='stacked'] {
+    --side: 24px;
     --top: calc(env(safe-area-inset-top, 0px) + 16px);
-    --bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 14px));
+    --bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    --name: clamp(32px, 10vw, 40px);
+    --words: calc(100vw - 48px);
+    --foot: 48px;
+    --under: var(--bottom);
   }
   .room .room-pill {
     width: 48px;
@@ -482,46 +533,78 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     display: none;
   }
   .room-switch {
-    right: 16px;
+    right: 24px;
     height: 48px;
   }
   .room .room-switch button {
-    padding: 0 15px;
+    padding: 0 16px;
     font-size: 14px;
   }
   .room-hint {
+    bottom: var(--bottom);
     font-size: 14px;
   }
   .room-label {
-    display: grid;
-    grid-template: 'name name' auto 'before after' auto / 1fr 1fr;
-    gap: 18px 12px;
+    align-items: flex-start;
+    text-align: left;
   }
-  .room .room-name {
-    grid-area: name;
+  .room-label h2 {
+    font-size: var(--name);
+    line-height: 1.03;
+    letter-spacing: -0.025em;
   }
-  .room-name strong {
-    font-size: 28px;
+  .room-label p {
+    font-size: 16px;
+    line-height: 24px;
   }
-  .room .room-arrow {
-    width: 56px;
-    height: 56px;
+  .room .room-label button {
+    align-self: stretch;
   }
-  .room .room-arrow:first-child {
-    grid-area: before;
-    justify-self: end;
+  .room[data-fit='stacked'] .recipe .dish-name {
+    font-size: var(--name);
   }
-  .room .room-arrow:last-child {
-    grid-area: after;
+  .room[data-fit='stacked'] .recipe :is(.recipe-by, .recipe-made) {
+    font-size: 16px;
+    line-height: 24px;
   }
-  .room-label[data-alone] .room-arrow {
-    display: none;
+  .room[data-fit='stacked'] .recipe-tags {
+    --size: 32px;
+    --pad: 12px;
   }
-  .room[data-mode='mine'] .room-hint {
-    bottom: calc(var(--bottom) + 172px);
+  .room[data-fit='stacked'] .recipe-tags[data-tight] {
+    --pad: 8px;
+  }
+  .room[data-fit='stacked'] .recipe-buttons {
+    margin-top: 24px;
+  }
+  .room[data-fit='stacked'] .recipe-buttons button {
+    font-size: 16px;
   }
   .room-names button {
     font-size: 15px;
+  }
+}
+/* A small one, or little left of it under an app's bars: the words draw in, so the dish keeps its room. */
+@media (max-width: 759px) and (max-height: 620px) and (orientation: portrait) {
+  .room,
+  .room[data-fit='stacked'] {
+    --name: 28px;
+  }
+  .room[data-mode='mine'] .room-hint {
+    display: none;
+  }
+  .room[data-fit='stacked'] .recipe :is(.recipe-by, .recipe-made) {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .room[data-fit='stacked'] .recipe .recipe-by {
+    margin-top: 0;
+  }
+  .room[data-fit='stacked'] .recipe .recipe-made {
+    margin-top: 8px;
+  }
+  .room[data-fit='stacked'] :is(.recipe-tags, .recipe-buttons) {
+    margin-top: 16px;
   }
 }
 /* A phone held sideways. */
@@ -534,18 +617,18 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   .room-switch {
     right: max(16px, env(safe-area-inset-right));
   }
-  .room-name strong {
+  .room-label h2 {
     font-size: 24px;
   }
-  .room-name span {
+  .room-label p {
+    margin-bottom: 16px;
     font-size: 14px;
   }
-  .room-label {
-    width: min(480px, calc(100vw - 32px));
+  .room .room-label button {
+    height: 40px;
   }
-  .room[data-mode='mine'] .room-hint {
-    bottom: auto;
-    top: 74px;
+  .room .room-arrow[data-by='1'] {
+    right: max(16px, env(safe-area-inset-right));
   }
 }
 @media (prefers-reduced-motion: reduce) {

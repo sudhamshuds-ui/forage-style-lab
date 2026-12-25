@@ -13,6 +13,8 @@ export interface RoomDish {
   id: string;
   name: string;
   title: string;
+  /** What it says about itself, until it has been built here. */
+  description?: string;
   /** "Cooked by you". */
   by: string;
   table: string[];

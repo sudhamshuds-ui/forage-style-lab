@@ -9,10 +9,10 @@
   /* A little smaller than the Style Lab's card, so the tray fits under it on a laptop. It grows with the
      window: on a big monitor the painting and the order fill the page as they do on a laptop. */
   --card-w: min(calc(100vw - 32px), calc((100svh - 300px) * 5 / 6), 640px);
-  /* The tray row is as wide as the card: undo (32) and shuffle (32), two 8px gaps, five tiles with
-     four 6px gaps between them. */
+  /* The tray row is as wide as the card: undo (32) and shuffle (32), five tiles, and 8px
+     between each. */
   --round: 32px;
-  --tile-w: calc((var(--card-w) - 2 * var(--round) - 2 * 8px - 4 * 6px) / 5);
+  --tile-w: calc((var(--card-w) - 2 * var(--round) - 6 * 8px) / 5);
   /* The order's column beside the card (panel.ts): wide enough for "completely unhinged" on one line. */
   --order-w: clamp(340px, 41.4svh, 500px);
   --order-gap: 48px;
@@ -37,7 +37,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: var(--card-w);
 }
 
@@ -47,52 +47,88 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 32px;
 }
 .title-line .lab-title {
   align-self: center;
   font-size: clamp(20px, 3.12svh, 36px);
 }
+/* Only for a screen reader. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A small pill, there only once a dish of yours has been kept (main.ts, dishesPill). */
 .my-dishes {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 30px;
-  padding: 0;
+  gap: 8px;
+  height: 32px;
+  padding: 0 16px 0 8px;
   border: 0;
+  border-radius: 999px;
   color: var(--ink);
-  background: none;
-  font: 500 clamp(15px, 1.68svh, 19px) 'Geist', var(--font);
-  letter-spacing: 0.005em;
+  background: var(--soft);
+  font: 500 14px 'Geist', var(--font);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 140ms var(--ease-out);
+  transition: transform 140ms var(--ease-out), background-color 150ms ease;
 }
-/* (A finger needs more than the words.) */
+.my-dishes[hidden] {
+  display: none;
+}
+/* (A finger needs more than the pill.) */
 .my-dishes::after {
   content: '';
   position: absolute;
-  inset: -8px -12px;
+  inset: -8px;
 }
 .my-dishes:active {
   transform: scale(0.97);
 }
-.my-dishes svg path {
-  transition: transform 200ms var(--ease-out);
-}
 @media (hover: hover) and (pointer: fine) {
-  /* The knife and fork close in on the plate. */
-  .my-dishes:hover .fork {
-    transform: translateX(1.4px);
-  }
-  .my-dishes:hover .knife {
-    transform: translateX(-1.4px);
+  .my-dishes:hover {
+    background: var(--soft-hover);
   }
 }
 .my-dishes:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
-  outline-offset: 6px;
-  border-radius: 6px;
+  outline-offset: 2px;
+}
+/* The bowl; for a moment after a dish is kept, a tick in its place. */
+.my-dishes-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+}
+.my-dishes-icon svg {
+  grid-area: 1 / 1;
+  transition: opacity 180ms ease, transform 240ms var(--ease-out);
+}
+.my-dishes-icon .tick {
+  opacity: 0;
+  transform: scale(0.9);
+}
+.my-dishes-icon .tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.my-dishes[data-kept] .bowl {
+  opacity: 0;
+  transform: scale(0.9);
+}
+.my-dishes[data-kept] .tick {
+  opacity: 1;
+  transform: none;
+}
+.my-dishes[data-kept] .tick path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 320ms var(--ease-out) 60ms;
 }
 
 /* ---------- The card ---------- */
@@ -280,7 +316,7 @@
 }
 .tray-list {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1323,7 +1359,6 @@ body.at-once .kitchen-page {
     translate: none !important;
     transition: opacity 200ms ease !important;
   }
-  .my-dishes svg path,
   .toggle span,
   .dish-name::after {
     transition: none;
@@ -1448,15 +1483,20 @@ body.shot .shot-caption {
  */
 @media (max-width: 640px) {
   .kitchen {
-    --card-w: 80.8vw;
-    --card-tall: calc(80.8vw * 1.2);
+    /* Everything here sits on a grid of 8 (the user, 2026-12-25: "always use 8px spacing"): 40 of air on both
+       sides, and a painting whose height is a whole number of eights. */
+    --sides: 40px;
+    --card-w: calc(100vw - 2 * var(--sides));
+    --card-tall: round(down, calc((100vw - 2 * var(--sides)) * 1.2), 8px);
     /* What is really free: not under an app's bar, the notch or the home indicator. */
     --free: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    --card-h: clamp(62vw, calc(var(--free) - 300px), var(--card-tall));
-    --air: clamp(0px, calc(var(--free) - 300px - var(--card-tall)), 190px);
+    --card-h: clamp(62vw, round(down, calc(var(--free) - 296px), 8px), var(--card-tall));
+    --air: clamp(0px, calc(var(--free) - 296px - var(--card-tall)), 190px);
+    /* One more step between things on a tall phone, two on a very tall one. */
+    --more: round(down, calc(var(--air) * 0.1), 8px);
     --order-w: auto;
-    --edge-top: calc(env(safe-area-inset-top, 0px) + 14px + var(--air) * 0.2);
-    --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px + var(--air) * 0.08);
+    --edge-top: calc(env(safe-area-inset-top, 0px) + 8px + var(--more));
+    --edge-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
   }
   .kitchen-page {
     flex-flow: column nowrap;
@@ -1471,22 +1511,18 @@ body.shot .shot-caption {
     gap: 0;
   }
   .title-line {
-    height: 28px;
-    margin-bottom: calc(10px + var(--air) * 0.03);
+    height: 32px;
+    margin-bottom: calc(8px + var(--more));
   }
   .title-line .lab-title {
-    font-size: 21.7px;
-  }
-  .my-dishes {
-    gap: 8px;
-    font-size: 15px;
+    font-size: 24px;
   }
   .kitchen .card {
     height: var(--card-h);
     aspect-ratio: auto;
   }
   .below-card {
-    margin-top: calc(12px + var(--air) * 0.06);
+    margin-top: calc(16px + var(--more));
   }
   .tray-wrap {
     gap: 0;
@@ -1522,10 +1558,10 @@ body.shot .shot-caption {
   }
   .order {
     margin-block: auto;
-    padding-block: 8px 10px;
+    padding-block: 8px;
   }
   .order-row[data-size='lead'] {
-    margin-bottom: calc(1px + var(--air) * 0.02);
+    margin-bottom: 0;
     font-size: 15px;
     line-height: 20px;
     white-space: nowrap;
@@ -1540,7 +1576,7 @@ body.shot .shot-caption {
     line-height: 1.48;
   }
   .order-row[data-size='head'] + .order-row {
-    margin-top: calc(1px + var(--air) * 0.03);
+    margin-top: 0;
   }
   .order-row[data-size='tail'] {
     font-size: calc(6vw + var(--air) * 0.02);
@@ -1553,7 +1589,7 @@ body.shot .shot-caption {
   .surprise {
     flex: 1 1 0;
     justify-content: center;
-    height: calc(45px + var(--air) * 0.03);
+    height: 48px;
     padding: 0 8px;
     font-size: 15px;
   }
@@ -1562,51 +1598,53 @@ body.shot .shot-caption {
     font-size: 16px;
   }
 
+  /* In the title's place, its edge on the painting's edge. */
   .back-pill {
-    left: calc((100vw - var(--card-w)) / 2 - 4px);
-    top: calc(var(--edge-top) - 5px);
-    width: 38px;
-    height: 38px;
-    padding: 0 0 0 9px;
+    left: var(--sides);
+    top: calc(var(--edge-top) - 4px);
+    width: 40px;
+    height: 40px;
+    padding: 0 0 0 10px;
   }
   .back-pill span {
     display: none;
   }
+  /* The name belongs to its painting, and the buttons to the name: one group, straight under it. */
   .dish-side {
-    left: calc((100vw - var(--card-w)) / 2);
-    right: calc((100vw - var(--card-w)) / 2);
+    left: var(--sides);
+    right: var(--sides);
     bottom: var(--edge-bottom);
     width: auto;
-    margin-top: calc(14px + var(--air) * 0.08);
+    margin-top: calc(16px + var(--more));
     translate: none;
   }
   .dish-name {
     /* (Its pencil hangs into the margin.) */
-    max-width: calc(100% - 12px);
-    font-size: calc(7.2vw + var(--air) * 0.02);
-    line-height: 1.12;
+    max-width: calc(100% - 8px);
+    font-size: 32px;
+    line-height: 40px;
   }
   .dish-text {
-    margin-top: 6px;
-    font-size: 15px;
-    line-height: 1.4;
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 24px;
   }
-  /* The two buttons keep to the bottom edge, the switch just above them. */
-  .dish-share,
-  .dish-note {
-    order: 1;
-    margin-top: auto;
-    font-size: 15px;
+  .dish-share {
+    margin-top: 16px;
   }
   .dish-buttons {
-    order: 2;
+    order: 1;
     align-self: stretch;
-    margin-top: calc(14px + var(--air) * 0.05);
+    margin-top: calc(16px + 2 * var(--more));
+  }
+  .dish-note {
+    order: 2;
+    margin-top: 16px;
   }
   .dish-buttons > * {
-    flex: 1 1 auto;
-    height: calc(45px + var(--air) * 0.03);
-    padding: 0 10px;
+    flex: 1 1 0;
+    height: 48px;
+    padding: 0 8px;
     font-size: 15px;
   }
   .dish-share[hidden] + .dish-note:empty {
@@ -1628,6 +1666,18 @@ body.shot .shot-caption {
   .nickname {
     font-size: 16px;
     letter-spacing: -0.01em;
+  }
+}
+/* The smallest phones: the two buttons need the room more than the air at the sides does. */
+@media (max-width: 350px) {
+  .kitchen {
+    --sides: 24px;
+  }
+  .dish-buttons > *,
+  .cook-foot > * {
+    padding: 0 4px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 
@@ -1717,10 +1767,10 @@ body.shot .shot-caption {
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .kitchen {
     --edge: max(16px, env(safe-area-inset-left));
-    --card-h: calc(100svh - 24px);
+    --card-h: calc(100svh - 32px);
     --card-w: calc(var(--card-h) * 0.92);
     --order-w: auto;
-    --round: 34px;
+    --round: 32px;
     --tile-w: 40px;
   }
   .kitchen-page {
@@ -1728,10 +1778,10 @@ body.shot .shot-caption {
     grid-template-columns: var(--card-w) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 4px 28px;
+    gap: 8px 32px;
     height: 100svh;
     min-height: 300px;
-    padding: 12px var(--edge);
+    padding: 16px var(--edge);
   }
   .kitchen-main,
   .below-card {
@@ -1773,20 +1823,20 @@ body.shot .shot-caption {
     font-size: 22px;
   }
   .cook-foot {
-    margin-top: 10px;
+    margin-top: 8px;
   }
   .back-pill {
-    left: calc(var(--edge) + var(--card-w) + 28px);
-    top: 14px;
-    height: 36px;
+    left: calc(var(--edge) + var(--card-w) + 32px);
+    top: 16px;
+    height: 40px;
   }
   .dish-side {
-    left: calc(var(--edge) + var(--card-w) + 28px);
+    left: calc(var(--edge) + var(--card-w) + 32px);
     right: var(--edge);
     top: 50%;
     align-items: flex-start;
     width: auto;
-    margin-top: 18px;
+    margin-top: 24px;
     text-align: left;
     translate: 0 -50%;
   }
@@ -1807,11 +1857,11 @@ body.shot .shot-caption {
     font-size: 14px;
   }
   .dish-buttons {
-    margin-top: 14px;
+    margin-top: 16px;
   }
   .dish-share,
   .dish-note {
-    margin-top: 12px;
+    margin-top: 16px;
     font-size: 14px;
   }
 }
