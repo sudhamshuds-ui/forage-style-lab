@@ -22,6 +22,8 @@ export interface KeptDish {
   at: number;
   /** The nickname it is shared with the community under; left out, it is only here. */
   sharedAs?: string;
+  /** What it is called in the shared place (shared.ts), to give it a new name there or take it back. */
+  shareId?: string;
 }
 
 export const DISHES_KEY = 'forage:dishes';
@@ -98,6 +100,12 @@ export class Shelf {
     return renamed;
   }
 
+  /** It is shared under this id now; null: it is not shared any more. */
+  shared(id: string, shareId: string | null): void {
+    this.dishes = this.dishes.map((one) => (one.id === id ? { ...one, shareId: shareId ?? undefined, sharedAs: shareId === null ? undefined : one.sharedAs } : one));
+    this.write();
+  }
+
   /** Take one away. Returns a way to put it back exactly where it was. */
   remove(id: string): (() => void) | undefined {
     const at = this.dishes.findIndex((dish) => dish.id === id);
@@ -166,6 +174,7 @@ function isDish(value: unknown): value is KeptDish {
     d.table.length > 0 &&
     d.table.every((id) => typeof id === 'string') &&
     [d.choices.wild, d.attempt, d.at].every(Number.isFinite) &&
-    (d.sharedAs === undefined || typeof d.sharedAs === 'string')
+    (d.sharedAs === undefined || typeof d.sharedAs === 'string') &&
+    (d.shareId === undefined || typeof d.shareId === 'string')
   );
 }

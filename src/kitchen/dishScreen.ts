@@ -1,5 +1,7 @@
 import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
-import { cleanNickname, goodNickname, NICKNAME_MAX, type KeptDish, type Shelf } from './keep';
+import { cleanName, cleanNickname, goodNickname, NICKNAME_MAX, type KeptDish, type Shelf } from './keep';
+import type { NotShared } from './shared';
+import type { Community } from './community';
 import { createNameField } from './nameField';
 import { shortLine } from './shortLine';
 
@@ -15,7 +17,7 @@ import { shortLine } from './shortLine';
  *
  * This file is only the words: main.ts paints the dish, keep.ts remembers it.
  */
-export type ServedDish = Omit<KeptDish, 'id' | 'at' | 'sharedAs'>;
+export type ServedDish = Omit<KeptDish, 'id' | 'at' | 'sharedAs' | 'shareId'>;
 
 export interface DishScreen {
   /** The dish that has just been painted in. */
@@ -36,8 +38,8 @@ export function mountDishScreen(
   root: HTMLElement,
   options: {
     shelf: Shelf;
-    /** False until sharing reaches anybody (community.ts): the switch is left out. */
-    sharing: boolean;
+    /** Share a dish with everybody (community.ts). */
+    share: Community['share'];
     onDifferent: () => void;
     /** It has been kept. */
     onSaved: (dish: KeptDish) => void;
@@ -90,7 +92,7 @@ export function mountDishScreen(
     // (A nickname is asked for once; after that it is remembered, and still there to change.)
     if (on && focus && !goodNickname(nickname.value)) nickname.focus();
   }
-  toggle.addEventListener('click', () => setSharing(!sharing, true));
+  toggle.addEventListener('click', () => ((note.textContent = ''), setSharing(!sharing, true)));
   nickname.addEventListener('input', fit);
   nickname.addEventListener('blur', () => ((nickname.value = cleanNickname(nickname.value)), fit()));
   nickname.addEventListener('keydown', (event) => event.key === 'Enter' && (event.preventDefault(), main.click()));
@@ -99,7 +101,7 @@ export function mountDishScreen(
 
   function draw(): void {
     other.textContent = kept ? 'Cook something new' : 'Cook it differently';
-    toggle.hidden = !options.sharing || !!kept;
+    toggle.hidden = !!kept;
     setSharing(false);
     if (kept) name.set(kept.name, kept.title, true);
     note.innerHTML = '';
@@ -108,19 +110,52 @@ export function mountDishScreen(
     note.innerHTML = TICK;
     note.append(words);
   }
-  main.addEventListener('click', () => {
+  /** What to do when a dish could not be shared. (It is not saved either: you are still here to choose.) */
+  const NOT: Record<NotShared, string> = {
+    words: 'Try another name or nickname',
+    limit: 'Enough sharing for today, but you can still save it',
+    away: 'Could not reach the community. Try again, or just save it',
+  };
+  /** Waiting for an answer: nothing else can be pressed meanwhile. */
+  function wait(on: boolean): void {
+    root.toggleAttribute('data-waiting', on);
+    for (const button of [main, other, toggle]) button.disabled = on;
+    // (As wide as it was: a shorter word does not move the others.)
+    main.style.minWidth = on ? `${main.offsetWidth}px` : '';
+    if (on) main.textContent = 'Sharing';
+  }
+  main.addEventListener('click', async () => {
     if (!dish) return;
     if (kept) return options.onSeeDishes();
     name.done();
-    if (options.sharing && sharing) {
-      if (!goodNickname(nickname.value)) {
+    let shareId: string | undefined;
+    const sharedAs = sharing ? cleanNickname(nickname.value) : undefined;
+    if (sharedAs !== undefined) {
+      if (!goodNickname(sharedAs)) {
         nickname.focus();
         shakeNo(share);
         return;
       }
-      shelf.nickname = nickname.value;
+      shelf.nickname = sharedAs;
+      nickname.blur();
+      note.textContent = '';
+      const asked = dish;
+      const called = cleanName(name.value) || dish.title;
+      wait(true);
+      const said = await options.share({ ...dish, name: called }, sharedAs);
+      wait(false);
+      main.textContent = 'Share recipe';
+      if ('not' in said) {
+        if (dish !== asked) return;
+        note.textContent = NOT[said.not];
+        settle();
+        return;
+      }
+      // (Another dish is here by now: this one is kept all the same, it is out there.)
+      if (dish !== asked) return void shelf.keep({ ...asked, name: called, sharedAs, shareId: said.id || undefined });
+      shareId = said.id || undefined;
     }
-    kept = shelf.keep({ ...dish, name: name.value, sharedAs: options.sharing && sharing ? shelf.nickname : undefined });
+    kept = shelf.keep({ ...dish, name: name.value, sharedAs, shareId });
     if (shelf.remembers) return options.onSaved(kept);
     // (This browser will not remember it: that is said here, before anybody leaves. The two buttons and the line
     // under them turn into the next two, a short dissolve in place.)

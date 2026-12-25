@@ -1238,6 +1238,13 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
   color: #ffffff;
   background: var(--ink);
 }
+/* Sharing takes a moment: the others step back until there is an answer. */
+.dish-side[data-waiting] .dish-buttons > .soft {
+  opacity: 0.45;
+}
+.dish-side[data-waiting] .dish-buttons > * {
+  cursor: default;
+}
 /* Then who by: a line under the buttons, so they stay where your finger is. */
 .dish-share {
   display: flex;
