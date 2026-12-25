@@ -309,7 +309,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   flex-direction: column;
   align-items: flex-start;
   width: max-content;
-  max-width: min(45vw, max(300px, calc(480 * var(--u))));
+  max-width: min(45vw, max(300px, calc(540 * var(--u))));
   height: fit-content;
   margin-block: auto;
   pointer-events: none;
@@ -327,7 +327,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .recipe .dish-name {
   max-width: 100%;
   min-height: 1.03em;
-  font: 400 clamp(28px, calc(46 * var(--u)), 60px) / 1.05 'Geist Serif', Georgia, serif;
+  font: 400 clamp(28px, calc(50 * var(--u)), 68px) / 1.08 'Geist Serif', Georgia, serif;
   letter-spacing: -0.025em;
   pointer-events: auto;
 }
@@ -354,13 +354,42 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   transform-origin: 0 50%;
   translate: none;
 }
-/* Whose it is, and (yours) a quiet way to take it off the shelf: there when you look for it, never first. */
+/* Close under the name, what it is; then who cooked it, and with what. */
+.recipe .recipe-made {
+  max-width: 34em;
+  margin-top: 8px;
+  font-size: clamp(14px, calc(15 * var(--u)), 18px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
 .recipe-by {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 12px;
+  margin-top: 16px;
   color: var(--quiet);
+  font-size: clamp(14px, calc(15 * var(--u)), 18px);
+  line-height: 1.4;
 }
+/* A tag, not a button: only a shade of the room itself. */
+.recipe .recipe-from {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  height: 1.7em;
+  padding: 0 1em;
+  border-radius: 999px;
+  background: rgba(31, 30, 28, 0.07);
+  list-style: none;
+  cursor: default;
+}
+.recipe-from img {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+/* While the name of one of yours is being changed, it can be taken off the shelf as well. */
 .recipe .recipe-by button {
   position: relative;
   padding: 0;
@@ -371,6 +400,16 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+  opacity: 0;
+  visibility: hidden;
+  /* (A moment longer than the name: the press that ends the writing may be on this.) */
+  transition: opacity 160ms ease, visibility 0s 240ms, transform 140ms var(--ease-out);
+}
+.recipe .dish-name[data-editing] ~ .recipe-by button,
+.recipe .recipe-by button:focus-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 160ms ease, transform 140ms var(--ease-out);
   pointer-events: auto;
 }
 .recipe .recipe-by button::after {
@@ -378,59 +417,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   position: absolute;
   inset: -12px -16px;
 }
-.recipe .recipe-by {
-  margin-top: 8px;
-  font-size: clamp(14px, calc(14.5 * var(--u)), 16px);
-}
-.recipe .recipe-made {
-  max-width: 31em;
-  margin-top: 16px;
-  font-size: clamp(14px, calc(15 * var(--u)), 17px);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-/*
- * One line of tags: what it is, then what it is made of, its icons together in a tag of their own. Round
- * and roomy, but not buttons (the user, 2026-12-25): a button here is white or black, a tag is only a shade
- * of the room itself. (--fit: see oneLine(), words.ts.)
- */
-.recipe-tags {
-  --size: clamp(26px, calc(28 * var(--u)), 32px);
-  --tag: calc(var(--size) * var(--fit, 1));
-  --pad: calc(var(--tag) * 0.43);
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-  font-size: calc(var(--tag) * var(--letters, 0.44));
-  cursor: default;
-}
-.recipe-tags ul {
-  display: flex;
-  gap: inherit;
-  list-style: none;
-}
-.recipe-facts li,
-.recipe-from {
-  height: var(--tag);
-  border-radius: 999px;
-  background: rgba(31, 30, 28, 0.07);
-}
-.recipe-facts li {
-  display: grid;
-  place-items: center;
-  padding: 0 var(--pad);
-  white-space: nowrap;
-}
-.recipe-tags .recipe-from {
-  align-items: center;
-  gap: calc(var(--tag) * 0.17);
-  padding: 0 var(--pad);
-}
-.recipe-from img {
-  display: block;
-  width: calc(var(--tag) * 0.56);
-  height: calc(var(--tag) * 0.56);
-}
+
 /*
  * Taller than wide: the dish above, the words along the bottom, and under them the two arrows, where the thumb is,
  * when there is another dish to go to.
@@ -479,19 +466,13 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .room[data-fit='stacked'] .recipe .dish-name::after {
   width: var(--words);
 }
-.room[data-fit='stacked'] .recipe-by {
-  font-size: clamp(14px, calc(15 * var(--u)), 17px);
+.room[data-fit='stacked'] .recipe :is(.recipe-by, .recipe-made) {
+  font-size: clamp(14px, calc(15 * var(--u)), 18px);
 }
 .room[data-fit='stacked'] .recipe-made {
   max-width: none;
-  margin-top: 16px;
-  font-size: clamp(14px, calc(15.5 * var(--u)), 18px);
-  line-height: 1.45;
 }
-.room[data-fit='stacked'] .recipe-tags {
-  --size: clamp(28px, calc(28 * var(--u)), 36px);
-  margin-top: 16px;
-}
+
 @media (hover: hover) and (pointer: fine) {
   .room :is(.room-pill, .room-arrow:not(:disabled)):hover {
     background: #ffffff;
@@ -559,14 +540,6 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     font-size: 16px;
     line-height: 24px;
   }
-  .room[data-fit='stacked'] .recipe-tags {
-    --size: 24px;
-    --letters: 0.5;
-    --pad: 8px;
-  }
-  .room[data-fit='stacked'] .recipe-tags[data-tight] {
-    gap: 4px;
-  }
   .room-names button {
     font-size: 15px;
   }
@@ -596,14 +569,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     font-size: 14px;
     line-height: 20px;
   }
-  .room[data-fit='stacked'] .recipe .recipe-by {
-    margin-top: 0;
-  }
-  .room[data-fit='stacked'] .recipe .recipe-made {
+  .room[data-fit='stacked'] .recipe-by {
     margin-top: 8px;
-  }
-  .room[data-fit='stacked'] .recipe-tags {
-    margin-top: 16px;
   }
 }
 /* A phone held sideways. */

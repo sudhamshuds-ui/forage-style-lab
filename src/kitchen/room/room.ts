@@ -311,7 +311,6 @@ export function createRoom(host: RoomHost): Room {
   function framing(place: Place): { far: number; sx: number; sy: number } {
     const up = stacked();
     if (up) recipe.style.left = '';
-    words.oneLine(up ? recipe.clientWidth : w * 0.45);
     // (With arrows at the window's sides, the pair keeps clear of them.)
     const edge = Math.max(clamp(w * 0.055, 24, 80), up ? 0 : words.reach() + 24);
     /** (As --u in room.css: a big window does not make them big.) */
@@ -457,7 +456,7 @@ export function createRoom(host: RoomHost): Room {
   const toRoom = (dish: KeptDish, by: string): RoomDish => ({ key: dishKey(dish), id: dish.id, name: dish.name, title: dish.title, description: dish.description, by, table: dish.table, choices: dish.choices, attempt: dish.attempt, room: dish.room });
   const NOTHING: RoomDish = { key: 'empty', id: '', name: '', title: '', by: '', table: [], choices: { course: 'Main', taste: 'Savoury', wild: 0 }, attempt: 0, room: 'mist', empty: true };
   function readShelf(): void {
-    const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Cooked by you, shared as ${dish.sharedAs}` : 'Cooked by you'));
+    const mine = shelf.all().map((dish) => toRoom(dish, dish.sharedAs ? `Shared as ${dish.sharedAs}` : 'Cooked by you'));
     row.dishes = mine.length ? mine : [NOTHING];
     readField();
   }
@@ -536,16 +535,28 @@ export function createRoom(host: RoomHost): Room {
     wake();
   }
 
-  /** The first time, one line on how it works. */
-  let shown = { mine: false, all: false };
+  /** Community, the very first time in this browser: one line on how to get about. Your own dishes need none. */
+  const HINT_KEY = 'forage:been-to-community';
+  let been = false;
+  try {
+    been = !!window.localStorage.getItem(HINT_KEY);
+  } catch {
+    /* then it is said once a visit */
+  }
   function wander(): void {
-    if (phase !== 'open' || (state === 'locked' && mode === 'all') || shown[mode] || undoing || (mode === 'mine' && row.dishes[0].empty)) return;
-    if (mode === 'all' && stands.size < 3) return words.hint('Setting out the dishes');
-    words.hint(mode === 'all' ? 'Drag to wander. Zoom in on a dish to see its recipe' : 'Drag the dish to look around it');
+    if (mode !== 'all' || phase !== 'open' || state === 'locked' || undoing) return;
+    if (stands.size < 3) return words.hint('Setting out the dishes');
+    if (been) return words.noHint();
+    words.hint('Drag to wander. Zoom in on a dish to see its recipe');
   }
   function understood(): void {
-    if (shown[mode]) return;
-    shown = { ...shown, [mode]: true };
+    if (been || mode !== 'all') return;
+    been = true;
+    try {
+      window.localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      /* fine */
+    }
     if (!undoing) words.noHint();
   }
 
