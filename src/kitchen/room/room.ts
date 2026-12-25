@@ -499,7 +499,7 @@ export function createRoom(host: RoomHost): Room {
       fly(1.35, wander)?.call(() => locked() && words.tell(), undefined, 0.95);
     }
     tellRow();
-    mark('replaceState', hashOf(next));
+    mark('replaceState', next);
     sync();
     setOut();
   }
@@ -1435,16 +1435,20 @@ export function createRoom(host: RoomHost): Room {
     light.shadow.normalBias = lampBias;
   }
 
-  const hashOf = (which: RoomMode) => (which === 'mine' ? '#my-dishes' : '#community');
-  /** The page's address and its history are a nicety: where they may not be touched (some previews), the room works without. */
-  function mark(how: 'pushState' | 'replaceState', address: string): boolean {
+  /**
+   * The browser's history knows which room it is, so a phone's Back closes it; the page's address stays the
+   * same. (It once ended in #my-dishes in here, and a page put on the home screen from the room opened there
+   * for good: the user, 2026-12-25.) It is a nicety: where history may not be touched, the room works without.
+   */
+  function mark(how: 'pushState' | 'replaceState', which: RoomMode | null): boolean {
     try {
-      history[how](how === 'pushState' ? { room: true } : history.state, '', address);
+      history[how](which && { room: which }, '', location.pathname + location.search);
       return true;
     } catch {
       return false;
     }
   }
+  const marked = () => ((history.state as { room?: RoomMode } | null)?.room ?? null);
   /** The room has an entry of its own in the browser's history, so a phone's Back closes it. */
   let entered = false;
 
@@ -1483,7 +1487,7 @@ export function createRoom(host: RoomHost): Room {
     else tellRow();
     sync();
     element.focus({ preventScroll: true });
-    entered = !options.pushed && mark('pushState', hashOf(next));
+    entered = !options.pushed && mark('pushState', next);
 
     const settled = () => {
       phase = 'open';
@@ -1539,7 +1543,7 @@ export function createRoom(host: RoomHost): Room {
       measure();
     }
     if (entered) history.back();
-    else if (/^#(my-dishes|community)$/.test(location.hash)) mark('replaceState', location.pathname + location.search);
+    else if (marked()) mark('replaceState', null);
     entered = false;
 
     const done = () => {
@@ -1579,14 +1583,14 @@ export function createRoom(host: RoomHost): Room {
 
   // The browser's own Back: from a recipe to the dishes, from the dishes to the table.
   window.addEventListener('popstate', () => {
-    const next: RoomMode | null = location.hash === '#my-dishes' ? 'mine' : location.hash === '#community' ? 'all' : null;
+    const next = marked();
     if (phase === 'shut') return void (next && open(next, { pushed: true }));
     if (phase !== 'open') return;
     if (next) return setMode(next);
     entered = false;
     if (state !== 'locked' || mode === 'mine') return void close();
     release();
-    entered = mark('pushState', hashOf(mode));
+    entered = mark('pushState', mode);
   });
 
   new ResizeObserver(() => {

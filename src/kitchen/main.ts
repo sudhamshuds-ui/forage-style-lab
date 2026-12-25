@@ -1906,8 +1906,14 @@ if (testLink) {
     window.setTimeout(tryCook, 60);
   }
 }
-// An address that ends in #my-dishes or #community opens the room straight away.
-if (/^#(my-dishes|community)$/.test(location.hash)) requestAnimationFrame(() => openRoom(location.hash === '#community' ? 'all' : 'mine', { fromCard: false, pushed: true }));
+// It always starts at the table. (An address saved while the room still had one of its own is tidied.)
+if (/^#(my-dishes|community)$/.test(location.hash) || (window.history.state as { room?: string } | null)?.room) {
+  try {
+    window.history.replaceState(null, '', location.pathname + location.search);
+  } catch {
+    /* some previews do not allow it */
+  }
+}
 // The strokes ahead, in the background (R7: the first press of the brush waited on the compile).
 window.setTimeout(() => void painter.precompile(stage.renderer, stage.camera), 1200);
 // GSAP moves things between frames: keep painting while any tween is running.
