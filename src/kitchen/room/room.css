@@ -257,7 +257,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
  * words to the room; only what can be pressed answers them.
  */
 .recipe {
-  --u: min(100vw / 1440, 100vh / 810);
+  --u: min(100vw / 1440, 100svh / 810);
   position: absolute;
   top: 0;
   bottom: 0;
@@ -400,7 +400,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 
 /* Taller than wide: the dish above, the words along the bottom, the button as wide as the thumb likes. */
 .room[data-fit='stacked'] .recipe {
-  --u: min(100vw / 390, 100vh / 844);
+  --u: min(100vw / 390, 100svh / 844);
   left: 0;
   right: 0;
   top: auto;

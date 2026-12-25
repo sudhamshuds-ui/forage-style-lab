@@ -149,6 +149,8 @@ export function createWords(on: {
     recipe,
     say,
     write(dish, description, yours) {
+      // (The last one may still be fading: it is gone at once, never seen with new words in it.)
+      if (!telling) (tale?.kill(), delete recipe.dataset.on);
       name.set(dish.name, dish.title || dish.name, !yours);
       by.textContent = dish.by;
       made.textContent = description;

@@ -1390,8 +1390,12 @@ function cardView(): CardView {
   };
 }
 
+/** The table and the card's size the still was painted of. */
+let stillOf = '';
+const stillKey = () => `${mode} ${items.map((item) => item.id).join()} ${card.clientWidth} ${card.clientHeight}`;
 /** The painting as it is now, on the layer over the card: it stands in while the canvas is away. */
 function leaveStill(): void {
+  stillOf = stillKey();
   update();
   painter.moving = false;
   painter.render(stage.renderer, stage.scene, stage.camera, settings, paintFrame);
@@ -1476,6 +1480,7 @@ const room = createRoom({
     page.inert = true;
   },
   setTable,
+  stale: () => stillOf !== stillKey(),
   still: () => {
     stage.scene.add(stage.keyLight, stage.keyLight.target);
     stage.fit();

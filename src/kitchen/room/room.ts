@@ -68,7 +68,8 @@ export interface RoomHost {
   lend(): void;
   /** Back at the table when the room closes: with this dish's ingredients on it, or as it was. */
   setTable(dish: RoomDish | null): Promise<void>;
-  /** A fresh still for the card (it may have another table on it, or another size, by now). */
+  /** Does the card show another table by now, or have another size? Then it wants a fresh still. */
+  stale(): boolean;
   still(): void;
   /** The canvas is back in its card: carry on painting. `cook`: this dish was asked for. */
   takeBack(cook: RoomDish | null): void;
@@ -167,7 +168,7 @@ export function createRoom(host: RoomHost): Room {
   let h = 1;
   /** On a narrow window you hover higher, so there are always several dishes to choose from. */
   let lofty = 1;
-  /** Turned down once if this machine cannot keep up at full size. */
+  /** Turned down once or twice if this machine cannot keep up at full size. */
   let quality = 1;
   const touch = window.matchMedia('(pointer: coarse)');
   function measure(): void {
@@ -176,8 +177,8 @@ export function createRoom(host: RoomHost): Room {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // As sharp as the screen, up to about seven million pixels (half of that on a phone or tablet).
-    const most = (touch.matches ? 3.4e6 : 7e6) * quality;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (w * h))));
+    const most = touch.matches ? 3.4e6 : 7e6;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (w * h))) * Math.sqrt(quality));
     renderer.setSize(w, h, false);
     const size = renderer.getDrawingBufferSize(new Vector2());
     painter.setSize(size.x, size.y);
@@ -420,6 +421,7 @@ export function createRoom(host: RoomHost): Room {
     s.z.to(place.z, quick);
     s.lift.to(liftOf(place.dish));
     tellRow();
+    void setOut();
     wake();
   }
   function tellRow(): void {
@@ -501,14 +503,14 @@ export function createRoom(host: RoomHost): Room {
   /** The first time, one line on how it works. */
   let shown = { mine: false, all: false };
   function wander(): void {
-    if (phase !== 'open' || state === 'locked' || shown[mode] || (mode === 'mine' && row.dishes[0].empty)) return;
+    if (phase !== 'open' || state === 'locked' || shown[mode] || undoing || (mode === 'mine' && row.dishes[0].empty)) return;
     if (mode === 'all' && stands.size < 3) return words.hint('Setting out the dishes');
     words.hint(mode === 'all' ? 'Drag to wander. Zoom in on a dish to see its recipe' : 'Drag to look around. Tap the dish for its recipe');
   }
   function understood(): void {
     if (shown[mode]) return;
     shown = { ...shown, [mode]: true };
-    words.noHint();
+    if (!undoing) words.noHint();
   }
 
   /* ---------- Renaming, removing ---------- */
@@ -536,11 +538,17 @@ export function createRoom(host: RoomHost): Room {
     aim = { ...aim, i: k };
     release();
     void setOut();
+    const done = () => {
+      window.clearTimeout(undoing);
+      undoing = 0;
+      words.noHint();
+    };
+    window.clearTimeout(undoing);
+    undoing = window.setTimeout(done, 7000);
     words.hint(`Removed ${dish.name}`, {
       label: 'Undo',
       run: () => {
-        words.noHint();
-        window.clearTimeout(gone);
+        done();
         const here = row.place(current);
         putBack();
         readShelf();
@@ -555,10 +563,9 @@ export function createRoom(host: RoomHost): Room {
         void setOut();
       },
     });
-    window.clearTimeout(gone);
-    gone = window.setTimeout(() => words.noHint(), 7000);
   }
-  let gone = 0;
+  /** The pill offers Undo until then. */
+  let undoing = 0;
 
   /* ---------- The dishes standing in the room ---------- */
 
@@ -585,7 +592,7 @@ export function createRoom(host: RoomHost): Room {
     if (aim && s.near.value > 0.8 && !flight) return [aim];
     if (mode === 'mine') {
       const k0 = Math.round(row.along(cam.x));
-      return [-2, -1, 0, 1, 2].filter((by) => row.has(k0 + by) && (row.dishes.length > 1 || k0 + by === 0)).map((by) => row.place(k0 + by));
+      return [-2, -1, 0, 1, 2].filter((by) => row.has(k0 + by)).map((by) => row.place(k0 + by));
     }
     // As many rows and columns as can be seen from up here.
     const rows = Math.ceil((cam.far * 0.62) / FIELD.z) + 1;
@@ -600,6 +607,7 @@ export function createRoom(host: RoomHost): Room {
   function setStands(): void {
     const list = wanted();
     const keep = new Set(list.map((p) => p.key));
+    if (list.some((p) => !plates.has(p.dish))) void setOut();
     for (const p of list) {
       if (stands.has(p.key) || !plates.has(p.dish)) continue;
       // After a switch, the dish you are at only changes its name in the list: it never leaves the floor.
@@ -777,17 +785,17 @@ export function createRoom(host: RoomHost): Room {
   }
 
   /** Point a camera the way this pose says. */
-  function look3(lens3: PerspectiveCamera, at: Pose): void {
+  function point(eye: PerspectiveCamera, at: Pose): void {
     const reach = Math.sin(at.polar) * at.far;
-    lens3.position.set(at.x + Math.sin(at.yaw) * reach, at.lift + Math.cos(at.polar) * at.far, at.z + Math.cos(at.yaw) * reach);
-    lens3.lookAt(at.x, at.lift, at.z);
-    if (at.sx || at.sy) lens3.setViewOffset(w, h, at.sx * w, at.sy * h, w, h);
-    else lens3.clearViewOffset();
-    lens3.updateMatrixWorld();
+    eye.position.set(at.x + Math.sin(at.yaw) * reach, at.lift + Math.cos(at.polar) * at.far, at.z + Math.cos(at.yaw) * reach);
+    eye.lookAt(at.x, at.lift, at.z);
+    if (at.sx || at.sy) eye.setViewOffset(w, h, at.sx * w, at.sy * h, w, h);
+    else eye.clearViewOffset();
+    eye.updateMatrixWorld();
   }
 
   function draw(moving: boolean): void {
-    look3(camera, cam);
+    point(camera, cam);
     setStands();
     const palette = findPalette(BASE)!;
     applyPalette(settings, { ...palette, colours: { ...palette.colours, wall: `#${now.wall.getHexString()}`, castShadow: `#${now.castShadow.getHexString()}`, ambient: `#${now.ambient.getHexString()}` } });
@@ -935,14 +943,14 @@ export function createRoom(host: RoomHost): Room {
     busy = pops(seconds) || busy;
     busy = colour(seconds) || busy;
     const handed = time - hands < 90;
-    draw(busy || handed);
     // A machine that cannot keep up gets a picture a little less sharp, once or twice, and keeps it.
     slow = busy && gap > 30 ? slow + 1 : Math.max(0, slow - 1);
-    if (adapt && slow > 24 && quality > 0.4 && !touch.matches) {
+    if (adapt && slow > 24 && quality > 0.4) {
       quality *= 0.62;
       slow = 0;
       measure();
     }
+    draw(busy || handed);
     if (busy || handed || painter.roughLast) wake();
     else last = 0;
   }
@@ -959,7 +967,7 @@ export function createRoom(host: RoomHost): Room {
   function floorUnder(x: number, y: number, at: Pose): Vector3 | null {
     probe.aspect = camera.aspect;
     probe.updateProjectionMatrix();
-    look3(probe, at);
+    point(probe, at);
     ray.setFromCamera(new Vector2((x / w) * 2 - 1, 1 - (y / h) * 2), probe);
     const spot = ray.ray.intersectPlane(table, new Vector3());
     return spot && spot.distanceTo(probe.position) < Math.max(26, at.far * 2.4) ? spot : null;
@@ -1186,7 +1194,7 @@ export function createRoom(host: RoomHost): Room {
   // Fingers count wherever they land, on the words and the buttons too: on a phone the words take up the
   // lower half, just where two thumbs pinch. One finger on a button is still that button's.
   element.addEventListener('pointerdown', (event) => {
-    if (phase !== 'open') return;
+    if (phase !== 'open' || (event.pointerType === 'mouse' && event.button !== 0)) return;
     // (A first finger: any still on the list was lost on the way.)
     if (event.isPrimary) (fingers.clear(), (pinched = false));
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -1391,7 +1399,6 @@ export function createRoom(host: RoomHost): Room {
   const hashOf = (which: RoomMode) => (which === 'mine' ? '#my-dishes' : '#community');
   /** The room has an entry of its own in the browser's history, so a phone's Back closes it. */
   let entered = false;
-  let sizeAtOpen = '';
 
   function open(next: RoomMode, options: { at?: string; fromCard?: boolean; pushed?: boolean } = {}): void {
     if (phase !== 'shut') return;
@@ -1416,7 +1423,6 @@ export function createRoom(host: RoomHost): Room {
     // (`room-over`: the page's own words bow out as the room grows over them.)
     document.documentElement.classList.add('in-room', 'room-over');
     measure();
-    sizeAtOpen = `${w} ${h}`;
     s.high.set(Math.log(high()));
     s.lamp.set(next === 'mine' ? 1 : 0);
     s.lift.set(liftOf(row.place(current).dish));
@@ -1474,11 +1480,13 @@ export function createRoom(host: RoomHost): Room {
     words.noHint();
     settleHands();
     fingers.clear();
-    // The card's picture as it is by now, painted in passing (nothing of it is seen in here).
-    returnLamp();
-    host.still();
-    borrowLamp();
-    measure();
+    // The card's picture, if it is another by now, is painted in passing (nothing of it is seen in here).
+    if (host.stale()) {
+      returnLamp();
+      host.still();
+      borrowLamp();
+      measure();
+    }
     if (entered) history.back();
     else if (/^#(my-dishes|community)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     entered = false;
@@ -1580,7 +1588,6 @@ export function createRoom(host: RoomHost): Room {
       steady: () => void (adapt = false),
       paint: (on: boolean) => ((painting = on), wake()),
       sharp: (value: number) => ((quality = value), (adapt = false), measure(), wake()),
-      resized: () => sizeAtOpen !== `${w} ${h}`,
       where: () => ({
         phase,
         mode,
@@ -1594,6 +1601,7 @@ export function createRoom(host: RoomHost): Room {
         near: +s.near.value.toFixed(3),
         pull: +pulled(dial().value).toFixed(2),
         aim: aim?.dish.name ?? null,
+        standing: [...stands.values()].find((stand) => Math.hypot(stand.place.x - cam.x, stand.place.z - cam.z) < 0.2 && stand.pop > 0.9)?.place.dish.name ?? null,
         stands: stands.size,
         ups: [...stands.values()].filter((stand) => eased(stand.pop) * clear(stand.place) > 0.02).length,
         built: [...row.dishes, ...field.dishes].filter((dish) => plates.has(dish)).length,
