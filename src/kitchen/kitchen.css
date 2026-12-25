@@ -50,6 +50,7 @@
 }
 .title-line .lab-title {
   align-self: center;
+  font-size: clamp(20px, 3.12svh, 36px);
 }
 .my-dishes {
   position: relative;
@@ -61,7 +62,7 @@
   border: 0;
   color: var(--ink);
   background: none;
-  font: 500 15px 'Geist', var(--font);
+  font: 500 clamp(15px, 1.68svh, 19px) 'Geist', var(--font);
   letter-spacing: 0.005em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -502,6 +503,7 @@
 }
 .kitchen .hint {
   color: #6b675f;
+  font-size: clamp(12px, 1.34svh, 15px);
   text-align: center;
 }
 
@@ -622,9 +624,9 @@
   }
 }
 .order-hint {
-  margin: 16px 0 0;
+  margin: clamp(14px, 1.78svh, 22px) 0 0;
   color: #6b675f;
-  font: 400 13px / 18px 'Geist', var(--font);
+  font: 400 clamp(13px, 1.45svh, 16px) / 1.4 'Geist', var(--font);
 }
 
 /* ---------- What opens under a word ---------- */
@@ -753,21 +755,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 24px;
+  margin-top: clamp(20px, 2.67svh, 34px);
 }
 /* As wide as its word needs, not the whole panel (the user, 2026-11-16: "cook button too wide"). */
 .cook-go,
 .surprise {
-  height: 44px;
+  height: clamp(44px, 4.9svh, 58px);
   border: 0;
   border-radius: 999px;
-  font: 500 15px 'Geist', var(--font);
+  font: 500 clamp(15px, 1.68svh, 20px) 'Geist', var(--font);
   letter-spacing: 0.005em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .cook-go {
-  padding: 0 26px;
+  padding: 0 1.74em;
   color: #ffffff;
   background: rgba(31, 30, 28, 0.94);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(40, 32, 20, 0.16), 0 6px 16px rgba(40, 32, 20, 0.14);
@@ -787,10 +789,10 @@
   --lid-fill: #f1efea;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px 0 14px;
+  gap: 0.57em;
+  padding: 0 1.43em 0 1em;
   color: var(--ink);
-  font-size: 14px;
+  font-size: clamp(14px, 1.56svh, 18.5px);
   background: #f1efea;
   transition: background-color 150ms ease, transform 140ms var(--ease-out);
 }
@@ -973,7 +975,7 @@ body:not([data-mode='table']) .empty-hint {
   left: 50%;
   top: var(--dish-words, 640px);
   translate: -50% 0;
-  width: min(460px, calc(100vw - 32px));
+  width: min(clamp(460px, 58svh, 760px), calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1369,7 +1371,7 @@ body.shot .shot-caption {
 
 @media (max-width: 899.98px) {
   .kitchen {
-    --card-w: max(300px, min(calc(100vw - 48px), calc((100svh - 566px) * 5 / 6), 640px));
+    --card-w: max(300px, min(calc(100vw - 48px), calc((100svh - 606px) * 5 / 6), 640px));
     --order-w: var(--card-w);
   }
   .cook-side {
@@ -1434,8 +1436,12 @@ body.shot .shot-caption {
     height: 28px;
     margin-bottom: calc(10px + var(--air) * 0.03);
   }
+  .title-line .lab-title {
+    font-size: 21.7px;
+  }
   .my-dishes {
     gap: 8px;
+    font-size: 15px;
   }
   .kitchen .card {
     height: var(--card-h);

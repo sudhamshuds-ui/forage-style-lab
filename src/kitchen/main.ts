@@ -16,7 +16,7 @@ import { FAMILIES } from '../ingredients/families';
 import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/registry';
 import type { Dish } from '../dishes/dishes';
 import { foodAssetsOn, prefetchFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
-import { cookSeed } from '../dishes/compose/pick';
+import { cookSeed, pickDish } from '../dishes/compose/pick';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
 import { onRawReady, parseRawWhenIdle, prefetchRawAssets, rawPending, rawReady } from '../ingredients/rawAssets';
@@ -26,7 +26,7 @@ import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
 import { mountCookPanel, randomChoices, type CookChoices } from './panel';
-import { CookAttempts } from './attempts';
+import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
 import { plateDish, SLICE_MS } from './plate';
 import { dishKey, Shelf } from './keep';
 import { canShare } from './community';
@@ -970,8 +970,9 @@ function setWords(next: Served | null): void {
   served = next;
   if (next) {
     const { dish, ids, choices, attempt, name } = next;
-    placeDish();
     dishScreen.show({ name: name ?? dish.title, title: dish.title, description: dish.description, room: dish.entry.room ?? '', table: ids, choices, attempt });
+    // (Now that its words are there: a long name takes two lines, and the painting makes room for it.)
+    placeDish(Math.max(wordsHigh(), dishSide.offsetHeight));
   }
   // (R8, for tests: the result's title and caption as attributes, and as plain text in shot mode.)
   for (const el of [dishText, shotWords]) {
@@ -1001,9 +1002,16 @@ function restingRect(element: HTMLElement): { left: number; top: number; width: 
   return { left, top, width: element.offsetWidth, height: element.offsetHeight };
 }
 
-/** The dish's words need this much under the painting: their height, the gap above them, some air below. */
-const WORDS_HIGH = 204;
+/**
+ * How high the dish's words are under the painting, before they are known: a name on one line, two lines of
+ * what it is, the buttons and the switch, at the sizes kitchen.css gives them in this window.
+ */
+function wordsHigh(): number {
+  const at = (least: number, share: number, most: number) => Math.max(least, Math.min(most, window.innerHeight * share));
+  return at(29, 0.04, 46) * 1.2 + 8 + at(14.5, 0.0167, 18) * 2.92 + at(18, 0.027, 30) + at(44, 0.049, 54) + at(16, 0.024, 26) + 24;
+}
 const WORDS_GAP = 26;
+const dishSide = document.getElementById('dish-side') as HTMLElement;
 /**
  * Centre stage (the user, 2026-12-24): the painting glides to the middle of the page and up, a touch
  * smaller or larger so that its words fit under it, the whole group in the middle of the window. Where the
@@ -1011,15 +1019,16 @@ const WORDS_GAP = 26;
  * only what is under it changes. The numbers go to CSS, which does the moving (kitchen.css).
  */
 const besideOrder = window.matchMedia('(min-width: 900px) and (min-height: 520.02px)');
-function placeDish(): void {
+function placeDish(words = wordsHigh()): void {
   const rest = restingRect(card);
   const high = window.innerHeight;
   let [x, y, scale] = [0, 0, 1];
   if (besideOrder.matches) {
-    const height = Math.max(200, Math.min(high - 48 - WORDS_GAP - WORDS_HIGH - 56, rest.height * 1.06));
+    const air = Math.max(40, high * 0.053);
+    const height = Math.max(200, Math.min(high - air - WORDS_GAP - words - air * 1.15, rest.height * 1.06));
     scale = height / rest.height;
     x = page.clientWidth / 2 - (rest.left + rest.width / 2);
-    y = Math.max(48, (high - height - WORDS_GAP - WORDS_HIGH) / 2) - rest.top;
+    y = Math.max(air, (high - height - WORDS_GAP - words) / 2) - rest.top;
   }
   const set = (name: string, value: string) => document.body.style.setProperty(name, value);
   set('--dish-x', `${x}px`);
@@ -1027,7 +1036,7 @@ function placeDish(): void {
   set('--dish-scale', String(scale));
   set('--dish-words', `${rest.top + y + rest.height * scale + (besideOrder.matches ? WORDS_GAP : 0)}px`);
 }
-window.addEventListener('resize', () => (mode === 'cooking' || mode === 'dish') && placeDish());
+window.addEventListener('resize', () => (mode === 'cooking' || mode === 'dish') && placeDish(served ? dishSide.offsetHeight : undefined));
 
 /** Put a different set of things on the card at once (no animation of its own). */
 function swapStage(next: Item[]): void {
@@ -1129,6 +1138,16 @@ const NEARLY_PAINTED = 0.85;
 const cookAttempts = new CookAttempts(() => window.localStorage);
 /** The attempt the next Cook of this table is, the same for the dish built ahead and the press itself. (With the assets off, as ever: counted on this page only, from 0.) */
 const nextAttempt = (key: string): number => (foodAssetsOn() ? cookAttempts.next(key) : cookAttempts.held(key));
+/**
+ * Cook it differently, from a dish: the next press that gives something else. (About one time in fifteen the
+ * next plating has the same name; the one after never has.)
+ */
+function differentAttempt(key: string, now: Served): number {
+  let attempt = nextAttempt(key);
+  const title = (at: number) => pickDish(now.ids, now.choices, cookSeed(now.ids, now.choices, at), { attempt: at }).title;
+  for (let tries = 0; tries < 4 && title(attempt) === now.dish.title; tries++) attempt = (attempt + 1) % ATTEMPTS_ROUND;
+  return attempt;
+}
 const cooked = new Map<number, { dish: Dish; item: Item }>();
 let cooking = false;
 
@@ -1140,7 +1159,7 @@ function cook(choices: CookChoices, fixedAttempt?: number, name?: string): void 
   const key = [...ids].sort().join('+') + `|${choices.course}|${choices.taste}|${choices.wild}`;
   // (A test link's seed is the Cook press it stands for: 0 the first, 1 the second, and so on.)
   // (Its own count is kept on this page only: nothing of a test link is saved.)
-  const attempt = fixedAttempt ?? nextAttempt(key);
+  const attempt = fixedAttempt ?? (before ? differentAttempt(key, before.served) : nextAttempt(key));
   if (fixedAttempt !== undefined || !foodAssetsOn()) cookAttempts.hold(key, attempt + 1);
   else cookAttempts.cooked(key, attempt);
   const seed = cookSeed(ids, choices, attempt);
@@ -1245,7 +1264,7 @@ window.setInterval(() => {
   }
   // Settled for a moment, and the tray's own ingredients made first.
   if (now - settledSince < 1500 || building || (mode === 'table' && queue.length) || preparing) return;
-  const attempt = nextAttempt(key);
+  const attempt = mode === 'dish' && served ? differentAttempt(key, served) : nextAttempt(key);
   const seed = cookSeed(ids, choices, attempt);
   // (Nothing left to do for the table: the room gets ready.)
   if (cooked.has(seed)) return room.warm();

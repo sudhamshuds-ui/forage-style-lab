@@ -14,6 +14,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .room {
   --quiet: rgba(31, 30, 28, 0.72);
   --pill: rgba(255, 255, 255, 0.78);
+  /* What can be pressed grows with a big window, like the kitchen's own buttons. */
+  --press: clamp(44px, 4.9svh, 58px);
   --side: max(40px, env(safe-area-inset-left));
   --top: 40px;
   --bottom: 44px;
@@ -76,15 +78,15 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
 .room-switch {
   position: absolute;
   top: var(--top);
-  height: 44px;
+  height: var(--press);
 }
 .room .room-pill {
   left: var(--side);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px 0 14px;
-  font-size: 14px;
+  gap: 0.57em;
+  padding: 0 1.43em 0 1em;
+  font-size: clamp(14px, 1.56svh, 18.5px);
   white-space: nowrap;
 }
 .room-switch {
@@ -94,13 +96,13 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
 }
-.room-switch button {
-  padding: 0 18px;
+.room .room-switch button {
+  padding: 0 1.29em;
   color: var(--quiet);
   background: transparent;
-  font-size: 14px;
+  font-size: clamp(14px, 1.56svh, 18.5px);
 }
-.room-switch button[aria-pressed='true'] {
+.room .room-switch button[aria-pressed='true'] {
   color: #ffffff;
   background: var(--ink);
 }
@@ -122,8 +124,8 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   display: grid;
   place-items: center;
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: calc(var(--press) + 4px);
+  height: calc(var(--press) + 4px);
   padding: 0;
 }
 .room .room-arrow:disabled {
@@ -193,7 +195,7 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
   border-radius: 999px;
   color: #57544f;
   background: rgba(255, 255, 255, 0.86);
-  font-size: 14px;
+  font-size: clamp(14px, 1.56svh, 18.5px);
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 240ms ease;
@@ -483,8 +485,12 @@ html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side
     right: 16px;
     height: 48px;
   }
-  .room-switch button {
+  .room .room-switch button {
     padding: 0 15px;
+    font-size: 14px;
+  }
+  .room-hint {
+    font-size: 14px;
   }
   .room-label {
     display: grid;
