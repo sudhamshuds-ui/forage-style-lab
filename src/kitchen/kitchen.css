@@ -284,6 +284,9 @@
   background: #ece9e3;
   cursor: grab;
   touch-action: none; /* the drag starts at once on a phone, without scrolling the page */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* (a slow finger is a drag, never the iPhone's own menu) */
   -webkit-tap-highlight-color: transparent;
   transition: opacity 180ms ease, filter 180ms ease, transform 160ms var(--ease-out);
 }
@@ -1460,7 +1463,12 @@ body.shot .shot-caption {
   .tray-wrap {
     gap: 0;
   }
-  /* (A finger needs more than the circle.) */
+  /* (A finger needs more than the circle. Held to the button itself: without that it once covered the whole
+     tray, and every tap on a tile was a Shuffle, 2026-12-25.) */
+  .tray-undo,
+  .tray-shuffle {
+    position: relative;
+  }
   .tray-undo::after,
   .tray-shuffle::after {
     content: '';
