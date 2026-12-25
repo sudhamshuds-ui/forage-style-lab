@@ -11,11 +11,23 @@ import { cookSeed, pickDish } from '../../dishes/compose/pick';
 import type { Saved } from './sample';
 
 /** A dish built once. Every copy of it in the room shares its shapes; only where its highlight sits is its own. */
-export interface Made { subject: Subject; scale: number; room: string; description: string; spare: Copy[]; first: boolean }
+export interface Made { subject: Subject; scale: number; /** Points round its outside, in the room's units, to frame it alone. */ outline: Vector3[]; room: string; description: string; spare: Copy[]; first: boolean }
 export interface Copy { group: Group; anchor: IUniform<Vector3>; centre: Vector3 }
 /** Half a plate, in the room's units: every dish takes the same room on the floor. */
 export const HALF = 1.62;
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Of all its points, the ones that stick out furthest, every way round: enough to frame it exactly. */
+function furthest(points: Vector3[], ways = 120): Vector3[] {
+  const kept = new Set<Vector3>();
+  for (let i = 0; i < ways; i++) {
+    const y = 1 - (2 * (i + 0.5)) / ways, r = Math.sqrt(1 - y * y), a = i * 2.399963, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    let best = points[0], most = -Infinity;
+    for (const p of points) { const d = p.x * x + p.y * y + p.z * z; if (d > most) (most = d), (best = p); }
+    kept.add(best);
+  }
+  return [...kept];
+}
 
 export async function makeDish(saved: Saved, look: StylizedLook, settings: Settings): Promise<Made> {
   const { table, choices } = saved;
@@ -32,8 +44,10 @@ export async function makeDish(saved: Saved, look: StylizedLook, settings: Setti
   subject.group.rotation.y = (subject.turn * Math.PI) / 180;
   subject.group.updateMatrixWorld(true);
   let half = 0.01;
-  for (const p of outlinePoints(subject.group, 600)) half = Math.max(half, Math.abs(p.x));
-  return { subject, scale: HALF / half, room: dish.entry.room ?? FAMILIES[dish.entry.spec.family].rooms[0], description: dish.description, spare: [], first: true };
+  const outline = furthest(outlinePoints(subject.group, Infinity));
+  for (const p of outline) half = Math.max(half, Math.abs(p.x));
+  for (const p of outline) p.multiplyScalar(HALF / half);
+  return { subject, scale: HALF / half, outline, room: dish.entry.room ?? FAMILIES[dish.entry.spec.family].rooms[0], description: dish.description, spare: [], first: true };
 }
 
 /** One more of this dish to stand in the room (a spare one if there is, else a light copy). */
