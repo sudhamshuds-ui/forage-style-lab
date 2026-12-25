@@ -1,16 +1,17 @@
-import { EASE, gsap, prefersReducedMotion } from '../motion';
+import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
 import { cleanNickname, goodNickname, NICKNAME_MAX, type KeptDish, type Shelf } from './keep';
 import { createNameField } from './nameField';
+import { shortLine } from './shortLine';
 
 /**
  * The dish's own words and buttons, centred under its painting (the user, 2026-12-24, picked "Centre
  * stage" in the Paper file "Forage", then its variation with sharing):
  *
- *   its name, and a pencil to call it something else
+ *   its name: press it to call it something else
  *   one line of what it is
- *   [Save to My dishes] [Cook it differently]. Saved, it is straight back to the table (the user, 2026-12-25).
+ *   [Save recipe] [Cook it differently] (share). Saved, it is straight back to the table (the user, 2026-12-25).
  *   One that was kept before: [See My dishes] [Cook something new]
- *   a switch to share it with the community, under a nickname
+ *   Share is one round button: pressed in, a line for your nickname comes up and Save says Share
  *
  * This file is only the words: main.ts paints the dish, keep.ts remembers it.
  */
@@ -19,12 +20,16 @@ export type ServedDish = Omit<KeptDish, 'id' | 'at' | 'sharedAs'>;
 export interface DishScreen {
   /** The dish that has just been painted in. */
   show(dish: ServedDish): void;
+  /** Its place under the painting is known, or changed: a long name or text draws in a little until it all fits. */
+  settle(): void;
   /** It is leaving: stop typing. */
   hide(): void;
   /** A quiet line under the buttons (a cook that failed). */
   say(text: string): void;
 }
 
+/** (Phosphor Icons, MIT.) */
+const PEOPLE = `<svg viewBox="0 0 256 256" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></svg>`;
 const TICK = `<svg class="tick" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
 
 export function mountDishScreen(
@@ -46,18 +51,26 @@ export function mountDishScreen(
     <div class="dish-buttons">
       <button type="button" class="go" id="btn-save"></button>
       <button type="button" class="soft" id="btn-other"></button>
+      <button type="button" class="soft share-button" role="switch" aria-checked="false" aria-label="Share with the community">${PEOPLE}</button>
     </div>
-    <div class="dish-share">
-      <button type="button" class="toggle" role="switch" aria-checked="false" aria-labelledby="share-words"><span></span></button>
-      <span id="share-words">Share <span class="share-with">with the community</span></span>
-      <span class="share-as">as <span class="nickname"><span class="nickname-size" aria-hidden="true"></span><input type="text" maxlength="${NICKNAME_MAX}" aria-label="Your nickname" placeholder="nickname" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done" /></span></span>
-    </div>
+    <label class="dish-share">Share as <span class="nickname"><span class="nickname-size" aria-hidden="true"></span><input type="text" maxlength="${NICKNAME_MAX}" aria-label="Your nickname" placeholder="nickname" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done" /></span></label>
     <p class="dish-note" role="status"></p>`;
   const $ = <T extends HTMLElement>(q: string) => root.querySelector(q) as T;
-  const name = createNameField({ id: 'dish-name' });
+  const name = createNameField({ id: 'dish-name', onName: () => settle() });
   root.prepend(name.element);
   const text = $('.dish-text'), buttons = $('.dish-buttons'), main = $<HTMLButtonElement>('.go'), other = $<HTMLButtonElement>('.soft');
-  const share = $('.dish-share'), toggle = $<HTMLButtonElement>('.toggle'), nickname = $<HTMLInputElement>('.nickname input'), size = $('.nickname-size'), note = $('.dish-note');
+  const share = $('.dish-share'), toggle = $<HTMLButtonElement>('.share-button'), nickname = $<HTMLInputElement>('.nickname input'), size = $('.nickname-size'), note = $('.dish-note');
+
+  /** In steps (kitchen.css): smaller letters and less air, and only at the very last a shorter text. */
+  function settle(): void {
+    for (let step = 0; step <= 3; step++) {
+      if (step) root.dataset.tight = String(step);
+      else delete root.dataset.tight;
+      const end = Math.max(...[buttons, share, note].map((part) => part.offsetTop + part.offsetHeight));
+      if (end <= Math.min(root.clientHeight, window.innerHeight - 24) + 1) break;
+    }
+  }
+  document.fonts?.addEventListener('loadingdone', settle);
 
   let dish: ServedDish | null = null;
   let kept: KeptDish | null = null;
@@ -65,22 +78,19 @@ export function mountDishScreen(
 
   /* ---------- Sharing ---------- */
 
-  /** Its box is as wide as the nickname; if the line gets too long for the screen, the middle words step out. */
-  const fit = () => {
-    size.textContent = nickname.value || nickname.placeholder;
-    delete share.dataset.short;
-    if (share.scrollWidth > root.clientWidth + 1) share.dataset.short = '';
-  };
+  /** Its box is as wide as the nickname. */
+  const fit = () => void (size.textContent = nickname.value || nickname.placeholder);
   function setSharing(on: boolean, focus = false): void {
     sharing = on;
     toggle.setAttribute('aria-checked', String(on));
-    share.toggleAttribute('data-on', on);
+    share.hidden = !on;
+    main.textContent = kept ? 'See My dishes' : on ? 'Share recipe' : 'Save recipe';
     fit();
+    settle();
     // (A nickname is asked for once; after that it is remembered, and still there to change.)
     if (on && focus && !goodNickname(nickname.value)) nickname.focus();
   }
   toggle.addEventListener('click', () => setSharing(!sharing, true));
-  $('#share-words').addEventListener('click', () => setSharing(!sharing, true));
   nickname.addEventListener('input', fit);
   nickname.addEventListener('blur', () => ((nickname.value = cleanNickname(nickname.value)), fit()));
   nickname.addEventListener('keydown', (event) => event.key === 'Enter' && (event.preventDefault(), main.click()));
@@ -88,10 +98,10 @@ export function mountDishScreen(
   /* ---------- Keeping it ---------- */
 
   function draw(): void {
-    main.textContent = kept ? 'See My dishes' : 'Save to My dishes';
     other.textContent = kept ? 'Cook something new' : 'Cook it differently';
+    toggle.hidden = !options.sharing || !!kept;
+    setSharing(false);
     if (kept) name.set(kept.name, kept.title, true);
-    share.hidden = !options.sharing || !!kept;
     note.innerHTML = '';
     if (!kept) return;
     const words = !shelf.remembers ? 'Saved for now, but this browser will not remember it' : kept.sharedAs ? `Saved, and shared as ${kept.sharedAs}` : 'Saved to My dishes';
@@ -105,7 +115,7 @@ export function mountDishScreen(
     if (options.sharing && sharing) {
       if (!goodNickname(nickname.value)) {
         nickname.focus();
-        if (!prefersReducedMotion()) gsap.fromTo(share, { x: 0 }, { keyframes: { x: [0, -5, 4, -2, 0] }, duration: 0.32, ease: 'power1.inOut', clearProps: 'transform' });
+        shakeNo(share);
         return;
       }
       shelf.nickname = nickname.value;
@@ -134,16 +144,15 @@ export function mountDishScreen(
     show(next) {
       dish = next;
       kept = shelf.find(next) ?? null;
-      text.textContent = next.description;
+      text.textContent = shortLine(next.description);
       nickname.value = shelf.nickname;
-      fit();
-      setSharing(false);
       gsap.killTweensOf([buttons, share, note]);
       gsap.set([buttons, share, note], { clearProps: 'opacity,transform' });
       // (Kept before: it comes back under the name you gave it.)
       name.set(kept?.name ?? (next.name || next.title), next.title, !!kept);
       draw();
     },
+    settle,
     hide: () => name.done(),
     say(words) {
       note.textContent = words;

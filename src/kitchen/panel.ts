@@ -200,11 +200,14 @@ export function mountCookPanel(
   });
   const letGo = () => {
     if (!pulled) return;
-    const { from, y, speed } = pulled;
+    const { from, y } = pulled;
+    // (Held still before letting go: that is not a flick.)
+    const speed = performance.now() - pulled.at < 80 ? pulled.speed : 0;
     pulled = null;
     delete pop.dataset.dragging;
     pop.style.transform = '';
-    if (speed > 0.4 || y - from > pop.offsetHeight * 0.35) close();
+    // A light flick down is enough.
+    if ((speed > 0.11 && y - from > 12) || y - from > pop.offsetHeight * 0.35) close();
   };
   pop.addEventListener('pointerup', letGo);
   pop.addEventListener('pointercancel', letGo);

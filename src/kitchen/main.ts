@@ -1120,6 +1120,7 @@ const dishScreen = mountDishScreen(document.getElementById('dish-side') as HTMLE
   onDifferent: () => cook(served!.choices),
   onSaved: (kept) => {
     justKept = dishKey(kept);
+    flyToPill();
     backToTable();
   },
   onSeeDishes: () => openRoom('mine'),
@@ -1145,10 +1146,68 @@ function dishesPill(kept = false): void {
   dishesButton.hidden = !shelf.all().length;
   if (!kept || dishesButton.hidden) return;
   if (fresh && !prefersReducedMotion()) gsap.fromTo(dishesButton, { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.32, delay: 0.24, ease: EASE.out, clearProps: 'opacity,transform' });
-  window.setTimeout(() => (dishesButton.dataset.kept = ''), fresh ? 420 : 240);
-  window.setTimeout(() => delete dishesButton.dataset.kept, 2400);
+  window.setTimeout(tickPill, fresh ? 420 : 240);
+}
+/** The bowl is a tick for a moment. */
+function tickPill(): void {
+  dishesButton.dataset.kept = '';
+  window.setTimeout(() => delete dishesButton.dataset.kept, 2200);
   keptNote.textContent = '';
-  window.setTimeout(() => (keptNote.textContent = 'Saved to My dishes'), 300);
+  window.setTimeout(() => (keptNote.textContent = 'Saved to My dishes'), 100);
+}
+
+/** A dish just kept has gone to the pill by itself. */
+let flown = false;
+/**
+ * Where it went: the dish shrinks out of its painting, in a small arc, into the bowl on the pill, which gives
+ * a little and ticks (the user, 2026-12-25). The table is painted back in meanwhile.
+ */
+function flyToPill(): void {
+  if (prefersReducedMotion()) return;
+  update();
+  painter.render(stage.renderer, stage.scene, stage.camera, settings, paintFrame);
+  const source = stage.renderer.domElement;
+  const from = canvas.getBoundingClientRect();
+  if (!from.width || !source.width) return;
+  // A round piece of the painting with the dish in the middle of it.
+  const size = Math.min(from.width, from.height) * 0.96;
+  const x = from.left + from.width / 2;
+  const y = Math.min(from.bottom - size / 2, from.top + (1 - paintFrame.objectUv.y) * from.height);
+  const dots = source.width / from.width;
+  const picture = document.createElement('canvas');
+  const sharp = Math.min(1, 720 / (size * dots));
+  picture.width = picture.height = Math.round(size * dots * sharp);
+  picture.getContext('2d')?.drawImage(source, (x - size / 2 - from.left) * dots, (y - size / 2 - from.top) * dots, size * dots, size * dots, 0, 0, picture.width, picture.height);
+  picture.style.width = picture.style.height = `${size}px`;
+  const flight = document.createElement('div');
+  const climb = document.createElement('div');
+  flight.className = 'kept-flight';
+  flight.setAttribute('aria-hidden', 'true');
+  climb.append(picture);
+  flight.append(climb);
+  page.append(flight);
+
+  flown = true;
+  document.body.dataset.keeping = '';
+  const fresh = dishesButton.hidden;
+  dishesButton.hidden = false;
+  const bowl = (dishesButton.querySelector('.my-dishes-icon') as HTMLElement).getBoundingClientRect();
+  const home = page.getBoundingClientRect();
+  const [x0, y0] = [x - size / 2 - home.left, y - size / 2 - home.top];
+  const [x1, y1] = [bowl.left + bowl.width / 2 - size / 2 - home.left, bowl.top + bowl.height / 2 - size / 2 - home.top];
+  // The browser's own animations, not GSAP: they keep running smoothly while the table is painted.
+  const ms = 620;
+  const settle = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  const glide = 'cubic-bezier(0.45, 0, 0.25, 1)';
+  // (Across and up each at a pace of their own: that is what bends the way.)
+  flight.animate([{ transform: `translateX(${x0}px)` }, { transform: `translateX(${x1}px)` }], { duration: ms, easing: glide, fill: 'both' });
+  climb.animate([{ transform: `translateY(${y0}px)` }, { transform: `translateY(${y1}px)` }], { duration: ms, easing: settle, fill: 'both' });
+  picture.animate([{ transform: 'scale(1)' }, { transform: `scale(${bowl.width / size})` }], { duration: ms, easing: glide, fill: 'both' });
+  picture.animate([{ opacity: 1 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: ms, fill: 'both' });
+  if (fresh) dishesButton.animate([{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 140, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' });
+  dishesButton.animate([{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'none' }], { duration: 340, delay: ms - 90, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  window.setTimeout(tickPill, ms - 90);
+  window.setTimeout(() => flight.remove(), ms + 60);
 }
 
 /** The words that go with the picture: the dish's own, under it, or the table's. */
@@ -1161,6 +1220,7 @@ function setWords(next: Served | null): void {
     dishScreen.show({ name: name ?? title, title, description: dish.description, room: dish.entry.room ?? '', table: ids, choices, attempt });
     // (Now that its words are there: a long name takes two lines, and the painting makes room for it.)
     placeDish(Math.max(wordsHigh(), dishSide.offsetHeight));
+    dishScreen.settle();
   }
   // (R8, for tests: the result's title and caption as attributes, and as plain text in shot mode.)
   for (const el of [dishText, shotWords]) {
@@ -1196,7 +1256,7 @@ function restingRect(element: HTMLElement): { left: number; top: number; width: 
  */
 function wordsHigh(): number {
   const at = (least: number, share: number, most: number) => Math.max(least, Math.min(most, window.innerHeight * share));
-  return at(29, 0.04, 46) * 1.2 + 8 + at(14.5, 0.0167, 18) * 2.92 + at(18, 0.027, 30) + at(44, 0.049, 54) + at(16, 0.024, 26) + 24;
+  return at(29, 0.04, 46) * 1.2 + 8 + at(14.5, 0.0167, 18) * 2.92 + at(18, 0.027, 30) + at(44, 0.049, 54);
 }
 const WORDS_GAP = 26;
 const dishSide = document.getElementById('dish-side') as HTMLElement;
@@ -1224,7 +1284,11 @@ function placeDish(words = wordsHigh()): void {
   set('--dish-scale', String(scale));
   set('--dish-words', `${rest.top + y + rest.height * scale + (besideOrder.matches ? WORDS_GAP : 0)}px`);
 }
-window.addEventListener('resize', () => (mode === 'cooking' || mode === 'dish') && placeDish(served ? dishSide.offsetHeight : undefined));
+window.addEventListener('resize', () => {
+  if (mode !== 'cooking' && mode !== 'dish') return;
+  placeDish(served ? dishSide.offsetHeight : undefined);
+  dishScreen.settle();
+});
 
 /** Put a different set of things on the card at once (no animation of its own). */
 function swapStage(next: Item[]): void {
@@ -1563,7 +1627,10 @@ function backToTable(): void {
     () => {
       setWords(null);
       setMode('settling');
-      dishesPill(!!justKept);
+      // (A dish that flew there has said so itself; its line stays, with the rest of the table.)
+      if (!flown) dishesPill(!!justKept);
+      flown = false;
+      delete document.body.dataset.keeping;
     },
     HOME_PACE,
   );
@@ -1906,8 +1973,26 @@ if (testLink) {
     window.setTimeout(tryCook, 60);
   }
 }
-// An address that ends in #my-dishes or #community opens the room straight away.
-if (/^#(my-dishes|community)$/.test(location.hash)) requestAnimationFrame(() => openRoom(location.hash === '#community' ? 'all' : 'mine', { fromCard: false, pushed: true }));
+// The ring round a button is for a keyboard. An iPhone also draws it where the page moves the focus itself after a
+// tap (back from My dishes, a word just chosen), so while a finger or a mouse is in use it stays away.
+window.addEventListener('pointerdown', () => (document.documentElement.dataset.pointer = ''), true);
+window.addEventListener(
+  'keydown',
+  (event) => {
+    // (Writing a name is not finding your way round.)
+    if (event.key === 'Tab' || !(event.target instanceof HTMLInputElement && event.target.type === 'text')) delete document.documentElement.dataset.pointer;
+  },
+  true,
+);
+
+// It always starts at the table. (An address saved while the room still had one of its own is tidied.)
+if (/^#(my-dishes|community)$/.test(location.hash) || (window.history.state as { room?: string } | null)?.room) {
+  try {
+    window.history.replaceState(null, '', location.pathname + location.search);
+  } catch {
+    /* some previews do not allow it */
+  }
+}
 // The strokes ahead, in the background (R7: the first press of the brush waited on the compile).
 window.setTimeout(() => void painter.precompile(stage.renderer, stage.camera), 1200);
 // GSAP moves things between frames: keep painting while any tween is running.

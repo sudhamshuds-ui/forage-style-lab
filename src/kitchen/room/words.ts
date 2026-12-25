@@ -1,6 +1,7 @@
 import { EASE, gsap, prefersReducedMotion } from '../../motion';
 import { ingredientIcon, ingredientName } from '../../ingredients/icons';
 import { createNameField } from '../nameField';
+import { shortLine } from '../shortLine';
 import { orderTags } from '../order';
 import type { RoomDish } from './places';
 
@@ -66,7 +67,7 @@ export function createWords(on: {
     <div class="room-names"></div>
     <button type="button" class="room-pill room-back" aria-label="Back to the table">${chevron(LEFT, 18)}<span>Back to the table</span></button>
     <button type="button" class="room-pill room-out">${chevron(LEFT, 18)}<span></span></button>
-    <div class="room-switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button></div>
+    <div class="room-switch" role="group" aria-label="Whose dishes"><button type="button" data-mode="mine">My dishes</button><button type="button" data-mode="all">Community</button><div class="room-switch-on" aria-hidden="true"><span>My dishes</span><span>Community</span></div></div>
     <div class="room-label"><h2>Your first dish goes here</h2><p>Cook something you like, then save it</p><button type="button">Cook something</button></div>
     <article class="recipe" inert>
       <div class="recipe-by"><p></p><button type="button" class="recipe-remove">Remove</button></div>
@@ -150,7 +151,7 @@ export function createWords(on: {
       }
       name.set(dish.name, dish.title || dish.name, !yours);
       by.textContent = dish.by;
-      made.textContent = description;
+      made.textContent = shortLine(description);
       made.hidden = !description;
       facts.replaceChildren(...orderTags(dish.choices).map((tag) => item(tag)));
       from.replaceChildren(...dish.table.map((id) => item(picture(id))));
@@ -189,8 +190,7 @@ export function createWords(on: {
         range.selectNodeContents(node);
         for (const box of range.getClientRects()) end = Math.max(end, box.right + more);
       };
-      // (The pencil after the name counts too.)
-      reach(name.element.querySelector('h2')!, name.element.hasAttribute('data-fixed') ? 0 : 44);
+      reach(name.element.querySelector('h2 button')!);
       for (const line of [by.parentElement!, made, ...tags.children, buttons]) reach(line, line === from ? parseFloat(getComputedStyle(from).paddingRight) : 0);
       return end - left;
     },

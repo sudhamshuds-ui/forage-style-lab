@@ -37,6 +37,17 @@ describe('the field of Community', () => {
     for (const count of [STARTERS.length, 13, 16, 20, 24]) expect(apart(count, bestStep(count)), `${count} dishes`).toBeGreaterThan(21);
   });
 
+  it('a dish that is only yours can stand in the middle: exactly there, and only once', () => {
+    const field = new Field();
+    field.dishes = dishes(13);
+    const [mine] = dishes(1).map((dish) => ({ ...dish, key: 'mine' }));
+    field.put(4, -2, 0, mine);
+    expect(field.place(0, 0)).toMatchObject({ x: 4, z: -2, dish: { key: 'mine' } });
+    expect(field.around(4, -2, 6, 6).filter((place) => place.dish.key === 'mine')).toHaveLength(1);
+    field.put(0, 0, 0);
+    expect(field.place(0, 0).dish.key).toBe('d0');
+  });
+
   it('dishes stand well apart, whatever their nudge', () => {
     const field = new Field();
     field.dishes = dishes(12);

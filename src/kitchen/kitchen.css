@@ -16,7 +16,6 @@
   /* The order's column beside the card (panel.ts): wide enough for "completely unhinged" on one line. */
   --order-w: clamp(340px, 41.4svh, 500px);
   --order-gap: 48px;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* Moving across the page (the card's morph, both ways): eases in and out. */
   --ease-move: cubic-bezier(0.45, 0, 0.25, 1);
   /* The page's quiet button colour. */
@@ -52,6 +51,17 @@
 .title-line .lab-title {
   align-self: center;
   font-size: clamp(20px, 3.12svh, 36px);
+}
+/* Opened from the home screen, like an app: the page does not bounce when it is pulled. */
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+/* The ring of the keyboard, not after a tap (main.ts). */
+html[data-pointer] :focus-visible,
+html[data-pointer] .wild-track:has(input:focus-visible) {
+  outline: none !important;
 }
 /* Only for a screen reader. */
 .unseen {
@@ -228,34 +238,9 @@
   stroke-width: 1.6;
   stroke-dasharray: 5 5;
 }
-/* Selected: the veil breathes and the dashes travel along the outline ("marching ants"). */
+/* Selected: a lighter veil. The dashes keep still, like the drop frame's (the user, 2026-12-25). */
 .outline[data-state='selected'] .outline-fill {
-  animation: veil 1.6s ease-in-out infinite;
-}
-.outline[data-state='selected'] .outline-shade,
-.outline[data-state='selected'] .outline-dash {
-  animation: march 0.9s linear infinite;
-}
-@keyframes veil {
-  0%,
-  100% {
-    fill: rgba(255, 255, 255, 0.08);
-  }
-  50% {
-    fill: rgba(255, 255, 255, 0.26);
-  }
-}
-@keyframes march {
-  to {
-    stroke-dashoffset: -10;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .outline[data-state='selected'] .outline-fill,
-  .outline[data-state='selected'] .outline-shade,
-  .outline[data-state='selected'] .outline-dash {
-    animation: none;
-  }
+  fill: rgba(255, 255, 255, 0.22);
 }
 
 /* The remove button beside a selected ingredient. */
@@ -388,30 +373,52 @@
   left: 0;
   top: 0;
   z-index: 50;
-  border-radius: 5px;
-  overflow: hidden;
   pointer-events: none;
   scale: 1.06;
-  box-shadow: 0 2px 4px rgba(40, 32, 20, 0.12), 0 14px 32px rgba(40, 32, 20, 0.22);
-  transition: box-shadow 180ms ease, scale 180ms var(--ease-out), opacity 180ms ease;
+  transition: scale 180ms var(--ease-out), opacity 180ms ease;
   will-change: translate;
+}
+.tile-ghost img {
+  border-radius: 4px;
+}
+/* Its two shadows, in the hand and over the table, are there from the start: they only fade. */
+.tile-ghost::before,
+.tile-ghost::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(40, 32, 20, 0.12), 0 14px 32px rgba(40, 32, 20, 0.22);
+  transition: opacity 180ms ease;
+}
+.tile-ghost::after {
+  box-shadow: 0 2px 4px rgba(40, 32, 20, 0.12), 0 22px 44px rgba(40, 32, 20, 0.28);
+  opacity: 0;
 }
 /* Just picked up: it starts at the tile's own size and eases up. */
 .tile-ghost[data-fresh] {
   scale: 1;
-  box-shadow: 0 0 0 rgba(40, 32, 20, 0);
+}
+.tile-ghost[data-fresh]::before {
+  opacity: 0;
 }
 /* Over the card: it grows a little, as if the table pulls it in. */
 .tile-ghost[data-ready] {
   scale: 1.12;
-  box-shadow: 0 2px 4px rgba(40, 32, 20, 0.12), 0 22px 44px rgba(40, 32, 20, 0.28);
 }
-/* Flying home (the move itself is one animation in tray.ts): its shadow and corners settle on
-   the way, so it lands exactly as the tile and nothing jumps when the tile takes over. */
-.tile-ghost[data-landing] {
-  border-radius: 4px;
-  box-shadow: 0 0 0 rgba(40, 32, 20, 0);
-  transition: box-shadow 460ms var(--ease-out), border-radius 460ms var(--ease-out);
+.tile-ghost[data-ready]::before {
+  opacity: 0;
+}
+.tile-ghost[data-ready]::after {
+  opacity: 1;
+}
+/* Flying home (the move itself is one animation in tray.ts): its shadow goes on the way, so it lands
+   exactly as the tile and nothing jumps when the tile takes over. */
+.tile-ghost[data-landing]::before,
+.tile-ghost[data-landing]::after {
+  opacity: 0;
+  transition: opacity 460ms var(--ease-out);
 }
 /* Dropped on the table: it melts into it. */
 .tile-ghost[data-dropped] {
@@ -651,6 +658,11 @@
   /* The underline: a drawn line, so it stays ink while the word's own colours flow (Unhinged). */
   background: linear-gradient(#cfcbc3, #cfcbc3) 0 100% / 100% 2px no-repeat;
   -webkit-tap-highlight-color: transparent;
+  transform-origin: 0 100%;
+  transition: transform 140ms var(--ease-out);
+}
+.order-choice:active {
+  transform: scale(0.97);
 }
 .order-word {
   display: inline-block;
@@ -739,6 +751,12 @@
   font: 400 15px / 20px 'Geist', var(--font);
   cursor: pointer;
   outline: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms var(--ease-out);
+}
+.order-list li:active {
+  background: #f1efea;
+  transform: scale(0.98);
 }
 .order-list li[aria-selected='true'] {
   font-weight: 500;
@@ -977,6 +995,25 @@ body:is([data-mode='cooking'], [data-mode='dish'], [data-mode='returning']) :is(
 body[data-mode='settling'] :is(.title-line, .tray-wrap, .cook-side) {
   pointer-events: none;
 }
+/* A dish just kept is on its way to the pill: the title's line is there ahead of the rest, to be flown into. */
+body[data-keeping] .title-line {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transition: opacity 240ms ease 120ms !important;
+}
+/* The dish on its way (main.ts, flyToPill). */
+.kept-flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.kept-flight canvas {
+  display: block;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+}
 body:not([data-mode='table']) .empty-hint {
   opacity: 0;
 }
@@ -1012,7 +1049,8 @@ body:not([data-mode='table']) .empty-hint {
 :is(.go, .soft, .back-pill):active {
   transform: scale(0.97);
 }
-:is(.go, .soft, .back-pill, .dish-rename, .toggle):focus-visible {
+:is(.go, .soft, .back-pill):focus-visible,
+.dish-name h2 button:focus-visible {
   outline: 2px solid rgba(31, 30, 28, 0.45);
   outline-offset: 2px;
 }
@@ -1061,6 +1099,8 @@ body[data-mode='table'] .dish-side {
   visibility: hidden;
 }
 .dish-side > * {
+  /* (Never squashed: a long name once had the text under it slide up over it.) */
+  flex-shrink: 0;
   translate: 0 8px;
   transition: opacity 180ms ease, translate 180ms ease, visibility 0s 180ms;
 }
@@ -1074,10 +1114,10 @@ body[data-words='dish']:is([data-mode='cooking'], [data-mode='dish']) :is(.dish-
 }
 body[data-words='dish']:is([data-mode='cooking'], [data-mode='dish']) .dish-side > * {
   translate: 0 0;
-  transition: opacity 480ms ease calc(var(--i, 0) * 70ms), translate 560ms var(--ease-out) calc(var(--i, 0) * 70ms);
+  transition: opacity 360ms ease calc(var(--i, 0) * 40ms), translate 360ms var(--ease-out) calc(var(--i, 0) * 40ms);
 }
 body[data-words='dish']:is([data-mode='cooking'], [data-mode='dish']) .back-pill {
-  transition: opacity 480ms ease 210ms, background-color 150ms ease, transform 140ms var(--ease-out);
+  transition: opacity 360ms ease 120ms, background-color 150ms ease, transform 140ms var(--ease-out);
 }
 .dish-text {
   --i: 1;
@@ -1106,33 +1146,24 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
   font: inherit;
   letter-spacing: inherit;
   text-wrap: balance;
-  cursor: text;
 }
-/* The pencil hangs after the last word (nameField.ts), so the name itself stays in the middle. */
-.dish-rename {
-  position: absolute;
-  left: 100%;
-  top: 0.6em;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+/* The name is the button: pressed, it can be written over. */
+.dish-name h2 button {
+  max-width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  color: var(--ink-2);
+  border-radius: 4px;
+  color: inherit;
   background: none;
   font: inherit;
-  cursor: pointer;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-wrap: inherit;
+  cursor: text;
   -webkit-tap-highlight-color: transparent;
-  transition: color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
-@media (hover: hover) and (pointer: fine) {
-  .dish-rename:hover {
-    color: var(--ink);
-    background: var(--soft);
-  }
+.dish-name h2 button:disabled {
+  cursor: default;
 }
 /* Typing: the name on a line of its own, the line drawn out from the middle. */
 .dish-input {
@@ -1173,13 +1204,9 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
 .dish-name[data-editing]::after {
   scale: 1 1;
 }
-.dish-name[data-editing] :is(h2, .dish-rename),
-.dish-name[data-fixed] .dish-rename {
+.dish-name[data-editing] h2 {
   opacity: 0;
   pointer-events: none;
-}
-.dish-name[data-fixed] h2 {
-  cursor: default;
 }
 .dish-text {
   max-width: 24em;
@@ -1196,90 +1223,34 @@ body:not([data-mode='dish']) :is(.dish-side, .back-pill) {
 }
 
 /* Share with the community, as (your nickname). */
+/* One round button beside the other two: pressed in, the dish is shared as it is saved. */
+.dish-buttons .share-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 4.9svh, 54px);
+  padding: 0;
+}
+.share-button[hidden] {
+  display: none !important;
+}
+.dish-buttons .share-button[aria-checked='true'] {
+  color: #ffffff;
+  background: var(--ink);
+}
+/* Then who by: a line under the buttons, so they stay where your finger is. */
 .dish-share {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: baseline;
+  gap: 8px;
   height: 24px;
-  margin-top: clamp(16px, 2.4svh, 26px);
+  margin-top: clamp(16px, 2.4svh, 24px);
   color: var(--ink-2);
   font-size: clamp(14px, 1.56svh, 17px);
   white-space: nowrap;
-  transition-property: opacity, translate;
 }
 .dish-share[hidden] {
   display: none;
-}
-#share-words {
-  cursor: pointer;
-}
-.dish-share[data-on] #share-words {
-  color: var(--ink);
-}
-/* A long nickname on a phone: "Share as" says enough by then (dishScreen.ts). */
-.dish-share[data-short] .share-with {
-  display: none;
-}
-.toggle {
-  position: relative;
-  flex: none;
-  width: 38px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: #d9d5cd;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 200ms ease;
-}
-.toggle::after {
-  content: '';
-  position: absolute;
-  inset: -10px;
-}
-.toggle span {
-  position: absolute;
-  left: 3px;
-  top: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.2);
-  transition: translate 240ms var(--ease-out), width 160ms var(--ease-out);
-}
-/* It gives a little under the finger. */
-.toggle:active span {
-  width: 21px;
-}
-.toggle[aria-checked='true'] {
-  background: var(--ink);
-}
-.toggle[aria-checked='true'] span {
-  translate: 14px 0;
-}
-.toggle[aria-checked='true']:active span {
-  translate: 11px 0;
-}
-.share-as {
-  display: none;
-  margin-left: -5px;
-  color: var(--ink);
-}
-.dish-share[data-on] .share-as {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-}
-@starting-style {
-  .dish-share[data-on] .share-as {
-    opacity: 0;
-    translate: -4px 0;
-  }
-}
-.dish-share[data-on] .share-as {
-  transition: opacity 200ms ease, translate 240ms var(--ease-out);
 }
 /* The box is as wide as what is written in it. */
 .nickname {
@@ -1359,7 +1330,6 @@ body.at-once .kitchen-page {
     translate: none !important;
     transition: opacity 200ms ease !important;
   }
-  .toggle span,
   .dish-name::after {
     transition: none;
   }
@@ -1619,8 +1589,6 @@ body.shot .shot-caption {
     translate: none;
   }
   .dish-name {
-    /* (Its pencil hangs into the margin.) */
-    max-width: calc(100% - 8px);
     font-size: 32px;
     line-height: 40px;
   }
@@ -1633,12 +1601,10 @@ body.shot .shot-caption {
     margin-top: 16px;
   }
   .dish-buttons {
-    order: 1;
     align-self: stretch;
     margin-top: calc(16px + 2 * var(--more));
   }
   .dish-note {
-    order: 2;
     margin-top: 16px;
   }
   .dish-buttons > * {
@@ -1646,10 +1612,43 @@ body.shot .shot-caption {
     height: 48px;
     padding: 0 8px;
     font-size: 15px;
+    white-space: nowrap;
   }
-  .dish-share[hidden] + .dish-note:empty {
-    display: block;
-    min-height: 0;
+  /* (Beside the round one the two take what their words need.) */
+  .dish-buttons:has(.share-button:not([hidden])) > :not(.share-button) {
+    flex: 1 1 auto;
+  }
+  .dish-buttons .share-button {
+    width: 48px;
+  }
+  /* A long name or text where there is little room (dishScreen.ts, settle): it all draws in, step by step. */
+  .dish-side[data-tight] .dish-name {
+    font-size: 28px;
+    line-height: 32px;
+  }
+  .dish-side[data-tight] .dish-text {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .dish-side[data-tight] .dish-buttons {
+    margin-top: 16px;
+  }
+  .dish-side:is([data-tight='2'], [data-tight='3']) {
+    margin-top: 8px;
+  }
+  .dish-side:is([data-tight='2'], [data-tight='3']) .dish-name {
+    font-size: 24px;
+    line-height: 28px;
+  }
+  .dish-side:is([data-tight='2'], [data-tight='3']) :is(.dish-text, .dish-share) {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .dish-side[data-tight='3'] .dish-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
   .dish-side .dish-input {
     width: var(--card-w);
@@ -1657,15 +1656,17 @@ body.shot .shot-caption {
   .dish-side .dish-name::after {
     width: var(--card-w);
   }
-  /* (There is no room for all of it and a nickname: the switch has said what it does by then.) */
-  .dish-share[data-on] .share-with {
-    display: none;
-  }
   /* (The iPhone enlarges the page for any box with letters under 16 px.) */
   .dish-share,
   .nickname {
     font-size: 16px;
     letter-spacing: -0.01em;
+  }
+}
+/* From the home screen an iPhone blurs the top of the page a little below its own bar: a step further down, clear of it. */
+@media (max-width: 640px) and (display-mode: standalone) {
+  .kitchen {
+    --edge-top: calc(env(safe-area-inset-top, 0px) + 8px + var(--more) + round(down, min(16px, var(--air) * 0.2), 8px));
   }
 }
 /* The smallest phones: the two buttons need the room more than the air at the sides does. */
@@ -1678,6 +1679,20 @@ body.shot .shot-caption {
     padding: 0 4px;
     font-size: 14px;
     white-space: nowrap;
+  }
+}
+
+/* Three in a row on a narrower phone: they end where the painting does. */
+@media (max-width: 389px) {
+  .dish-buttons:has(.share-button:not([hidden])) > :not(.share-button) {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 350px) {
+  .dish-buttons:has(.share-button:not([hidden])) > :not(.share-button) {
+    padding: 0 4px;
+    font-size: 13px;
   }
 }
 
@@ -1707,12 +1722,12 @@ body.shot .shot-caption {
   box-shadow: 0 -8px 32px rgba(40, 32, 20, 0.1);
   opacity: 1;
   transform: translateY(105%);
-  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 260ms var(--ease-drawer);
   touch-action: none;
 }
 .order-pop[data-sheet][data-open] {
   transform: translateY(0);
-  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 380ms var(--ease-drawer);
 }
 /* It follows the finger. */
 .order-pop[data-sheet][data-dragging] {
@@ -1754,9 +1769,15 @@ body.shot .shot-caption {
   padding: 0 0 8px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .order-pop[data-sheet],
+  /* (The sheet does not slide: it fades in where it is.) */
+  .order-pop[data-sheet] {
+    opacity: 0;
+    transform: none;
+    transition: opacity 160ms ease;
+  }
   .order-pop[data-sheet][data-open] {
-    transition: none;
+    opacity: 1;
+    transition: opacity 160ms ease;
   }
 }
 

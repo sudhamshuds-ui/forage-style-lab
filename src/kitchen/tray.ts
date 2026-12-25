@@ -1,4 +1,4 @@
-import { EASE, gsap, prefersReducedMotion } from '../motion';
+import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
 import { foodAssetsOn } from '../dishes/assets/foodAssets';
 import { TEST_CHECKS, type TestCheck } from './testSheet';
 
@@ -28,13 +28,6 @@ export const thumb = (id: string) => (foodAssetsOn() ? RAW_THUMBS[`./thumbs/raw/
 const TILES = 5;
 /** How far the pointer moves before a press becomes a drag (px). */
 const DRAG_START = 6;
-
-/** A small shake says no: the table is full. With less motion asked for, it dims for a moment instead. */
-function shakeNo(element: HTMLElement): void {
-  gsap.killTweensOf(element);
-  if (prefersReducedMotion()) return void gsap.fromTo(element, { opacity: 0.35 }, { opacity: 0.6, duration: 0.28, ease: EASE.fade, clearProps: 'opacity' });
-  gsap.fromTo(element, { x: 0 }, { keyframes: { x: [0, -4, 4, -2, 0] }, duration: 0.28, ease: EASE.out, clearProps: 'transform' });
-}
 
 export interface TrayOptions {
   pantry: { id: string; name: string }[];

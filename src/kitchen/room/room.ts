@@ -460,7 +460,7 @@ export function createRoom(host: RoomHost): Room {
     field.dishes = everyone(shelf).map((dish) => toRoom(dish, dish.yours ? 'Cooked by you' : `Cooked by ${dish.by}`));
   }
 
-  /** On the way up from a dish that nobody else can see: it stays until you are well away from it. */
+  /** On the way up from the empty plate: it stays until you are well away from it. */
   let guest: Place | null = null;
 
   function setMode(next: RoomMode): void {
@@ -475,11 +475,12 @@ export function createRoom(host: RoomHost): Room {
     leaving.clear();
     for (const part of [s.near, s.yaw, s.tilt, s.zoom, s.tug]) part.set(0);
     if (next === 'all') {
-      // The dish you are at keeps its place, if it is one you share; the others come up around it. If it is
-      // not, they come up either side of it, and it goes once you are high enough.
-      const at = field.dishes.findIndex((dish) => dish.key === from!.dish.key);
-      field.put(at < 0 ? from!.x + FIELD.x / 2 : from!.x, from!.z, Math.max(0, at));
-      if (at < 0) guest = from;
+      // The dish you are at never leaves its place: it is the middle of everyone's now, and the others come up
+      // around it (the user, 2026-12-25). One you have not shared stands there too, for your eyes only.
+      const { x, z, dish } = from!;
+      const at = field.dishes.findIndex((one) => one.key === dish.key);
+      if (dish.empty) (field.put(x + FIELD.x / 2, z, 0), (guest = from));
+      else field.put(x, z, Math.max(0, at), at < 0 ? dish : null);
       state = 'above';
       s.high.set(Math.log(high()));
       s.x.set(from!.x);
@@ -499,7 +500,7 @@ export function createRoom(host: RoomHost): Room {
       fly(1.35, wander)?.call(() => locked() && words.tell(), undefined, 0.95);
     }
     tellRow();
-    mark('replaceState', hashOf(next));
+    mark('replaceState', next);
     sync();
     setOut();
   }
@@ -817,7 +818,14 @@ export function createRoom(host: RoomHost): Room {
       now[part].lerp(goal[part], near);
       gap = Math.max(gap, Math.abs(now[part].r - goal[part].r) + Math.abs(now[part].g - goal[part].g) + Math.abs(now[part].b - goal[part].b));
     }
+    if (gap <= 0.004 && phase !== 'closing') tint(`#${now.wall.getHexString()}`);
     return gap > 0.004;
+  }
+
+  /** The phone's own bar at the top, above the page, takes the colour of the room (and is white again at the table). */
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  function tint(colour: string): void {
+    if (bar && bar.content !== colour) bar.content = colour;
   }
 
   /** Point a camera the way this pose says. */
@@ -1428,16 +1436,20 @@ export function createRoom(host: RoomHost): Room {
     light.shadow.normalBias = lampBias;
   }
 
-  const hashOf = (which: RoomMode) => (which === 'mine' ? '#my-dishes' : '#community');
-  /** The page's address and its history are a nicety: where they may not be touched (some previews), the room works without. */
-  function mark(how: 'pushState' | 'replaceState', address: string): boolean {
+  /**
+   * The browser's history knows which room it is, so a phone's Back closes it; the page's address stays the
+   * same. (It once ended in #my-dishes in here, and a page put on the home screen from the room opened there
+   * for good: the user, 2026-12-25.) It is a nicety: where history may not be touched, the room works without.
+   */
+  function mark(how: 'pushState' | 'replaceState', which: RoomMode | null): boolean {
     try {
-      history[how](how === 'pushState' ? { room: true } : history.state, '', address);
+      history[how](which && { room: which }, '', location.pathname + location.search);
       return true;
     } catch {
       return false;
     }
   }
+  const marked = () => ((history.state as { room?: RoomMode } | null)?.room ?? null);
   /** The room has an entry of its own in the browser's history, so a phone's Back closes it. */
   let entered = false;
 
@@ -1476,7 +1488,7 @@ export function createRoom(host: RoomHost): Room {
     else tellRow();
     sync();
     element.focus({ preventScroll: true });
-    entered = !options.pushed && mark('pushState', hashOf(next));
+    entered = !options.pushed && mark('pushState', next);
 
     const settled = () => {
       phase = 'open';
@@ -1503,11 +1515,11 @@ export function createRoom(host: RoomHost): Room {
     draw(true);
     cut(card, 1);
     const wide = { t: 1 };
-    fly(1.05, settled, onCard(card, place.x, place.z))!
-      .to(wide, { t: 0, duration: 1.05, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+    fly(0.8, settled, onCard(card, place.x, place.z))!
+      .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
       .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
-      .call(() => void (element.dataset.open = ''), undefined, 0.62)
-      .call(() => locked() && words.tell(), undefined, 0.74);
+      .call(() => void (element.dataset.open = ''), undefined, 0.47)
+      .call(() => locked() && words.tell(), undefined, 0.56);
     setOut();
   }
 
@@ -1519,6 +1531,7 @@ export function createRoom(host: RoomHost): Room {
     await host.setTable(cook);
     element.removeAttribute('data-busy');
     delete element.dataset.open;
+    tint('#ffffff');
     words.hush();
     words.noHint();
     settleHands();
@@ -1531,7 +1544,7 @@ export function createRoom(host: RoomHost): Room {
       measure();
     }
     if (entered) history.back();
-    else if (/^#(my-dishes|community)$/.test(location.hash)) mark('replaceState', location.pathname + location.search);
+    else if (marked()) mark('replaceState', null);
     entered = false;
 
     const done = () => {
@@ -1561,24 +1574,24 @@ export function createRoom(host: RoomHost): Room {
     cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
     flight = gsap
       .timeline({ onUpdate: wake, onComplete: done })
-      .to(cam, { ...onCard(card, at.x, at.z), duration: 0.86, ease: EASE.swap }, 0)
-      .to(wide, { t: 1, duration: 0.86, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
-      .to(element, { opacity: 0, duration: 0.26, ease: EASE.fade }, 0.62)
+      .to(cam, { ...onCard(card, at.x, at.z), duration: 0.62, ease: EASE.swap }, 0)
+      .to(wide, { t: 1, duration: 0.62, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+      .to(element, { opacity: 0, duration: 0.2, ease: EASE.fade }, 0.44)
       // The page's words are back as the room leaves them free.
-      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.42);
+      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.3);
     wake();
   }
 
   // The browser's own Back: from a recipe to the dishes, from the dishes to the table.
   window.addEventListener('popstate', () => {
-    const next: RoomMode | null = location.hash === '#my-dishes' ? 'mine' : location.hash === '#community' ? 'all' : null;
+    const next = marked();
     if (phase === 'shut') return void (next && open(next, { pushed: true }));
     if (phase !== 'open') return;
     if (next) return setMode(next);
     entered = false;
     if (state !== 'locked' || mode === 'mine') return void close();
     release();
-    entered = mark('pushState', hashOf(mode));
+    entered = mark('pushState', mode);
   });
 
   new ResizeObserver(() => {
