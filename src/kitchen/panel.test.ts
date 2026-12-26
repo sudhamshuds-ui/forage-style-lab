@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GROUPS } from './panel';
+import { freshChoices, GROUPS } from './panel';
+import { wildBand } from './order';
 import { cookSeed, drinkInstead, pickDish } from '../dishes/compose/pick';
 
 // R11 (Group 4): no Drink chip; drinks come from the other choices on a drink-friendly table.
@@ -45,5 +46,31 @@ describe('the Drink chip is gone', () => {
       const choices = { course: 'Drink', taste, wild };
       expect(pickDish(ids, choices, cookSeed(ids, choices, seed)).ware).toBe('glass');
     }
+  });
+});
+
+describe('the order you come in to', () => {
+  it('is another one every time: course, taste and mood', () => {
+    const kept = new Map<string, string>();
+    const store = () => ({ getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) });
+    let last = { course: 'Main', taste: 'Savoury', wild: 60 };
+    const moods = new Set<number>();
+    for (let i = 0; i < 60; i++) {
+      const next = freshChoices(store);
+      expect(next.course).not.toBe(last.course);
+      expect(next.taste).not.toBe(last.taste);
+      expect(wildBand(next.wild)).not.toBe(wildBand(last.wild));
+      expect(next.wild % 5).toBe(0);
+      moods.add(wildBand(next.wild));
+      last = next;
+    }
+    expect(moods.size).toBe(3);
+  });
+  it('still opens where nothing can be kept, or something odd was', () => {
+    const shut = () => {
+      throw new Error('no storage');
+    };
+    expect(GROUPS[0].options).toContain(freshChoices(shut).course);
+    expect(GROUPS[1].options).toContain(freshChoices(() => ({ getItem: () => '{"wild":', setItem: () => undefined })).taste);
   });
 });

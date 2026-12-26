@@ -74,6 +74,11 @@ export class Painter {
   private readonly blitMaterial: ShaderMaterial;
   /** Set by the page each frame: something is moving (a tween, a drag, a transition). */
   moving = false;
+  /**
+   * Only this part of the picture is seen just now (left, bottom, width and height, as shares of it), so only that
+   * is painted: the room while it is a picture in the card's frame. Null: all of it.
+   */
+  crop: [number, number, number, number] | null = null;
   /** The last strokes were painted at the moving (lower) budget: a settled frame should follow. */
   roughLast = false;
   private readonly flowScene = new Scene();
@@ -199,6 +204,20 @@ void main() {
     this.flowTarget.setSize(Math.max(1, Math.ceil(width / 4)), Math.max(1, Math.ceil(height / 4)));
   }
 
+  /** Keep to `crop` in this image; `around`: and this much round it (shares of its height), for the strokes that read there. */
+  private within(target: WebGLRenderTarget | null, around: number): WebGLRenderTarget | null {
+    if (!target) return target;
+    target.scissorTest = !!this.crop;
+    if (this.crop) {
+      const [left, bottom, wide, high] = this.crop;
+      const more = Math.ceil(around * target.height) + 2;
+      const x = Math.max(0, Math.floor(left * target.width) - more);
+      const y = Math.max(0, Math.floor(bottom * target.height) - more);
+      target.scissor.set(x, y, Math.min(target.width - x, Math.ceil(wide * target.width) + 2 * more), Math.min(target.height - y, Math.ceil(high * target.height) + 2 * more));
+    }
+    return target;
+  }
+
   /**
    * Paint one frame. `output` null paints to the screen; a hidden image instead lets the
    * Shuffle transition keep a still of the finished painting (in linear colour, like the
@@ -217,7 +236,11 @@ void main() {
     const playful = settings.brush.classic;
 
     // 1. Underpainting
-    renderer.setRenderTarget(this.sceneTarget);
+    // (A stroke picks its colour up from as far as a big backdrop stroke reaches: that much more is there to read.)
+    const reach = 0.2;
+    // (And what paints with this picture softens it a little across the edge.)
+    const edge = 0.06;
+    renderer.setRenderTarget(this.within(this.sceneTarget, reach));
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     if (!renderer.shadowMap.autoUpdate) {
@@ -227,7 +250,7 @@ void main() {
     renderer.render(scene, camera);
 
     // 2. Flow
-    renderer.setRenderTarget(this.flowTarget);
+    renderer.setRenderTarget(this.within(this.flowTarget, reach));
     renderer.render(this.flowScene, camera);
 
     // 3. Glaze: straight to the screen, or into a hidden image for the strokes.
@@ -235,7 +258,7 @@ void main() {
     const glaze = this.glazeMaterial.uniforms;
     glaze.uKeepLabel.value = playful ? 1 : 0;
     if (playful) glaze.uFrame.value = 0; // the strokes draw the frame
-    renderer.setRenderTarget(playful ? this.glazeTarget : output);
+    renderer.setRenderTarget(playful ? this.within(this.glazeTarget, reach) : this.within(output, edge));
     renderer.render(this.paintScene, camera);
 
     // 4. Playful strokes on top of the finished painting. Their cost is per pixel (every pixel
@@ -250,7 +273,7 @@ void main() {
       const h = Math.max(1, Math.round(this.size.y * scale));
       this.paintMesh.material = this.paintMaterial;
       if (scale >= 0.999) {
-        renderer.setRenderTarget(output);
+        renderer.setRenderTarget(this.within(output, edge));
         renderer.render(this.paintScene, camera);
       } else {
         if (this.strokeTarget.width !== w || this.strokeTarget.height !== h) this.strokeTarget.setSize(w, h);
@@ -259,9 +282,9 @@ void main() {
         paint.uCell.value *= w / this.size.x;
         paint.uFoodCell.value *= w / this.size.x;
         paint.uBackdropCell.value *= w / this.size.x;
-        renderer.setRenderTarget(this.strokeTarget);
+        renderer.setRenderTarget(this.within(this.strokeTarget, edge));
         renderer.render(this.paintScene, camera);
-        renderer.setRenderTarget(output);
+        renderer.setRenderTarget(this.within(output, edge));
         renderer.render(this.blitScene, camera);
       }
     } else this.roughLast = false;

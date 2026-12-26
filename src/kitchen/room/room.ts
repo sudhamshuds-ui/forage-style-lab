@@ -1,5 +1,6 @@
 import './room.css';
-import { Color, Euler, PerspectiveCamera, Plane, Quaternion, Raycaster, Scene, Vector2, Vector3, type DirectionalLight, type WebGLRenderer } from 'three';
+import type { FrameStrokes } from '../../painting/frameStrokes';
+import { Color, Euler, PerspectiveCamera, Plane, Quaternion, Raycaster, Scene, Vector2, Vector3, type DirectionalLight, type Texture, type WebGLRenderer } from 'three';
 import { EASE, gsap, prefersReducedMotion } from '../../motion';
 import { defaultSettings, type Settings } from '../../params';
 import { applyPalette, findPalette } from '../../palettes';
@@ -66,6 +67,19 @@ export interface RoomHost {
   /** Cooking, or an ingredient is being dragged: nothing is built for the room just now. */
   busy(): boolean;
   card(): CardView;
+  /** The strokes that paint the room over the table's painting, in the card's frame, and back. */
+  strokes: FrameStrokes;
+  /** The card's own picture, as it is behind the room. */
+  cardPicture(): Texture;
+  /**
+   * What is on the page can be pressed (again): the room is on its way out, or only a picture in the card's frame
+   * yet. False when it cannot be, behind a dish that is about to be put away.
+   */
+  freePage(): boolean;
+  /** The room opens out over it: it cannot any more. */
+  holdPage(): void;
+  /** The way in to here: pressed twice it is still just in. */
+  door: HTMLElement;
   /** The kitchen stops painting; its card keeps a still of the picture. */
   lend(): void;
   /** The room is about to close: the page behind it is at the table again. */
@@ -78,7 +92,7 @@ export interface RoomHost {
 }
 
 export interface Room {
-  open(mode: RoomMode, options?: { at?: string; fromCard?: boolean; pushed?: boolean }): void;
+  open(mode: RoomMode, options?: { at?: string; pushed?: boolean }): void;
   close(): void;
   readonly isOpen: boolean;
   /** Get ready in a quiet moment: the room's own paint, and the dish you would see first. */
@@ -125,6 +139,9 @@ const HIGHEST_TILT = 18 * DEG;
 const BASE = 'lavender';
 /** Below this the last of a zoom, a swipe or a wheel counts as the same gesture (ms). */
 const SAME_GESTURE = 200;
+/** The strokes in the card's frame: the dish over the ingredients, and the ingredients over the dish. */
+const IN_SECONDS = 0.8;
+const OUT_SECONDS = 0.7;
 /** The lamp's reach grows in steps of an eighth. */
 const LAMP_STEP = 1.125;
 /** How far anything gives past its end (a logarithm of the zoom: about an eighth). */
@@ -161,8 +178,43 @@ export function createRoom(host: RoomHost): Room {
    */
   let arriving = false;
   let arrival: gsap.core.Timeline | gsap.core.Tween | null = null;
-  /** How much of the card's own shape the room still has (1: all of it). */
+  /** How much of the card's own shape the room still has (1: all of it, it is a picture in the card's frame). */
   const wide = { t: 0 };
+  /** While it is only that picture: the dish stands as it does on the card, and nothing else moves the view. */
+  let framed: Pose | null = null;
+  /**
+   * The strokes between the table's painting and the room, in that frame (painting/frameStrokes.ts). `t` 0 to 1;
+   * `back`: turned round before it was done, so the same strokes come off again.
+   */
+  let strokes: { t: number; seconds: number; back: boolean; first: boolean; at: [number, () => void][]; done: () => void; page: Texture | null } | null = null;
+  function paintOver(card: CardView, seconds: number, picture: Texture | null, done: () => void, at: [number, () => void][] = []): void {
+    if (strokes) endStrokes();
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    const centre = { x: clamp((card.x - card.left) / card.width, 0, 1), y: clamp(1 - (card.y - card.top) / card.height, 0, 1) };
+    host.strokes.begin(size.x, size.y, [card.left / w, 1 - (card.top + card.height) / h, card.width / w, card.height / h], seconds, centre, picture);
+    strokes = { t: 0, seconds, back: false, first: true, at, done, page: picture };
+    wake();
+  }
+  function endStrokes(): void {
+    strokes?.page?.dispose();
+    strokes = null;
+    host.strokes.end();
+  }
+  /** (For the checks: the strokes stand still at this moment.) */
+  let stopped: number | null = null;
+  /** On by one picture. By the clock, so a slow machine takes as long as a quick one; the first only sets it going. */
+  function brushOn(gap: number): void {
+    if (!strokes) return;
+    const on = strokes.first ? 0 : Math.min(0.2, gap / 1000) / strokes.seconds;
+    strokes.first = false;
+    if (stopped !== null) return void (strokes.t = stopped);
+    strokes.t = clamp(strokes.t + (strokes.back ? -1.5 * on : on), 0, 1);
+    while (!strokes.back && strokes.at.length && strokes.t >= strokes.at[0][0]) strokes.at.shift()![1]();
+    if (strokes.back ? strokes.t > 0 : strokes.t < 1) return;
+    const { done } = strokes;
+    endStrokes();
+    done();
+  }
   const locked = () => state === 'locked';
   /** The spot of your row you are at. */
   let current = 0;
@@ -203,6 +255,7 @@ export function createRoom(host: RoomHost): Room {
     renderer.setSize(w, h, false);
     const size = renderer.getDrawingBufferSize(new Vector2());
     painter.setSize(size.x, size.y);
+    if (strokes) host.strokes.setSize(size.x, size.y);
     const before = lofty;
     lofty = Math.max(1, fit(7.4) / HIGH);
     for (const at of ['value', 'goal'] as const) s.high[at] += Math.log(lofty / before);
@@ -304,16 +357,16 @@ export function createRoom(host: RoomHost): Room {
     );
   }
   /**
-   * The big moves (into the room, out of it, and between My dishes and Community) are one tween each, on the
+   * The big moves between My dishes and Community are one tween each, on the
    * page's own slow-fast-slow curve ("the transition from my dishes to commmunity is lovely", 2026-12-25).
    * The springs already stand where it ends, so it hands over without a seam.
    */
-  function fly(seconds: number, done?: () => void, from?: Pose): gsap.core.Timeline | null {
-    const push = flight && !from ? drift : still();
+  function fly(seconds: number, done?: () => void): gsap.core.Timeline | null {
+    const push = flight ? drift : still();
     flight?.kill();
     flight = null;
+    framed = null;
     for (const part of PARTS) left[part].set(0);
-    if (from) Object.assign(cam, from);
     // (The short way round.)
     cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
     const to = pose();
@@ -1059,7 +1112,12 @@ export function createRoom(host: RoomHost): Room {
       return new Vector3(foot.x * 0.5 + 0.5, foot.y * 0.5 + 0.5, Math.abs(top.y - foot.y) * 0.5);
     });
     painter.moving = moving;
-    if (painting) painter.render(renderer, scene, camera, settings, paintFrame);
+    if (painting) {
+      // (In the card's frame nothing outside it is seen, so nothing outside it is painted.)
+      painter.crop = framed && strokes ? host.strokes.frame : null;
+      painter.render(renderer, scene, camera, settings, paintFrame, strokes ? host.strokes.room : null);
+      if (strokes) host.strokes.step(renderer, strokes.t);
+    }
     // (Nobody sees them unless they are stepped to: their places are only kept while they are, or at rest.)
     if (!moving || words.names.contains(document.activeElement)) nameThem();
   }
@@ -1095,7 +1153,7 @@ export function createRoom(host: RoomHost): Room {
     if (state === 'above' && s.high.value !== was) holdUnderPointer(Math.exp(was), Math.exp(s.high.value));
     if (state !== 'locked') drawnIn();
     // The words come as the dish settles into its place, so it never slides past behind them.
-    else if (!words.telling && s.near.value > 0.9 && Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value) < (stacked() ? 2 : 1)) words.tell();
+    else if (phase === 'open' && !words.telling && s.near.value > 0.9 && Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value) < (stacked() ? 2 : 1)) words.tell();
     const to = pose();
     for (const part of PARTS) cam[part] = to[part] + left[part].value;
     return busy;
@@ -1114,8 +1172,14 @@ export function createRoom(host: RoomHost): Room {
     const seconds = Math.min(0.05, gap / 1000);
     last = time;
     if (fingers.size >= 2 && phase === 'open') twoFingers();
-    let busy = flight ? (s.lamp.step(seconds), true) : advance(seconds);
+    if (framed) Object.assign(cam, framed);
+    let busy = flight || framed ? (s.lamp.step(seconds), true) : advance(seconds);
     busy = pops(seconds) || busy;
+    const painted = !!strokes;
+    brushOn(gap);
+    // (That may have been the last of it: the canvas is back in its card.)
+    if ((phase as string) === 'shut') return;
+    busy = busy || painted;
     busy = colour(seconds) || busy;
     const handed = time - hands < 90;
     // A machine that cannot keep up gets a picture a little less sharp, once or twice, and keeps it.
@@ -1550,8 +1614,8 @@ export function createRoom(host: RoomHost): Room {
   /* ---------- In and out ---------- */
 
   /** The dish in the room, seen just as it is on the card: the same place, the same size, the same side. */
-  function onCard(card: CardView, x: number, z: number): Pose {
-    return { x, z, far: ((plates.get(row.place(current).dish)?.half ?? HALF) * lens()) / Math.max(20, card.half), polar: card.polar, yaw: card.yaw, sx: 0.5 - card.x / w, sy: 0.5 - card.y / h, lift: 0 };
+  function onCard(card: CardView, place: Place): Pose {
+    return { x: place.x, z: place.z, far: ((plates.get(place.dish)?.half ?? HALF) * lens()) / Math.max(20, card.half), polar: card.polar, yaw: card.yaw, sx: 0.5 - card.x / w, sy: 0.5 - card.y / h, lift: 0 };
   }
   const cut = (card: CardView, t: number) => {
     const sides = [card.top, w - card.left - card.width, h - card.top - card.height, card.left].map((side) => `${(Math.max(0, side) * t).toFixed(1)}px`);
@@ -1589,7 +1653,7 @@ export function createRoom(host: RoomHost): Room {
   /** The room has an entry of its own in the browser's history, so a phone's Back closes it. */
   let entered = false;
 
-  function open(next: RoomMode, options: { at?: string; fromCard?: boolean; pushed?: boolean } = {}): void {
+  function open(next: RoomMode, options: { at?: string; pushed?: boolean } = {}): void {
     if (phase !== 'shut') return;
     phase = 'open';
     arriving = true;
@@ -1611,8 +1675,8 @@ export function createRoom(host: RoomHost): Room {
     borrowLamp();
     words.view.append(canvas);
     element.hidden = false;
-    // (`room-over`: the page's own words bow out as the room grows over them.)
-    document.documentElement.classList.add('in-room', 'room-over');
+    element.style.opacity = '';
+    document.documentElement.classList.add('in-room');
     measure();
     s.high.set(Math.log(high()));
     s.lamp.set(next === 'mine' ? 1 : 0);
@@ -1637,31 +1701,38 @@ export function createRoom(host: RoomHost): Room {
       wander();
       setOut();
     };
-    const place = row.place(current);
-    if (options.fromCard === false || calm() || next === 'all') {
-      Object.assign(cam, pose());
-      colour(0);
+    Object.assign(cam, pose());
+    framed = null;
+    colour(0);
+    // (Less motion asked for, or its paint is not mixed yet: a quick fade.)
+    if (calm() || !host.strokes.ready) {
+      wide.t = 0;
       draw(false);
       element.dataset.open = '';
       if (locked()) words.tell();
-      wide.t = 0;
       arrival = gsap.fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: EASE.fade, onComplete: settled });
       return setOut();
     }
-    // The painting opens out into the room: the dish is where it is on the card, melts out of its picture,
-    // and the room grows round it while you glide to its side.
-    Object.assign(cam, onCard(card, place.x, place.z));
-    colour(0);
-    draw(true);
-    cut(card, 1);
+    // First it is a picture in the card's frame: the dish, just where the ingredients are, painted in over them.
+    // Then the frame opens out into the room, while you glide to the dish's side (or up over everyone's).
+    const place = mode === 'mine' ? row.place(current) : field.nearest(0, 0);
+    framed = onCard(card, place);
+    Object.assign(cam, framed);
     wide.t = 1;
-    fly(0.8, undefined, onCard(card, place.x, place.z))!.call(() => locked() && words.tell(), undefined, 0.56);
-    // (By itself, whatever becomes of the flight.)
-    arrival = gsap
-      .timeline({ onComplete: settled })
-      .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
-      .fromTo(element, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: EASE.fade }, 0)
-      .call(() => void (element.dataset.open = ''), undefined, 0.47);
+    cut(card, 1);
+    const grow = () => {
+      host.holdPage();
+      document.documentElement.classList.add('room-over');
+      fly(0.8)!.call(() => locked() && words.tell(), undefined, 0.56);
+      // (By itself, whatever becomes of the flight.)
+      arrival = gsap
+        .timeline({ onComplete: settled })
+        .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+        .call(() => void (element.dataset.open = ''), undefined, 0.47);
+    };
+    // (The page is all there still, but for its painting: a press on it counts, and puts this off.)
+    pageFree = host.freePage();
+    paintOver(card, IN_SECONDS, null, () => undefined, [[0.6, grow]]);
     setOut();
   }
 
@@ -1672,6 +1743,7 @@ export function createRoom(host: RoomHost): Room {
     arrival?.kill();
     arrival = null;
     arriving = false;
+    painter.crop = null;
     host.atTable();
     delete element.dataset.open;
     tint('#ffffff');
@@ -1692,45 +1764,87 @@ export function createRoom(host: RoomHost): Room {
 
     const done = () => {
       phase = 'shut';
-      flight = null;
+      flight?.kill();
+      flight = framed = null;
       cancelAnimationFrame(frame);
       frame = last = 0;
+      if (strokes) endStrokes();
+      // (The table is painted whole again.)
+      painter.crop = null;
+      finish = null;
+      gsap.killTweensOf(element);
       element.hidden = true;
-      element.style.clipPath = element.style.opacity = '';
+      element.style.clipPath = element.style.opacity = element.style.pointerEvents = '';
       for (const [key, stand] of stands) takeAway(key, stand);
       document.documentElement.classList.remove('in-room', 'room-over');
       returnLamp();
       host.takeBack();
+      const back = again;
+      again = null;
+      if (back) open(back, { pushed: true });
     };
+    // The page is there already: a press on it is not lost, it finishes this at once.
+    finish = done;
+    element.style.pointerEvents = 'none';
+    host.freePage();
+    if (strokes && wide.t === 1) {
+      // (Only a picture in its frame yet: the strokes come off again.)
+      Object.assign(strokes, { back: true, done });
+      return draw(true), wake();
+    }
     const push = flight ? drift : still();
     flight?.kill();
     flight = null;
-    if (calm()) {
+    if (calm() || !host.strokes.ready) {
+      document.documentElement.classList.remove('room-over');
       draw(false);
-      return void gsap.to(element, { opacity: 0, duration: 0.24, ease: EASE.fade, onComplete: done });
+      return void gsap.to(element, { opacity: 0, duration: 0.24, ease: EASE.fade, onComplete: () => phase === 'closing' && done() });
     }
-    // Back into the card, the way it came: the dish you are at goes back to where the painting is.
+    // First back into the card's frame, the way it came: the dish you are at (over the field, the nearest one) ends
+    // where the ingredients are. There, as a picture in its frame, they are painted in over it.
     const card = host.card();
     const at = aim ?? (mode === 'mine' ? row.place(current) : field.nearest(cam.x, cam.z));
-    draw(true);
     // (Not all the way in: not as long on the way out.)
     const share = 1 - 0.5 * wide.t;
+    const to = onCard(card, at);
     s.lamp.to(1, 5);
     cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
+    const small = () => {
+      flight = null;
+      framed = to;
+      paintOver(card, OUT_SECONDS, host.cardPicture(), done);
+    };
     flight = gsap
-      .timeline({ onUpdate: wake, onComplete: done })
+      .timeline({ onUpdate: wake, onComplete: small })
       .to(wide, { t: 1, duration: 0.62 * share, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
-      .to(element, { opacity: 0, duration: 0.2, ease: EASE.fade }, 0.62 * share - 0.18)
       // The page's words are back as the room leaves them free.
       .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.3 * share);
-    glide(flight, onCard(card, at.x, at.z), 0.62 * share, push);
+    glide(flight, to, 0.62 * share, push);
+    draw(true);
     wake();
   }
+  /** Asked for again, by the browser's Forward, while it was still going. */
+  let again: RoomMode | null = null;
+  /** While the room goes: how to be done with it now. */
+  let finish: (() => void) | null = null;
+  let pageFree = false;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      const on = event.target as Node | null;
+      // (On its way in and only a picture yet: a press elsewhere on the page means that instead.)
+      if (phase === 'open' && arriving && pageFree && strokes && wide.t === 1 && !element.contains(on) && !host.door.contains(on)) close();
+      finish?.();
+    },
+    true,
+  );
 
   // The browser's own Back: from a recipe to the dishes, from the dishes to the table.
   window.addEventListener('popstate', () => {
     const next = marked();
     if (phase === 'shut') return void (next && open(next, { pushed: true }));
+    // (Forward again while it is on its way out: it comes back in as soon as it is out.)
+    if (phase === 'closing') return void (again = next);
     if (phase !== 'open') return;
     if (next) return setMode(next);
     entered = false;
@@ -1787,6 +1901,7 @@ export function createRoom(host: RoomHost): Room {
       step,
       setMode,
       steady: () => void (adapt = false),
+      hold: (t: number | null) => ((stopped = t), wake()),
       paint: (on: boolean) => ((painting = on), wake()),
       /** One picture, just as it is now (for the performance checks). */
       picture: () => draw(true),

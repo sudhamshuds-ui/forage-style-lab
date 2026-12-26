@@ -6,10 +6,18 @@
 html.in-room {
   overflow: hidden;
 }
-/* While the room grows over the page, and until it shrinks off it again, the page's own words are away. */
+/* While the room opens out over the page, and until it is back in the card's frame, the page's own words are away. */
 html.room-over .kitchen-page :is(.title-line, .tray-wrap, .cook-side, .dish-side, .back-pill) {
   opacity: 0 !important;
   transition: opacity 200ms ease !important;
+}
+/* The brush on the card steps aside for the strokes. */
+.kitchen .sb {
+  transition: opacity 200ms ease;
+}
+html.in-room .kitchen .sb {
+  opacity: 0;
+  transition: opacity 120ms ease;
 }
 .room {
   --quiet: rgba(31, 30, 28, 0.72);

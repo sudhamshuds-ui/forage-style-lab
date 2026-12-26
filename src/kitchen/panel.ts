@@ -62,6 +62,31 @@ export function randomChoices(now: CookChoices, random: () => number = Math.rand
   };
 }
 
+const LAST_KEY = 'forage:last-order';
+/**
+ * What the sentence says when you come in: something else every time (the user, 2026-12-26: "rn its always savoury
+ * main lil wild"). Not the course, the taste or the mood it opened with last time in this browser.
+ */
+export function freshChoices(store: () => Pick<Storage, 'getItem' | 'setItem'>, random: () => number = Math.random): CookChoices {
+  let last = DEFAULT_CHOICES;
+  try {
+    last = { ...DEFAULT_CHOICES, ...(JSON.parse(store().getItem(LAST_KEY) ?? 'null') as Partial<CookChoices> | null) };
+  } catch {
+    /* never been here, or not ours to read */
+  }
+  const moods = [0, 1, 2].filter((band) => band !== wildBand(Number(last.wild) || 0));
+  const mood = moods[Math.floor(random() * moods.length)];
+  // (Well inside its band, by fives: by the book, a little wild, unhinged.)
+  const [least, most] = [[0, 25], [35, 65], [75, 100]][mood];
+  const next = { ...randomChoices(last, random), wild: least + 5 * Math.floor((random() * (most - least + 5)) / 5) };
+  try {
+    store().setItem(LAST_KEY, JSON.stringify(next));
+  } catch {
+    /* fine: it is only for next time */
+  }
+  return next;
+}
+
 /** A serving dish: the lid and the plate are separate, so the lid can lift. */
 const LID_ICON = `<svg class="lid" viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <g class="lid-out" stroke="none"><circle cx="14" cy="18" r="2" fill="#f0553d"/><circle cx="14" cy="18" r="1.6" fill="#7d63ea"/><circle cx="14" cy="18" r="1.8" fill="#ffbc34"/></g>
@@ -75,9 +100,9 @@ type ChoiceKey = 'taste' | 'course' | 'wild';
 export function mountCookPanel(
   root: HTMLElement,
   /** `onSheet`: on a phone the choices come up in a sheet over the painting; it opens, or it is on its way out. */
-  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void; onSheet?: (open: boolean) => void },
+  options: { onCook: (choices: CookChoices) => void; onSurprise: () => void; onSheet?: (open: boolean) => void; first?: CookChoices },
 ): CookPanel {
-  const choices: CookChoices = { ...DEFAULT_CHOICES };
+  const choices: CookChoices = { ...(options.first ?? DEFAULT_CHOICES) };
   let names: string[] = [];
 
   /* ---------- The sentence ---------- */
