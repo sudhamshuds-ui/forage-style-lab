@@ -1730,10 +1730,14 @@ const room = createRoom({
     return picture;
   },
   freePage: () => {
+    if (mode !== 'table') return false;
     page.inert = false;
     // (All of them removed: the way in is gone too.)
     dishesPill();
+    return true;
   },
+  holdPage: () => void (page.inert = true),
+  door: dishesButton,
   lend: () => {
     select(null);
     hovered = null;

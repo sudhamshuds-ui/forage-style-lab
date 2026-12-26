@@ -71,8 +71,15 @@ export interface RoomHost {
   strokes: FrameStrokes;
   /** The card's own picture, as it is behind the room. */
   cardPicture(): Texture;
-  /** The room is on its way out: what is on the page can be pressed again. */
-  freePage(): void;
+  /**
+   * What is on the page can be pressed (again): the room is on its way out, or only a picture in the card's frame
+   * yet. False when it cannot be, behind a dish that is about to be put away.
+   */
+  freePage(): boolean;
+  /** The room opens out over it: it cannot any more. */
+  holdPage(): void;
+  /** The way in to here: pressed twice it is still just in. */
+  door: HTMLElement;
   /** The kitchen stops painting; its card keeps a still of the picture. */
   lend(): void;
   /** The room is about to close: the page behind it is at the table again. */
@@ -1106,6 +1113,8 @@ export function createRoom(host: RoomHost): Room {
     });
     painter.moving = moving;
     if (painting) {
+      // (In the card's frame nothing outside it is seen, so nothing outside it is painted.)
+      painter.crop = framed && strokes ? host.strokes.frame : null;
       painter.render(renderer, scene, camera, settings, paintFrame, strokes ? host.strokes.room : null);
       if (strokes) host.strokes.step(renderer, strokes.t);
     }
@@ -1712,6 +1721,7 @@ export function createRoom(host: RoomHost): Room {
     wide.t = 1;
     cut(card, 1);
     const grow = () => {
+      host.holdPage();
       document.documentElement.classList.add('room-over');
       fly(0.8)!.call(() => locked() && words.tell(), undefined, 0.56);
       // (By itself, whatever becomes of the flight.)
@@ -1720,6 +1730,8 @@ export function createRoom(host: RoomHost): Room {
         .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
         .call(() => void (element.dataset.open = ''), undefined, 0.47);
     };
+    // (The page is all there still, but for its painting: a press on it counts, and puts this off.)
+    pageFree = host.freePage();
     paintOver(card, IN_SECONDS, null, () => undefined, [[0.6, grow]]);
     setOut();
   }
@@ -1731,6 +1743,7 @@ export function createRoom(host: RoomHost): Room {
     arrival?.kill();
     arrival = null;
     arriving = false;
+    painter.crop = null;
     host.atTable();
     delete element.dataset.open;
     tint('#ffffff');
@@ -1756,6 +1769,8 @@ export function createRoom(host: RoomHost): Room {
       cancelAnimationFrame(frame);
       frame = last = 0;
       if (strokes) endStrokes();
+      // (The table is painted whole again.)
+      painter.crop = null;
       finish = null;
       gsap.killTweensOf(element);
       element.hidden = true;
@@ -1764,6 +1779,9 @@ export function createRoom(host: RoomHost): Room {
       document.documentElement.classList.remove('in-room', 'room-over');
       returnLamp();
       host.takeBack();
+      const back = again;
+      again = null;
+      if (back) open(back, { pushed: true });
     };
     // The page is there already: a press on it is not lost, it finishes this at once.
     finish = done;
@@ -1805,14 +1823,28 @@ export function createRoom(host: RoomHost): Room {
     draw(true);
     wake();
   }
+  /** Asked for again, by the browser's Forward, while it was still going. */
+  let again: RoomMode | null = null;
   /** While the room goes: how to be done with it now. */
   let finish: (() => void) | null = null;
-  window.addEventListener('pointerdown', () => finish?.(), true);
+  let pageFree = false;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      const on = event.target as Node | null;
+      // (On its way in and only a picture yet: a press elsewhere on the page means that instead.)
+      if (phase === 'open' && arriving && pageFree && strokes && wide.t === 1 && !element.contains(on) && !host.door.contains(on)) close();
+      finish?.();
+    },
+    true,
+  );
 
   // The browser's own Back: from a recipe to the dishes, from the dishes to the table.
   window.addEventListener('popstate', () => {
     const next = marked();
     if (phase === 'shut') return void (next && open(next, { pushed: true }));
+    // (Forward again while it is on its way out: it comes back in as soon as it is out.)
+    if (phase === 'closing') return void (again = next);
     if (phase !== 'open') return;
     if (next) return setMode(next);
     entered = false;

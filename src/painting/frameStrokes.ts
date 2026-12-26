@@ -40,7 +40,8 @@ export class FrameStrokes {
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera();
   private readonly quad: Mesh;
-  private frame: Frame = [0, 0, 1, 1];
+  /** Where the frame is on the canvas. */
+  frame: Frame = [0, 0, 1, 1];
   private warm = false;
 
   constructor() {
