@@ -180,6 +180,13 @@ export function createRoom(host: RoomHost): Room {
   let arrival: gsap.core.Timeline | gsap.core.Tween | null = null;
   /** How much of the card's own shape the room still has (1: all of it, it is a picture in the card's frame). */
   const wide = { t: 0 };
+  /**
+   * The one dish that goes into the frame with you, and how far the others have cleared away for it (1: all gone).
+   * From over everyone's dishes too: it settles on one first (the user, 2026-12-26: "it should lock on to a dish so
+   * the bg dishes are not visible, and then paint transition").
+   */
+  let only: Place | null = null;
+  const alone = { t: 0 };
   /** While it is only that picture: the dish stands as it does on the card, and nothing else moves the view. */
   let framed: Pose | null = null;
   /**
@@ -870,10 +877,12 @@ export function createRoom(host: RoomHost): Room {
    */
   function clear(p: Place): number {
     if (leaving.has(p.key)) return 1;
-    if (aim && s.near.value > 0 && !flight) {
-      if (p.key === aim.key) return 1;
-      const from = 0.06 + 0.2 * Math.min(1, Math.hypot(p.x - aim.x, p.z - aim.z) / 26);
-      return 1 - smooth(s.near.value, from, from + 0.42);
+    const one = only ?? (flight ? null : aim);
+    const come = only ? alone.t : s.near.value;
+    if (one && (only || come > 0)) {
+      if (p.key === one.key) return 1;
+      const from = 0.06 + 0.2 * Math.min(1, Math.hypot(p.x - one.x, p.z - one.z) / 26);
+      return 1 - smooth(come, from, from + 0.42);
     }
     if (mode !== 'mine' || p.key === row.place(current).key || flight) return 1;
     const reach = Math.sin(cam.polar) * cam.far;
@@ -986,11 +995,12 @@ export function createRoom(host: RoomHost): Room {
       coloursOf(roomOf(row.place(row.near(a + 1)).dish), other);
       for (const part of TONES) goal[part].lerp(other[part], smooth(along - a, 0, 1));
     } else coloursOf(BASE, goal);
-    if (aim && !flight) {
-      coloursOf(roomOf(aim.dish), other);
-      for (const part of TONES) goal[part].lerp(other[part], smooth(s.near.value, 0.15, 0.85));
+    const one = only ?? (flight ? null : aim);
+    if (one) {
+      coloursOf(roomOf(one.dish), other);
+      for (const part of TONES) goal[part].lerp(other[part], smooth(only ? alone.t : s.near.value, 0.15, 0.85));
     }
-    const near = !coloured || calm() ? 1 : 1 - Math.exp(-seconds * (state === 'row' && !flight ? 12 : 4.2));
+    const near = !coloured || calm() ? 1 : 1 - Math.exp(-seconds * (only ? 9 : state === 'row' && !flight ? 12 : 4.2));
     coloured = true;
     let gap = 0;
     for (const part of TONES) {
@@ -1695,6 +1705,7 @@ export function createRoom(host: RoomHost): Room {
     const settled = () => {
       arriving = false;
       arrival = null;
+      only = null;
       element.style.clipPath = '';
       element.style.opacity = '';
       element.dataset.open = '';
@@ -1702,7 +1713,7 @@ export function createRoom(host: RoomHost): Room {
       setOut();
     };
     Object.assign(cam, pose());
-    framed = null;
+    framed = only = null;
     colour(0);
     // (Less motion asked for, or its paint is not mixed yet: a quick fade.)
     if (calm() || !host.strokes.ready) {
@@ -1719,6 +1730,11 @@ export function createRoom(host: RoomHost): Room {
     framed = onCard(card, place);
     Object.assign(cam, framed);
     wide.t = 1;
+    // (Over everyone's: that dish alone, until the frame opens.)
+    only = mode === 'all' ? place : null;
+    alone.t = 1;
+    coloured = false;
+    colour(0);
     cut(card, 1);
     const grow = () => {
       host.holdPage();
@@ -1728,6 +1744,7 @@ export function createRoom(host: RoomHost): Room {
       arrival = gsap
         .timeline({ onComplete: settled })
         .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+        .to(alone, { t: 0, duration: 0.8, ease: EASE.swap }, 0)
         .call(() => void (element.dataset.open = ''), undefined, 0.47);
     };
     // (The page is all there still, but for its painting: a press on it counts, and puts this off.)
@@ -1765,7 +1782,7 @@ export function createRoom(host: RoomHost): Room {
     const done = () => {
       phase = 'shut';
       flight?.kill();
-      flight = framed = null;
+      flight = framed = only = null;
       cancelAnimationFrame(frame);
       frame = last = 0;
       if (strokes) endStrokes();
@@ -1793,6 +1810,8 @@ export function createRoom(host: RoomHost): Room {
       return draw(true), wake();
     }
     const push = flight ? drift : still();
+    // (Locked on to one already: the others are away, and stay so.)
+    if (!only) alone.t = flight || !aim ? 0 : clamp(s.near.value, 0, 1);
     flight?.kill();
     flight = null;
     if (calm() || !host.strokes.ready) {
@@ -1800,13 +1819,16 @@ export function createRoom(host: RoomHost): Room {
       draw(false);
       return void gsap.to(element, { opacity: 0, duration: 0.24, ease: EASE.fade, onComplete: () => phase === 'closing' && done() });
     }
-    // First back into the card's frame, the way it came: the dish you are at (over the field, the nearest one) ends
-    // where the ingredients are. There, as a picture in its frame, they are painted in over it.
+    // First on to one dish (the one you are at; over the field, the nearest that stands there): the others clear away
+    // and the room takes its colour. The card's frame closes round it, with the dish where the ingredients are. There,
+    // as a picture in its frame, they are painted in over it.
     const card = host.card();
-    const at = aim ?? (mode === 'mine' ? row.place(current) : field.nearest(cam.x, cam.z));
+    only ??= aim ?? (mode === 'mine' ? row.place(current) : nearestUp());
     // (Not all the way in: not as long on the way out.)
     const share = 1 - 0.5 * wide.t;
-    const to = onCard(card, at);
+    // (From up over the field you see it settle on the dish before the frame closes.)
+    const first = 0.24 * (1 - alone.t);
+    const to = onCard(card, only);
     s.lamp.to(1, 5);
     cam.yaw = Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw));
     const small = () => {
@@ -1814,14 +1836,22 @@ export function createRoom(host: RoomHost): Room {
       framed = to;
       paintOver(card, OUT_SECONDS, host.cardPicture(), done);
     };
+    const seconds = 0.62 * share;
     flight = gsap
       .timeline({ onUpdate: wake, onComplete: small })
-      .to(wide, { t: 1, duration: 0.62 * share, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
+      .to(alone, { t: 1, duration: Math.max(0.01, (0.2 + first) * share), ease: 'none' }, 0)
+      .to(wide, { t: 1, duration: seconds, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, first)
       // The page's words are back as the room leaves them free.
-      .call(() => document.documentElement.classList.remove('room-over'), undefined, 0.3 * share);
-    glide(flight, to, 0.62 * share, push);
+      .call(() => document.documentElement.classList.remove('room-over'), undefined, first + 0.3 * share);
+    glide(flight, to, seconds + first * 0.5, push);
     draw(true);
     wake();
+  }
+  /** Over the field: the dish nearest the middle of what you see, of those that are really there. */
+  function nearestUp(): Place {
+    const by = (p: Place) => Math.hypot(p.x - cam.x, p.z - cam.z);
+    const up = [...stands.values()].filter((stand) => stand.pop > 0.5 && stand.grow >= 0).map((stand) => stand.place);
+    return up.sort((a, b) => by(a) - by(b))[0] ?? field.nearest(cam.x, cam.z);
   }
   /** Asked for again, by the browser's Forward, while it was still going. */
   let again: RoomMode | null = null;
