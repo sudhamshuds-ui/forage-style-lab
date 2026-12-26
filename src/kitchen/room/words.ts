@@ -159,7 +159,7 @@ export function createWords(on: {
       // (With less motion asked for they only fade, together.)
       tale = calm()
         ? gsap.fromTo(next, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.24, ease: EASE.fade, clearProps: 'opacity,visibility' })
-        : gsap.fromTo(next, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.04, clearProps: 'opacity,visibility,transform' });
+        : gsap.fromTo(next, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.24, ease: EASE.out, stagger: 0.03, clearProps: 'opacity,visibility,transform' });
     },
     hush() {
       if (!telling) return;

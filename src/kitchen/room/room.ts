@@ -85,7 +85,7 @@ export interface RoomHost {
 }
 
 export interface Room {
-  open(mode: RoomMode, options?: { at?: string; fromCard?: boolean; pushed?: boolean }): void;
+  open(mode: RoomMode, options?: { at?: string; pushed?: boolean }): void;
   close(): void;
   readonly isOpen: boolean;
   /** Get ready in a quiet moment: the room's own paint, and the dish you would see first. */
@@ -133,8 +133,8 @@ const BASE = 'lavender';
 /** Below this the last of a zoom, a swipe or a wheel counts as the same gesture (ms). */
 const SAME_GESTURE = 200;
 /** The strokes in the card's frame: the dish over the ingredients, and the ingredients over the dish. */
-const IN_SECONDS = 0.95;
-const OUT_SECONDS = 0.95;
+const IN_SECONDS = 0.8;
+const OUT_SECONDS = 0.7;
 /** The lamp's reach grows in steps of an eighth. */
 const LAMP_STEP = 1.125;
 /** How far anything gives past its end (a logarithm of the zoom: about an eighth). */
@@ -1720,7 +1720,7 @@ export function createRoom(host: RoomHost): Room {
         .to(wide, { t: 0, duration: 0.8, ease: EASE.swap, onUpdate: () => cut(card, wide.t) }, 0)
         .call(() => void (element.dataset.open = ''), undefined, 0.47);
     };
-    paintOver(card, IN_SECONDS, null, () => undefined, [[0.7, grow]]);
+    paintOver(card, IN_SECONDS, null, () => undefined, [[0.6, grow]]);
     setOut();
   }
 

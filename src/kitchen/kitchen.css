@@ -858,7 +858,7 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
   color: #ffffff;
   background: rgba(31, 30, 28, 0.94);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(40, 32, 20, 0.16), 0 6px 16px rgba(40, 32, 20, 0.14);
-  transition: background-color 150ms ease, opacity 200ms ease, box-shadow 200ms ease, transform 140ms var(--ease-out);
+  transition: background-color 150ms ease, opacity 200ms ease, transform 140ms var(--ease-out);
 }
 .cook-go:not(:disabled):active,
 .surprise:active {
@@ -985,7 +985,7 @@ body[data-mode='dish'] .kitchen-main .card {
 .title-line,
 .tray-wrap,
 .cook-side {
-  transition: opacity 360ms ease;
+  transition: opacity 240ms ease;
 }
 body:is([data-mode='cooking'], [data-mode='dish'], [data-mode='returning']) :is(.title-line, .tray-wrap, .cook-side) {
   opacity: 0;
@@ -1348,7 +1348,7 @@ body.at-once .kitchen-page {
 /* The brush leaves while the painting transition plays (it would act on nothing), and is back with the dish
    or the table: it works on both. */
 .kitchen .bar-root {
-  transition: opacity 360ms ease;
+  transition: opacity 240ms ease;
 }
 body:is([data-mode='cooking'], [data-mode='returning']) .bar-root {
   opacity: 0;
