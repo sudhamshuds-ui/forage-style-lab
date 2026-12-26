@@ -2,7 +2,7 @@ import { EASE, gsap, prefersReducedMotion } from '../motion';
 import '../style.css';
 import '../ui/styleBar.css';
 import './kitchen.css';
-import { Group, Mesh, Raycaster, Vector2, Vector3, type IUniform, type ShaderMaterial } from 'three';
+import { CanvasTexture, Group, LinearFilter, Mesh, Raycaster, SRGBColorSpace, Vector2, Vector3, type IUniform, type ShaderMaterial } from 'three';
 import { DEFAULTS, defaultSettings } from '../params';
 import { applyPalette, findPalette } from '../palettes';
 import { Stage } from '../scene/stage';
@@ -17,6 +17,7 @@ import { REGISTRY, findIngredient, type IngredientEntry } from '../ingredients/r
 import type { Dish } from '../dishes/dishes';
 import { foodAssetsOn, prefetchFoodAssets, setFoodAssets, setForcedHero } from '../dishes/assets/foodAssets';
 import { cookSeed } from '../dishes/compose/seed';
+import { FrameStrokes } from '../painting/frameStrokes';
 import { REVEAL_STARTS, ShuffleTransition } from '../painting/transition';
 import { createSubject, type Subject } from '../ingredients/subject';
 import { LAYOUT_COUNT } from '../ingredients/layout';
@@ -29,7 +30,7 @@ import { cmToUnits } from '../ingredients/scale';
 import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
-import { mountCookPanel, randomChoices, type CookChoices } from './panel';
+import { freshChoices, mountCookPanel, randomChoices, type CookChoices } from './panel';
 import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
 import { mountBrush } from './brush';
 import { titleOf, warmCooks } from './cooks/cooks';
@@ -89,6 +90,8 @@ const tracer = new OutlineTracer();
 // transition can be longer").
 const COOK_SECONDS = 2.4;
 const transition = new ShuffleTransition(COOK_SECONDS);
+/** The same strokes between the table and My dishes or Community, in the card's frame (room/room.ts). */
+const frameStrokes = new FrameStrokes();
 /** Going back to the table is the same painting over, but nobody waits for it: this many times as fast (1.3 s). */
 const HOME_PACE = COOK_SECONDS / 1.3;
 stage.scene.add(background.mesh, ground.mesh, framed);
@@ -978,6 +981,8 @@ window.addEventListener('keydown', (event) => {
 });
 
 const cookPanel = mountCookPanel(document.getElementById('cook-panel') as HTMLElement, {
+  // (A test link says what it wants, and starts from the same order every time.)
+  first: readTestLink() ? undefined : freshChoices(() => window.localStorage),
   onCook: (choices) => cook(choices),
   onSurprise: surprise,
   onSheet: (open) => {
@@ -1716,6 +1721,19 @@ const room = createRoom({
   brush: () => settings.brush,
   busy: () => mode !== 'table' || cooking || trayDragging || trayHeld || preparing || !!building,
   card: cardView,
+  strokes: frameStrokes,
+  cardPicture: () => {
+    const picture = new CanvasTexture(crossfadeLayer);
+    picture.colorSpace = SRGBColorSpace;
+    picture.generateMipmaps = false;
+    picture.minFilter = LinearFilter;
+    return picture;
+  },
+  freePage: () => {
+    page.inert = false;
+    // (All of them removed: the way in is gone too.)
+    dishesPill();
+  },
   lend: () => {
     select(null);
     hovered = null;
@@ -1741,14 +1759,12 @@ const room = createRoom({
     draw();
     gsap.to(crossfadeLayer, { opacity: 0, duration: 0.2, ease: EASE.fade });
     page.inert = false;
-    // (All of them removed: the way in is gone too.)
-    dishesPill();
     (dishesButton.hidden ? (tray.element.querySelector('button.tile') as HTMLElement | null) : dishesButton)?.focus({ preventScroll: true });
   },
 });
 
 /** My dishes from the table or from a dish just kept: that one is what you come in beside. */
-function openRoom(which: RoomMode, options: { fromCard?: boolean; pushed?: boolean } = {}): void {
+function openRoom(which: RoomMode, options: { pushed?: boolean } = {}): void {
   if ((mode !== 'table' && mode !== 'dish') || cooking || room.isOpen) return;
   const at = mode === 'dish' && served ? { table: served.ids, choices: served.choices, attempt: served.attempt } : null;
   if (at && dishItem) room.adopt(at, dishItem.subject, served!.dish);
@@ -1762,6 +1778,7 @@ window.setTimeout(function warm() {
   // (Not while the canvas is in the room: it draws over the picture.)
   if (room.isOpen) return void window.setTimeout(warm, 1000);
   transition.warmUp(stage.renderer);
+  frameStrokes.warmUp(stage.renderer);
   stage.invalidate();
 }, 2500);
 

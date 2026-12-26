@@ -32,8 +32,21 @@ void main() {
 `;
 
 // Shared helpers: random numbers, smooth 1D noise, and one brush stroke's shape.
-const strokeGLSL = /* glsl */ `
+export const strokeGLSL = /* glsl */ `
 ${noiseGLSL}
+
+// How far out the wave goes (screen heights); the page's transition has its own (pageStrokesShader.ts).
+#ifndef WAVE_REACH
+#define WAVE_REACH 0.75
+#endif
+// How much of a stroke's turn is that wave (the rest is chance), how broad it is, and how it travels.
+#ifndef WAVE_SHARE
+#define WAVE_SHARE 0.6
+#define STROKE_BROAD 1.0
+#define STROKE_EASE(t) easeInOut(t)
+// (Where in the next picture a spot of this one is.)
+#define PLACE(uv) (uv)
+#endif
 
 vec4 hash42(vec2 p) {
   vec4 p4 = fract(vec4(p.xyxy) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
@@ -68,7 +81,7 @@ float easeInOut(float t) {
 // everywhere at once.
 float waveOrder(vec2 uv) {
   vec2 d = (uv - uCentre) * vec2(uResolution.x / uResolution.y, 1.0);
-  return clamp(length(d) / 0.75, 0.0, 1.0);
+  return clamp(length(d) / WAVE_REACH, 0.0, 1.0);
 }
 
 // One dry-brush stroke being painted (after the user's references: long, sweeping
@@ -260,24 +273,8 @@ void main() {
 }
 `;
 
-export const compositeFragmentShader = /* glsl */ `
-varying vec2 vUv;
-uniform sampler2D tSmudge;
-uniform sampler2D tFrom;
-uniform sampler2D tNext;
-uniform vec2 uResolution;
-uniform float uT;
-uniform float uSeconds;
-uniform vec2 uCentre;
-uniform vec2 uSeed; // a new one every click: which strokes this shuffle paints
-uniform float uStyle; // see the smudge shader
-// Paint in: the next card is painted in stroke by stroke, each stroke carrying colour
-// picked up from the next picture (coarse first, then finer), instead of each stroke
-// uncovering the finished picture underneath.
-uniform float uPaintIn;
-
-${strokeGLSL}
-
+/** The strokes that paint the next picture in: which one covers a pixel, and the paint it carries. */
+export const revealGLSL = /* glsl */ `
 // How much of the next card the reveal strokes have uncovered here, and which way
 // the nearest stroke runs (for the wet smear at its edge).
 // from, spread: when this layer's strokes start (shares of uT); seconds: each stroke's travel.
@@ -296,7 +293,7 @@ float revealLayer(vec2 px, float cell, float layer, float from, float spread, fl
       vec4 rnd2 = hash42(id * 1.37 + uSeed + layer * 7.7 + 5.1);
       vec2 centre = (id + 0.15 + 0.7 * rnd.yz) * cells;
       // The same wave as the smudge: the new card is painted in from the middle outward.
-      float start = from + spread * (0.6 * waveOrder(centre / uResolution) + 0.4 * rnd.x);
+      float start = from + spread * (WAVE_SHARE * waveOrder(centre / uResolution) + (1.0 - WAVE_SHARE) * rnd.x);
       if (uStyle > 0.5 && uStyle < 1.5) start = from + spread * (0.85 * (1.0 - centre.y / uResolution.y) + 0.15 * rnd.x);
       else if (uStyle > 1.5 && uStyle < 2.5) start = from + spread * (0.5 * waveOrder(centre / uResolution) + 0.5 * rnd.x);
       float duration = (seconds + 0.15 * rnd2.x) / uSeconds;
@@ -310,7 +307,7 @@ float revealLayer(vec2 px, float cell, float layer, float from, float spread, fl
       float angle = (pick < 0.5 ? 0.35 : (pick < 1.5 ? 1.92 : -0.61)) + (rnd2.y - 0.5) * 0.6;
       vec2 dir = vec2(cos(angle), sin(angle));
       float halfLen = cell * (0.9 + 0.2 * rnd2.z);
-      float halfWid = cell * (0.22 + 0.06 * rnd2.w);
+      float halfWid = cell * (0.22 + 0.06 * rnd2.w) * STROKE_BROAD;
       float fit = min(1.0, cell * 1.1 / (length(vec2(halfLen, halfWid * 2.8)) + 4.0));
       float dry = 0.45;
       if (uStyle > 0.5 && uStyle < 1.5) {
@@ -336,7 +333,7 @@ float revealLayer(vec2 px, float cell, float layer, float from, float spread, fl
       vec2 rel = px - centre;
       vec2 local = vec2(dot(rel, dir), dot(rel, vec2(-dir.y, dir.x)));
       if (abs(local.x) > halfLen + 4.0 || abs(local.y) > halfWid * 2.8 + 4.0) continue;
-      float a = strokeMask(local, halfLen, halfWid, easeInOut(grown), rnd, dry);
+      float a = strokeMask(local, halfLen, halfWid, STROKE_EASE(grown), rnd, dry);
       if (a > best) {
         best = a;
         runDir = dir;
@@ -349,13 +346,13 @@ float revealLayer(vec2 px, float cell, float layer, float from, float spread, fl
 
 // Any image, softly blurred (radius in pixels): a small ring of samples.
 vec3 soften(sampler2D image, vec2 uv, float radius) {
-  vec3 sum = texture2D(image, uv).rgb;
+  vec3 sum = texture2D(image, PLACE(uv)).rgb;
   if (radius < 0.5) return sum;
   vec2 texel = radius / uResolution;
   for (int k = 0; k < 8; k++) {
     float a = float(k) * 2.39996 + 0.5;
     float r = sqrt((float(k) + 0.5) / 8.0);
-    sum += texture2D(image, uv + vec2(cos(a), sin(a)) * r * texel).rgb;
+    sum += texture2D(image, PLACE(uv + vec2(cos(a), sin(a)) * r * texel)).rgb;
   }
   return sum / 9.0;
 }
@@ -368,7 +365,27 @@ vec3 strokePaint(vec4 info, float blur) {
   float bristle = noise1(info.z * 9.0 + info.w * 53.0) * 0.6 + noise1(info.z * 23.0 + info.w * 17.0) * 0.4;
   return c * (0.95 + 0.08 * bristle + 0.05 * (info.w - 0.5));
 }
+`;
 
+export const compositeFragmentShader = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tSmudge;
+uniform sampler2D tFrom;
+uniform sampler2D tNext;
+uniform vec2 uResolution;
+uniform float uT;
+uniform float uSeconds;
+uniform vec2 uCentre;
+uniform vec2 uSeed; // a new one every click: which strokes this shuffle paints
+uniform float uStyle; // see the smudge shader
+// Paint in: the next card is painted in stroke by stroke, each stroke carrying colour
+// picked up from the next picture (coarse first, then finer), instead of each stroke
+// uncovering the finished picture underneath.
+uniform float uPaintIn;
+
+${strokeGLSL}
+
+${revealGLSL}
 // Smooth noise in a few octaves (big shapes plus finer detail), 0..1.
 float fbm(vec2 p) {
   float sum = 0.0;
