@@ -549,3 +549,13 @@ The user: "fix the sundae glass stem so it doesnt float". The food in the glass 
 - In a glass on a spread foot (it has a `glassHem`) the food casts no shadow of its own, as in the kitchen's stemmed drinks (`heroBuild.ts`), and each foot has one soft spot (`feetSpots` in `subject.ts`).
 - The stem has its own firmer line down its sides (`glassStem`, `stemEdges` in `kit/crystal.ts`).
 - Changed with it, as they are the same kind of glass: sundae v01 v02, sorbet coupe v01 v02, milkshake v01. Drinks, jars and tumblers are as they were. Test: `footedGlass.test.ts`.
+
+## Salads, always in a bowl (29 Dec 2026)
+
+The user: "make good forms of the salad....and one rule....always in a bowl...never on just a plate....sculpt the full salad forms....with croutons and other stuff". Branch `salad-bowls`.
+- **New sculpts** in `assets-src/heroes_salads.py` (salad-bowl moved there from `heroes_final_b.py`, coleslaw from `heroes_h25.py`). A salad is modelled whole: leaves let fall one on the other over a height map, held off the bowl's wall, then croutons, then what the table brings. Three leaves (cos, baby spinach, torn cabbage), carved chicken and steak, flaked salmon, halved eggs, cheese shavings, garlic chips. What lies on the leaves is set to the lowest of the three toss heights, so nothing floats on any of them.
+- **Bowls:** salad-bowl is wood, a flared white dish and a yellow glaze (v03 was a plate). Slaw v02 to v04 are wood, a peach glaze and white (they were a tub, a bare plate and a shallow dish). Slaw v01 is the one the user called finished: unchanged, and only for its own table (`keptOnly`).
+- **Tomato, avocado, fruit and the rest** still come from the kitchen's own cuts, in six to eight places left tilted among the leaves (`fixed`), none near enough to touch another; a piece smaller than its place is let down until it touches (`touch`).
+- **Croutons are part of every tossed salad**, as a bun is of a burger; a baguette on the table adds more and names them.
+- **No salad on a plate any more:** with the assets on, the composed `leaf-salad` is the tossed bowl (`pick.ts`); a world dish of leaves (garlic stir-fry romaine) keeps its look but in a bowl. With `?assets=0` nothing changes.
+- Test: `salad.qa.test.ts` (every variant is a bowl, and no salad or slaw over all tables, courses, Wilds and four presses is on a plate).

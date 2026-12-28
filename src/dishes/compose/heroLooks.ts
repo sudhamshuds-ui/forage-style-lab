@@ -12,6 +12,12 @@ const sauce = (family: RoleLook['family'], amount = 0.5): Omit<RoleLook, 'role'>
 const soft = (family: RoleLook['family'], amount = 0.25): Omit<RoleLook, 'role'> => ({ family, skin: { ...SAUCE_SKIN, amount } });
 const plain = (family: RoleLook['family'], glossy = false): Omit<RoleLook, 'role'> => ({ family, skin: NO_SKIN, glossy });
 
+/** Glazes for a salad's bowl, in place of plain stone (29 Dec). */
+export const GLAZES = {
+  honey: { family: 'yellow', skin: { ...CERAMIC_SKIN, amount: 0.2, pale: '#f7dc8a' }, glossy: true },
+  peach: { family: 'peach-flesh', skin: { ...CERAMIC_SKIN, pale: '#f6b68c', amount: 0.2 }, glossy: true },
+} satisfies Record<string, Partial<RoleLook>>;
+
 export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   // Breads and pastry.
   bun: baked('#fff1cf', roastHex(0.42), 0.2),
@@ -200,6 +206,19 @@ export const HERO_LOOKS: Record<string, Omit<RoleLook, 'role'>> = {
   nori: plain('avocado'),
   greens: { family: 'leaf', skin: NO_SKIN },
   herbRoll: { family: 'cabbage', skin: { ...FLESH_SKIN, pale: '#e8f0b0', green: '#8fbf52' } },
+  // (A salad's leaves: the map runs from the pale rib to the green of the blade; the second of each lies a tone deeper.)
+  cosLeaf: { family: 'romaine', skin: { ...FLESH_SKIN, pale: '#f2f6c4', green: '#6fb23c', amount: 0.9 } },
+  cosLeaf2: { family: 'romaine', skin: { ...FLESH_SKIN, pale: '#e2efa0', green: '#4b9434', amount: 0.9 } },
+  spinLeaf: { family: 'leaf', skin: { ...FLESH_SKIN, pale: '#b6d877', green: '#3c8a35', amount: 0.9 } },
+  spinLeaf2: { family: 'spinach', skin: { ...FLESH_SKIN, pale: '#9ccb66', green: '#2b6f31', amount: 0.9 } },
+  cabLeaf: { family: 'cabbage-flesh', skin: { ...FLESH_SKIN, pale: '#fcfde6', green: '#b9da7e', amount: 0.9 } },
+  cabLeaf2: { family: 'cabbage', skin: { ...FLESH_SKIN, pale: '#f4f8d0', green: '#93c560', amount: 0.9 } },
+  crouton: { family: 'cream-crust', skin: { ...FLESH_SKIN, pale: '#ffeab4', green: roastHex(0.42), seared: 0.4 } },
+  salmonFlake: { family: 'salmon', skin: { ...FLESH_SKIN, pale: '#ffd8bc', green: '#ff9e72', seared: 0.2, amount: 1.2 } },
+  breastCut: { family: 'roast-chicken', skin: { ...FLESH_SKIN, pale: '#fff3dc', green: roastHex(0.55), seared: 0.35 } },
+  steakSlice: { family: 'steak-cut', skin: { ...FLESH_SKIN, pale: '#d98f7e', green: roastHex(0.95), seared: 0.5 } },
+  shavedCheese: { family: 'cream', skin: { ...FLESH_SKIN, pale: '#fffaea', green: '#f7e3a4', amount: 0.5 } },
+  garlicChip: { family: 'garlic-chip', skin: { ...FLESH_SKIN, pale: '#fff2bc', green: '#e8b450' } },
   // Dishes, tools, paper.
   dish: { family: 'porcelain', skin: { ...CERAMIC_SKIN, amount: 0.12, pale: '#ece8e2' } },
   stone: { family: 'slate', skin: { ...CERAMIC_SKIN, pale: '#b9b1a4' } },

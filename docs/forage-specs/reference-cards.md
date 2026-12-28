@@ -135,3 +135,20 @@ Photo: Commons "Stuffed red peppers, Rostov-on-Don" (the filling hidden).
 
 - The vegetable whole and hollow (`pepperShell|tomatoShell|portobello`)
 - Filled over its rim (`fill|core`)
+
+## salad-bowl
+
+Photos: Commons "A plate of grilled chicken Caesar salad", "Tuna & Boiled Egg Caesar Salad".
+
+- Always in a bowl, filled past its rim (the user, 29 Dec) (`wood|dish|stone`)
+- Single torn leaves, each with a pale rib and a green margin, standing up over the rim; the bowl's floor never seen (`cosLeaf|spinLeaf|cabLeaf`)
+- Toasted croutons in loose twos and threes, browned at their edges, half sunk in the leaves (`crouton`)
+- Meat carved and fanned, its cut face to the eye; eggs halved, yolk up (`breastCut|steakSlice|salmonFlake|eggWhite`)
+- Cheese in shavings off a peeler (`shavedCheese`)
+
+## coleslaw
+
+Photo: Commons "Coleslaw with rocket (arugula) and lemon dressing".
+
+- In a bowl of its own, never on a plate (`wood|dish|stone`)
+- Hundreds of fine ribbons in tangles, pale with some green, the third colour from the table (`slawPale|slawGreen|slawMix`)

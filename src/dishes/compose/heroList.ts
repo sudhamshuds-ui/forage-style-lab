@@ -1,4 +1,5 @@
 import { FLESH_SKIN } from '../../shading/effects/skinTexture';
+import { GLAZES } from './heroLooks';
 import type { HeroSpec } from './heroes';
 
 const FRUITS = 'strawberry blueberries apple pear peach orange grapes lemon lime watermelon';
@@ -297,16 +298,22 @@ export const HEROES: HeroSpec[] = [
   },
   // ---- H9 ----
   {
-    id: 'salad-bowl', group: 9, name: 'salad', say: 'A big tossed bowl of {}, bright with dressing.', into: 'the dressing', courses: 'starter main snack', tables: 360, ware: 'own', carrier: 'milk butter', variants: 3, herbs: 4,
+    id: 'salad-bowl', group: 9, name: 'salad', say: 'A big tossed bowl of {}, with crisp croutons and a bright dressing.', into: 'the dressing', courses: 'starter main snack', tables: 360, ware: 'own', carrier: 'milk butter', variants: 3, herbs: 4,
+    // (The user, 29 Dec: "sculpt the full salad forms....with croutons and other stuff", "salads always in a bowl". The toss is
+    // the model's own, one for each leaf; the table's other ingredients lie on it, in places the croutons leave free.)
     slots: [
-      { name: 'leaf', from: 'romaine spinach cabbage', size: 17.5, sink: 0.9, seat: true, tint: 'core', cut: { romaine: 'salad', spinach: 'salad', cabbage: 'salad' } },
-      { name: 'protein', from: 'steak chicken salmon eggs', sink: 0.9, cut: { salmon: 'sashimi' }, size: 7, seat: true },
-      { name: 'crunch', from: 'baguette', strew: true, n: 11, scale: 1.7, words: { baguette: 'golden bread croutons' } },
-      { name: 'pieces', from: 'tomato avocado pepper onion mushroom broccoli potato fruit', max: 3, fill: 'heap', dense: 0.8, sink: 0.7, tint: 'core', cut: { tomato: 'wedge', avocado: 'slice', potato: 'wedge', watermelon: 'wedge' } },
-      { name: 'sprinkle', from: 'cheese garlic', max: 2, strew: true, n: 16, scale: 1.2 },
+      { name: 'leaf', from: 'romaine spinach cabbage', fill: 'tint', words: { romaine: 'crisp romaine leaves', spinach: 'baby spinach leaves', cabbage: 'torn cabbage leaves' } },
+      { name: 'protein', from: 'steak chicken salmon eggs', fill: 'tint', words: { steak: 'slices of seared steak', chicken: 'sliced roast chicken', salmon: 'flakes of warm salmon', eggs: 'halved boiled eggs' } },
+      { name: 'crunch', from: 'baguette', fill: 'tint', words: { baguette: 'golden bread croutons' } },
+      { name: 'pieces', from: 'tomato avocado pepper onion mushroom broccoli potato fruit', max: 3, fixed: true, touch: true, cut: { tomato: 'half', avocado: 'slice', potato: 'wedge', mushroom: 'slice', onion: 'ring', watermelon: 'wedge' }, words: { tomato: 'halved cherry tomatoes', avocado: 'slices of ripe avocado' } },
+      { name: 'cheese', from: 'cheese', fill: 'tint', words: { cheese: 'shavings of cheese' } },
+      { name: 'sprinkle', from: 'garlic', fill: 'tint', words: { garlic: 'crisp garlic chips' } },
     ],
     also: (ids) => has(ids, 'romaine spinach cabbage'),
-    when: { core: '!leaf' },
+    stack: ['~leaves'],
+    as: { baguette: { name: 'salad', say: 'A big tossed bowl of {}, bright with dressing.' } },
+    when: { cosLeaf: 'romaine', spinLeaf: 'spinach', cabLeaf: 'cabbage', crouton2: 'baguette', breastCut: 'chicken', steakSlice: 'steak', salmonFlake: 'salmon', eggWhite: 'eggs', eggYolk: 'eggs', shavedCheese: 'cheese', garlicChip: 'garlic' },
+    looks: { stone: GLAZES.honey },
   },
   {
     id: 'omelette', group: 9, name: 'omelette', say: 'A golden, softly folded omelette with {}.', courses: 'main snack starter', tables: 74, ware: 'plate', variants: 4, min: 1, only: { cheese: ['v01', 'v02'], potato: ['v04', 'v01', 'v02'], mushroom: ['v03'], '': ['v01', 'v02', 'v03'] },
@@ -810,9 +817,11 @@ export const HEROES: HeroSpec[] = [
   },
   {
     id: 'coleslaw', group: 25, name: 'slaw', say: 'Shredded fine and tossed in a creamy dressing: {}.', into: 'the dressing', courses: 'starter snack', tables: 86, ware: 'plate', variants: 4, herbs: 4,
+    // (Always in a bowl of its own, 29 Dec; v01, on its plate, is the one the user called finished.)
+    bare: ['v02', 'v03', 'v04'], keptOnly: ['v01'], stack: ['~leaves'], looks: { stone: GLAZES.peach },
     slots: [
       { name: 'cabbage', from: 'cabbage', need: true, fill: 'tint', words: { cabbage: 'crisp cabbage' } },
-      { name: 'mix', from: 'onion pepper apple pear tomato orange grapes broccoli avocado lemon lime peach spinach romaine mushroom chicken', need: true, max: 2, fill: 'heap', n: 6, scale: 0.8, tint: 'slawMix', cut: { apple: 'slice' } },
+      { name: 'mix', from: 'onion pepper apple pear tomato orange grapes broccoli avocado lemon lime peach spinach romaine mushroom chicken', need: true, max: 2, fill: 'heap', n: 6, scale: 0.8, tint: 'slawMix', cut: { apple: 'slice' }, now: { fill: 'lay', fixed: true, touch: true, cut: { apple: 'slice', mushroom: 'slice', tomato: 'half', avocado: 'slice', orange: 'wheel', lemon: 'wheel', lime: 'wheel', chicken: 'torn' } } },
       { name: 'dressing', from: 'milk cheese', fill: 'tint', words: { milk: 'a milky dressing', cheese: 'a cheese dressing' } },
     ],
   },
