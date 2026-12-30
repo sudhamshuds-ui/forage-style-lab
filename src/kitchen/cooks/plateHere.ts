@@ -1,5 +1,6 @@
 import { composedDish } from '../../dishes/compose/build';
 import { withFamilies } from '../../dishes/compose/families';
+import { menuWords } from '../../dishes/compose/menu';
 import { cookSeed, pickDish } from '../../dishes/compose/pick';
 import { loadHero } from '../../dishes/assets/foodAssets';
 import type { Dish } from '../../dishes/dishes';
@@ -23,7 +24,9 @@ export async function plateHere<T>(ids: string[], choices: CookChoices, attempt:
   return withFamilies(
     idea,
     async () => {
-      const dish = composedDish(idea);
+      // (On the page it has its name and its line from the menu.)
+      const { name, line } = menuWords(idea, choices.wild);
+      const dish = { ...composedDish(idea), title: name, description: line };
       if (dish.prebuild) {
         const steps = dish.prebuild(slice);
         for (let done = false; !done; ) {
@@ -41,4 +44,4 @@ export async function plateHere<T>(ids: string[], choices: CookChoices, attempt:
 }
 
 /** What an order's dish will be called, without making it. */
-export const titleHere = ({ ids, choices, attempt }: Order): string => pickDish(ids, choices, cookSeed(ids, choices, attempt), { attempt }).title;
+export const titleHere = ({ ids, choices, attempt }: Order): string => menuWords(pickDish(ids, choices, cookSeed(ids, choices, attempt), { attempt }), choices.wild).name;
