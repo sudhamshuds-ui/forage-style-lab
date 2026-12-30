@@ -1,6 +1,6 @@
 import './room.css';
 import type { FrameStrokes } from '../../painting/frameStrokes';
-import { Color, Euler, PerspectiveCamera, Plane, Quaternion, Raycaster, Scene, Vector2, Vector3, type DirectionalLight, type Texture, type WebGLRenderer } from 'three';
+import { Color, Euler, Matrix4, PerspectiveCamera, Plane, Quaternion, Raycaster, Scene, Vector2, Vector3, type DirectionalLight, type Texture, type WebGLRenderer } from 'three';
 import { EASE, gsap, prefersReducedMotion } from '../../motion';
 import { defaultSettings, type Settings } from '../../params';
 import { applyPalette, findPalette } from '../../palettes';
@@ -16,7 +16,7 @@ import { dishKey, type KeptDish, type Shelf } from '../keep';
 import { lanes } from '../cooks/cooks';
 import type { Pace } from '../cooks/pace';
 import { endlessRoom, roomUniforms, SPOTS } from './floor';
-import { Field, FIELD, Row, type Place, type RoomDish, ROW_STEP } from './places';
+import { Field, FIELD, Row, type Place, type RoomDish } from './places';
 import { HALF, Plates, takeCopy, type Copy } from './plates';
 import { clamp, pull, rubber, smooth, Spring } from './spring';
 import { createWords, type RoomMode } from './words';
@@ -132,6 +132,8 @@ const ROW_PULL = -0.42;
 const ROW_BACK = Math.log(1.5);
 /** The recipe's view: a little from above. My dishes: from the side. */
 const TILT = 62 * DEG;
+/** From one of yours to the next: how quick the slide is (see spring.ts; there in about half a second). */
+const SLIDE = 11;
 const BESIDE = 72 * DEG;
 const LOWEST = 85 * DEG;
 const HIGHEST_TILT = 18 * DEG;
@@ -302,6 +304,8 @@ export function createRoom(host: RoomHost): Room {
     /** Turned by hand. */
     yaw: new Spring(0, 5),
     tilt: new Spring(0, 5),
+    /** After a step from a dish you had turned: the lamp comes round with it, so its shadow never jumps. */
+    swing: new Spring(0, 12),
     /** Locked on: a tug on the view that has not let go of the dish yet. */
     tug: new Spring(0, 12),
     /** 1: the lamp hangs as it does over the card. 0: low and far off, for the view from above. */
@@ -497,26 +501,84 @@ export function createRoom(host: RoomHost): Room {
     if (again) words.hush();
     if (flight) catchFlight(true);
     dissolve();
-    if (again && aim && mode === 'mine') leaving.set(aim.key, aim);
+    const from = again && mode === 'mine' ? aim : null;
+    if (from) leaving.set(from.key, from);
     leaving.delete(place.key);
     aimAt(place);
-    if (mode === 'mine') (s.ax.to(place.x, 7.5), s.az.to(place.z, 7.5));
     state = 'locked';
+    if (from) slideTo(place, (cameFrom = Math.sign(place.x - from.x) || 1));
+    else if (mode === 'mine') (cameFrom = 0), s.ax.to(place.x, 7.5), s.az.to(place.z, 7.5);
     s.near.to(1, 6.5);
     // (From its best side, whatever way it was turned.)
     s.yaw.set(Math.atan2(Math.sin(s.yaw.value), Math.cos(s.yaw.value)));
     s.yaw.to(0, 6);
-    s.tilt.to(0, 6);
+    s.tilt.to(0, from ? 14 : 6);
     s.tug.to(0, 8);
     if (mode === 'mine') (current = place.i), tellRow(), setOut();
     settleHands();
     if (mode === 'all') words.noHint();
     sync();
   }
+  /** Which side the dish you are at came in from (1: the right), if it did not stand there from the start. */
+  let cameFrom = 0;
+  /**
+   * On to the next of yours, always the same way (the user, 2026-12-30: "sometimes it scales down, sometimes it
+   * rotates in"): the one you leave slides out as it is, the next slides in as it will stay. Each has its own size
+   * on the page and its own turn, so the view is at the next one's at once, and the one that leaves is set where,
+   * and as large and as turned, as it was: on the page nothing has moved yet. After that there is only the slide.
+   */
+  function slideTo(place: Place, way: number): void {
+    if (calm()) return void (s.ax.to(place.x), s.az.to(place.z));
+    const was = { ...cam };
+    const pace = (s.ax.speed * Math.cos(was.yaw) - s.az.speed * Math.sin(was.yaw)) * way;
+    for (const part of [s.far, s.sx, s.sy]) part.set(part.goal);
+    for (const part of PARTS) left[part].set(0);
+    s.near.set(1);
+    s.tug.set(0);
+    s.yaw.set(0);
+    s.swing.set(s.swing.value - Math.atan2(Math.sin(was.yaw), Math.cos(was.yaw)));
+    s.swing.to(0);
+    const far = Math.exp(s.far.value);
+    const unit = far / lens();
+    const k = far / was.far;
+    const x = (s.sx.value - was.sx) * w * unit;
+    const z = ((s.sy.value - was.sy) * h * unit) / Math.cos(was.polar);
+    const widest = (one: Place) => (plates.get(one.dish)?.outline ?? PLATE).reduce((most, p) => Math.max(most, Math.abs(p.x)), 0) + 0.4;
+    // As far as from the middle of the picture to where neither can be seen (pressed quickly, so for all of them).
+    const out = (0.5 + Math.abs(s.sx.value)) * w * unit * 1.06 + Math.max(widest(place), ...[...stands.values()].map((stand) => widest(stand.place) * k));
+    let away = out;
+    let seen: { x: number; z: number } | null = null;
+    const moved: [Stand, { x: number; z: number }][] = [];
+    for (const [key, stand] of stands) {
+      const at = stand.off ?? stand.place;
+      const [dx, dz] = [at.x - was.x, at.z - was.z];
+      const to = { x: k * (dx * Math.cos(was.yaw) - dz * Math.sin(was.yaw)) + x, z: k * (dx * Math.sin(was.yaw) + dz * Math.cos(was.yaw)) + z };
+      stand.turn -= was.yaw;
+      if (key === place.key) {
+        seen = to;
+        stand.off = null;
+        stand.turn = Math.atan2(Math.sin(stand.turn), Math.cos(stand.turn));
+        continue;
+      }
+      away = Math.max(away, to.x * way + out);
+      stand.scale *= k * (1 - (z * Math.sin(was.polar)) / far);
+      moved.push([stand, to]);
+    }
+    // (Gone back to before it had left: it turns round where it is.)
+    s.ax.value = place.x - (seen ? seen.x : way * away);
+    s.az.value = place.z - (seen ? seen.z : 0);
+    for (const [stand, to] of moved) stand.off = { x: s.ax.value + to.x, z: s.az.value + to.z };
+    s.ax.to(place.x, SLIDE);
+    s.az.to(place.z, SLIDE);
+    s.ax.speed = way * clamp(pace * k, 0, SLIDE * Math.abs(place.x - s.ax.value));
+    s.az.speed = 0;
+    wake();
+  }
   /** Straight on to one of yours, with nothing on the way: how My dishes begins. */
   function settleIn(): void {
     const place = row.place(current);
     leaving.clear();
+    cameFrom = 0;
     aim = null;
     s.near.set(0);
     tellRow();
@@ -568,8 +630,7 @@ export function createRoom(host: RoomHost): Room {
     lock(row.place(current + by));
     // (Swiped there: it goes on as fast as the fingers were, though never so fast that it would fly past.)
     const gap = Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value);
-    const k = -clamp((speed * cam.far) / lens(), -6 * gap, 6 * gap);
-    if (speed) (s.ax.speed = k * Math.cos(cam.yaw)), (s.az.speed = -k * Math.sin(cam.yaw));
+    if (speed) s.ax.speed = -clamp((speed * Math.exp(s.far.value)) / lens(), -SLIDE * gap, SLIDE * gap);
   }
 
   /** A swipe over your dishes: how far it has come, and when. The dish goes along with it. */
@@ -641,6 +702,7 @@ export function createRoom(host: RoomHost): Room {
     aim = null;
     guest = null;
     leaving.clear();
+    cameFrom = 0;
     for (const part of [s.near, s.yaw, s.tilt, s.zoom, s.tug]) part.set(0);
     if (next === 'all') {
       readField();
@@ -789,10 +851,17 @@ export function createRoom(host: RoomHost): Room {
     label: HTMLButtonElement | null;
     /** The size it was last drawn at (0: it has not been placed yet). */
     size: number;
+    /** Sliding out: where it is by now, how it is turned, and how large it looks beside the next one. */
+    off: { x: number; z: number } | null;
+    turn: number;
+    scale: number;
+    /** How far to the side it was last drawn. */
+    aside: number;
   }
   const stands = new Map<string, Stand>();
   const v = new Vector3();
   const v2 = new Vector3();
+  const lean = new Matrix4();
   const half = new Vector3();
   const inView = (x: number, z: number, room: number) => {
     v.set(x, 0.4, z).project(camera);
@@ -802,8 +871,8 @@ export function createRoom(host: RoomHost): Room {
   /** Everything that should stand there, as you see it now. */
   function wanted(): Place[] {
     // Locked on, there is only the one dish (the user, 2026-12-25: "only one dish in view when locked in").
-    // (One of yours you have just left is there until you are half way to the next.)
-    if (aim && mode === 'mine') return [aim, ...(Math.hypot(s.ax.goal - s.ax.value, s.az.goal - s.az.value) > ROW_STEP / 2 ? leaving.values() : [])];
+    // (One of yours you have just left is there until it is out of the picture: see `gone`.)
+    if (aim && mode === 'mine') return [aim, ...leaving.values()];
     if (aim && s.near.value > 0.8 && !flight) return [aim];
     if (mode === 'mine') {
       const k0 = Math.round(row.along(cam.x));
@@ -819,7 +888,23 @@ export function createRoom(host: RoomHost): Room {
   }
 
   let arrivals = 0;
+  /** Those that have slid out of the picture, or that nothing moves any more. */
+  function gone(): void {
+    if (!aim || mode !== 'mine') return;
+    const there = Math.abs(s.ax.goal - s.ax.value) < 0.02;
+    for (const key of [...leaving.keys()]) {
+      const stand = stands.get(key);
+      if (!stand) leaving.delete(key);
+      else if (there || calm()) takeAway(key, stand);
+      else if (stand.off) {
+        const reach = ((plates.get(stand.place.dish)?.radius ?? 1.6) * (plates.get(stand.place.dish)?.scale ?? 1) * stand.scale + 0.6) * (lens() / cam.far);
+        v.set(stand.off.x, 0, stand.off.z).project(camera);
+        if (Math.abs(v.x) * (w / 2) > w / 2 + reach) takeAway(key, stand);
+      }
+    }
+  }
   function setStands(): void {
+    gone();
     const list = wanted();
     const keep = new Set(list.map((p) => p.key));
     if (list.some((p) => !plates.has(p.dish))) setOut();
@@ -838,7 +923,7 @@ export function createRoom(host: RoomHost): Room {
       // Already in the picture, it comes up, the nearest first; at the edges it is simply there. (So it is
       // when you leave a recipe: then they all come back together, see `clear`.)
       const seen = inView(p.x, p.z, -0.02) && !calm() && (mode === 'mine' || s.near.value < 0.3) && !arriving;
-      stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null, size: 0 });
+      stands.set(p.key, { place: p, copy, pop: seen ? -Math.min(0.5, Math.hypot(p.x - cam.x, p.z - cam.z) * 0.012) - (arrivals++ % 3) * 0.03 : 1, grow: 1, label: null, size: 0, off: null, turn: 0, scale: 1, aside: 0 });
     }
     for (const [key, stand] of stands) {
       if (keep.has(key)) stand.grow = 1;
@@ -865,6 +950,13 @@ export function createRoom(host: RoomHost): Room {
         stand.pop = Math.max(0, stand.pop - seconds / 0.3);
         busy = true;
         if (stand.pop <= 0) takeAway(key, stand);
+      }
+      // (Come back to before it had left, it turns to the front again.)
+      if (!stand.off && (stand.turn || stand.scale !== 1)) {
+        const fade = calm() ? 0 : Math.exp(-seconds * 9);
+        stand.turn = Math.abs(stand.turn) < 0.002 ? 0 : stand.turn * fade;
+        stand.scale = Math.abs(stand.scale - 1) < 0.001 ? 1 : 1 + (stand.scale - 1) * fade;
+        busy = true;
       }
     }
     return busy;
@@ -928,6 +1020,8 @@ export function createRoom(host: RoomHost): Room {
     if (aim?.dish.key === dish.key) {
       words.write(aim.dish, saying(aim.dish), mode === 'mine');
       reframe();
+      // (You were there before it was: now it comes in, the same way as any other.)
+      if (cameFrom && mode === 'mine' && state === 'locked' && phase === 'open' && !stands.has(aim.key)) slideTo(aim, cameFrom);
     }
     wander();
     wake();
@@ -973,6 +1067,7 @@ export function createRoom(host: RoomHost): Room {
   // The lamp hangs in the room, not on the camera: shadows keep their side as you swoop and turn. Seen from
   // above it hangs lower, off to the far left, so every dish has a shadow to stand on.
   const LOW = new Vector3(-0.78, 0.62, -0.4).normalize();
+  const UP = new Vector3(0, 1, 0);
   const lampFrame = new Quaternion().setFromEuler(new Euler(-(90 - 72) * DEG, 0, 0));
 
   const tone = () => ({ wall: new Color(), castShadow: new Color(), ambient: new Color() });
@@ -1047,7 +1142,8 @@ export function createRoom(host: RoomHost): Room {
       .normalize()
       .applyQuaternion(lampFrame)
       .lerp(LOW, clamp((cam.far / lofty - 13) / 13, 0, 1) * (1 - s.lamp.value))
-      .normalize();
+      .normalize()
+      .applyAxisAngle(UP, s.swing.value);
     // What the lamp covers only grows and moves in steps, a little wider than you see: while you pan or turn,
     // the shadows are the same ones, so they are not drawn again (and their edges never shimmer).
     const lit = 9 * Math.pow(LAMP_STEP, Math.ceil(Math.log(wide / 9) / Math.log(LAMP_STEP) - 1e-6));
@@ -1065,25 +1161,35 @@ export function createRoom(host: RoomHost): Room {
     const spots: { v: Vector3; gap: number }[] = [];
     let main: Stand | null = null;
     let mainGap = Infinity;
+    const sliding = mode === 'mine' && locked() && !flight && phase === 'open';
     for (const stand of stands.values()) {
       const made = plates.get(stand.place.dish)!;
       const { group, centre, anchor } = stand.copy;
       const share = eased(stand.pop) * clear(stand.place);
-      const size = made.scale * Math.max(0.001, share);
+      const size = made.scale * stand.scale * Math.max(0.001, share);
+      const at = stand.off ?? stand.place;
+      const turn = made.group.rotation.y + stand.turn;
+      // Sliding by, it is moved over the page like a picture. Standing off to the side it would be seen from another
+      // angle, and seem to turn as it comes. (Further off it moves further, so on the page all of it moves as much;
+      // and only sideways, so its shadow stays on the floor.)
+      const aside = sliding ? (at.x - cam.x) * Math.cos(cam.yaw) - (at.z - cam.z) * Math.sin(cam.yaw) : 0;
       group.visible = share > 0.01;
       // (Most stand still, however you move past them.)
-      if (stand.size !== size || group.position.x !== stand.place.x || group.position.z !== stand.place.z) {
+      if (stand.size !== size || group.position.x !== at.x || group.position.z !== at.z || group.rotation.y !== turn || aside || stand.aside) {
         stand.size = size;
-        group.position.set(stand.place.x, 0, stand.place.z);
+        stand.aside = aside;
+        group.position.set(at.x - aside * Math.cos(cam.yaw), 0, at.z + aside * Math.sin(cam.yaw));
+        group.rotation.y = turn;
         group.scale.setScalar(size);
         group.updateMatrix();
+        if (aside) group.matrix.premultiply(lean.makeShear(0, 0, 0, 0, -aside / cam.far, 0).multiply(camera.matrixWorldInverse).premultiply(camera.matrixWorld));
         group.updateMatrixWorld(true);
       }
       centre.copy(made.centre).applyMatrix4(group.matrixWorld);
       v.copy(camera.position).sub(centre).normalize();
       half.copy(context.lightDirection).add(v).normalize();
       anchor.value.copy(centre).addScaledVector(half, made.radius * size);
-      const gap = Math.hypot(stand.place.x - cam.x, stand.place.z - cam.z);
+      const gap = Math.hypot(at.x - cam.x, at.z - cam.z);
       if (gap < mainGap) (main = stand), (mainGap = gap);
       const widest = made.contacts.reduce((a, b) => (b.radius > a.radius ? b : a), made.contacts[0]);
       if (widest && group.visible) {
