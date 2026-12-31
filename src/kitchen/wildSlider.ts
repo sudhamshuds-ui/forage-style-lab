@@ -3,7 +3,7 @@ import { WILD_NAMES, wildBand } from './order';
 import { paintLook, type Look } from './wildPaint';
 
 /**
- * The wild slider: from Classic to Unhinged. Underneath it is an ordinary range input (so the
+ * The wild slider: from Classic to No rules. Underneath it is an ordinary range input (so the
  * keyboard, touch and screen readers just work); on top, a small canvas paints the filled part.
  *
  * It only runs while it is open, and rests once nothing is changing: at Classic it is a still.
