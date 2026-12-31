@@ -136,11 +136,9 @@ export function mountCookPanel(
   const setWord = (button: HTMLButtonElement, text: string, delay: number) => {
     if (button.dataset.word === text) return;
     button.dataset.word = text;
-    if (button.dataset.key === 'wild') button.dataset.band = String(wildBand(choices.wild));
     button.setAttribute('aria-label', `${LABELS[button.dataset.key as ChoiceKey]}: ${text}`);
     const word = document.createElement('span');
     word.className = 'order-word';
-    // (No rules: its colours flow, see .order-choice[data-band='2'] in kitchen.css.)
     word.textContent = text;
     button.replaceChildren(word);
     arrive(word, delay);
@@ -394,7 +392,6 @@ export function mountCookPanel(
     veil.dataset.open = '';
     options.onSheet?.(phone.matches);
     slider.run(key === 'wild');
-    order.dataset.open = key;
     const first = key === 'wild' ? slider.element.querySelector('input') : (list.querySelector('[aria-selected="true"]') as HTMLElement | null);
     first?.focus({ preventScroll: true });
   }
@@ -404,7 +401,6 @@ export function mountCookPanel(
     const button = buttons[open];
     button.setAttribute('aria-expanded', 'false');
     open = null;
-    delete order.dataset.open;
     delete pop.dataset.open;
     delete veil.dataset.open;
     options.onSheet?.(false);
