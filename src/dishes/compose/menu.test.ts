@@ -3,7 +3,8 @@ import { seededRandom } from '../../ingredients/forms/kit/random';
 import { REGISTRY } from '../../ingredients/registry';
 import { dishName } from '../../kitchen/dishName';
 import { shortLine } from '../../kitchen/shortLine';
-import { MENU_NAME_MAX, menuWords } from './menu';
+import worldDishes from '../worldDishes.json';
+import { MENU_NAME_MAX, classicLine, menuWords } from './menu';
 import { cookSeed, pickDish } from './pick';
 
 const ids = REGISTRY.map((entry) => entry.spec.id);
@@ -23,7 +24,7 @@ describe('the menu', () => {
       if (!idea.world) expect(name.length, name).toBeLessThanOrEqual(MENU_NAME_MAX);
       expect(name.length, name).toBeGreaterThan(3);
       expect(shortLine(line), name).toBe(line);
-      expect(line.length, line).toBeLessThanOrEqual(90);
+      expect(line.length, line).toBeLessThanOrEqual(96);
     }
   });
 
@@ -47,5 +48,49 @@ describe('the menu', () => {
 
   it('does not say the same thing every time', () => {
     expect(new Set(orders.map((one) => one.name)).size).toBeGreaterThan(200);
+  });
+
+  it('leaves a classic\'s line whole: only praise in front of it goes', () => {
+    for (const { id, name, blurb } of worldDishes as { id: string; name: string; blurb: string }[]) {
+      const line = classicLine(id)!;
+      const plain = (text: string) => text.toLowerCase().replace(/\b(?:juicy|fluffy) /g, '').replace(/savory/g, 'savoury');
+      const [short, whole] = [plain(line), plain(blurb)];
+      expect(whole.endsWith(short.slice(1)), `${name}: ${line}`).toBe(true);
+      expect(whole.length - short.length, `${name}: ${line}`).toBeLessThanOrEqual('traditional '.length);
+      expect(shortLine(line), name).toBe(line);
+    }
+    // (2026-12-31: it said "Delhi of tandoor-style chicken...".)
+    expect(classicLine((worldDishes as { id: string; name: string }[]).find((one) => one.name === 'Butter Chicken')!.id)).toBe('Delhi classic of tandoor-style chicken simmered in spiced tomato, butter and cream.');
+  });
+
+  /** One dish of this kind for this table, whatever the choices it takes. */
+  const served = (table: string[], hero: string) => {
+    for (const course of ['Starter', 'Main', 'Snack']) for (const attempt of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const choices = { course, taste: 'Savoury', wild: 0 };
+      const idea = pickDish(table, choices, cookSeed(table, choices, attempt), { attempt });
+      if (idea.hero?.id === hero) return menuWords(idea, 0);
+    }
+    return null;
+  };
+  it('says the main thing first, not only what came with it', () => {
+    const [fries, toast] = [served(['potato', 'baguette'], 'fries-cone'), served(['broccoli', 'mushroom'], 'mushroom-toast')];
+    expect(fries?.line).toBe('Thick-cut potatoes, salted hot, with toasted bread and a dip.');
+    expect(toast?.line).toBe('Roast mushrooms on thick grilled bread, with charred broccoli.');
+  });
+
+  it('leaves nothing out that lies on the plate, with one or two on the table', () => {
+    const said: Record<string, RegExp> = {
+      apple: /apple/, avocado: /avocado/, baguette: /bread|toast|crumb|bun|muffin|sandwich|soldiers|croque|bagel|burger|club|dog/, blueberries: /blueberr/, broccoli: /broccoli/, butter: /butter/, cabbage: /cabbage|slaw/, cheese: /chees|margherita|caprese/, chicken: /chicken/, eggs: /egg|yolk|omelette|custard|quiche|meringue|benedict|carbonara|brûlée/,
+      garlic: /garlic/, grapes: /grape/, lemon: /lemon|citrus/, lime: /lime|citrus/, milk: /milk|cream|brûlée|gelato|panna cotta|custard/, mushroom: /mushroom/, onion: /onion/, orange: /orange|citrus/, peach: /peach/, pear: /pear/, pepper: /pepper/, potato: /potato|fries|frites|chips|mash|cottage|gnocchi|rösti|poutine/,
+      rice: /rice|risotto|congee|paella|biryani|mochi|dango|onigiri|maki|poke|arancini|bibimbap|dosa|pudding|katsu|curry/, romaine: /romaine|caesar/, salmon: /salmon|fish|fillet/, sauce: /chili/, spinach: /spinach/, steak: /steak|beef|ribs/, strawberry: /strawberr/, tomato: /tomato|gazpacho|margherita/, watermelon: /watermelon/,
+    };
+    const choices = { course: 'Main', taste: 'Savoury', wild: 0 };
+    for (const table of [...ids.map((a) => [a]), ...ids.flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b]))]) {
+      const idea = pickDish(table, choices, cookSeed(table, choices, 0), { attempt: 0 });
+      if (idea.world || !idea.hero) continue;
+      const { name, line } = menuWords(idea, 0);
+      const plate = new Set([...Object.values(idea.hero.fills).flat(), ...idea.hero.sides]);
+      for (const id of table) if (plate.has(id)) expect(`${name}. ${line}`.toLowerCase(), `${id} in ${table}`).toMatch(said[id]);
+    }
   });
 });

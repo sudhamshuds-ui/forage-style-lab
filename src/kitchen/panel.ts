@@ -1,16 +1,16 @@
 import { EASE, gsap, prefersReducedMotion } from '../motion';
-import { orderRows, wildBand, tasteWord, courseWord, type OrderPart } from './order';
+import { LINE, WILD_WORDS, courseWord, fitOrder, orderUnits, tasteWord, unitText, wildBand, type OrderUnit } from './order';
 import { createWildSlider } from './wildSlider';
 
 /**
  * The side panel: the order, as one sentence beside the painting ("Turn spinach and lemon into a
- * savoury main, a little wild."). The underlined words are the choices: tap one to change it.
+ * savoury main, a little wild."). The dark words are the choices: tap one to change it.
  * Under it, Cook, and Surprise me (a new table, a new list and new choices).
  *
- * One line of it leads and the rest is quieter, so the eye knows where to start (order.ts).
+ * All of it is one size, and a longer order is set smaller (order.ts).
  *
- * It was a small form of chips and a slider until 2026-12-23 (the user chose the sentence, centred,
- * with underlines: Paper file "Forage", v1 B). The choices themselves are the same three as before,
+ * It was a small form of chips and a slider until 2026-12-23, then the sentence in three sizes with
+ * underlines until 2026-12-31. The choices themselves are the same three as before,
  * kept few on purpose (the user, 2026-11-16: "less parameters"), as plain data (`CookChoices`),
  * ready to be handed to whatever makes the dish.
  */
@@ -109,8 +109,6 @@ export function mountCookPanel(
 
   const order = document.createElement('p');
   order.className = 'order';
-  const hint = document.createElement('p');
-  hint.className = 'order-hint';
   // The three choices are buttons that stay (so focus and an open menu are never lost); the words
   // round them are written again when the table changes.
   const buttons = {} as Record<ChoiceKey, HTMLButtonElement>;
@@ -131,10 +129,10 @@ export function mountCookPanel(
   const arrive = (element: HTMLElement, delay = 0) => {
     if (prefersReducedMotion() || !ready) return;
     gsap.killTweensOf(element);
+    gsap.set(element, { clearProps: 'opacity,transform,filter' });
     gsap.fromTo(element, { opacity: 0, y: 5, filter: 'blur(2px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.26, delay, ease: EASE.out, clearProps: 'opacity,transform,filter' });
   };
   let ready = false;
-  let wrote = '';
   const setWord = (button: HTMLButtonElement, text: string, delay: number) => {
     if (button.dataset.word === text) return;
     button.dataset.word = text;
@@ -148,51 +146,113 @@ export function mountCookPanel(
     arrive(word, delay);
   };
 
-  function write(): void {
-    const rows = orderRows(names, choices);
-    order.dataset.both = String(choices.taste === 'Both');
-    const table = names.join('|');
-    let step = 0;
-    // The words round the choices are only built again when the table changed.
-    if (table !== wrote || !order.childNodes.length) {
-      const before = new Set(wrote.toLowerCase().split('|'));
-      const focused = document.activeElement;
-      order.replaceChildren(
-        ...rows.map((row) => {
-          const line = document.createElement('span');
-          line.className = 'order-row';
-          line.dataset.size = row.size;
-          line.append(
-            ...row.parts.map((part: OrderPart) => {
-              if (part.kind === 'choice') return buttons[part.key];
-              const span = document.createElement('span');
-              span.className = part.kind === 'ingredient' ? 'order-ingredient' : 'order-plain';
-              span.textContent = part.text;
-              if (part.kind === 'ingredient' && !before.has(part.text.toLowerCase())) arrive(span, 0.04 * step++);
-              return span;
-            }),
-          );
-          return line;
-        }),
-      );
-      if (focused instanceof HTMLButtonElement && order.contains(focused)) focused.focus({ preventScroll: true });
-      wrote = table;
-      fitLead();
-    }
-    for (const row of rows) for (const part of row.parts) if (part.kind === 'choice') setWord(buttons[part.key], part.text, 0.04 * step++);
-    hint.textContent = names.length ? 'Tap an underlined word to change it' : 'Add an ingredient to start';
+  /* The words round the choices stay too, for as long as they are in the sentence. */
+  const units = new Map<string, HTMLElement>();
+  function unitOf(unit: OrderUnit): HTMLElement {
+    const text = unitText(unit);
+    const choice = unit.parts.some((part) => part.kind === 'choice');
+    let element = units.get(unit.key);
+    // (A choice's own word is written by setWord; only what is round it could be another.)
+    if (element && (choice || element.dataset.text === text)) return element;
+    if (!element) units.set(unit.key, (element = document.createElement('span')));
+    element.className = 'order-unit';
+    element.dataset.text = text;
+    element.replaceChildren(...unit.parts.map((part) => (part.kind === 'choice' ? buttons[part.key] : document.createTextNode(part.text))));
+    return element;
   }
 
-  /** On a phone the small first line keeps to one line: three long names make it a touch smaller. */
+  const ruler = document.createElement('canvas').getContext('2d');
+  const TRACKING = -0.02;
+  /** How wide words are, in letter sizes. */
+  const wideness = (text: string): number => {
+    if (!ruler) return text.length * 0.46;
+    ruler.font = "100px 'Geist Serif', Georgia, serif";
+    return ruler.measureText(text).width / 100 + text.length * TRACKING;
+  };
+
   const phone = window.matchMedia('(max-width: 640px)');
-  function fitLead(): void {
-    const lead = order.querySelector<HTMLElement>('.order-row[data-size="lead"]');
-    if (!lead) return;
-    lead.style.fontSize = '';
-    if (phone.matches && lead.scrollWidth > lead.clientWidth) lead.style.fontSize = `${Math.max(12, (15 * lead.clientWidth) / (lead.scrollWidth + 1))}px`;
+  /**
+   * The room there is for the sentence. On a phone it is what is left between the tray and the buttons; elsewhere
+   * so many lines of its largest size (its font-size and --order-lines in kitchen.css).
+   */
+  function room(): { wide: number; tall: number; largest: number } | null {
+    const wide = order.clientWidth;
+    if (!wide) return null;
+    const now = order.style.fontSize;
+    order.style.fontSize = '';
+    const style = getComputedStyle(order);
+    const largest = parseFloat(style.fontSize);
+    order.style.fontSize = now;
+    if (!phone.matches) return { wide, largest, tall: largest * LINE * parseFloat(style.getPropertyValue('--order-lines')) };
+    order.style.display = 'none';
+    const free = root.clientHeight - foot.offsetHeight - (error.hidden ? 0 : error.offsetHeight);
+    order.style.display = '';
+    // (With 16 of air above it and below.)
+    const tall = Math.max(84, free - 32);
+    // (Three lines are what most orders need: on a short phone those are as large as fits.)
+    return { wide, tall, largest: Math.min(largest, tall / 3 / LINE) };
   }
-  window.addEventListener('resize', fitLead);
-  document.fonts?.addEventListener('loadingdone', fitLead);
+
+  let lines = '';
+  let spot = null as ReturnType<typeof room>;
+  /** Write the sentence in its place. `still`: nothing glides (the window changed, or the letters arrived). */
+  function write(still = false): void {
+    const sentence = orderUnits(names, choices);
+    const table = names.join('|');
+    // (Measured once, not at every step of the slider.)
+    if (still || !spot) spot = room();
+    // The mood is given the room of its longest wording, so nothing moves while its slider is dragged.
+    const longest = Math.max(...WILD_WORDS.map((words) => wideness(`${words}.`)));
+    const widths = sentence.map((unit) => (unit.key === 'wild' ? longest : wideness(unitText(unit))));
+    // (Where it can choose, it does not part "a savoury" from "main", or leave "and" at the end of a line.)
+    const ties = sentence.map((unit, i) => (unit.key === 'course' ? 8 : sentence[i - 1]?.key === 'and' ? 4 : 0));
+    const fit = spot && fitOrder(widths, wideness(' '), spot, ties);
+    const next = `${table} ${fit ? `${fit.size} ${fit.breaks}` : ''}`;
+    let step = 0;
+    if (next !== lines || !order.childNodes.length) {
+      const lineOf = (element: Element) => [...order.children].indexOf(element.parentElement!);
+      const before = new Map([...units].filter(([, element]) => element.isConnected).map(([key, element]) => [key, { box: element.getBoundingClientRect(), line: lineOf(element) }]));
+      const known = new Set(units.keys());
+      const focused = document.activeElement;
+      const rows: HTMLElement[] = [];
+      sentence.forEach((unit, i) => {
+        if (!i || fit?.breaks.includes(i)) rows.push(Object.assign(document.createElement('span'), { className: 'order-row' }));
+        else rows[rows.length - 1].append(' ');
+        rows[rows.length - 1].append(unitOf(unit));
+      });
+      order.replaceChildren(...rows);
+      if (fit) order.style.fontSize = `${fit.size}px`;
+      for (const key of [...units.keys()]) if (!sentence.some((unit) => unit.key === key)) units.delete(key);
+      if (focused instanceof HTMLButtonElement && order.contains(focused)) focused.focus({ preventScroll: true });
+      lines = next;
+      for (const unit of sentence) {
+        const element = units.get(unit.key)!;
+        const was = before.get(unit.key);
+        if (still) continue;
+        // (A word that stays on its line glides along it. One that goes to another line comes up there: on its way
+        // over it would cross the others.)
+        if (was && was.line === lineOf(element)) glide(element, was.box);
+        else if (was || !known.has(unit.key)) arrive(element, 0.08 + 0.04 * step++); // (once its spot is clear)
+      }
+    }
+    for (const unit of sentence) for (const part of unit.parts) if (part.kind === 'choice') setWord(buttons[part.key], part.text, 0.04 * step++);
+  }
+
+  /** To its new place on the line, in its new size, instead of jumping. */
+  function glide(element: HTMLElement, was: DOMRect): void {
+    gsap.killTweensOf(element);
+    gsap.set(element, { clearProps: 'opacity,transform,filter' });
+    if (prefersReducedMotion() || !ready) return;
+    const now = element.getBoundingClientRect();
+    const [x, y, scale] = [was.left - now.left, was.top - now.top, was.height / (now.height || 1)];
+    if (!was.height || (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && Math.abs(scale - 1) < 0.01)) return;
+    gsap.fromTo(element, { x, y, scale, transformOrigin: '0 0' }, { x: 0, y: 0, scale: 1, duration: 0.32, ease: EASE.out, clearProps: 'transform,transformOrigin' });
+  }
+
+  const again = () => write(true);
+  window.addEventListener('resize', again);
+  document.fonts?.addEventListener('loadingdone', again);
+  new ResizeObserver(again).observe(root);
 
   /* ---------- What opens under a word: a short list, or the wild slider ---------- */
 
@@ -301,7 +361,8 @@ export function mountCookPanel(
     const box = root.getBoundingClientRect();
     const width = pop.offsetWidth;
     const height = pop.offsetHeight;
-    const left = Math.max(12, Math.min(word.left - 14, window.innerWidth - width - 12));
+    // (Its own words start where the word above them does.)
+    const left = Math.max(12, Math.min(word.left - 17, window.innerWidth - width - 12));
     const above = word.bottom + 12 + height > window.innerHeight - 8 && word.top - 12 - height > 8;
     pop.style.left = `${left - box.left}px`;
     pop.style.top = `${(above ? word.top - 12 - height : word.bottom + 12) - box.top}px`;
@@ -354,7 +415,7 @@ export function mountCookPanel(
     if (refocus) button.focus({ preventScroll: true });
   }
   // Any press outside closes it: the painting, the tray, the page, and the plain words of the sentence
-  // too. Only the pop-up itself and the underlined words are inside (those open and close it
+  // too. Only the pop-up itself and the choices are inside (those open and close it
   // themselves). Listened for on the way down, so nothing on the page can swallow the press first.
   window.addEventListener(
     'pointerdown',
@@ -422,7 +483,7 @@ export function mountCookPanel(
   const error = document.createElement('p');
   error.className = 'cook-error';
   error.setAttribute('role', 'status');
-  root.append(order, hint, foot, error, veil, pop);
+  root.append(order, foot, error, veil, pop);
 
   write();
   slider.set(choices.wild);
