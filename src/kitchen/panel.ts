@@ -361,7 +361,8 @@ export function mountCookPanel(
     const box = root.getBoundingClientRect();
     const width = pop.offsetWidth;
     const height = pop.offsetHeight;
-    const left = Math.max(12, Math.min(word.left - 14, window.innerWidth - width - 12));
+    // (Its own words start where the word above them does.)
+    const left = Math.max(12, Math.min(word.left - 17, window.innerWidth - width - 12));
     const above = word.bottom + 12 + height > window.innerHeight - 8 && word.top - 12 - height > 8;
     pop.style.left = `${left - box.left}px`;
     pop.style.top = `${(above ? word.top - 12 - height : word.bottom + 12) - box.top}px`;
