@@ -1,7 +1,7 @@
 import type { DishIdea } from '../catalog';
 import type { HeroId } from './layouts';
 import { dishName } from '../../kitchen/dishName';
-import { SHORT_LINE, shortLine } from '../../kitchen/shortLine';
+import { SHORT_LINE } from '../../kitchen/shortLine';
 import worldDishes from '../worldDishes.json';
 
 /**
@@ -73,13 +73,16 @@ const OWN: Partial<Record<HeroId, Record<string, string>>> = {
   'chili-bowl': { steak: 'slow-cooked beef' },
   'shepherds-pie': { steak: 'slow-cooked beef' },
   'stuffed-vegetable': { steak: 'browned beef' },
+  pierogi: { potato: 'mashed potato' },
+  samosa: { potato: 'spiced potato' },
+  dosa: { potato: 'spiced potato' },
   katsu: { steak: 'steak', chicken: 'chicken' },
 };
 /** What a dish's own name says already (a risotto is rice): not said again. */
 const SAYS: Record<string, string[]> = {
-  rice: ['rice-bowl', 'dessert-bowl', 'risotto', 'congee', 'biryani', 'paella', 'onigiri', 'sushi-roll', 'fried-rice', 'curry-rice', 'rice-pudding', 'dango', 'mochi', 'arancini', 'bibimbap', 'poke-bowl', 'katsu', 'grain-bowl', 'dosa', 'chicken-pudding', 'bento'],
+  rice: ['rice-bowl', 'dessert-bowl', 'risotto', 'congee', 'biryani', 'paella', 'onigiri', 'sushi-roll', 'fried-rice', 'curry-rice', 'rice-pudding', 'dango', 'mochi', 'arancini', 'bibimbap', 'poke-bowl', 'katsu', 'grain-bowl', 'dosa', 'chicken-pudding'],
   eggs: ['omelette', 'shakshuka', 'eggs-benedict', 'carbonara', 'quiche-pie', 'deviled-eggs', 'soft-egg-soldiers', 'baked-eggs', 'scotch-egg', 'shakshuka-toast', 'steak-eggs', 'french-toast', 'creme-brulee', 'pavlova', 'lemon-meringue'],
-  potato: ['fries-cone', 'gnocchi', 'rosti-egg', 'poutine', 'loaded-potato', 'fish-chips', 'steak-frites', 'shepherds-pie', 'samosa', 'pierogi'],
+  potato: ['fries-cone', 'gnocchi', 'rosti-egg', 'poutine', 'loaded-potato', 'fish-chips', 'steak-frites', 'shepherds-pie'],
   tomato: ['shakshuka', 'shakshuka-toast'],
   cheese: ['cheese-fondue', 'fruit-cheese-board', 'nachos', 'mac-cheese', 'poutine'],
   milk: ['milkshake', 'panna-cotta', 'chicken-pudding', 'rice-pudding', 'gelato-cone', 'creme-brulee'],
@@ -221,7 +224,7 @@ const DISHES: Record<HeroId, [string, string, How]> = {
   churros: ['churros', 'Fried to order and sugared, with {}.', 'sweet'],
   'smoothie-bowl': ['smoothie bowl', '{} over a thick smoothie, with granola.', 'sweet'],
   'fruit-platter': ['fruit plate', '{}, cut to order and served cold.', 'cold'],
-  pretzel: ['pretzel', 'Hand-rolled and salted, with {} for dipping.', 'hot'],
+  pretzel: ['pretzel', 'Hand-rolled and salted, with {}.', 'hot'],
   'cinnamon-roll': ['cinnamon roll', 'Slow-proved dough, {} and white icing.', 'sweet'],
   'hot-dog': ['hot dog', '{} in a split bun, with yellow mustard.', 'hot'],
   'fruit-loaf': ['loaf cake', 'Baked in the tin with {}, sliced thick.', 'sweet'],
@@ -231,7 +234,7 @@ const DISHES: Record<HeroId, [string, string, How]> = {
   ribs: ['|Lacquered short ribs', 'Glazed low and slow, with {}.', 'hot'],
   'spring-rolls': ['spring rolls', '{} in crisp pastry, with a dip.', 'hot'],
   tiramisu: ['tiramisu', 'Coffee-soaked sponge, {} and bitter cocoa.', 'sweet'],
-  'fries-cone': ['|Twice-fried potatoes', '{}, salted hot, with a dip.', 'hot'],
+  'fries-cone': ['|Twice-fried potatoes', 'Thick-cut potatoes, salted hot, with {} and a dip.', 'hot'],
   'gelato-cone': ['gelato', '{} churned slowly, in a waffle cone.', 'sweet'],
   milkshake: ['milkshake', '{} blended thick with cold milk and cream.', 'sweet'],
   'watermelon-wedge': ['|Chilled watermelon', 'Thick-cut and ice cold, with {}.', 'cold'],
@@ -244,7 +247,7 @@ const DISHES: Record<HeroId, [string, string, How]> = {
   eclair: ['éclairs', 'Choux filled with cream and {}.', 'sweet'],
   'deviled-eggs': ['|Devilled eggs', 'Whipped yolk, mustard and {}.', 'cold'],
   'soft-egg-soldiers': ['|Soft egg and soldiers', 'Soft-boiled, with buttered toast and {}.', 'hot'],
-  'mushroom-toast': ['|Roast mushrooms on toast', '{} on thick grilled bread.', 'hot'],
+  'mushroom-toast': ['|Roast mushrooms on toast', 'Roast mushrooms on thick grilled bread, with {}.', 'hot'],
   ravioli: ['ravioli', 'Fresh egg pasta filled with {}.', 'hot'],
   'chicken-wings': ['|Sticky chicken wings', 'Fried twice and glazed, with {}.', 'hot'],
   'roast-chicken': ['|Sunday roast chicken', 'Roast on the bone in its own jus, with {}.', 'hot'],
@@ -265,7 +268,7 @@ const DISHES: Record<HeroId, [string, string, How]> = {
   'cheesecake-jar': ['cheesecake', 'Set in the jar with {} and biscuit crumb.', 'sweet'],
   'curry-rice': ['curry', '{} in a golden curry, with steamed rice.', 'hot'],
   'croque-monsieur': ['croque', '{} grilled under bubbling béchamel.', 'hot'],
-  katsu: ['katsu', '{} in panko crumb, dark curry sauce.', 'hot'],
+  katsu: ['katsu', '{} in panko crumb over rice, with curry sauce.', 'hot'],
   'cheese-fondue': ['fondue', 'Melted at the table, with {} for dipping.', 'hot'],
   enchiladas: ['enchiladas', '{} baked under red chili sauce.', 'hot'],
   'granola-bowl': ['granola', 'Cold yoghurt, toasted almonds and {}.', 'sweet'],
@@ -310,7 +313,7 @@ const DISHES: Record<HeroId, [string, string, How]> = {
   'shepherds-pie': ['cottage pie', '{} under forked, browned mash.', 'hot'],
   'steak-frites': ['|Steak frites', 'Rested, sliced and salted, with {}.', 'hot'],
   carbonara: ['carbonara', 'Spaghetti, raw yolk and {}, no cream.', 'hot'],
-  'shakshuka-toast': ['|Spiced tomato egg on toast', '{} on thick toast.', 'hot'],
+  'shakshuka-toast': ['|Spiced tomato egg on toast', 'Egg in spiced tomato on thick toast, with {}.', 'hot'],
   bibimbap: ['bibimbap', '{} on crisped rice, gochujang on top.', 'hot'],
   risotto: ['risotto', 'Stirred slowly and finished with {}.', 'hot'],
   'chilled-soup': ['soup', '{} blended silky and served ice cold.', 'cold'],
@@ -328,8 +331,8 @@ const PLATES: Record<string, [string, string, How]> = {
   'toast-board': ['toast', '{} on thick grilled bread.', 'hot'],
   'pancake-stack': ['pancakes', 'Griddled pancakes, {} and warm syrup.', 'sweet'],
   tart: ['tart', '{} in a crisp butter-pastry case.', 'sweet'],
-  'circular-plate': ['carpaccio', '{} sliced thin, dressed with {sauce}.', 'cold'],
-  'composed-plate': ['carpaccio', '{} sliced thin, dressed with {sauce}.', 'cold'],
+  'circular-plate': ['carpaccio', '{} sliced thin, with {sauce}.', 'cold'],
+  'composed-plate': ['carpaccio', '{} sliced thin, with {sauce}.', 'cold'],
   'tartare-crudo': ['crudo', '{} cut small, dressed with {sauce}.', 'cold'],
   'plated-dessert': ['ice cream', 'Vanilla ice cream, {} and {sauce}.', 'sweet'],
   'dessert-bowl': ['rice pudding', 'Slow-cooked rice pudding with {}.', 'sweet'],
@@ -372,16 +375,17 @@ function hash(text: string): number {
   return (h ^ (h >>> 13)) >>> 0;
 }
 
-/** A classic's line: what the recipe is, without the travel guide in front of it. */
-function classicLine(id: string): string | undefined {
+/** Words of praise at the front of a classic's line ("Iconic Thai...", "Classic seared salmon..."). */
+const PRAISE = /^(?:Iconic|Classic|Beloved|Traditional|Refreshing|Celebrated|Timeless|Vibrant|Royal|Lush|Comforting|Hearty|Bright|Delicate|Ancient|Festive|Juicy|Fluffy) (?!of\b)/;
+/**
+ * A classic's line: what the recipe is, without the travel guide's praise in front of it. Only there, and "juicy" and
+ * "fluffy" before a noun: anywhere else such a word can be the one the sentence stands on ("a Delhi classic of...",
+ * "a Georgian sweet of...", "bitter-sweet", "sweet soy").
+ */
+export function classicLine(id: string): string | undefined {
   const blurb = (worldDishes as { id: string; blurb?: string }[]).find((one) => one.id === id)?.blurb;
   if (!blurb) return undefined;
-  const plain = blurb
-    .replace(/\b(?:iconic|classic|beloved|traditional|refreshing|famous|popular|legendary|celebrated|authentic|hearty|comforting|delicious|delightful|vibrant|timeless|cherished|quintessential|juicy|luscious|scrumptious|fluffy|staple|lush|royal|bright|ancient|delicate|sweet)\s+/gi, '')
-    .replace(/\b(?:cradling|uniting)\b/g, 'with')
-    .replace(/\bSavory\b/g, 'Savoury')
-    .replace(/\bsavory\b/g, 'savoury');
-  return shortLine(cap(plain.trim().replace(/^(?:chilled|griddle) (?=\w+ (?:stack|served))/i, '')));
+  return cap(blurb.trim().replace(PRAISE, '')).replace(/(?<=[a-z] )(?:juicy|fluffy) (?=[a-z])/g, '').replace(/\bSavory\b/g, 'Savoury').replace(/\bsavory\b/g, 'savoury');
 }
 
 /** `wild`: the order's own, 0 to 100. */
@@ -438,10 +442,10 @@ export function menuWords(idea: DishIdea, wild: number): MenuWords {
     if (!items.length && line.includes('{sauce}')) items = ['whipped cream'];
     if (items.length > 1) text = text.replace(' and {}', ', {}');
     const list = listOf(items);
-    return cap((list ? text.replace('{}', list) : text.replace(/,? (?:with|and|over|under|of) \{\}/, '').replace(/\{\},? ?/, '')).replace(/\s+/g, ' ').trim());
+    return cap((list ? text.replace('{}', list) : text.replace(/, ([^,]+) and \{\}/, ' and $1').replace(/,? (?:with|and|over|under|of) \{\}/, '').replace(/\{\},? ?/, '')).replace(/\s+/g, ' ').trim());
   };
   // Two lines on a phone: too long, it loses what comes after the comma, then the words for how the others were made, then its last ingredient.
-  const less = line.replace(/, (?:with (?!\{)|sauce|on top|cooked|served|churned and)[^.]*\./, '.');
+  const less = line.replace(/, (?:with (?!\{)|sauce|on top|cooked|served|sliced|churned and)[^.]*\./, '.');
   const lines = [write(parts, line), write(parts, less), write(parts, line, true), write(parts, less, true), write(parts.slice(0, 2), line), write(parts.slice(0, 2), less, true), write(parts.slice(0, 1), line)];
   const text = (!hidden.length && ALONE[heroId ?? idea.archetype ?? '']) || (lines.find((one) => one.length <= SHORT_LINE) ?? lines[6]);
 

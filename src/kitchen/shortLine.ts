@@ -5,7 +5,7 @@
  */
 export const SHORT_LINE = 72;
 /** One sentence no longer than this is left as it was written (a classic's own line). */
-const WHOLE = 90;
+const WHOLE = 96;
 /** Shorter than this it says too little to stand alone. */
 const LEAST = 16;
 /** Where a sentence can stop and still be one, the best places first. (Never after "of", or inside a pair of adjectives.) */
