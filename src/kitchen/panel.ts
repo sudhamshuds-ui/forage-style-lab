@@ -4,7 +4,7 @@ import { createWildSlider } from './wildSlider';
 
 /**
  * The side panel: the order, as one sentence beside the painting ("Turn spinach and lemon into a
- * savoury main, a little wild."). The dark words are the choices: tap one to change it.
+ * savoury main, with a twist."). The dark words are the choices: tap one to change it.
  * Under it, Cook, and Surprise me (a new table, a new list and new choices).
  *
  * All of it is one size, and a longer order is set smaller (order.ts).
@@ -76,7 +76,7 @@ export function freshChoices(store: () => Pick<Storage, 'getItem' | 'setItem'>, 
   }
   const moods = [0, 1, 2].filter((band) => band !== wildBand(Number(last.wild) || 0));
   const mood = moods[Math.floor(random() * moods.length)];
-  // (Well inside its band, by fives: by the book, a little wild, unhinged.)
+  // (Well inside its band, by fives: the classic way, with a twist, with no rules.)
   const [least, most] = [[0, 25], [35, 65], [75, 100]][mood];
   const next = { ...randomChoices(last, random), wild: least + 5 * Math.floor((random() * (most - least + 5)) / 5) };
   try {
@@ -140,7 +140,7 @@ export function mountCookPanel(
     button.setAttribute('aria-label', `${LABELS[button.dataset.key as ChoiceKey]}: ${text}`);
     const word = document.createElement('span');
     word.className = 'order-word';
-    // (Unhinged: its colours flow, see .order-choice[data-band='2'] in kitchen.css.)
+    // (No rules: its colours flow, see .order-choice[data-band='2'] in kitchen.css.)
     word.textContent = text;
     button.replaceChildren(word);
     arrive(word, delay);

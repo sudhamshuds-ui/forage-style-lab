@@ -1,16 +1,18 @@
 import type { CookChoices } from './panel';
 
 /**
- * The order: the side panel's one sentence ("Turn spinach and lemon into a savoury main, a little
- * wild."). This file only decides the words, how large they are and where the lines break; panel.ts puts
+ * The order: the side panel's one sentence ("Turn spinach and lemon into a savoury main, with a
+ * twist."). This file only decides the words, how large they are and where the lines break; panel.ts puts
  * them on the page.
  */
 
 /** The three moods of the wild level. The recipes change at the same two places (`band` in compose/pick.ts). */
 export type WildBand = 0 | 1 | 2;
 export const wildBand = (wild: number): WildBand => (wild < 30 ? 0 : wild < 70 ? 1 : 2);
-export const WILD_WORDS = ['by the book', 'a little wild', 'unhinged'] as const;
-export const WILD_NAMES = ['Classic', 'Curious', 'Unhinged'] as const;
+/** As you would say it (the user, 2026-12-31: "by the book / a little wild / unhinged" "doesnt read naturally"). */
+export const WILD_WORDS = ['the classic way', 'with a twist', 'with no rules'] as const;
+/** On the slider's ends, and read aloud. */
+export const WILD_NAMES = ['Classic', 'With a twist', 'No rules'] as const;
 
 /** How a taste reads inside the sentence. */
 export const tasteWord = (taste: string): string => (taste === 'Both' ? 'sweet & savoury' : taste.toLowerCase());
@@ -22,7 +24,7 @@ export type OrderPart =
   | { kind: 'ingredient'; text: string }
   | { kind: 'choice'; key: 'taste' | 'course' | 'wild'; text: string };
 
-/** Words that stay together on a line: "a savoury", "main,", "by the book.". */
+/** Words that stay together on a line: "a savoury", "main,", "with a twist.". */
 export interface OrderUnit {
   /** The same words in the next sentence: they move to their new place, instead of being written again. */
   key: string;
