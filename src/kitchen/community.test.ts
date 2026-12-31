@@ -41,7 +41,7 @@ describe('Community', () => {
     const gap = (a: string, b: string) => Math.min(...spots.filter((p) => p.dish.name === a).flatMap((p) => spots.filter((q) => q.dish.name === b).map((q) => Math.hypot(p.x - q.x, p.z - q.z))));
     for (const [a, b] of [['Salmon maki', 'Salmon poke'], ['Strawberry layer cake', 'Strawberry pavlova'], ['Steak ramen', 'Mushroom bibimbap']]) {
       expect(spots.some((p) => p.dish.name === a) && spots.some((p) => p.dish.name === b), `${a} and ${b}`).toBe(true);
-      expect(gap(a, b), `${a} and ${b}`).toBeGreaterThan(8);
+      expect(gap(a, b), `${a} and ${b}`).toBeGreaterThan(12);
     }
   });
 

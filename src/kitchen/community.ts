@@ -36,21 +36,21 @@ const starter = (name: string, table: string, course: string, taste: string, wil
  */
 export const STARTERS: CommunityDish[] = [
   starter('Cheeseburger', 'steak,cheese,onion', 'Main', 'Savoury', 0, 0, 'dan_w', 'iris'),
-  starter('Strawberry layer cake', 'strawberry,milk', 'Dessert', 'Sweet', 10, 7, 'emmabakes', 'celadon'),
-  starter('Salmon maki', 'salmon,rice', 'Starter', 'Savoury', 10, 2, 'hana.k', 'lavender'),
+  starter('Lemon tarts', 'lemon,eggs', 'Dessert', 'Sweet', 0, 0, 'amira_s', 'iris'),
+  starter('Avocado toast', 'avocado,eggs,baguette', 'Snack', 'Savoury', 0, 0, 'marcus.j', 'thistle'),
   starter('Pizza Margherita', 'tomato,cheese', 'Main', 'Savoury', 10, 4, 'nico.v', 'celadon'),
   starter('Watermelon and lime ice pops', 'watermelon,lime', 'Dessert', 'Sweet', 10, 2, 'junebug', 'celadon'),
   starter('Steak ramen', 'eggs,steak', 'Main', 'Savoury', 10, 3, 'theo_p', 'seafoam'),
-  starter('Blueberry pie', 'blueberries,butter', 'Snack', 'Sweet', 0, 0, 'kasia.z', 'apricot'),
-  starter('Mushroom bibimbap', 'eggs,mushroom,rice', 'Main', 'Savoury', 0, 0, 'minji92', 'mist'),
   starter('Peach Melba', 'peach,milk', 'Dessert', 'Sweet', 0, 0, 'rita.m', 'mist'),
+  starter('Salmon maki', 'salmon,rice', 'Starter', 'Savoury', 10, 2, 'hana.k', 'lavender'),
+  starter('Blueberry pie', 'blueberries,butter', 'Snack', 'Sweet', 0, 0, 'kasia.z', 'apricot'),
   starter('Steak and avocado tacos', 'steak,avocado,lime', 'Main', 'Savoury', 10, 3, 'luisg', 'seafoam'),
   starter('Salmon Benedict', 'eggs,salmon', 'Main', 'Savoury', 10, 0, 'oli.t', 'lavender'),
-  starter('Lemon tarts', 'lemon,eggs', 'Dessert', 'Sweet', 0, 0, 'amira_s', 'iris'),
+  starter('Strawberry layer cake', 'strawberry,milk', 'Dessert', 'Sweet', 10, 7, 'emmabakes', 'celadon'),
   starter('Shakshuka', 'eggs,tomato', 'Main', 'Savoury', 10, 0, 'leila', 'mist'),
   starter('Strawberry pavlova', 'strawberry,eggs,milk', 'Dessert', 'Sweet', 50, 11, 'benj', 'celadon'),
   starter('Salmon poke', 'salmon,rice,avocado', 'Main', 'Savoury', 10, 1, 'priya_r', 'lavender'),
-  starter('Avocado toast', 'avocado,eggs,baguette', 'Snack', 'Savoury', 0, 0, 'marcus.j', 'thistle'),
+  starter('Mushroom bibimbap', 'eggs,mushroom,rice', 'Main', 'Savoury', 0, 0, 'minji92', 'mist'),
 ];
 
 /** How many stand in the room at once: each has to be built, and this many already goes on for ever. */
