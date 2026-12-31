@@ -4,7 +4,7 @@ import type { NotShared, SharedPlace } from './shared';
 /**
  * Community: everyone's dishes, in the same endless room as your own (room/room.ts).
  *
- * The ones people share live in a small shared table (shared.ts). A starter set cooked by Forage itself fills
+ * The ones people share live in a small shared table (shared.ts). A starter set of our own fills
  * the room until there are enough of them, and is all there is when nobody answers.
  */
 export interface CommunityDish extends KeptDish {
@@ -17,7 +17,7 @@ export interface CommunityDish extends KeptDish {
 /** False in a private preview on claude.ai, which may not reach out: sharing is only acted out there. */
 export const reaches = (host: string = location.hostname): boolean => !/(^|\.)(claude\.ai|claudeusercontent\.com|claude\.site)$/.test(host);
 
-const starter = (name: string, table: string, course: string, taste: string, wild: number, room: string): CommunityDish => ({
+const starter = (name: string, table: string, course: string, taste: string, wild: number, attempt: number, by: string, room: string): CommunityDish => ({
   id: `forage-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`,
   name,
   title: name,
@@ -25,25 +25,32 @@ const starter = (name: string, table: string, course: string, taste: string, wil
   room,
   table: table.split(','),
   choices: { course, taste, wild },
-  attempt: 0,
+  attempt,
   at: 0,
-  by: 'Forage',
+  by,
 });
 
-/** The starter set, in an order that keeps lookalikes (the two wraps, the two stacks) far from each other in the field. */
+/**
+ * The starter set: dishes chosen by eye that you know at a glance, also from high up (the user, 2026-12-31: "choose good
+ * dishes to showcase"). The names of who cooked them are made up. Sweet and savoury by turns, lookalikes far apart.
+ */
 export const STARTERS: CommunityDish[] = [
-  starter('Sunday pancakes', 'strawberry,milk', 'Dessert', 'Sweet', 20, 'celadon'),
-  starter('Purple slice', 'grapes,cheese', 'Snack', 'Both', 60, 'spruce'),
-  starter('Beach burrito', 'salmon,avocado,lime', 'Main', 'Savoury', 30, 'lavender'),
-  starter('Midnight club', 'steak,mushroom', 'Main', 'Savoury', 70, 'seafoam'),
-  starter('Caprese, sort of', 'tomato,cheese', 'Main', 'Savoury', 50, 'celadon'),
-  starter('Blueberry tower', 'blueberries,butter,eggs', 'Snack', 'Sweet', 90, 'apricot'),
-  starter('Rosti for two', 'eggs,potato,onion', 'Main', 'Savoury', 10, 'mist'),
-  starter('Pocket lunch', 'chicken,rice,lime', 'Main', 'Savoury', 40, 'seafoam'),
-  starter('Peach cloud', 'peach,rice,milk', 'Dessert', 'Sweet', 20, 'mist'),
-  starter('Toast of the gods', 'tomato,cheese,baguette', 'Starter', 'Savoury', 20, 'celadon'),
-  starter('Garden bowl', 'spinach,lemon', 'Main', 'Savoury', 0, 'thistle'),
-  starter('Pink summer', 'watermelon,lime', 'Starter', 'Sweet', 60, 'celadon'),
+  starter('Cheeseburger', 'steak,cheese,onion', 'Main', 'Savoury', 0, 0, 'dan_w', 'iris'),
+  starter('Strawberry layer cake', 'strawberry,milk', 'Dessert', 'Sweet', 10, 7, 'emmabakes', 'celadon'),
+  starter('Salmon maki', 'salmon,rice', 'Starter', 'Savoury', 10, 2, 'hana.k', 'lavender'),
+  starter('Pizza Margherita', 'tomato,cheese', 'Main', 'Savoury', 10, 4, 'nico.v', 'celadon'),
+  starter('Watermelon and lime ice pops', 'watermelon,lime', 'Dessert', 'Sweet', 10, 2, 'junebug', 'celadon'),
+  starter('Steak ramen', 'eggs,steak', 'Main', 'Savoury', 10, 3, 'theo_p', 'seafoam'),
+  starter('Blueberry pie', 'blueberries,butter', 'Snack', 'Sweet', 0, 0, 'kasia.z', 'apricot'),
+  starter('Mushroom bibimbap', 'eggs,mushroom,rice', 'Main', 'Savoury', 0, 0, 'minji92', 'mist'),
+  starter('Peach Melba', 'peach,milk', 'Dessert', 'Sweet', 0, 0, 'rita.m', 'mist'),
+  starter('Steak and avocado tacos', 'steak,avocado,lime', 'Main', 'Savoury', 10, 3, 'luisg', 'seafoam'),
+  starter('Salmon Benedict', 'eggs,salmon', 'Main', 'Savoury', 10, 0, 'oli.t', 'lavender'),
+  starter('Lemon tarts', 'lemon,eggs', 'Dessert', 'Sweet', 0, 0, 'amira_s', 'iris'),
+  starter('Shakshuka', 'eggs,tomato', 'Main', 'Savoury', 10, 0, 'leila', 'mist'),
+  starter('Strawberry pavlova', 'strawberry,eggs,milk', 'Dessert', 'Sweet', 50, 11, 'benj', 'celadon'),
+  starter('Salmon poke', 'salmon,rice,avocado', 'Main', 'Savoury', 10, 1, 'priya_r', 'lavender'),
+  starter('Avocado toast', 'avocado,eggs,baguette', 'Snack', 'Savoury', 0, 0, 'marcus.j', 'thistle'),
 ];
 
 /** How many stand in the room at once: each has to be built, and this many already goes on for ever. */
