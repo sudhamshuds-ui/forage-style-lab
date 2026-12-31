@@ -42,6 +42,17 @@ describe('the menu', () => {
     for (const { table, idea, name, line } of orders) if (!idea.world) for (const [id, word] of Object.entries(words)) if (word.test(`${name} ${line}`)) expect(table, `${name}: ${line}`).toContain(id);
   });
 
+  it('is named after its food, never after a mood', () => {
+    // (2026-12-31: "First crush traybake" was strawberries and potato. "lets not have cringy titles like this")
+    const food: Record<string, RegExp> = {
+      apple: /apple/, avocado: /avocado/, baguette: /bread|crumb/, blueberries: /blueberr|berry/, broccoli: /broccoli|greens/, butter: /butter/, cabbage: /cabbage|greens/, cheese: /chees/, chicken: /chicken/, eggs: /egg|custard/, garlic: /garlic/, grapes: /grape/, lemon: /lemon|citrus/, lime: /lime|citrus/, milk: /cream|milk/, mushroom: /mushroom/,
+      onion: /onion/, orange: /orange|citrus/, peach: /peach/, pear: /pear/, pepper: /pepper/, potato: /potato/, rice: /rice/, romaine: /romaine|greens/, salmon: /salmon|turf|fish/, sauce: /chili/, spinach: /spinach|greens/, steak: /steak|beef|ribs|turf/, strawberry: /strawberr|berry/, tomato: /tomato/, watermelon: /watermelon/,
+    };
+    /** Real dishes, and those made of nothing more than themselves. */
+    const known = /^house |caesar|panzanella|margherita|gazpacho|vichyssoise|smash burger|pan con tomate|steak frites/i;
+    for (const { table, idea, name } of orders) if (!idea.world && !known.test(name)) expect(table.some((id) => food[id].test(name.toLowerCase())), `${name}: ${table}`).toBe(true);
+  });
+
   it('gives the same dish the same words', () => {
     for (const { idea, choices, name, line } of orders.slice(0, 40)) expect(menuWords(idea, choices.wild)).toEqual({ name, line });
   });

@@ -12,10 +12,11 @@ import worldDishes from '../worldDishes.json';
  * The voice is a good restaurant's menu: what it is, how it was made, nothing else. No exclamations, no "heaped
  * high", no story. Only what is really on the plate is named.
  *
- *   by the book     a real dish's own name where the table makes one ("Chicken Caesar"), else the lead and how it was
- *                   cooked ("Blistered tomato bruschetta")
- *   a little wild   what goes together, in one word ("Winter greens burrito"), or the lead with its partner
- *   unhinged        a name with a mood, from the lead ("Forest floor toast", "Blue hour soup")
+ * The name is a real dish's own where the table makes one ("Chicken Caesar"); else what goes together ("Winter greens
+ * burrito"), the lead with its partner, or the lead and how it was cooked ("Blistered tomato bruschetta"). A wild
+ * order is named the same way: the surprise is what is in it ("Strawberry and potato traybake"). It had names with a
+ * mood for a day ("First crush traybake", "Forest floor toast"): "lets not have cringy titles like this" (the user,
+ * 2026-12-31). So no moods, no puns, no poetry.
  */
 export interface MenuWords {
   name: string;
@@ -94,41 +95,6 @@ const SAYS: Record<string, string[]> = {
   apple: ['toffee-apple'],
 };
 
-/** The mood a lead ingredient brings, for a wild order. */
-const MOOD: Record<string, string[]> = {
-  apple: ['First frost', 'Windfall'],
-  avocado: ['Green velvet', 'Soft landing'],
-  baguette: ['Bakery hours', 'Day-old'],
-  blueberries: ['Blue hour', 'Night swim', 'Dark water'],
-  broccoli: ['Evergreen', 'Treeline'],
-  butter: ['Slow gold', 'Low flame'],
-  cabbage: ['Back garden', 'Cold frame'],
-  cheese: ['Cellar', 'Slow melt'],
-  chicken: ['Farmhouse', 'Homecoming', 'Slow roast'],
-  eggs: ['First light', 'Early riser'],
-  garlic: ['Midnight', 'After hours'],
-  grapes: ['Late harvest', 'Vineyard'],
-  lemon: ['Clear morning', 'Bright side'],
-  lime: ['Salt rim', 'High noon'],
-  milk: ['White night', 'Moonlit'],
-  mushroom: ['Forest floor', 'Undergrowth'],
-  onion: ['Violet hour', 'Slow evening'],
-  orange: ['Golden hour', 'Low sun'],
-  peach: ['Late August', 'Soft focus'],
-  pear: ['Still life', 'October'],
-  pepper: ['Slow burn', 'Firelight'],
-  potato: ['Root cellar', 'Fireside'],
-  rice: ['Snowfall', 'White linen'],
-  romaine: ['Green room', 'Cold front'],
-  salmon: ['Low tide', 'Cold river'],
-  sauce: ['Red mist', 'Slow burn'],
-  spinach: ['Deep green', 'Wild meadow'],
-  steak: ['Campfire', 'Ember'],
-  strawberry: ['Midsummer', 'First crush'],
-  tomato: ['Red hour', 'Late summer'],
-  watermelon: ['Heatwave', 'Long summer'],
-};
-
 /** Two that make one word together, on the fire or cold, then in something sweet. */
 const TOGETHER: [string[], string, string?][] = [
   [['steak', 'salmon'], 'Surf and turf'],
@@ -137,13 +103,10 @@ const TOGETHER: [string[], string, string?][] = [
   [['onion', 'garlic'], 'Burnt onion and garlic'],
   [['butter', 'garlic'], 'Garlic butter', 'Black garlic butter'],
   [['strawberry', 'blueberries'], 'Summer berry', 'Crushed berry'],
-  [['blueberries', 'grapes'], 'Dark fruit', 'Dark fruit'],
+  [['blueberries', 'grapes'], 'Blueberry and grape', 'Blueberry and grape'],
   [['strawberry', 'milk'], 'Strawberry and cream', 'Strawberries and cream'],
   [['peach', 'milk'], 'Peach and cream', 'Peaches and cream'],
-  [['apple', 'pear'], 'Orchard', 'Orchard fruit'],
-  [['mushroom', 'spinach'], 'Woodland'],
-  [['mushroom', 'potato'], 'Woodland'],
-  [['tomato', 'pepper'], 'Late summer'],
+  [['apple', 'pear'], 'Apple and pear', 'Apple and pear'],
   [['salmon', 'lemon'], 'Salmon and burnt lemon'],
   [['chicken', 'lemon'], 'Lemon chicken'],
   [['steak', 'onion'], 'Steak and burnt onion'],
@@ -192,7 +155,7 @@ const DISHES: Record<HeroId, [string, string, How]> = {
   'burrito-cut': ['burrito', '{} rolled in a toasted flour tortilla.', 'hot'],
   croissant: ['croissant', 'All-butter croissant with {}.', 'sweet'],
   'stuffed-vegetable': ['farcies', 'Roast whole and filled with {}.', 'hot'],
-  traybake: ['traybake', '{}, cooked on one tray until the edges catch.', 'hot'],
+  traybake: ['traybake', '{} from one hot tray, edges just caught.', 'hot'],
   'pancake-stack': ['pancakes', 'Griddled pancakes, {} and warm syrup.', 'sweet'],
   'fruit-tart': ['tart', '{} in a crisp butter-pastry case.', 'sweet'],
   taco: ['tacos', '{} in warm corn tortillas.', 'hot'],
@@ -388,11 +351,11 @@ export function classicLine(id: string): string | undefined {
   return cap(blurb.trim().replace(PRAISE, '')).replace(/(?<=[a-z] )(?:juicy|fluffy) (?=[a-z])/g, '').replace(/\bSavory\b/g, 'Savoury').replace(/\bsavory\b/g, 'savoury');
 }
 
-/** `wild`: the order's own, 0 to 100. */
-export function menuWords(idea: DishIdea, wild: number): MenuWords {
+/** `level`: how wild the order was, 0 to 100. */
+export function menuWords(idea: DishIdea, level: number): MenuWords {
   const table = idea.table ?? [];
   const heroId = idea.hero?.id as HeroId | undefined;
-  const seed = hash(`${[...table].sort().join()} ${heroId ?? idea.archetype} ${wild >= 70 ? 2 : wild >= 30 ? 1 : 0}`);
+  const seed = hash(`${[...table].sort().join()} ${heroId ?? idea.archetype} ${level >= 70 ? 2 : level >= 30 ? 1 : 0}`);
   const pick = <T>(list: readonly T[], turn = 0): T => list[(seed >>> turn) % list.length];
 
   if (idea.world) return { name: dishName(idea.title), line: classicLine(idea.world.id) ?? idea.description };
@@ -408,7 +371,7 @@ export function menuWords(idea: DishIdea, wild: number): MenuWords {
     const form = idea.title.split(' ').pop()!.toLowerCase();
     const rest = table.filter((one) => one !== id).map((one) => PREP[one]?.cold ?? one);
     const kind = form === 'smoothie' || form === 'milkshake' || form === 'shake' || id === 'avocado' ? 'smooth' : 'long';
-    const name = wild >= 70 ? `${pick(MOOD[id] ?? ['Midnight'], 3)} ${kind === 'smooth' ? 'shake' : 'cooler'}` : kind === 'smooth' ? `Whipped ${word} shake` : `${form === 'juice' ? 'Cold-pressed' : pick(['Iced', 'Sparkling'], 5)} ${word} ${form === 'juice' ? 'juice' : 'cooler'}`;
+    const name = kind === 'smooth' ? `Whipped ${word} shake` : `${form === 'juice' ? 'Cold-pressed' : pick(['Iced', 'Sparkling'], 5)} ${word} ${form === 'juice' ? 'juice' : 'cooler'}`;
     return { name, line: kind === 'smooth' ? `${cap(PREP[id]?.cold ?? word)} blended thick and cold${rest.length ? `, with ${listOf(rest)}` : ''}.` : `${cap(PREP[id]?.cold ?? word)} over ice${rest.length ? `, with ${listOf(rest)}` : ''}.` };
   }
 
@@ -446,25 +409,29 @@ export function menuWords(idea: DishIdea, wild: number): MenuWords {
   };
   // Two lines on a phone: too long, it loses what comes after the comma, then the words for how the others were made, then its last ingredient.
   const less = line.replace(/, (?:with (?!\{)|sauce|on top|cooked|served|sliced|churned and)[^.]*\./, '.');
-  const lines = [write(parts, line), write(parts, less), write(parts, line, true), write(parts, less, true), write(parts.slice(0, 2), line), write(parts.slice(0, 2), less, true), write(parts.slice(0, 1), line)];
-  const text = (!hidden.length && ALONE[heroId ?? idea.archetype ?? '']) || (lines.find((one) => one.length <= SHORT_LINE) ?? lines[6]);
+  // (Never down to a bare list: "Roast strawberries and crisp potato." says nothing.)
+  const bare = less === '{}.';
+  const lines = [write(parts, line), ...(bare ? [] : [write(parts, less)]), write(parts, line, true), ...(bare ? [] : [write(parts, less, true)]), write(parts.slice(0, 2), line), write(parts.slice(0, 2), bare ? line : less, true), write(parts.slice(0, 1), line)];
+  const text = (!hidden.length && ALONE[heroId ?? idea.archetype ?? '']) || (lines.find((one) => one.length <= SHORT_LINE) ?? lines[lines.length - 1]);
 
   // The name.
   const [lead, partner] = [named[0] ?? hidden.sort((a, b) => LEADS.indexOf(a) - LEADS.indexOf(b))[0], named[1]];
   const fits = (name: string) => name.length <= MENU_NAME_MAX;
   const classic = heroId && CLASSICS.find(([id, needs, , never]) => id === heroId && needs.every((one) => table.includes(one)) && !never?.some((one) => table.includes(one)))?.[2];
-  const together = TOGETHER.filter(([ids, , sweet]) => (how !== 'sweet' || sweet) && named.filter((id) => ids.includes(id)).length >= 2).map(([, hot, sweet]) => (how === 'sweet' ? sweet! : how === 'cold' ? hot.replace('Burnt citrus', 'Citrus').replace('burnt ', '').replace('Burnt onion', 'Red onion') : hot))[0];
+  const together = TOGETHER.filter(([ids, , sweet]) => (how !== 'sweet' || sweet) && ids.includes(lead) && named.filter((id) => ids.includes(id)).length >= 2).map(([, hot, sweet]) => (how === 'sweet' ? sweet! : how === 'cold' || (!fire && /citrus|lemon/.test(hot)) ? hot.replace('Burnt citrus', 'Citrus').replace('burnt ', '').replace('Burnt onion', 'Red onion') : hot))[0];
   // ("Roast mushroom toast": before another word it is one mushroom.)
   const single = (words: string) => words.replace('mushrooms', 'mushroom').replace('strawberries', 'strawberry').replace('blueberries', 'blueberry').replace('grapes', 'grape').replace('crumbs', 'crumb');
-  const mood = lead ? `${pick(MOOD[lead], 4)} ${whole ? whole.split(' ').slice(-1)[0].toLowerCase() : form}` : '';
   const plain = whole ?? (lead ? `${single(say(lead))} ${form}` : `house ${form}`);
   // ("Roast mushroom and garlic ramen", now and then "Roast mushroom ramen with crisp garlic".)
   const pair = !partner || whole ? '' : seed % 3 ? `${single(say(lead))} and ${PREP[partner].word} ${form}` : `${plain} with ${say(partner)}`;
+  // (The same without how it was cooked, where that is too long: "Strawberry and potato traybake".)
+  // (Not a steak that is a brittle by then: it is no steak ice cream.)
+  const both = !partner || whole || (how === 'sweet' && ['steak', 'salmon', 'chicken'].includes(lead)) ? '' : `${PREP[lead].word} and ${PREP[partner].word} ${form}`;
+  // (Wild, it always says what met what.)
+  const wild = level >= 70;
   const tries = whole
-    ? wild >= 70 && lead ? [`${whole}${named[0] ? ` with ${say(named[0])}` : ''}`, whole] : named[0] && seed % 3 ? [`${whole} with ${say(named[0])}`, whole] : [whole]
-    : wild >= 70 ? [mood, plain]
-    : wild >= 30 ? [together ? `${together} ${form}` : '', seed % 4 === 0 ? mood : '', classic ?? '', seed % 5 ? pair : '', plain]
-    : [classic ?? '', together ? `${together} ${form}` : '', seed % 5 ? pair : '', plain];
+    ? named[0] && (wild || seed % 3) ? [`${whole} with ${say(named[0])}`, whole] : [whole]
+    : [classic ?? '', together ? `${together} ${form}` : '', ...(wild || seed % 5 ? [pair, both] : []), plain];
   const name = tries.find((one) => one && fits(one)) ?? plain;
   return { name: cap(name.trim()), line: text };
 }
