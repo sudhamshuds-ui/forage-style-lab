@@ -11,7 +11,9 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 65536,
     // Two pages on one site: the Style Lab at the address itself, the kitchen at /kitchen.html.
-    rollupOptions: { input: { main: 'index.html', kitchen: 'kitchen.html' } },
+    // (What they share stays out of either page's own script: the kitchen's is small and fetches the rest itself, and with
+    // the shared parts in the Style Lab's, opening the kitchen ran the Style Lab.)
+    rollupOptions: { input: { main: 'index.html', kitchen: 'kitchen.html' }, preserveEntrySignatures: 'strict' },
   },
   server: {
     // Use the port we are given (so several dev servers can run side by side), else 5173.

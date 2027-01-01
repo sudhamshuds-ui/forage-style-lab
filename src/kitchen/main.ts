@@ -30,6 +30,8 @@ import { cmToUnits } from '../ingredients/scale';
 import { Painter, type PaintFrame } from '../painting/painter';
 import { OutlineTracer } from './outline';
 import { mountTray } from './tray';
+import { first as openingWith, isOpening, kitchenLaid, tablePainted } from './opening/opening';
+import { STILLS } from './stills';
 import { freshChoices, mountCookPanel, randomChoices, type CookChoices } from './panel';
 import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
 import { mountBrush } from './brush';
@@ -839,6 +841,7 @@ if (ASSET_LINK.has('assets')) setFoodAssets(ASSET_LINK.get('assets') === '1', Nu
 if (ASSET_LINK.has('hero')) setForcedHero(ASSET_LINK.get('hero') ?? undefined);
 const tray = mountTray(document.getElementById('tray') as HTMLElement, {
   testTools: TEST_TOOLS,
+  first: openingWith,
   pantry: REGISTRY.filter((entry) => !entry.shelved).map((entry) => ({ id: entry.spec.id, name: entry.spec.name })),
   card,
   canAdd: (id) => !tableIds().includes(id) && tableIds().length < MAX_ITEMS,
@@ -1875,7 +1878,7 @@ function update(): void {
   // The slow turn rests while you point at, pick or drag an ingredient, so the outline holds still.
   const busy = !!hovered || !!selected || trayDragging || sheet;
   // (R8: the slow turn as on main, on the table and the dish, brush on or off.)
-  stage.setIdleSpin(settings.scene.idleSpin && !reducedMotion.matches && !busy && list.length > 0 && !still, settings.scene.spinSpeed);
+  stage.setIdleSpin(settings.scene.idleSpin && !reducedMotion.matches && !busy && list.length > 0 && !still && !isOpening(), settings.scene.spinSpeed);
 
   // Where the group sits on the card and which way the light comes from, for the paint pass.
   const centre = context.objectCentre;
@@ -1922,6 +1925,7 @@ function draw(): void {
   drawOutline();
   // (Its ingredient is in this picture now, or was taken off the table.)
   if (still && (!laying.includes(still.id) || settings.brush.classic !== DEFAULTS.brush.classic)) dropStill();
+  if (!still && items.length) tablePainted();
   if (import.meta.env.DEV) {
     perfLog.push({ paint: Math.round(t1 - t0), outline: Math.round(performance.now() - t1), classic: settings.brush.classic });
     if (perfLog.length > 30) perfLog.shift();
@@ -1933,10 +1937,9 @@ function draw(): void {
  * built: on a slow graphics chip the table stood empty for seconds (the user, 2026-12-25). The real one takes its
  * place as soon as it has been painted, standing just as it does here.
  */
-const STILLS = import.meta.glob('./stills/*.webp', { eager: true, query: '?url&no-inline', import: 'default' }) as Record<string, string>;
 let still: { id: string; image: HTMLImageElement } | null = null;
 function showStill(id: string): void {
-  const src = foodAssetsOn() && settings.brush.classic === DEFAULTS.brush.classic ? STILLS[`./stills/${id}.webp`] : undefined;
+  const src = foodAssetsOn() && settings.brush.classic === DEFAULTS.brush.classic ? STILLS[id] : undefined;
   if (!src) return;
   const image = Object.assign(new Image(), { className: 'card-still', alt: '', decoding: 'async', fetchPriority: 'high', src });
   image.setAttribute('aria-hidden', 'true');
@@ -1993,6 +1996,8 @@ void (async () => {
   await Promise.race([arriving, after(400)]);
   stage.start(update, draw);
 })();
+// (The tray, the order and the buttons are all there: the opening may end. The table may turn from then on.)
+kitchenLaid(() => stage.invalidate());
 if (testLink) {
   cookPanel.setChoices(testLink.choices);
   // R8: every ?table= link cooks straight away (cook=0 only sets the table), and reliably: Cook is

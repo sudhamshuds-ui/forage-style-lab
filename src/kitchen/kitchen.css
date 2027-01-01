@@ -907,6 +907,69 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
   }
 }
 
+/* ---------- The page opens (opening/opening.ts) ---------- */
+
+/* The card alone, in the middle of the window. */
+body.opening .kitchen-main :is(.title-line, .card) {
+  translate: var(--open-x, 0) var(--open-y, 0);
+  transition: none;
+}
+body.opening .card {
+  pointer-events: none;
+}
+body.opening :is(.tray-wrap, .cook-side, .bar-root, .my-dishes, .empty-hint) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+.card-strokes {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(177deg, #cfcbd8 0%, #d6d1da 38%, #e4dcdb 53%, #f1e9e1 66%, #f5efe8 100%);
+}
+/* The last stroke is dry: the real painting, the same one, comes through. */
+.card .card-strokes[data-dry] {
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+/* Its name, once the colours are on. */
+body.opening .lab-title {
+  opacity: 0;
+  translate: 0 6px;
+}
+body.opening[data-named] .lab-title {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 400ms ease, translate 400ms var(--ease-out);
+}
+/* Both to their place, and the rest comes in while they go: the tray, tile by tile, then the order. */
+body.opened .title-line {
+  transition: translate 820ms var(--ease-move);
+}
+@keyframes come-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+body.opened :is(.tray-undo, .tray-list > li, .tray-shuffle, .tray-more, .tray-wrap .hint, .order, .cook-go, .surprise, .bar-root, .my-dishes) {
+  animation: come-in 360ms var(--ease-out) calc(380ms + var(--n, 0) * 35ms) backwards;
+}
+body.opened .tray-list > li:nth-child(2) { --n: 1; }
+body.opened .tray-list > li:nth-child(3) { --n: 2; }
+body.opened .tray-list > li:nth-child(4) { --n: 3; }
+body.opened .tray-list > li:nth-child(5) { --n: 4; }
+body.opened :is(.tray-shuffle, .tray-more) { --n: 5; }
+body.opened .tray-wrap .hint { --n: 6; }
+body.opened .order { --n: 3; }
+body.opened .cook-go { --n: 6; }
+body.opened .surprise { --n: 7; }
+body.opened :is(.bar-root, .my-dishes) { --n: 8; }
+
 /* ---------- From the table to the dish ---------- */
 
 /*
