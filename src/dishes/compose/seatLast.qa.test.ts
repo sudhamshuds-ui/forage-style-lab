@@ -29,5 +29,10 @@ it('crisps and scoops are not left hanging', () => {
     buildIdea(idea);
     for (const label of LAST_QA.get(idea.id)?.rest?.labels ?? []) if (/^(tuile|quenelle)/.test(label) && /in the air|hanging/.test(label)) wrong.push(`${table.join('+')} ${attempt}: ${label}`);
   }
+  // (The assembled tart with a scoop: on the slope of the plate's rim it stood on one side only.)
+  const tart = { course: 'Dessert', taste: 'Sweet', wild: 0 };
+  const idea = pickDish(['lime', 'pear'], tart, cookSeed(['lime', 'pear'], tart, 0), { heroes: false });
+  buildIdea(idea);
+  for (const label of LAST_QA.get(idea.id)?.rest?.labels ?? []) if (/^quenelle.*unstable/.test(label)) wrong.push(`lime+pear: ${label}`);
   expect(wrong, wrong.join('\n')).toEqual([]);
 }, 110000);

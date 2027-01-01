@@ -557,21 +557,33 @@ function* seatLast(food: FormPiece[][], kindOf: (pieces: FormPiece[]) => string,
     const rest = boundsOf(food.filter((g) => g !== pieces && !isSauce(kindOf(g))).flat());
     const [mx, mz] = [(rest.min.x + rest.max.x) / 2, (rest.min.z + rest.max.z) / 2];
     let to: [number, number] | undefined;
+    // (Level ground first: on the slope of a plate's rim it stands on one side only.)
+    let sloping: [number, number] | undefined;
+    const level = (x: number, z: number) => {
+      const y = laidAt(sole, on, x, z).y;
+      const foot = sole.filter(([, , low]) => low < lowest + 0.35);
+      return foot.every(([dx, dz, low]) => low + y - on.height(x + dx, z + dz) < 0.5);
+    };
+    const lowest = Math.min(...sole.map(([, , low]) => low));
     for (let far = 0; far < 7 && !to; far += 0.25)
       for (let k = 0; k < 16 && !to; k++) {
         // (Straight away from the dish first, then round it.)
         const a = Math.atan2(z0 - mz, x0 - mx) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2;
         const d = Math.hypot(x0 - mx, z0 - mz) + far;
-        if (clear(mx + Math.cos(a) * d, mz + Math.sin(a) * d)) to = [mx + Math.cos(a) * d, mz + Math.sin(a) * d];
+        const [x, z] = [mx + Math.cos(a) * d, mz + Math.sin(a) * d];
+        if (!clear(x, z)) continue;
+        if (level(x, z)) to = [x, z];
+        else sloping ??= [x, z];
       }
     if (!to) {
       let most = 0;
       for (let x = rest.min.x; x < rest.max.x; x += 0.4)
         for (let z = rest.min.z; z < rest.max.z; z += 0.4) {
           const at = laidAt(sole, on, x, z);
-          if (at.onFood > 0.97 && at.held - at.y * 0.05 > most) (most = at.held - at.y * 0.05), (to = [x, z]);
+          if (at.onFood > 0.97 && at.sides >= 6 && at.held - at.y * 0.05 > most) (most = at.held - at.y * 0.05), (to = [x, z]);
         }
     }
+    to ??= sloping;
     if (!to) return;
     shift(pieces, to[0] - x0, laidAt(sole, on, ...to).y - 0.03, to[1] - z0);
     moved++;
