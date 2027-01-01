@@ -491,7 +491,7 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
             const shape: MassShape = slot.mass ?? (long / wide > 2 ? 'strip' : y / wide > 0.62 ? 'heap' : 'mound');
             const across = shape === 'strip' && x > z;
             const pose = across ? s.pose.clone().multiply(new Matrix4().makeRotationY(Math.PI / 2)) : s.pose;
-            layMass(massPieces({ shape, size: across ? [z, y, x] : [x, shape === 'mound' ? Math.min(y, wide * 0.5) : y, z], ids: own, random, pose, on: still ? undefined : table, dense: slot.dense, bits: slot.scale, body: slot.body, forms: slot.cut }), { held: still });
+            layMass(massPieces({ shape, size: across ? [z, y, x] : [x, shape === 'mound' ? Math.min(y, wide * 0.5) : y, z], ids: own, random, pose, on: still ? undefined : table, dense: slot.dense, bits: slot.scale, body: slot.body, forms: slot.cut, apart: shape === 'square' && !kept }), { held: still });
           }
           yield;
         }

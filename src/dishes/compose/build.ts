@@ -500,6 +500,143 @@ export function isTipped(pieces: FormPiece[], widest: number): boolean {
   return tilt > TILT_MOST || (tilt > 0.17 && widest > WIDEST_AIR);
 }
 
+/**
+ * The two things that are set on last and were left perched (the user, 2027-01-01: "things hanging, levitating, without
+ * center of gravity"): a crisp lying across the tip of some cream, and a scoop half on a tart's rim. The crisp goes
+ * where most of it lies on the food, cut smaller if it must be; the scoop stands on the plate clear of everything, or
+ * wholly on the food where there is no room. Returns how many were moved.
+ */
+function* seatLast(food: FormPiece[][], kindOf: (pieces: FormPiece[]) => string, floor: (x: number, z: number) => number, inside: (x: number, z: number) => boolean, flatWare: boolean): Generator<void, number> {
+  const CUT = 0.2;
+  let moved = 0;
+  /** Where a piece is, seen from above, and its lowest point in each cell. */
+  const soles = (pieces: FormPiece[]): [number, number, number][] => {
+    const cells = new Map<string, [number, number, number]>();
+    const b = boundsOf(pieces);
+    const [cx, cz] = [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
+    Table.sample(pieces, (q) => {
+      const key = `${Math.round((q.x - cx) / CUT)},${Math.round((q.z - cz) / CUT)}`;
+      const was = cells.get(key);
+      if (!was) cells.set(key, [q.x - cx, q.z - cz, q.y]);
+      else if (q.y < was[2]) was[2] = q.y;
+    }, CUT);
+    return [...cells.values()];
+  };
+  const shift = (pieces: FormPiece[], x: number, y: number, z: number) => pieces.forEach((p) => p.geometry.translate(x, y, z));
+  // (The scoop goes first, as if no crisp were there; the crisp then finds its place by it.)
+  const others = (i: number, but = 'smear') => {
+    const t = new Table(floor, CUT);
+    food.forEach((g, j) => j !== i && kindOf(g) !== 'smear' && kindOf(g) !== but && t.add(g));
+    return t;
+  };
+  const middleOf = (pieces: FormPiece[]) => ((b) => [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2] as [number, number])(boundsOf(pieces));
+  /** Let down at (x, z): how high it comes to lie, and how much of it is held, on every side of its middle. */
+  const laidAt = (sole: [number, number, number][], on: Table, x: number, z: number) => {
+    let y = -Infinity;
+    for (const [dx, dz, low] of sole) y = Math.max(y, on.height(x + dx, z + dz) - low);
+    let held = 0, onFood = 0, air = 0;
+    const sides = new Set<number>();
+    for (const [dx, dz, low] of sole) {
+      const h = on.height(x + dx, z + dz);
+      air += low + y - h;
+      if (low + y - h < 0.3) (held++, sides.add(Math.floor(((Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI)) * 7.999)));
+      if (h > floor(x + dx, z + dz) + 0.3) onFood++;
+    }
+    return { y, held: held / sole.length, sides: sides.size, onFood: onFood / sole.length, air: air / sole.length };
+  };
+  const scoop = function* (pieces: FormPiece[], i: number): Generator<void, void> {
+    if (!flatWare || kindOf(pieces) !== 'quenelle') return;
+    const on = others(i, 'tuile');
+    const [x0, z0] = middleOf(pieces);
+    const sole = soles(pieces);
+    const clear = (x: number, z: number) => sole.every(([dx, dz]) => inside(x + dx, z + dz) && on.height(x + dx, z + dz) < floor(x + dx, z + dz) + 0.12);
+    const now = laidAt(sole, on, x0, z0);
+    // (On the plate by itself, or wholly on the food: it is where it should be.)
+    if (now.onFood < 0.03 || now.onFood > 0.97) return;
+    yield;
+    const rest = boundsOf(food.filter((g) => g !== pieces && !isSauce(kindOf(g))).flat());
+    const [mx, mz] = [(rest.min.x + rest.max.x) / 2, (rest.min.z + rest.max.z) / 2];
+    let to: [number, number] | undefined;
+    for (let far = 0; far < 7 && !to; far += 0.25)
+      for (let k = 0; k < 16 && !to; k++) {
+        // (Straight away from the dish first, then round it.)
+        const a = Math.atan2(z0 - mz, x0 - mx) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2;
+        const d = Math.hypot(x0 - mx, z0 - mz) + far;
+        if (clear(mx + Math.cos(a) * d, mz + Math.sin(a) * d)) to = [mx + Math.cos(a) * d, mz + Math.sin(a) * d];
+      }
+    if (!to) {
+      let most = 0;
+      for (let x = rest.min.x; x < rest.max.x; x += 0.4)
+        for (let z = rest.min.z; z < rest.max.z; z += 0.4) {
+          const at = laidAt(sole, on, x, z);
+          if (at.onFood > 0.97 && at.held - at.y * 0.05 > most) (most = at.held - at.y * 0.05), (to = [x, z]);
+        }
+    }
+    if (!to) return;
+    shift(pieces, to[0] - x0, laidAt(sole, on, ...to).y - 0.03, to[1] - z0);
+    moved++;
+  };
+  const crisp = function* (pieces: FormPiece[], i: number): Generator<void, void> {
+    if (kindOf(pieces) !== 'tuile') return;
+    const on = others(i);
+    const [x0, z0] = middleOf(pieces);
+    const now = laidAt(soles(pieces), on, x0, z0);
+    if (now.held > 0.55 && now.sides >= 6) return;
+    const flat = flattened(pieces);
+    const all = boundsOf(food.filter((g) => g !== pieces && !isSauce(kindOf(g))).flat());
+    let best: { score: number; held: number; pieces: FormPiece[]; x: number; y: number; z: number } | undefined;
+    // (Roughly first, on a few of its places; the best of those are then let down on all of them.)
+    const rough: { score: number; cut: FormPiece[]; x: number; z: number; scale: number }[] = [];
+    const scoreOf = (at: ReturnType<typeof laidAt>, x: number, z: number, scale: number) => at.held + at.sides * 0.05 - at.air * 0.5 - Math.max(0, at.y) * 0.02 - Math.hypot(x - x0, z - z0) * 0.015 - (1 - scale) * 0.4;
+    const [fx, fz] = middleOf(flat);
+    for (const scale of [1, 0.8, 0.64])
+      for (let k = 0; k < 6; k++) {
+        const cut = posed(posed(flat, { at: [-fx, 0, -fz] }), { turn: (k * Math.PI) / 6, scale });
+        yield;
+        const sole = soles(cut);
+        const few = sole.filter((_, n) => n % Math.max(1, Math.floor(sole.length / 26)) === 0);
+        for (let x = all.min.x + 0.6; x < all.max.x; x += 0.6)
+          for (let z = all.min.z + 0.6; z < all.max.z; z += 0.6) {
+            const at = laidAt(few, on, x, z);
+            if (at.onFood > 0.8) rough.push({ score: scoreOf(at, x, z, scale), cut, x, z, scale });
+          }
+      }
+    yield;
+    rough.sort((p, q) => q.score - p.score);
+    for (const { cut, x, z, scale } of rough.slice(0, 24)) {
+      const at = laidAt(soles(cut), on, x, z);
+      if (at.onFood < 0.85) continue;
+      const score = scoreOf(at, x, z, scale);
+      if (!best || score > best.score) best = { score, held: at.held, pieces: cut, x, y: at.y, z };
+    }
+    // (Nothing flat enough to lie on, a wedge's ridge or a ball of ice cream: it lies on the plate, against the food.)
+    if (!best || best.held < 0.6) {
+      const cut = posed(flat, { at: [-fx, 0, -fz] });
+      const sole = soles(cut);
+      const [mx, mz] = [(all.min.x + all.max.x) / 2, (all.min.z + all.max.z) / 2];
+      beside: for (let d = 1; d < 11; d += 0.25)
+        for (let k = 0; k < 24; k++) {
+          // (Toward the camera first.)
+          const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.262;
+          const [x, z] = [mx + Math.cos(a) * d, mz + Math.sin(a) * d];
+          if (!sole.every(([dx, dz]) => inside(x + dx, z + dz) && on.height(x + dx, z + dz) < floor(x + dx, z + dz) + 0.12)) continue;
+          best = { score: 0, held: 1, pieces: cut, x, y: 0, z };
+          break beside;
+        }
+    }
+    if (!best) return;
+    best.y = laidAt(soles(best.pieces), on, best.x, best.z).y;
+    pieces.forEach((p, n) => (p.geometry = best!.pieces[n].geometry));
+    const [cx, cz] = middleOf(pieces);
+    shift(pieces, best.x - cx, best.y - 0.03, best.z - cz);
+    moved++;
+  };
+  for (const [i, pieces] of food.entries()) yield* scoop(pieces, i);
+  for (const [i, pieces] of food.entries()) yield* crisp(pieces, i);
+  return moved;
+}
+const isSauce = (kind: string) => SAUCE_PARTS.has(kind);
+
 /** The sauce parts (R11, 1a): laid only on the ware, under the food, never over it. */
 export const SAUCE_PARTS = new Set(['smear', 'puree']);
 
@@ -2002,6 +2139,17 @@ export function composedSteps(original: DishIdea): (seed: number, budgetMs: numb
         RESTING_STATS.ms += performance.now() - checkStart;
         // (The QA measures again what it set down; the kitchen does not measure.)
         if (lowered && rested.after) rested.after = restMeasure(food, rules, restWorld, restLabel, rested.bases);
+      }
+      // (Then the crisp and the scoop, and whatever lay on them comes down after.)
+      if (!served && !soupy && idea.ware !== 'glass') {
+        yield;
+        const off = offTheWare(idea.ware, w.floor, w.pieces);
+        if (yield* seatLast(food, (pieces) => placedOf.get(pieces)?.part.ingredient ?? '', groundOnly.height.bind(groundOnly), (x, z) => !off?.(x, z), idea.ware !== 'bowl' && idea.ware !== 'deep')) {
+          const now = yield* supportSteps(food, groundOnly);
+          for (let k = 0; k < food.length; k++) if (now.gaps[k] > 0.1 && now.gaps[k] < 30) for (const piece of food[k]) piece.geometry.translate(0, -(now.gaps[k] - 0.03), 0);
+          // (Where each was first planned no longer counts.)
+          if (rested.after) rested.after = restMeasure(food, rules, restWorld, restLabel);
+        }
       }
       yield;
       const height = food.reduce((most, pieces) => {

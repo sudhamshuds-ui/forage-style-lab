@@ -1,3 +1,4 @@
+import { seat } from './seat';
 import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
@@ -309,6 +310,8 @@ export async function registerHero(id: string, bytes: ArrayBuffer): Promise<void
     if (!out.shells.length) throw new Error(`hero ${id} ${meshName(root)} is empty`);
     variants.set(meshName(root), out);
   }
+  // (Its parts stand where they can: seat.ts.)
+  seat(id, variants);
   heroes.set(id, variants);
 }
 
