@@ -1085,7 +1085,9 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         // (In its own vessel, inside that vessel's outline: the corners of the square round a bowl are the bare table. A dish the user called finished keeps what it had.)
         const outline = new Table(() => -1);
         outline.add(body[0].pieces);
-        const inside = (x: number, z: number) => (wareR === Infinity ? x > own.x0 && x < own.x1 && z > own.z0 && z < own.z1 && (kept || [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, b]) => outline.height(x + a, z + b) > -1)) : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4);
+        // (In a tray with paper, inside its walls: the paper's edge lies out over the rim.)
+        const rim = body[0].pieces.some((p) => p.role === 'paper') && pick.id === 'traybake' ? 2.6 : 0;
+        const inside = (x: number, z: number) => (wareR === Infinity ? x > own.x0 + rim && x < own.x1 - rim && z > own.z0 + rim && z < own.z1 - rim && (kept || [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, b]) => outline.height(x + a, z + b) > -1)) : Math.hypot(x - at[0], z - at[1]) < wareR - 0.4);
         const shifted = holdUp([...all2, { what: 'ware', pieces: ware }], floor, inside);
         for (const list of [body, beside]) for (let i = list.length - 1; i >= 0; i--) if (!all2.includes(list[i])) list.splice(i, 1);
         // (Each set down on what is really under it, point by point: the grid it was found on is coarser.)

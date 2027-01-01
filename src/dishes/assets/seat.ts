@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 
 /**
  * Where the parts of a model stand, put right as it is read (the user, 2027-01-01: "things hanging, levitating, without
@@ -183,11 +183,109 @@ function leaning(one: Seated): void {
   for (let k = 0; k < 50 && meets(columnOf(lean), under, 0, 0, 0); k++) about(step), settle();
 }
 
+/**
+ * Baking paper pressed into its tray: up the inside of the walls, round the corners, and out over the rim to a square
+ * edge. (It was a stiff sheet whose corners came out through the tray's sides and whose edge the rim cut through: the
+ * user, 2027-01-01, "the paper intersecting".)
+ */
+function lined(one: Seated): void {
+  const [tray, paper] = ['iron', 'paper'].map((role) => one.shells.find((s) => s.role === role && !s.group));
+  if (!tray || !paper) return;
+  const box = boxOf([tray]), floor = boxOf([paper]).min.y;
+  const [mx, mz] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
+  const at = tray.geometry.getAttribute('position'), index = tray.geometry.getIndex()!;
+  // (The rim's height is read along the sides: the handles at the ends stand higher.)
+  let top = 0;
+  for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i) - mx) < (box.max.x - box.min.x) * 0.3) top = Math.max(top, at.getY(i));
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  /** Every cut of the tray at a height, as it is met going out from the middle. */
+  const cutAt = (y: number): [number, number, number, number][] => {
+    const out: [number, number, number, number][] = [];
+    for (let t = 0; t < index.count; t += 3) {
+      const ends: number[] = [];
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(at, index.getX(t + k)));
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (p.y > y !== q.y > y) ends.push(p.x + ((q.x - p.x) * (y - p.y)) / (q.y - p.y) - mx, p.z + ((q.z - p.z) * (y - p.y)) / (q.y - p.y) - mz);
+      if (ends.length === 4) out.push(ends as [number, number, number, number]);
+    }
+    return out;
+  };
+  const hits = (cut: [number, number, number, number][], x: number, z: number): number[] =>
+    cut.flatMap(([x0, z0, x1, z1]) => {
+      const d = x * (z1 - z0) - z * (x1 - x0);
+      if (Math.abs(d) < 1e-9) return [];
+      const far = (x0 * (z1 - z0) - z0 * (x1 - x0)) / d, along = (x0 * z - z0 * x) / d;
+      return far > 0 && along >= -0.001 && along <= 1.001 ? [far] : [];
+    }).sort((p, q) => p - q);
+  const heights = [0.35, 0.7, 1.1, 1.5, 1.9, 2.3].map((y) => floor + y).filter((y) => y < top - 0.2);
+  const cuts = heights.map(cutAt), rim = [0.1, 0.25, 0.4].map((y) => cutAt(top - y));
+  const ROUND = 120;
+  const rows: Vector3[][] = [];
+  // (The sheet's own half width and depth: past the rim all round.)
+  const wide = Array.from({ length: ROUND }, (_, i) => (i / ROUND) * Math.PI * 2).map((turn) => {
+    const [x, z] = [Math.cos(turn), Math.sin(turn)];
+    const met = rim.map((cut) => hits(cut, x, z));
+    const inner = Math.min(...met.map((m) => m[0] ?? Infinity));
+    return { x, z, inner, outer: Math.max(...met.flat().filter((far) => far < inner + 0.9)) };
+  });
+  if (wide.some((w) => !Number.isFinite(w.inner)) || cuts.some((cut) => wide.some((w) => !hits(cut, w.x, w.z).length))) return;
+  const halfX = Math.max(...wide.map((w) => Math.abs(w.outer * w.x))) + 0.9, halfZ = Math.max(...wide.map((w) => Math.abs(w.outer * w.z))) + 0.9;
+  wide.forEach(({ x, z, inner, outer }, i) => {
+    const turn = (i / ROUND) * Math.PI * 2;
+    const walls = cuts.map((cut) => hits(cut, x, z)[0]);
+    const put = (far: number, y: number) => new Vector3(mx + x * far, y, mz + z * far);
+    const edge = Math.min(halfX / Math.max(1e-6, Math.abs(x)), halfZ / Math.max(1e-6, Math.abs(z)));
+    const wave = 0.07 * Math.sin(turn * 7 + 1) + 0.05 * Math.sin(turn * 13);
+    rows.push([
+      ...[0.02, 0.35, 0.7, 0.93].map((k) => put((walls[0] - 0.14) * k, floor)),
+      ...walls.map((far, k) => put(far - 0.14, heights[k])),
+      put(inner - 0.12, top - 0.05),
+      put(inner + 0.02, top + 0.1),
+      put(outer + 0.05, top + 0.12),
+      ...[0.5, 1].map((k) => put(outer + 0.05 + (edge - outer - 0.05) * k, top + 0.12 + k * (0.28 + wave))),
+    ]);
+  });
+  // Two skins, a hair apart, closed along the edge.
+  const across = rows[0].length, points: number[] = [], faces: number[] = [];
+  for (const under of [0, 0.05]) for (const row of rows) for (const p of row) points.push(p.x, p.y - under, p.z);
+  const id = (skin: number, i: number, k: number) => skin * ROUND * across + (i % ROUND) * across + k;
+  for (let i = 0; i < ROUND; i++) {
+    for (let k = 0; k + 1 < across; k++) {
+      faces.push(id(0, i, k), id(0, i + 1, k), id(0, i, k + 1), id(0, i + 1, k), id(0, i + 1, k + 1), id(0, i, k + 1));
+      faces.push(id(1, i, k), id(1, i, k + 1), id(1, i + 1, k), id(1, i + 1, k), id(1, i, k + 1), id(1, i + 1, k + 1));
+    }
+    const e = across - 1;
+    faces.push(id(0, i, e), id(0, i + 1, e), id(1, i, e), id(0, i + 1, e), id(1, i + 1, e), id(1, i, e));
+    if (i > 0 && i + 1 < ROUND) faces.push(id(0, 0, 0), id(0, i + 1, 0), id(0, i, 0), id(1, 0, 0), id(1, i, 0), id(1, i + 1, 0));
+  }
+  const sheet = new BufferGeometry();
+  sheet.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  sheet.setIndex(faces);
+  sheet.computeVertexNormals();
+  // (Painted as the sheet it was: whatever else a point carries comes from the nearest of the old ones.)
+  const old = paper.geometry, was = old.getAttribute('position');
+  const near = Array.from({ length: points.length / 3 }, (_, n) => {
+    let best = 0, least = Infinity;
+    for (let k = 0; k < was.count; k++) {
+      const d = (was.getX(k) - points[n * 3]) ** 2 + (was.getY(k) - points[n * 3 + 1]) ** 2 + (was.getZ(k) - points[n * 3 + 2]) ** 2;
+      if (d < least) (least = d), (best = k);
+    }
+    return best;
+  });
+  for (const [name, attribute] of Object.entries(old.attributes)) {
+    if (name === 'position' || name === 'normal') continue;
+    const made = new Float32Array(near.length * attribute.itemSize);
+    near.forEach((k, n) => { for (let q = 0; q < attribute.itemSize; q++) made[n * attribute.itemSize + q] = attribute.getComponent(k, q); });
+    sheet.setAttribute(name, new BufferAttribute(made, attribute.itemSize));
+  }
+  paper.geometry = sheet;
+}
+
 /** A hero's models, seated. */
 export function seat(id: string, variants: Iterable<[string, Seated]>): void {
   for (const [v, one] of variants) {
     if (id === 'donut') leaning(one);
     if (id === 'dumplings' && v !== 'v02') apart(one, 'dough');
+    if (id === 'traybake') lined(one);
     dipClear(one);
   }
 }

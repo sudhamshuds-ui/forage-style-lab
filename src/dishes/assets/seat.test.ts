@@ -53,6 +53,25 @@ describe('models, seated', () => {
     }
   });
 
+  it('the baking paper stays inside its tray and over its rim', () => {
+    const [tray, paper] = ['iron', 'paper'].map((role) => shellsOf('traybake', 'v02').find((s) => s.role === role)!.geometry);
+    const pos = paper.getAttribute('position'), at = tray.getAttribute('position');
+    let rim = 0;
+    for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i)) < 7) rim = Math.max(rim, at.getY(i));
+    // (Under the rim no point of the paper is as far out as the tray's own outer wall in that direction.)
+    let through = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > rim - 0.15 || pos.getY(i) < 1) continue;
+      const turn = Math.atan2(pos.getZ(i), pos.getX(i));
+      let wall = 0;
+      for (let k = 0; k < at.count; k++) if (at.getY(k) > 0.8 && at.getY(k) < 2.25 && Math.abs(Math.atan2(at.getZ(k), at.getX(k)) - turn) < 0.07) wall = Math.max(wall, Math.hypot(at.getX(k), at.getZ(k)));
+      if (wall && Math.hypot(pos.getX(i), pos.getZ(i)) > wall - 0.05) through++;
+    }
+    expect(through).toBe(0);
+    paper.computeBoundingBox();
+    expect(paper.boundingBox!.max.y).toBeGreaterThan(rim);
+  });
+
   it('dumplings lie side by side', () => {
     for (const v of ['v01', 'v03']) {
       const each = shellsOf('dumplings', v).filter((s) => s.role === 'dough').map((s) => columnOf(s.geometry));

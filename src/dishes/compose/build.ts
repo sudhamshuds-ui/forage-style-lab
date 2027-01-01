@@ -629,6 +629,11 @@ function* seatLast(food: FormPiece[][], kindOf: (pieces: FormPiece[]) => string,
     pieces.forEach((p, n) => (p.geometry = best!.pieces[n].geometry));
     const [cx, cz] = middleOf(pieces);
     shift(pieces, best.x - cx, best.y - 0.03, best.z - cz);
+    // (Beside the food is against it: slid up until they touch.)
+    if (best.score === 0) {
+      const near = nearestPair(pieces, food.filter((g) => g !== pieces && !isSauce(kindOf(g))));
+      if (near && near.gap > 0.15) shift(pieces, near.dx * (1 - 0.1 / near.gap), 0, near.dz * (1 - 0.1 / near.gap));
+    }
     moved++;
   };
   for (const [i, pieces] of food.entries()) yield* scoop(pieces, i);
