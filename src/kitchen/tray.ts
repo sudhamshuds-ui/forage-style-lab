@@ -34,8 +34,6 @@ const HOME_MS = 460;
 const DRAWER_START = 2.25;
 
 export interface TrayOptions {
-  /** The ingredient in the first tile (the one the page opens with); else any. */
-  first?: string;
   pantry: { id: string; name: string }[];
   /** The card: a drop anywhere on it adds the ingredient. */
   card: HTMLElement;
@@ -190,9 +188,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
     tile.title = name;
     (tile.firstElementChild as HTMLImageElement).src = thumb(id);
   };
-  const start = deal(TILES, new Set(options.first ? [options.first] : []));
-  if (options.first) start.splice(0, start.length, options.first, ...start.slice(0, TILES - 1));
-  for (const id of start) {
+  for (const id of deal(TILES, new Set())) {
     const item = document.createElement('li');
     const tile = document.createElement('button');
     tile.type = 'button';

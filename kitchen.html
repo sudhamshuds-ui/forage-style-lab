@@ -23,7 +23,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="lab kitchen opening">
+  <body class="lab kitchen">
     <main class="kitchen-page" id="kitchen-page">
       <!-- Only while a dish is on the card. -->
       <button type="button" class="back-pill" id="btn-again" aria-label="Back to the table">
@@ -74,22 +74,6 @@
       <!-- Once cooked: the dish's name, what it is, and what to do with it (dishScreen.ts). -->
       <section class="dish-side" id="dish-side" aria-label="Your dish"></section>
     </main>
-    <!-- The kitchen opens with the card alone in the middle (src/kitchen/opening): it stands there from the very first
-         picture, before any script has loaded. Not on a test link, nor where less motion is asked for. -->
-    <script>
-      (() => {
-        const { body } = document;
-        if (/[?&#](table|shot|hero|opening=0)/.test(location.search + location.hash) || matchMedia('(prefers-reduced-motion: reduce)').matches) return body.classList.remove('opening');
-        const card = document.getElementById('card');
-        window.forageCentre = () => {
-          let [x, y] = [card.offsetWidth / 2, card.offsetHeight / 2];
-          for (let e = card; e; e = e.offsetParent) (x += e.offsetLeft), (y += e.offsetTop);
-          body.style.setProperty('--open-x', `${innerWidth / 2 - x}px`);
-          body.style.setProperty('--open-y', `${innerHeight / 2 - y + scrollY}px`);
-        };
-        forageCentre();
-      })();
-    </script>
-    <script type="module" src="/src/kitchen/boot.ts"></script>
+    <script type="module" src="/src/kitchen/main.ts"></script>
   </body>
 </html>

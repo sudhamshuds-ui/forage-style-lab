@@ -14,8 +14,6 @@ export default defineConfig({
     assetsInlineLimit: 65536,
     outDir: 'dist-kitchen',
     emptyOutDir: true,
-    // (One stylesheet: the preview has it inside the page.)
-    cssCodeSplit: false,
     rolldownOptions: { input: 'kitchen.html' },
   },
 });
