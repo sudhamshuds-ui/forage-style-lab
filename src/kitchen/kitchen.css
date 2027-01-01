@@ -922,19 +922,46 @@ body.opening :is(.tray-wrap, .cook-side, .bar-root, .my-dishes, .empty-hint) {
   visibility: hidden !important;
   transition: none !important;
 }
+.kitchen.opening .card {
+  background: none;
+}
+/* The painting on its paper: its ghost, the colour over it, and the rough edge. */
 .card-strokes {
   position: absolute;
   inset: 0;
   z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  background: #ffffff;
+}
+.card .card-strokes > * {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-  background: linear-gradient(177deg, #cfcbd8 0%, #d6d1da 38%, #e4dcdb 53%, #f1e9e1 66%, #f5efe8 100%);
+  object-fit: cover;
 }
-/* The last stroke is dry: the real painting, the same one, comes through. */
+.card-strokes .opening-ghost {
+  opacity: 0;
+  filter: blur(3px);
+  transition: opacity 300ms ease;
+}
+.card-strokes[data-there] .opening-ghost {
+  opacity: 0.24;
+}
+/* It is done: the real painting, the same one, comes through, and its edge turns straight on the way. */
 .card .card-strokes[data-dry] {
+  background: none;
+}
+.card .card-strokes[data-dry] > * {
   opacity: 0;
   transition: opacity 500ms ease;
+}
+.card .card-strokes[data-dry] > .opening-ghost {
+  visibility: hidden;
+}
+.card .card-strokes[data-dry] > .opening-edge {
+  transition: opacity 620ms ease;
 }
 /* Its name, once the colours are on. */
 body.opening .lab-title {
