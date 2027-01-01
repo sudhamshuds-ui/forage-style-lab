@@ -19,14 +19,24 @@ import { CustomEase } from 'gsap/CustomEase';
  */
 gsap.registerPlugin(CustomEase);
 
+/** The same curves as CSS text, for `element.animate` (motion.css has them for stylesheets). */
+const OUT = '0.23, 1, 0.32, 1';
+const DRAWER = '0.32, 0.72, 0, 1';
+export const CURVE = {
+  out: `cubic-bezier(${OUT})`,
+  drawer: `cubic-bezier(${DRAWER})`,
+  /** Moving across the page (kitchen.css, --ease-move). */
+  move: 'cubic-bezier(0.45, 0, 0.25, 1)',
+} as const;
+
 /** The project's named curves, the same values the CSS uses. */
 export const EASE = {
   /** The Shuffle swap's curve (the loading fill and the transition): slow in, fast, slow out. */
   swap: CustomEase.create('swap', '0.77, 0, 0.175, 1'),
   /** A strong ease-out for things arriving or answering a click (emil-design-eng). */
-  out: CustomEase.create('out', '0.23, 1, 0.32, 1'),
+  out: CustomEase.create('out', OUT),
   /** A gentle, drawer-like settle (the loading fill fading back to glass). */
-  drawer: CustomEase.create('drawer', '0.32, 0.72, 0, 1'),
+  drawer: CustomEase.create('drawer', DRAWER),
   /** CSS's plain `ease-out`, for short fades. */
   fade: CustomEase.create('fade', '0, 0, 0.58, 1'),
 } as const;

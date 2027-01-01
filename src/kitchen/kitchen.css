@@ -337,8 +337,10 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
   outline: 2px solid rgba(31, 30, 28, 0.55);
   outline-offset: 2px;
 }
+/* (It is its place in the row that feels the pointer: that stays still, or a tile lifted off a pointer at its bottom
+   edge fell back and lifted again.) */
 @media (hover: hover) and (pointer: fine) {
-  .tile:not([data-used]):not([data-blocked]):not([data-homing]):hover {
+  .tray-list > :hover > .tile:not([data-used]):not([data-blocked]):not([data-homing]) {
     transform: translateY(-3px);
   }
 }
@@ -346,7 +348,7 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
   cursor: grabbing;
 }
 /* It gives a little under the finger. (After the hover rule, so a press wins over the lift.) */
-.tile:not([data-used]):not([data-blocked]):not([data-homing]):active {
+.tray-list .tile:not([data-used]):not([data-blocked]):not([data-homing]):active {
   transform: scale(0.97);
 }
 /* Lifted: its ghost is in the air, the slot dims. Out of the row, or on the table: greyed out. */
@@ -926,7 +928,7 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
  */
 .kitchen-main .card {
   transform-origin: 50% 0;
-  transition: translate 820ms var(--ease-move), scale 820ms var(--ease-move), outline-color 160ms ease, outline-width 160ms var(--ease-out), outline-offset 160ms var(--ease-out);
+  transition: translate 820ms var(--ease-move), scale 820ms var(--ease-move);
 }
 body[data-mode='cooking'] .kitchen-main .card,
 body[data-mode='dish'] .kitchen-main .card {
@@ -1290,10 +1292,14 @@ body.at-once .kitchen-page {
 
 /* Less motion: the painting does not slide or grow; it stays in place and only fades play. */
 @media (prefers-reduced-motion: reduce) {
+  /* (Nor does a button under the finger, as in the room.) */
+  .kitchen-page :is(button, li):active {
+    transform: none !important;
+  }
   body[data-mode] .kitchen-main .card {
     transition: none;
   }
-  .tile:not([data-used]):not([data-blocked]):not([data-homing]):hover {
+  .tray-list > :hover > .tile:not([data-used]):not([data-blocked]):not([data-homing]) {
     transform: none;
   }
   body .dish-side > * {
@@ -1331,6 +1337,12 @@ body:is([data-mode='cooking'], [data-mode='returning']) .bar-root {
   font-size: 12px;
   line-height: 1.4;
   color: #9a3b3b;
+  transition: opacity 200ms ease;
+}
+@starting-style {
+  .cook-error {
+    opacity: 0;
+  }
 }
 .cook-error:empty,
 .cook-error[hidden] {

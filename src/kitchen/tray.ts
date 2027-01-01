@@ -1,5 +1,5 @@
 import { carried, landing, remember, speedOf, type Moment } from './fling';
-import { EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
+import { CURVE, EASE, gsap, prefersReducedMotion, shakeNo } from '../motion';
 import { foodAssetsOn } from '../dishes/assets/foodAssets';
 import { TEST_CHECKS, type TestCheck } from './testSheet';
 
@@ -31,7 +31,6 @@ const TILES = 5;
 const DRAG_START = 6;
 /** The way home, on the drawer curve (as --ease-drawer), and how many times its average speed that sets off with. */
 const HOME_MS = 460;
-const DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const DRAWER_START = 2.25;
 
 export interface TrayOptions {
@@ -375,7 +374,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
         const to = { x: at.x + spot.x - event.clientX, y: at.y + spot.y - event.clientY };
         // (As long as the curve needs to set off at the finger's speed.)
         const ms = Math.round(Math.max(180, Math.min(380, (DRAWER_START * Math.hypot(to.x - at.x, to.y - at.y)) / Math.hypot(speed.x, speed.y))));
-        flying.animate([{ translate: `${at.x}px ${at.y}px`, rotate: from.rotate }, { translate: `${to.x}px ${to.y}px`, rotate: '0deg' }], { duration: ms, easing: DRAWER, fill: 'forwards' });
+        flying.animate([{ translate: `${at.x}px ${at.y}px`, rotate: from.rotate }, { translate: `${to.x}px ${to.y}px`, rotate: '0deg' }], { duration: ms, easing: CURVE.drawer, fill: 'forwards' });
         window.setTimeout(() => flying.setAttribute('data-dropped', ''), ms * 0.55);
         window.setTimeout(cleanUp, ms * 0.55 + 200);
         return;
@@ -412,7 +411,7 @@ export function mountTray(root: HTMLElement, options: TrayOptions): Tray {
         way.map((place) => ({ translate: `${place.x.toFixed(1)}px ${place.y.toFixed(1)}px` })),
         { duration: HOME_MS, fill: 'forwards' },
       );
-      flying.animate([from, { rotate: '0deg', scale: '1' }], { duration: HOME_MS, easing: DRAWER, fill: 'forwards' });
+      flying.animate([from, { rotate: '0deg', scale: '1' }], { duration: HOME_MS, easing: CURVE.drawer, fill: 'forwards' });
       // (Whatever becomes of the animation, it lands: in a window put away meanwhile it may never finish.)
       let landed = false;
       const once = () => {

@@ -1,4 +1,4 @@
-import { EASE, gsap, prefersReducedMotion } from '../motion';
+import { CURVE, EASE, gsap, prefersReducedMotion } from '../motion';
 import '../style.css';
 import '../ui/styleBar.css';
 import './kitchen.css';
@@ -1215,15 +1215,13 @@ function flyToPill(): void {
   const [x1, y1] = [bowl.left + bowl.width / 2 - size / 2 - home.left, bowl.top + bowl.height / 2 - size / 2 - home.top];
   // The browser's own animations, not GSAP: they keep running smoothly while the table is painted.
   const ms = 620;
-  const settle = 'cubic-bezier(0.32, 0.72, 0, 1)';
-  const glide = 'cubic-bezier(0.45, 0, 0.25, 1)';
   // (Across and up each at a pace of their own: that is what bends the way.)
-  flight.animate([{ transform: `translateX(${x0}px)` }, { transform: `translateX(${x1}px)` }], { duration: ms, easing: glide, fill: 'both' });
-  climb.animate([{ transform: `translateY(${y0}px)` }, { transform: `translateY(${y1}px)` }], { duration: ms, easing: settle, fill: 'both' });
-  picture.animate([{ transform: 'scale(1)' }, { transform: `scale(${bowl.width / size})` }], { duration: ms, easing: glide, fill: 'both' });
+  flight.animate([{ transform: `translateX(${x0}px)` }, { transform: `translateX(${x1}px)` }], { duration: ms, easing: CURVE.move, fill: 'both' });
+  climb.animate([{ transform: `translateY(${y0}px)` }, { transform: `translateY(${y1}px)` }], { duration: ms, easing: CURVE.drawer, fill: 'both' });
+  picture.animate([{ transform: 'scale(1)' }, { transform: `scale(${bowl.width / size})` }], { duration: ms, easing: CURVE.move, fill: 'both' });
   picture.animate([{ opacity: 1 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: ms, fill: 'both' });
-  if (fresh) dishesButton.animate([{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 140, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' });
-  dishesButton.animate([{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'none' }], { duration: 340, delay: ms - 90, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  if (fresh) dishesButton.animate([{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 140, easing: CURVE.out, fill: 'backwards' });
+  dishesButton.animate([{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'none' }], { duration: 340, delay: ms - 90, easing: CURVE.out });
   window.setTimeout(tickPill, ms - 90);
   window.setTimeout(() => flight.remove(), ms + 60);
 }
