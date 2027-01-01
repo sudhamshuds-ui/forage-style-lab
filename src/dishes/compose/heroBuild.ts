@@ -512,7 +512,9 @@ export function heroSteps(idea: DishIdea): (seed: number, budgetMs: number) => G
         const parts = slot.apart ? [filled[place % filled.length]] : filled;
         const still = slot.fixed || !level(s);
         const sink = slot.sink ?? 0.12;
-        const settle = (what: string, pieces: FormPiece[]) => lay(what, still ? pieces : lowered(pieces, (kept ? dropOnto : dropFine)(pieces, table) + sink), { held: still });
+        // (Tilted where the model has it, but let down until it touches, when it is smaller than the place it was given.)
+        const touching = (pieces: FormPiece[]) => { const gap = slot.touch ? dropFine(pieces, table) : 0; return gap > -0.1 && slot.touch ? lowered(pieces, gap + 0.2) : pieces; };
+        const settle = (what: string, pieces: FormPiece[]) => lay(what, still ? touching(pieces) : lowered(pieces, (kept ? dropOnto : dropFine)(pieces, table) + sink), { held: still });
         const across = s.size.x > s.size.z * 1.05;
         const [long, wide] = across ? [s.size.x, s.size.z] : [s.size.z, s.size.x];
         const quarter = across ? Math.PI / 2 : 0;

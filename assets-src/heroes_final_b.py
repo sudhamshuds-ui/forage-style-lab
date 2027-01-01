@@ -79,18 +79,6 @@ def quesadilla(h):
     h.variant('v03', [On(tri, (-2.9, 0, 0), turn=26), On(tri, (3.2, 0.4, 0), turn=-34), On(tri, (0.2, 0.6, 2.04), turn=4), On(dip, (8.6, -5.0, 0))])
 
 
-@hero
-def salad_bowl(h):
-    wood = h.part(('wood', bowl(10.6, 6.6, 5.4, 0.6)))
-    dish = h.part(('dish', bowl(10.2, 5.2, 5.0, 0.45)))
-    flat = h.part(('dish', lathe([(0, 0), (6, 0), (8, 0.5), (11.0, 2.2), (11.2, 2.5), (10.8, 2.6), (7.6, 1.3), (5, 0.75), (0, 0.75)], 28, 60)))
-    bed = h.part(('core', heap(8.6, 2.2, 2, 0.28, 44, 11, freq=0.8)))
-    over = lambda z, k=1.0, deep=4.2: [Slot('leaf', (0, 0, z + 0.6), (18.6 * k, 18.6 * k, deep)), Slot('pieces', (0.3, -1.2, z + 2.6), (12.5 * k, 10 * k, 2.2)), Slot('protein', (-2.4 * k, 2.0 * k, z + 2.8), (7.0, 8.0, 2.2), turn=60), Slot('crunch', (0, 0, z + 2.8), (12 * k, 11 * k, 2)), Slot('sprinkle', (0, -0.6, z + 3), (13 * k, 11 * k, 1))]
-    h.variant('v01', [On(wood), On(bed, (0, 0, 3.6))], over(3.4))
-    h.variant('v02', [On(dish), On(bed, (0, 0, 2.5), scale=(0.94, 0.94, 1))], over(2.3, 0.97))
-    h.variant('v03', [On(flat), On(bed, (0, 0, 0.7), scale=(0.9, 0.9, 1))], over(0.75, 0.86))
-
-
 def rice_bed(r, z, dome=0.6, deep=0.9):
     grain = lambda x, y, zz: 0.07 * abs(sin(x * 8.1 + 1) * sin(y * 9.3 + 2))
     return lathe([(0, z + dome), (r * 0.4, z + dome * 0.95), (r * 0.75, z + dome * 0.55), (r * 0.96, z + 0.05), (r, z - 0.2), (r * 0.95, z - deep), (r * 0.4, z - deep), (0, z - deep)], 26, 56, bump=lambda x, y, zz: grain(x, y, zz) if zz > z - 0.1 else 0)

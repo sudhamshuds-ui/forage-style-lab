@@ -69,31 +69,6 @@ def shawarma(h):
 
 
 @hero
-def coleslaw(h):
-    c = chance(5)
-    def shreds(r, hh, n, seed, role):
-        s = chance(seed)
-        out = []
-        for i in range(n):
-            f, a = math.sqrt(s.random()), s.uniform(0, TAU)
-            x, y, t = r * f * cos(a) * 0.86, r * f * sin(a) * 0.86, s.uniform(0, TAU)
-            L = s.uniform(1.1, 2.2)
-            z = hh * (1 - f ** 2.2)
-            out.append(tube([(x - L * cos(t), y - L * sin(t), z - 0.1), (x + 0.4 * sin(t), y - 0.4 * cos(t), z + s.uniform(0.15, 0.6)), (x + L * cos(t), y + L * sin(t), z - 0.1)], 0.17, 6, 5, flat=0.6, ends=0))
-        return join(*out)
-    top = h.part(('slawPale', shreds(5.6, 2.2, 70, 2, '')), ('slawGreen', shreds(5.6, 2.4, 42, 6, '')))
-    bed = h.part(('cream', heap(6.0, 2.1, 3, 0.2, 40, 9)))
-    mix = h.part(('slawMix', shreds(5.4, 2.6, 30, 11, '')))
-    stuff = lambda z, k=1.0, x=0, y=0: [On(bed, (x, y, z), scale=(k, k, 1)), On(top, (x, y, z), scale=(k, k, 1)), On(mix, (x, y, z), scale=(k, k, 1))]
-    piece = lambda z, w, x=0, y=0: [Slot('mix', (x, y, z), (w, w, 1.6))]
-    h.variant('v01', [On(h.part(('dish', bowl(7.6, 4.8, 3.6, seg=48))))] + stuff(3.4, 1.05), piece(5.4, 7))
-    h.variant('v02', [On(h.part(('wood', straight(4.6, 6.4, 0.5, 0.6, r2=5.0, seg=44))))] + stuff(4.6, 0.68), piece(6.4, 5))
-    h.variant('v03', stuff(0, 1.0), piece(2.2, 7))
-    wide = h.part(('stone', lathe([(0, 0), (4.6, 0), (5.6, 0.6), (8.6, 2.6), (9.4, 3.2), (9.1, 3.35), (8.2, 2.9), (5.6, 1.2), (0, 0.9)], 24, 52)))
-    h.variant('v04', [On(wide)] + stuff(1.7, 1.2), piece(4.0, 8))
-
-
-@hero
 def cheese_fondue(h):
     pot = lambda: (('pot', join(straight(6.6, 6.0, 0.6, 0.6, r2=7.0, seg=52), tube([(6.8, 0, 4.4), (9.4, 0, 4.8), (12.2, 0, 5.2)], lambda t: 0.7 - 0.1 * t, 12, 10))), ('melt', level(6.1, 5.2, 0.6, 46, ripple=0.1)))
     stand = h.part(('iron', join(hoop(6.2, 3.4, 0.3, 0.3, 44), *[tube([(6.2 * cos(a), 6.2 * sin(a), 3.4), (7.4 * cos(a), 7.4 * sin(a), 0.2)], 0.3, 6, 8, smoothly=False) for a in (0.6, 2.7, 4.8)], lathe([(0, 1.6), (1.6, 1.6), (1.9, 1.2), (1.8, 0), (0, 0)], seg=24, smoothly=False))))

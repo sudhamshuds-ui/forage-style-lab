@@ -56,6 +56,8 @@ export interface HeroSlot {
   seat?: boolean;
   /** Stays just where the model puts it (a piece standing in a glass, a fan on a tilted face). */
   fixed?: boolean;
+  /** Of those, a piece too small for its place is let down as it is until it touches what is under it. */
+  touch?: boolean;
   /** This shell part takes the ingredient's colour (a glaze, a sauce, a scoop). */
   tint?: string;
   /** How an ingredient reads in the caption here, when its piece's own words are wrong ("a seared beef patty"). */

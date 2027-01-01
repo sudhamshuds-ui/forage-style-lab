@@ -10,7 +10,7 @@ import { glassFor, glassFromNote, takesIce, type GlassKind } from '../kit/glass'
 import { composeLayoutPlan } from './layoutPlan';
 import { NAME_WORDS, WORLD_DISHES, applyLooks, pickWorldDish, worldComponents, type WorldDish } from './world';
 import { layoutById, type HeroId, type LayoutId, type LayoutSpec } from './layouts';
-import { heroCandidates, heroMenu, isHeroLayout, wildHero, worldHero } from './heroes';
+import { assignHero, heroById, heroCandidates, heroMenu, isHeroLayout, pickHero, wildHero, worldHero } from './heroes';
 import { heroIdea } from './heroIdea';
 import { foodAssetsOn, forcedHero } from '../assets/foodAssets';
 import { cookSeed, hashText } from './seed';
@@ -1760,14 +1760,25 @@ function againHero(table: string[], choices: CookChoices, attempt: number): { he
   const next = turns[turn % turns.length];
   const round = Math.floor(turn / turns.length) * turns.filter((m) => !m).length + turns.slice(0, turn % turns.length).filter((m) => !m).length;
   if (next) return { hero: next.id, step: next.step };
-  const plated = platedCandidates(table, course as Course, choices.taste);
+  // (The plated salad is the tossed bowl itself, which has had its own turns: another plate where there is one.)
+  const all = platedCandidates(table, course as Course, choices.taste);
+  const plated = all.some((id) => id !== 'leaf-salad') ? all.filter((id) => id !== 'leaf-salad') : all;
   const others = plated.filter((id) => id !== opened.layout);
   // (A world dish not served yet still comes first.)
   const world = pickWorldDish(table, choices, cookSeed(table, choices, attempt), attempt);
   const served = world && Array.from({ length: attempt }, (_, a) => pickWorldDish(table, choices, cookSeed(table, choices, a), a)?.id).includes(world.id);
   // (The first dish comes round again after the others.)
   const line = others.length ? [...others, ...plated.filter((id) => id === opened.layout)] : plated;
-  return { plate: line[round % line.length], world: served ? undefined : world };
+  const plate = line[round % line.length];
+  // (Only a salad is left: the tossed bowl, in the vessel that neither the dish before it nor the one after it has.)
+  if (plate === 'leaf-salad' && (served || !world) && assignHero(heroById('salad-bowl'), table)) {
+    const [before, after] = [turn ? turns[(turn - 1) % turns.length] : opened.hero && { id: opened.hero.id, variant: opened.hero.variant }, turns[(turn + 1) % turns.length]];
+    const variantOf = (m: typeof before | typeof after) => (m?.id !== 'salad-bowl' ? undefined : 'variant' in m ? m.variant : pickHero(m.id, table, course, choices.taste, (m as { step: number }).step).variant);
+    const near = [variantOf(before), variantOf(after)];
+    const free = [0, 1, 2].find((step) => !near.includes(pickHero('salad-bowl', table, course, choices.taste, step).variant));
+    return { hero: 'salad-bowl', step: free ?? round };
+  }
+  return { plate, world: served ? undefined : world };
 }
 
 export function pickDish(ids: string[], choices: CookChoices, seed: number, options: { world?: string; attempt?: number; heroes?: boolean } = {}): DishIdea {
@@ -1801,6 +1812,10 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
   if (own) return heroIdea(own, table, choices.course.toLowerCase() as Course, choices.taste, seed, world);
   if ((!world || forcedHero()) && isHeroLayout(archetype.id)) return heroIdea(archetype.id.slice(5) as HeroId, table, choices.course.toLowerCase() as Course, choices.taste, seed);
   const layout = (world && layoutById(world.layout)) || (isHeroLayout(archetype.id) ? layoutById(platedCandidates(table, choices.course.toLowerCase() as Course, choices.taste)[0])! : archetype);
+  // (A salad is always served in a bowl, the user, 29 Dec: with the assets on it is the tossed bowl itself, made another way
+  // on each press; what cannot be that, and a world dish of leaves, is plated as it was but in a bowl.)
+  const bowled = withHeroes && foodAssetsOn() && layout.id === 'leaf-salad';
+  if (bowled && !world && !forcedHero() && assignHero(heroById('salad-bowl'), table)) return heroIdea('salad-bowl', table, choices.course.toLowerCase() as Course, choices.taste, seed, undefined, attempt);
   const slots = assignSlots(table, varied, layout, random);
   // A world dish is rendered from its looks note: the shapes, the base and its colour.
   const look = world ? applyLooks(slots, world, table) : {};
@@ -1811,6 +1826,7 @@ export function pickDish(ids: string[], choices: CookChoices, seed: number, opti
     const rice = layout.id === 'rice-bowl';
     slots.ware = v === 'plate' ? (slots.ware === 'slate' ? 'slate' : 'plate') : v === 'bowl' || v === 'deep-bowl' ? (rice ? 'deep' : 'bowl') : v === 'board' ? 'board' : v === 'glass' ? 'glass' : slots.ware;
   }
+  if (bowled) slots.ware = 'bowl';
   const GENERIC_TEXTURES = ['a glossy sauce pool', 'a smooth drink', 'a smooth soup', 'a sparkling drink', 'mixed rice with herb and vegetable flecks', 'a clear broth'];
   if (look.texture && !GENERIC_TEXTURES.includes(look.texture)) slots.texture = look.texture;
   // No scoop of ice cream where the note serves none (R7: a Muhallabieh of "custard ice cream").
