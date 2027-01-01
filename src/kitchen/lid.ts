@@ -1,3 +1,5 @@
+import { CURVE } from '../motion';
+
 /**
  * The serving dish on Surprise me. Three layers, one behind the other: three dabs of colour, the lid, the plate. Each is
  * an element of its own, so a busy page (a new table is being laid) does not hold them up.
@@ -16,7 +18,6 @@ const DABS: [string, number, number, number][] = [
   ['#7d63ea', 3, -21, 90],
   ['#ffbc34', 14, -11, 75],
 ];
-const OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const pose = (up: number, turn: number) => `translateY(${up}px) rotate(${turn}deg)`;
 
 /**
@@ -31,7 +32,7 @@ export function liftLid(button: HTMLElement): void {
   button.dataset.served = '';
   lid.animate(
     [
-      { transform: from === 'none' ? pose(0, 0) : from, easing: OUT },
+      { transform: from === 'none' ? pose(0, 0) : from, easing: CURVE.out },
       // (Up by its knob, and let go: it falls, so it gains speed.)
       { offset: 0.38, transform: pose(-6, -9), easing: 'cubic-bezier(0.5, 0, 0.8, 0.5)' },
       { offset: 0.66, transform: pose(0, 0), easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
@@ -54,7 +55,7 @@ export function liftLid(button: HTMLElement): void {
         { offset: 0.93, opacity: 1 },
         { transform: at(1, 0.7), opacity: 0 },
       ],
-      { duration: 440, delay, easing: OUT, fill: 'both' },
+      { duration: 440, delay, easing: CURVE.out, fill: 'both' },
     ).onfinish = () => dab.remove();
   }
 }
