@@ -843,17 +843,29 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
   transition: background-color 150ms ease, transform 140ms var(--ease-out);
 }
 .lid {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.lid svg {
+  position: absolute;
+  inset: 0;
   overflow: visible;
 }
-.lid-out circle {
-  opacity: 0;
-}
-/* The lid, hinged at its left edge (in the drawing's own units). At rest it has no transform at all. */
+/* The lid, hinged at its left edge (the drawing's own pixels). What a press does is in lid.ts. */
 .lid-top {
-  transform-box: view-box;
   transform-origin: 6px 19.5px;
-  /* Dropping back on: a small bounce, the one playful curve on the page. */
-  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 200ms var(--ease-out);
+}
+/* A dab of colour, from under the middle of the lid. */
+.lid-dab {
+  position: absolute;
+  left: 11.5px;
+  top: 14.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
 }
 .cook-go:focus-visible,
 .surprise:focus-visible {
@@ -868,16 +880,10 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
     --lid-fill: #e7e4de;
     background: #e7e4de;
   }
-  /* A peek under the lid. */
-  .surprise:hover .lid-top {
+  /* A peek under the lid. (Not right after a press: it has just been closed.) */
+  .surprise:not([data-served]):hover .lid-top {
     transform: translateY(-1.5px) rotate(-13deg);
-    transition: transform 200ms var(--ease-out);
   }
-}
-.surprise[data-lifted] .lid-top,
-.surprise[data-lifted]:hover .lid-top {
-  transform: translate(-1px, -6px) rotate(-26deg);
-  transition: transform 160ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -893,8 +899,7 @@ html[data-pointer] .wild-track:has(input:focus-visible) {
     transform: none;
   }
   .surprise .lid-top,
-  .surprise:hover .lid-top,
-  .surprise[data-lifted] .lid-top {
+  .surprise:not([data-served]):hover .lid-top {
     transform: none;
     transition: none;
   }

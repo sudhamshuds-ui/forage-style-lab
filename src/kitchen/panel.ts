@@ -1,3 +1,4 @@
+import { LID_ICON, liftLid } from './lid';
 import { EASE, gsap, prefersReducedMotion } from '../motion';
 import { LINE, WILD_WORDS, courseWord, fitOrder, orderUnits, tasteWord, unitText, wildBand, type OrderUnit } from './order';
 import { createWildSlider } from './wildSlider';
@@ -87,12 +88,6 @@ export function freshChoices(store: () => Pick<Storage, 'getItem' | 'setItem'>, 
   return next;
 }
 
-/** A serving dish: the lid and the plate are separate, so the lid can lift. */
-const LID_ICON = `<svg class="lid" viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <g class="lid-out" stroke="none"><circle cx="14" cy="18" r="2" fill="#f0553d"/><circle cx="14" cy="18" r="1.6" fill="#7d63ea"/><circle cx="14" cy="18" r="1.8" fill="#ffbc34"/></g>
-  <g class="lid-top"><path d="M5.5 19.5a8.5 9 0 0 1 17 0z" fill="var(--lid-fill)"/><circle cx="14" cy="8.6" r="1.7"/></g>
-  <path d="M3.5 23h21"/>
-</svg>`;
 const TICK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
 
 type ChoiceKey = 'taste' | 'course' | 'wild';
@@ -452,29 +447,12 @@ export function mountCookPanel(
   surprise.type = 'button';
   surprise.className = 'surprise';
   surprise.innerHTML = `${LID_ICON}<span>Surprise me</span>`;
-  const dots = [...surprise.querySelectorAll<SVGCircleElement>('.lid-out circle')];
-  let landing = 0;
   surprise.addEventListener('click', () => {
     close();
-    // The lid flies up and drops back on: two states in CSS (kitchen.css) with a transition between
-    // them, so it can only ever come to rest on its plate, however fast it is pressed.
-    surprise.dataset.lifted = '';
-    window.clearTimeout(landing);
-    landing = window.setTimeout(() => delete surprise.dataset.lifted, 260);
-    // Three dabs of colour escape from under it.
-    if (!prefersReducedMotion())
-      dots.forEach((dot, i) => {
-        for (const running of dot.getAnimations()) running.cancel();
-        dot.animate(
-          [
-            { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-            { transform: `translate(${[-7, 1, 9][i]}px, ${[-15, -20, -14][i]}px) scale(0.6)`, opacity: 0 },
-          ],
-          { duration: 480, delay: 40 + i * 30, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-        );
-      });
+    if (!prefersReducedMotion()) liftLid(surprise);
     options.onSurprise();
   });
+  surprise.addEventListener('pointerleave', () => delete surprise.dataset.served);
   foot.append(cook, surprise);
   const error = document.createElement('p');
   error.className = 'cook-error';
