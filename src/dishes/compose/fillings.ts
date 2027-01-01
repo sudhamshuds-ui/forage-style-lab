@@ -1,4 +1,5 @@
 import { BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import type { Box3 } from 'three';
 import type { FamilyId } from '../../ingredients/families';
 import type { FormPiece } from '../../ingredients/forms/kit/piece';
 import { FLESH_SKIN, NO_SKIN, SAUCE_SKIN } from '../../shading/effects/skinTexture';
@@ -112,6 +113,8 @@ export interface MassOptions {
   bits?: number;
   /** The soft body's role, when it is not the main ingredient's own colour (a sauce, rice). */
   body?: string;
+  /** Round ones lie beside each other, never through each other (a tray of roast grapes). */
+  apart?: boolean;
   /** Pieces only on the part that shows: those facing at least this much up (-1 all round). */
   facing?: number;
 }
@@ -124,6 +127,29 @@ export interface MassPart {
 }
 
 const bounds = (g: BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!);
+
+/** Round pieces pushed off each other, inside the edge of what they lie on; one with no room left is left out. */
+function asideEach(list: BufferGeometry[], edge: Box3): BufferGeometry[] {
+  const balls = list.map((g) => {
+    const b = bounds(g);
+    return { g, at: b.getCenter(new Vector3()), r: (b.max.x - b.min.x + b.max.z - b.min.z) / 4, by: new Vector3() };
+  });
+  const d = new Vector3();
+  const closeTo = (a: (typeof balls)[number], b: (typeof balls)[number]) => d.copy(b.at).add(b.by).sub(a.at).sub(a.by).length() / (a.r + b.r);
+  for (let round = 0; round < 40; round++) {
+    for (let i = 0; i < balls.length; i++)
+      for (let j = i + 1; j < balls.length; j++) {
+        const near = closeTo(balls[i], balls[j]);
+        if (near >= 0.99) continue;
+        d.setY(0).normalize().multiplyScalar(((1 - near) * (balls[i].r + balls[j].r)) / 2 + 0.005);
+        balls[i].by.sub(d), balls[j].by.add(d);
+      }
+    for (const { at, r, by } of balls) (by.x = Math.max(edge.min.x + r - at.x, Math.min(edge.max.x - r - at.x, by.x))), (by.z = Math.max(edge.min.z + r - at.z, Math.min(edge.max.z - r - at.z, by.z)));
+  }
+  const kept: typeof balls = [];
+  for (const ball of balls) if (kept.every((o) => closeTo(o, ball) > 0.9)) kept.push(ball);
+  return kept.map(({ g, by }) => g.translate(by.x, 0, by.z));
+}
 
 /** A filling: its soft body first (under the main ingredient's name), then each ingredient's small pieces. */
 export function massPieces(o: MassOptions): MassPart[] {
@@ -204,6 +230,7 @@ export function massPieces(o: MassOptions): MassPart[] {
     g.applyMatrix4(new Matrix4().compose(best!.p.addScaledVector(best!.n, -high * k * 0.36), facing.multiply(tilt).multiply(yaw), new Vector3(k, k, k)));
     lists.set(id, [...(lists.get(id) ?? []), g]);
   }
+  if (o.apart) for (const id of ids) if (bitForm(id, o.forms) === 'pearl' && lists.has(id)) lists.set(id, asideEach(lists.get(id)!, bounds(body)));
   const first = ids[0];
   const soft: FormPiece = { role: o.body ?? roleOf(first, bitForm(first, o.forms)), geometry: body };
   const out: MassPart[] = ids.filter((id) => lists.has(id)).map((id) => ({ id, pieces: lists.get(id)!.map((geometry) => ({ role: roleOf(id, bitForm(id, o.forms)), geometry, bit: true })) }));
