@@ -34,6 +34,7 @@ import { freshChoices, mountCookPanel, randomChoices, type CookChoices } from '.
 import { ATTEMPTS_ROUND, CookAttempts } from './attempts';
 import { mountBrush } from './brush';
 import { titleOf, warmCooks } from './cooks/cooks';
+import { toCook } from './sweetSnack';
 import { SLICE_MS } from './cooks/pace';
 import { plateDish } from './plate';
 import { dishKey, Shelf } from './keep';
@@ -1436,6 +1437,7 @@ function cook(choices: CookChoices, fixedAttempt?: number, name?: string): void 
   }
   if (!before && !staying().length) return;
   const ids = before ? before.served.ids : staying().map((entry) => entry.id);
+  choices = toCook(ids, choices);
   const key = orderKey(ids, choices);
   // (A test link's seed is the Cook press it stands for: 0 the first, 1 the second, and so on.)
   // (Its own count is kept on this page only: nothing of a test link is saved.)
@@ -1532,7 +1534,7 @@ window.setInterval(() => {
   if (cooking || laying.length || room.isOpen || (window as { forageNoAhead?: boolean }).forageNoAhead) return;
   // (On a dish: the one Cook it differently would make.)
   const ids = mode === 'table' ? staying().map((entry) => entry.id) : mode === 'dish' && served ? served.ids : [];
-  const choices = mode === 'dish' && served ? served.choices : cookPanel.choices();
+  const choices = toCook(ids, mode === 'dish' && served ? served.choices : cookPanel.choices());
   if (!ids.length) return;
   const key = orderKey(ids, choices);
   const now = performance.now();
